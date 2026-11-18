@@ -34,14 +34,14 @@ impl Backend {
                     let system = game.system.as_deref()?;
                     let id = game.id();
                     let own = settings.game(&id).engine;
-                    let choice = if own.is_empty() {
-                        defaults
-                            .entry(system)
-                            .or_insert_with(|| play::choice_for(&app, system, ""))
-                            .clone()
-                    } else {
-                        EngineRef::parse(&own)
-                    }?;
+                    let choice = EngineRef::parse(&own)
+                        .filter(|c| irori_engines::engine(&c.engine).is_some())
+                        .or_else(|| {
+                            defaults
+                                .entry(system)
+                                .or_insert_with(|| play::choice_for(&app, system, ""))
+                                .clone()
+                        })?;
                     let icon = irori_engines::engine(&choice.engine)?
                         .icon
                         .as_deref()?

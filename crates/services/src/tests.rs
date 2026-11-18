@@ -1027,7 +1027,7 @@ fn rom_covers_show_the_logo_of_the_emulator_that_plays_them() {
     let games = vec![
         rom("icons-default", "psx"),
         rom("icons-own", "psx"),
-        rom("icons-unknown", "psx"),
+        rom("icons-removed", "psx"),
     ];
     let b = Backend::start_headless(|_, _| {
         vec![
@@ -1045,9 +1045,9 @@ fn rom_covers_show_the_logo_of_the_emulator_that_plays_them() {
     b.settings
         .set_game_value(&own, "iroriEngine", Some("ppsspp".into()));
     b.settings.set_game_value(
-        &GameId::new(Runner::Emulation, "icons-unknown"),
+        &GameId::new(Runner::Emulation, "icons-removed"),
         "iroriEngine",
-        Some("no-such-emulator".into()),
+        Some("custom-removed".into()),
     );
     b.rebuild_library();
 
@@ -1055,6 +1055,6 @@ fn rom_covers_show_the_logo_of_the_emulator_that_plays_them() {
     let icon = |app: &str| icons.get(&GameId::new(Runner::Emulation, app));
     assert!(icon("icons-default").unwrap().contains("duckstation"));
     assert!(icon("icons-own").unwrap().contains("ppsspp"));
-    assert!(icon("icons-unknown").is_none());
+    assert_eq!(icon("icons-removed"), icon("icons-default"));
     assert!(icons.get(&GameId::new(Runner::Gog, "icons-pc")).is_none());
 }
