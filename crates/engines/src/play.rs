@@ -21,9 +21,9 @@ use crate::{BiosMissing, EngineKind, EngineMissing, EngineRef, EngineUnavailable
 static UDMABUF_WARNED: AtomicBool = AtomicBool::new(false);
 
 /// The emulator a game of `system` plays with: `chosen` (the game's
-/// `iroriEngine`) when set, else the system's default in `app`. Blocking.
+/// `iroriEngine`) while Irori knows it, else the system's default in `app`. Blocking.
 pub fn choice_for(app: &AppSettings, system: &str, chosen: &str) -> Option<EngineRef> {
-    if let Some(c) = EngineRef::parse(chosen) {
+    if let Some(c) = EngineRef::parse(chosen).filter(|c| crate::engine(&c.engine).is_some()) {
         return Some(c);
     }
     let state = crate::state::load();
