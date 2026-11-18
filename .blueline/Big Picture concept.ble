@@ -1,0 +1,891 @@
+{
+  "version": "1",
+  "themes": {
+    "mode": ["Dark","Light"]
+  },
+  "imports": {
+    "Irori": "Irori.lib.ble"
+  },
+  "children": [
+    {"id":"bpc-home","type":"frame","clip":true,"fill":"$Irori:color.bg.page","height":900,"layout":"none","name":"Home","width":1440,"x":0,"y":0,"children":[
+      {"id":"rectangle-1","type":"rectangle","effect":{"radius":40,"type":"blur"},"fill":{"mode":"cover","type":"image","url":"./crops/tm-a.png"},"height":1100,"name":"Backdrop art","opacity":1,"width":1600,"x":-80,"y":-120},
+      {"id":"rectangle-2","type":"rectangle","fill":{"colors":[{"color":"#100E0DF2","position":0},{"color":"#100E0DA6","position":0.4},{"color":"#100E0D00","position":1}],"gradientType":"linear","rotation":270,"type":"gradient"},"height":900,"name":"Scrim left","width":1440,"x":0,"y":0},
+      {"id":"rectangle-3","type":"rectangle","fill":{"colors":[{"color":"#100E0DFF","position":0},{"color":"#100E0DF2","position":0.4},{"color":"#100E0D26","position":0.7},{"color":"#100E0D66","position":1}],"gradientType":"linear","rotation":0,"type":"gradient"},"height":900,"name":"Scrim bottom","width":1440,"x":0,"y":0},
+      {"id":"frame-1","type":"frame","layout":"vertical","name":"Top bar","width":1440,"x":0,"y":8,"children":[
+        {"id":"frame-2","type":"frame","alignItems":"center","height":72,"justifyContent":"space_between","layout":"horizontal","padding":[0,56],"width":"fill_container","children":[
+          {"id":"frame-3","type":"frame","alignItems":"center","gap":"$Irori:space.10","layout":"horizontal","children":[
+            {"id":"frame-4","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+              {"id":"icon-1","type":"icon","fill":"$Irori:color.brand","height":26,"icon":"flame","width":26},
+              {"id":"text-1","type":"text","content":"Irori","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":20,"fontStyle":"$Irori:type.heading.style","fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"}
+            ]},
+            {"id":"frame-5","type":"frame","alignItems":"center","gap":"$Irori:space.4","layout":"horizontal","children":[
+              {"id":"frame-6","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-2","type":"icon","fill":"$Irori:color.text-strong","height":24,"icon":"house","library":"lucide","width":24},
+                {"id":"ellipse-1","type":"ellipse","fill":"$Irori:color.brand","height":5,"width":5}
+              ]},
+              {"id":"frame-7","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-3","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"library-big","library":"lucide","width":24},
+                {"id":"ellipse-2","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]},
+              {"id":"frame-8","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-4","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"gamepad-2","library":"lucide","width":24},
+                {"id":"ellipse-3","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]},
+              {"id":"frame-9","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-5","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"chart-no-axes-column","library":"lucide","width":24},
+                {"id":"ellipse-4","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]},
+              {"id":"frame-10","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-6","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"download","library":"lucide","width":24},
+                {"id":"ellipse-5","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]},
+              {"id":"frame-11","type":"frame","fill":"$Irori:color.border","height":22,"layout":"none","width":1},
+              {"id":"frame-12","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-7","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"settings","library":"lucide","width":24},
+                {"id":"ellipse-6","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]}
+            ]}
+          ]},
+          {"id":"frame-13","type":"frame","alignItems":"center","gap":"$Irori:space.6","layout":"horizontal","children":[
+            {"id":"frame-14","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+              {"id":"icon-8","type":"icon","fill":"$Irori:color.text-muted","height":20,"icon":"users","width":20},
+              {"id":"text-2","type":"text","content":"4 online","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+            ]},
+            {"id":"frame-15","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+              {"id":"icon-9","type":"icon","fill":"$Irori:color.text-muted","height":20,"icon":"gamepad","width":20},
+              {"id":"icon-10","type":"icon","fill":"$Irori:color.text-muted","height":20,"icon":"battery-medium","width":20}
+            ]},
+            {"id":"text-3","type":"text","content":"20:14","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":20,"fontStyle":"$Irori:type.heading.style","fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"},
+            {"id":"icon-11","type":"icon","fill":"$Irori:color.text-muted","height":22,"icon":"search","width":22}
+          ]}
+        ]}
+      ]},
+      {"id":"frame-16","type":"frame","gap":"$Irori:space.5","layout":"vertical","name":"Hero","width":900,"x":96,"y":140,"children":[
+        {"id":"text-4","type":"text","content":"Continue playing","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+        {"id":"text-5","type":"text","content":"Adventure Island II","fill":"$Irori:type.display.color","fontFamily":"$Irori:type.display.family","fontSize":64,"fontStyle":"$Irori:type.display.style","fontWeight":"$Irori:type.display.weight","letterSpacing":-1.2},
+        {"id":"frame-17","type":"frame","alignItems":"center","gap":"$Irori:space.4","layout":"horizontal","children":[
+          {"id":"frame-18","type":"frame","cornerRadius":"$Irori:radius.sm","fill":"$Irori:color.bg.control-active","layout":"none","padding":[3,"$Irori:space.2"],"children":[
+            {"id":"text-6","type":"text","content":"NES","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]},
+          {"id":"text-7","type":"text","content":"Nestopia · RetroArch","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"},
+          {"id":"text-8","type":"text","content":"·","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"},
+          {"id":"text-9","type":"text","content":"3 h 20 min played","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"},
+          {"id":"text-10","type":"text","content":"·","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"},
+          {"id":"frame-19","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+            {"id":"icon-12","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"trophy","width":18},
+            {"id":"text-11","type":"text","content":"18 of 40","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]}
+        ]},
+        {"id":"frame-20","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","padding":["$Irori:space.3",0,0,0],"children":[
+          {"id":"frame-21","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.brand","gap":"$Irori:space.2","height":52,"layout":"horizontal","padding":[0,28,0,22],"children":[
+            {"id":"icon-13","type":"icon","fill":"$Irori:color.on-brand","height":20,"icon":"play","width":20},
+            {"id":"text-12","type":"text","content":"Play","fill":"$Irori:color.on-brand","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]},
+          {"id":"frame-22","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#FFFFFF14","height":52,"layout":"horizontal","padding":[0,"$Irori:space.6"],"children":[
+            {"id":"text-13","type":"text","content":"Game page","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]},
+          {"id":"frame-23","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#FFFFFF14","height":52,"justifyContent":"center","layout":"horizontal","width":52,"children":[
+            {"id":"icon-14","type":"icon","fill":"$Irori:color.text","height":22,"icon":"star","width":22}
+          ]}
+        ]}
+      ]},
+      {"id":"frame-24","type":"frame","alignItems":"center","justifyContent":"start","layout":"horizontal","name":"Source row","width":1248,"x":96,"y":440,"children":[
+        {"id":"frame-25","type":"frame","alignItems":"center","gap":"$Irori:space.8","layout":"horizontal","children":[
+          {"id":"frame-26","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,"$Irori:space.2"],"width":"fit_content","children":[
+            {"id":"text-14","type":"text","content":"LB","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]},
+          {"id":"frame-27","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-28","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-15","type":"text","content":"Recent","fill":"$Irori:type.nav-active.color","fontFamily":"$Irori:type.nav-active.family","fontSize":17,"fontStyle":"$Irori:type.nav-active.style","fontWeight":"$Irori:type.nav-active.weight","letterSpacing":"$Irori:type.nav-active.tracking"}
+            ]},
+            {"id":"rectangle-4","type":"rectangle","cornerRadius":2,"fill":"$Irori:color.brand","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-29","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-30","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-16","type":"text","content":"Favourites","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":17,"fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]},
+            {"id":"rectangle-5","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-31","type":"frame","fill":"$Irori:color.border","height":20,"layout":"none","width":1},
+          {"id":"frame-32","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-33","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-17","type":"text","content":"Steam","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":17,"fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]},
+            {"id":"rectangle-6","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-34","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-35","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-18","type":"text","content":"Epic Games","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":17,"fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]},
+            {"id":"rectangle-7","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-36","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-37","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-19","type":"text","content":"GOG","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":17,"fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]},
+            {"id":"rectangle-8","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-38","type":"frame","fill":"$Irori:color.border","height":20,"layout":"none","width":1},
+          {"id":"frame-39","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-40","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-20","type":"text","content":"NES","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":17,"fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]},
+            {"id":"rectangle-9","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-41","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-42","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-21","type":"text","content":"SNES","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":17,"fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]},
+            {"id":"rectangle-10","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-43","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-44","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-22","type":"text","content":"Master System","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":17,"fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]},
+            {"id":"rectangle-11","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-45","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-46","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-23","type":"text","content":"MS-DOS","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":17,"fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]},
+            {"id":"rectangle-12","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-47","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-48","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-24","type":"text","content":"All systems","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":17,"fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"},
+              {"id":"icon-15","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"chevron-right","width":18}
+            ]},
+            {"id":"rectangle-13","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-49","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,"$Irori:space.2"],"width":"fit_content","children":[
+            {"id":"text-25","type":"text","content":"RB","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]}
+        ]}
+      ]},
+      {"id":"frame-50","type":"frame","alignItems":"end","gap":"$Irori:space.6","layout":"horizontal","name":"Shelf","x":96,"y":500,"children":[
+        {"id":"rectangle-14","type":"rectangle","cornerRadius":"$Irori:radius.md","effect":{"blur":32,"color":"#FF6B2C55","offset":{"x":0,"y":12},"shadowType":"outer","type":"shadow"},"fill":{"mode":"cover","type":"image","url":"./crops/tm-a.png"},"height":300,"stroke":"$Irori:color.text-strong","strokeAlignment":"outer","strokeWidth":3,"width":200},
+        {"id":"rectangle-15","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"./crops/cov-aloft.png"},"height":264,"width":176},
+        {"id":"rectangle-16","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"./crops/tm-e.png"},"height":264,"width":176},
+        {"id":"rectangle-17","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"./crops/cov-cultlamb.png"},"height":264,"width":176},
+        {"id":"rectangle-18","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"./crops/tm-c.png"},"height":264,"width":176},
+        {"id":"rectangle-19","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"./crops/cov-crash.png"},"height":264,"width":176},
+        {"id":"rectangle-20","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"./crops/bp-tile4.png"},"height":264,"width":176}
+      ]},
+      {"id":"frame-51","type":"frame","justifyContent":"end","layout":"horizontal","name":"Hints","width":1248,"x":96,"y":846,"children":[
+        {"id":"frame-52","type":"frame","alignItems":"center","gap":48,"layout":"horizontal","children":[
+          {"id":"frame-53","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+            {"id":"frame-54","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+              {"id":"text-27","type":"text","content":"A","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-28","type":"text","content":"Play","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]},
+          {"id":"frame-55","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+            {"id":"frame-56","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+              {"id":"text-29","type":"text","content":"X","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-30","type":"text","content":"Favourite","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]},
+          {"id":"frame-57","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+            {"id":"frame-58","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+              {"id":"text-31","type":"text","content":"Y","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-32","type":"text","content":"Options","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]},
+          {"id":"frame-59","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+            {"id":"frame-60","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+              {"id":"text-33","type":"text","content":"≡","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-34","type":"text","content":"Commands","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]},
+          {"id":"frame-61","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+            {"id":"frame-62","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+              {"id":"text-35","type":"text","content":"B","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-36","type":"text","content":"Exit Big Picture","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]}
+        ]}
+      ]}
+    ]},
+    {"id":"bpc-systems","type":"frame","clip":true,"fill":"$Irori:color.bg.page","height":900,"layout":"none","name":"Systems","width":1440,"x":1520,"y":0,"children":[
+      {"id":"bpc-sys-glow","type":"rectangle","fill":{"colors":[{"color":"#E2262D66","position":0},{"color":"#E2262D00","position":1}],"gradientType":"radial","type":"gradient"},"height":840,"name":"System glow","width":1320,"x":60,"y":-40},
+      {"id":"bpc-sys-carousel","type":"frame","height":390,"layout":"none","name":"Carousel","width":1744,"x":-152,"y":170,"children":[
+        {"id":"bpc-tile-pc","type":"ref","descendants":{"bp-system-tile-count":{"content":"312 games"},"bp-system-tile-logo":{"children":[{"alignItems":"center","children":[{"fill":"$Irori:color.text-strong","height":44,"icon":"monitor","id":"icon-19","type":"icon","width":44},{"content":"Steam · Epic · GOG","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","id":"text-69","letterSpacing":"$Irori:type.body.tracking","type":"text"}],"gap":"$Irori:space.2","id":"tile-logo","layout":"vertical","type":"frame"}]},"bp-system-tile-tint":{"fill":{"colors":[{"color":"#1E9E8A55","position":0},{"color":"#1E9E8A00","position":0.8}],"gradientType":"linear","rotation":180,"type":"gradient"}}},"opacity":0.75,"ref":"bp-system-tile","x":0,"y":50},
+        {"id":"bpc-tile-nes","type":"ref","descendants":{"bp-system-tile-count":{"content":"38 games"},"bp-system-tile-logo":{"children":[{"height":48,"id":"tile-logo","ref":"logo-nes","type":"ref","width":130}]},"bp-system-tile-tint":{"fill":{"colors":[{"color":"#8C939C55","position":0},{"color":"#8C939C00","position":0.8}],"gradientType":"linear","rotation":180,"type":"gradient"}}},"opacity":0.92,"ref":"bp-system-tile","x":244,"y":50},
+        {"id":"bpc-tile-snes","type":"ref","descendants":{"bp-system-tile-count":{"content":"52 games"},"bp-system-tile-logo":{"children":[{"height":43,"id":"tile-logo","ref":"logo-snes","type":"ref","width":172}]},"bp-system-tile-tint":{"fill":{"colors":[{"color":"#7B5CC855","position":0},{"color":"#7B5CC800","position":0.8}],"gradientType":"linear","rotation":180,"type":"gradient"}}},"opacity":0.92,"ref":"bp-system-tile","x":488,"y":50},
+        {"id":"bpc-tile-md","type":"ref","descendants":{"bp-system-tile-count":{"content":"41 games"},"bp-system-tile-logo":{"children":[{"height":28,"id":"tile-logo","ref":"logo-md","type":"ref","width":172}]},"bp-system-tile-tint":{"fill":{"colors":[{"color":"#2F55C855","position":0},{"color":"#2F55C800","position":0.8}],"gradientType":"linear","rotation":180,"type":"gradient"}}},"opacity":0.92,"ref":"bp-system-tile","x":1036,"y":50},
+        {"id":"bpc-tile-ps","type":"ref","descendants":{"bp-system-tile-count":{"content":"BIOS missing","fill":"$Irori:color.warning"},"bp-system-tile-logo":{"children":[{"height":64,"id":"tile-logo","ref":"logo-ps","type":"ref","width":64}]},"bp-system-tile-status":{"children":[{"fill":"$Irori:color.warning","height":16,"icon":"triangle-alert","id":"tile-warn","type":"icon","width":16}]},"bp-system-tile-tint":{"fill":{"colors":[{"color":"#2F9BE055","position":0},{"color":"#2F9BE000","position":0.8}],"gradientType":"linear","rotation":180,"type":"gradient"}}},"opacity":0.92,"ref":"bp-system-tile","x":1280,"y":50},
+        {"id":"bpc-tile-dos","type":"ref","descendants":{"bp-system-tile-count":{"content":"17 games"},"bp-system-tile-logo":{"children":[{"height":64,"id":"tile-logo","ref":"logo-dos","type":"ref","width":60}]},"bp-system-tile-tint":{"fill":{"colors":[{"color":"#4FA36A55","position":0},{"color":"#4FA36A00","position":0.8}],"gradientType":"linear","rotation":180,"type":"gradient"}}},"opacity":0.75,"ref":"bp-system-tile","x":1524,"y":50},
+        {"id":"bpc-sys-focus","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","effect":{"blur":56,"color":"#E2262D59","offset":{"x":0,"y":16},"shadowType":"outer","type":"shadow"},"fill":"$Irori:color.bg.card","height":360,"layout":"none","name":"Focused system","width":280,"x":732,"y":14,"children":[
+          {"id":"rectangle-21","type":"rectangle","effect":{"radius":24,"type":"blur"},"fill":{"mode":"cover","type":"image","url":"./crops/tm-c.png"},"height":300,"width":360,"x":-40,"y":-40},
+          {"id":"rectangle-22","type":"rectangle","fill":{"colors":[{"color":"#1A1715FF","position":0},{"color":"#1A1715F2","position":0.45},{"color":"#1A171566","position":1}],"gradientType":"linear","rotation":0,"type":"gradient"},"height":360,"width":280,"x":0,"y":0},
+          {"id":"rectangle-23","type":"rectangle","fill":{"colors":[{"color":"#E2262D55","position":0},{"color":"#E2262D00","position":0.8}],"gradientType":"linear","rotation":180,"type":"gradient"},"height":360,"width":280,"x":0,"y":0},
+          {"id":"rectangle-24","type":"rectangle","cornerRadius":"$Irori:radius.sm","effect":{"blur":20,"color":"#00000080","offset":{"x":0,"y":8},"shadowType":"outer","type":"shadow"},"fill":{"mode":"cover","type":"image","url":"./crops/bp-tile4.png"},"height":180,"width":120,"x":36,"y":34},
+          {"id":"rectangle-25","type":"rectangle","cornerRadius":"$Irori:radius.sm","effect":{"blur":20,"color":"#00000080","offset":{"x":0,"y":8},"shadowType":"outer","type":"shadow"},"fill":{"mode":"cover","type":"image","url":"./crops/tm-c.png"},"height":180,"width":120,"x":124,"y":28},
+          {"id":"bpc-focus-logo","type":"ref","height":57,"ref":"logo-sms","width":190,"x":45,"y":236},
+          {"id":"frame-63","type":"frame","alignItems":"center","height":22,"justifyContent":"center","layout":"horizontal","width":232,"x":24,"y":314,"children":[
+            {"id":"text-26","type":"text","content":"24 games","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.nav.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]},
+          {"id":"bpc-sys-focus-ring","type":"rectangle","cornerRadius":"$Irori:radius.lg","height":360,"name":"Focus ring","stroke":"$Irori:color.text-strong","strokeAlignment":"inner","strokeWidth":3,"width":280,"x":0,"y":0}
+        ]}
+      ]},
+      {"id":"bpc-sys-fade-l","type":"rectangle","fill":{"colors":[{"color":"#100E0DE6","position":0},{"color":"#100E0D00","position":1}],"gradientType":"linear","rotation":270,"type":"gradient"},"height":390,"name":"Edge fade left","width":140,"x":0,"y":170},
+      {"id":"bpc-sys-fade-r","type":"rectangle","fill":{"colors":[{"color":"#100E0DE6","position":0},{"color":"#100E0D00","position":1}],"gradientType":"linear","rotation":90,"type":"gradient"},"height":390,"name":"Edge fade right","width":140,"x":1300,"y":170},
+      {"id":"bpc-sys-topbar","type":"ref","ref":"bp-top-bar","x":0,"y":8},
+      {"id":"bpc-sys-header","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","name":"Header","width":1248,"x":96,"y":96,"children":[
+        {"id":"frame-64","type":"frame","gap":"$Irori:space.2","layout":"vertical","children":[
+          {"id":"text-37","type":"text","content":"Systems","fill":"$Irori:type.title.color","fontFamily":"$Irori:type.title.family","fontSize":36,"fontStyle":"$Irori:type.title.style","fontWeight":"$Irori:type.title.weight","letterSpacing":"$Irori:type.title.tracking"},
+          {"id":"text-38","type":"text","content":"9 systems · 506 games","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":17,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"bpc-sys-view-switch","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","name":"View switch","children":[
+          {"id":"frame-65","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,9],"width":"fit_content","children":[
+            {"id":"text-39","type":"text","content":"LB","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]},
+          {"id":"frame-66","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control","gap":"$Irori:space.1","layout":"horizontal","padding":"$Irori:space.1","children":[
+            {"id":"frame-67","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","height":40,"justifyContent":"center","layout":"horizontal","padding":[0,"$Irori:space.5"],"children":[
+              {"id":"text-40","type":"text","content":"Collections","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.nav.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]},
+            {"id":"frame-68","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":40,"justifyContent":"center","layout":"horizontal","padding":[0,"$Irori:space.5"],"children":[
+              {"id":"text-41","type":"text","content":"Consoles","fill":"$Irori:type.nav-active.color","fontFamily":"$Irori:type.nav-active.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.nav-active.style","fontWeight":"$Irori:type.nav-active.weight","letterSpacing":"$Irori:type.nav-active.tracking"}
+            ]}
+          ]},
+          {"id":"frame-69","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,9],"width":"fit_content","children":[
+            {"id":"text-42","type":"text","content":"RB","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]}
+        ]}
+      ]},
+      {"id":"bpc-sys-dots","type":"frame","alignItems":"center","gap":"$Irori:space.2","height":8,"justifyContent":"center","layout":"horizontal","name":"Position 4 of 9","width":1440,"x":0,"y":574,"children":[
+        {"id":"ellipse-7","type":"ellipse","fill":"$Irori:color.text-muted","height":8,"opacity":0.45,"width":8},
+        {"id":"ellipse-8","type":"ellipse","fill":"$Irori:color.text-muted","height":8,"opacity":0.45,"width":8},
+        {"id":"ellipse-9","type":"ellipse","fill":"$Irori:color.text-muted","height":8,"opacity":0.45,"width":8},
+        {"id":"rectangle-26","type":"rectangle","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.brand","height":8,"width":24},
+        {"id":"ellipse-10","type":"ellipse","fill":"$Irori:color.text-muted","height":8,"opacity":0.45,"width":8},
+        {"id":"ellipse-11","type":"ellipse","fill":"$Irori:color.text-muted","height":8,"opacity":0.45,"width":8},
+        {"id":"ellipse-12","type":"ellipse","fill":"$Irori:color.text-muted","height":8,"opacity":0.45,"width":8},
+        {"id":"ellipse-19","type":"ellipse","fill":"$Irori:color.text-muted","height":8,"opacity":0.45,"width":8},
+        {"id":"ellipse-20","type":"ellipse","fill":"$Irori:color.text-muted","height":8,"opacity":0.45,"width":8}
+      ]},
+      {"id":"bpc-sys-detail","type":"frame","gap":"$Irori:space.3","layout":"vertical","name":"System details","width":820,"x":96,"y":628,"children":[
+        {"id":"text-43","type":"text","content":"Master System","fill":"$Irori:type.display.color","fontFamily":"$Irori:type.display.family","fontSize":48,"fontStyle":"$Irori:type.display.style","fontWeight":"$Irori:type.display.weight","letterSpacing":-1},
+        {"id":"text-44","type":"text","content":"Sega · 1985 · 8-bit home console","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"},
+        {"id":"frame-70","type":"frame","gap":"$Irori:space.3","layout":"horizontal","padding":["$Irori:space.2",0,0,0],"children":[
+          {"id":"frame-71","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control","gap":"$Irori:space.2","height":40,"layout":"horizontal","padding":[0,"$Irori:space.4"],"children":[
+            {"id":"icon-16","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"star","width":18},
+            {"id":"text-55","type":"text","content":"3 favourites","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.nav.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+          ]},
+          {"id":"frame-72","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control","gap":"$Irori:space.2","height":40,"layout":"horizontal","padding":[0,"$Irori:space.4"],"children":[
+            {"id":"icon-17","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"clock","width":18},
+            {"id":"text-65","type":"text","content":"7 h 45 min played","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.nav.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+          ]},
+          {"id":"frame-73","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control","gap":"$Irori:space.2","height":40,"layout":"horizontal","padding":[0,"$Irori:space.4"],"children":[
+            {"id":"icon-18","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"cpu","width":18},
+            {"id":"text-66","type":"text","content":"Genesis Plus GX · RetroArch","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.nav.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+          ]}
+        ]}
+      ]},
+      {"id":"bpc-sys-lastplayed","type":"frame","gap":"$Irori:space.3","layout":"vertical","name":"Last played","width":372,"x":972,"y":628,"children":[
+        {"id":"text-67","type":"text","content":"Last played","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"},
+        {"id":"frame-74","type":"frame","gap":"$Irori:space.3","layout":"horizontal","children":[
+          {"id":"rectangle-27","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"./crops/tm-c.png"},"height":116,"width":84},
+          {"id":"rectangle-28","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"./crops/bp-tile4.png"},"height":116,"width":84},
+          {"id":"rectangle-58","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/76f0918d192923f4126f4cc26302ad74c85d13789b9d5237ee3ab46c208e2677.jpg"},"height":116,"width":84},
+          {"id":"rectangle-59","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/358e8a1b029a295b50e241755fcb827bdc5b3f987342d794bc731282881d8e48.jpg"},"height":116,"width":84}
+        ]},
+        {"id":"text-68","type":"text","content":"Power Strike · 3 days ago","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+      ]},
+      {"id":"bpc-sys-hints","type":"frame","gap":48,"justifyContent":"end","layout":"horizontal","name":"Hints","width":1248,"x":96,"y":846,"children":[
+        {"id":"bpc-sys-hint-0","type":"ref","descendants":{"bp-hint-key/bp-hint-key-label":{"content":"A"},"bp-hint-label":{"content":"Open"}},"ref":"bp-hint"},
+        {"id":"bpc-sys-hint-1","type":"ref","descendants":{"bp-hint-key/bp-hint-key-label":{"content":"Y"},"bp-hint-label":{"content":"Emulator"}},"ref":"bp-hint"},
+        {"id":"bpc-sys-hint-2","type":"ref","descendants":{"bp-hint-key/bp-hint-key-label":{"content":"X"},"bp-hint-label":{"content":"Random game"}},"ref":"bp-hint"},
+        {"id":"bpc-sys-hint-3","type":"ref","descendants":{"bp-hint-key":{"padding":0,"width":26},"bp-hint-key/bp-hint-key-label":{"content":"≡"},"bp-hint-label":{"content":"Commands"}},"ref":"bp-hint"},
+        {"id":"bpc-sys-hint-4","type":"ref","descendants":{"bp-hint-key/bp-hint-key-label":{"content":"B"},"bp-hint-label":{"content":"Back"}},"ref":"bp-hint"}
+      ]}
+    ]},
+    {"id":"bpc-gamelist","type":"frame","clip":true,"fill":"$Irori:color.bg.page","height":900,"layout":"none","name":"System game list","width":1440,"x":3040,"y":0,"children":[
+      {"id":"rectangle-29","type":"rectangle","effect":{"radius":60,"type":"blur"},"fill":{"mode":"cover","type":"image","url":"./crops/tm-c.png"},"height":1100,"name":"Backdrop art","opacity":0.6,"width":1640,"x":-100,"y":-100},
+      {"id":"rectangle-30","type":"rectangle","fill":{"colors":[{"color":"#100E0DFA","position":0},{"color":"#100E0DE6","position":0.5},{"color":"#100E0DB3","position":1}],"gradientType":"linear","rotation":270,"type":"gradient"},"height":900,"name":"Scrim","width":1440,"x":0,"y":0},
+      {"id":"frame-118","type":"frame","layout":"vertical","name":"Top bar","reusable":false,"width":1440,"x":0,"y":8,"children":[
+        {"id":"frame-119","type":"frame","alignItems":"center","height":72,"justifyContent":"space_between","layout":"horizontal","padding":[0,56],"width":"fill_container","children":[
+          {"id":"frame-120","type":"frame","alignItems":"center","gap":"$Irori:space.10","layout":"horizontal","children":[
+            {"id":"frame-121","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+              {"id":"icon-30","type":"icon","fill":"$Irori:color.brand","height":26,"icon":"flame","width":26},
+              {"id":"text-79","type":"text","content":"Irori","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":20,"fontStyle":"$Irori:type.heading.style","fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"}
+            ]},
+            {"id":"frame-122","type":"frame","alignItems":"center","gap":"$Irori:space.4","layout":"horizontal","children":[
+              {"id":"frame-123","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-31","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"house","library":"lucide","width":24},
+                {"id":"ellipse-13","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]},
+              {"id":"frame-124","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-32","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"library-big","library":"lucide","width":24},
+                {"id":"ellipse-14","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]},
+              {"id":"frame-125","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-33","type":"icon","fill":"$Irori:color.text-strong","height":24,"icon":"gamepad-2","library":"lucide","width":24},
+                {"id":"ellipse-15","type":"ellipse","fill":"$Irori:color.brand","height":5,"width":5}
+              ]},
+              {"id":"frame-126","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-34","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"chart-no-axes-column","library":"lucide","width":24},
+                {"id":"ellipse-16","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]},
+              {"id":"frame-127","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-35","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"download","library":"lucide","width":24},
+                {"id":"ellipse-17","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]},
+              {"id":"frame-128","type":"frame","fill":"$Irori:color.border","height":22,"layout":"none","width":1},
+              {"id":"frame-129","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":[10,0,0,0],"width":44,"children":[
+                {"id":"icon-36","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"settings","library":"lucide","width":24},
+                {"id":"ellipse-18","type":"ellipse","fill":"#00000000","height":5,"width":5}
+              ]}
+            ]}
+          ]},
+          {"id":"frame-130","type":"frame","alignItems":"center","gap":"$Irori:space.6","layout":"horizontal","children":[
+            {"id":"frame-131","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+              {"id":"icon-37","type":"icon","fill":"$Irori:color.text-muted","height":20,"icon":"users","width":20},
+              {"id":"text-80","type":"text","content":"4 online","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+            ]},
+            {"id":"frame-132","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+              {"id":"icon-38","type":"icon","fill":"$Irori:color.text-muted","height":20,"icon":"gamepad","width":20},
+              {"id":"icon-39","type":"icon","fill":"$Irori:color.text-muted","height":20,"icon":"battery-medium","width":20}
+            ]},
+            {"id":"text-81","type":"text","content":"20:14","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":20,"fontStyle":"$Irori:type.heading.style","fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"},
+            {"id":"icon-40","type":"icon","fill":"$Irori:color.text-muted","height":22,"icon":"search","width":22}
+          ]}
+        ]}
+      ]},
+      {"id":"frame-133","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","name":"Header","width":1248,"x":96,"y":96,"children":[
+        {"id":"frame-134","type":"frame","alignItems":"start","gap":"$Irori:space.1","layout":"vertical","children":[
+          {"id":"text-82","type":"text","content":"Master System","fill":"$Irori:type.title.color","fontFamily":"$Irori:type.title.family","fontSize":36,"fontStyle":"$Irori:type.title.style","fontWeight":"$Irori:type.title.weight","letterSpacing":"$Irori:type.title.tracking"},
+          {"id":"text-83","type":"text","content":"24 games · A–Z","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":17,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-135","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+          {"id":"frame-136","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,"$Irori:space.2"],"width":"fit_content","children":[
+            {"id":"text-84","type":"text","content":"LB","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]},
+          {"id":"text-85","type":"text","content":"SNES","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"},
+          {"id":"frame-137","type":"frame","height":1,"layout":"none","width":16},
+          {"id":"text-86","type":"text","content":"Mega Drive","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"},
+          {"id":"frame-138","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,"$Irori:space.2"],"width":"fit_content","children":[
+            {"id":"text-87","type":"text","content":"RB","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]}
+        ]}
+      ]},
+      {"id":"frame-139","type":"frame","gap":2,"layout":"vertical","name":"Game list","width":600,"x":80,"y":176,"children":[
+        {"id":"frame-140","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":0.35,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-41","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-88","type":"text","content":"Fantasy Zone","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-89","type":"text","content":"","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-141","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":0.6,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-42","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-90","type":"text","content":"Golden Axe Warrior","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-91","type":"text","content":"40 min","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-142","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":1,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-43","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-92","type":"text","content":"Golvellius","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-93","type":"text","content":"","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-143","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":1,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-44","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-94","type":"text","content":"Kenseiden","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-95","type":"text","content":"","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-144","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":1,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-45","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-96","type":"text","content":"Lord of the Sword","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-97","type":"text","content":"","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-145","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":1,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-46","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-98","type":"text","content":"Miracle Warriors","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-99","type":"text","content":"","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-146","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":1,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-47","type":"icon","fill":"$Irori:color.text-accent","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-100","type":"text","content":"Phantasy Star","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-101","type":"text","content":"12 h 10 min","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-147","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"$Irori:color.bg.selected","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":1,"padding":[0,"$Irori:space.4"],"stroke":"$Irori:color.text-strong","strokeAlignment":"inner","strokeWidth":2,"width":"fill_container","children":[
+          {"id":"icon-48","type":"icon","fill":"$Irori:color.text-accent","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-102","type":"text","content":"Power Strike","fill":"$Irori:type.nav-active.color","fontFamily":"$Irori:type.nav-active.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav-active.style","fontWeight":"$Irori:type.nav-active.weight","letterSpacing":"$Irori:type.nav-active.tracking","width":"fill_container"},
+          {"id":"text-103","type":"text","content":"2 h 05 min","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-148","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":1,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-49","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-104","type":"text","content":"Psycho Fox","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-105","type":"text","content":"","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-149","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":1,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-50","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-106","type":"text","content":"R-Type","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-107","type":"text","content":"1 h 30 min","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-150","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":1,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-51","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-108","type":"text","content":"Shinobi","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-109","type":"text","content":"","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-151","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":0.6,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-52","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-110","type":"text","content":"Space Harrier","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-111","type":"text","content":"25 min","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]},
+        {"id":"frame-152","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"#00000000","gap":"$Irori:space.3","height":46,"layout":"horizontal","opacity":0.35,"padding":[0,"$Irori:space.4"],"stroke":null,"strokeAlignment":null,"strokeWidth":null,"width":"fill_container","children":[
+          {"id":"icon-53","type":"icon","fill":"#00000000","height":18,"icon":"star","library":"lucide","width":18},
+          {"id":"text-112","type":"text","content":"Wonder Boy III: The Dragon's Trap","fill":"$Irori:type.nav.color","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking","width":"fill_container"},
+          {"id":"text-113","type":"text","content":"","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+        ]}
+      ]},
+      {"id":"rectangle-31","type":"rectangle","cornerRadius":2,"fill":"$Irori:color.border","height":600,"name":"Scroll track","width":3,"x":692,"y":180},
+      {"id":"rectangle-32","type":"rectangle","cornerRadius":2,"fill":"$Irori:color.text-muted","height":140,"name":"Scroll thumb","width":3,"x":692,"y":420},
+      {"id":"frame-153","type":"frame","gap":"$Irori:space.6","layout":"vertical","name":"Detail","width":600,"x":744,"y":180,"children":[
+        {"id":"frame-154","type":"frame","gap":"$Irori:space.6","layout":"horizontal","width":"fill_container","children":[
+          {"id":"rectangle-33","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"./crops/tm-c.png"},"height":300,"width":200},
+          {"id":"frame-155","type":"frame","gap":"$Irori:space.4","layout":"vertical","width":"fill_container","children":[
+            {"id":"text-114","type":"text","content":"Power Strike","fill":"$Irori:type.display.color","fontFamily":"$Irori:type.display.family","fontSize":"$Irori:type.display.size","fontStyle":"$Irori:type.display.style","fontWeight":"$Irori:type.display.weight","letterSpacing":-1},
+            {"id":"frame-156","type":"frame","gap":"$Irori:space.2","layout":"vertical","width":"fill_container","children":[
+              {"id":"frame-157","type":"frame","gap":"$Irori:space.4","layout":"horizontal","width":"fill_container","children":[
+                {"id":"text-115","type":"text","content":"Released","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":120},
+                {"id":"text-116","type":"text","content":"1988","fill":"$Irori:type.body.color","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":"fill_container"}
+              ]},
+              {"id":"frame-158","type":"frame","gap":"$Irori:space.4","layout":"horizontal","width":"fill_container","children":[
+                {"id":"text-117","type":"text","content":"Developer","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":120},
+                {"id":"text-118","type":"text","content":"Compile","fill":"$Irori:type.body.color","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":"fill_container"}
+              ]},
+              {"id":"frame-159","type":"frame","gap":"$Irori:space.4","layout":"horizontal","width":"fill_container","children":[
+                {"id":"text-119","type":"text","content":"Publisher","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":120},
+                {"id":"text-120","type":"text","content":"Sega","fill":"$Irori:type.body.color","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":"fill_container"}
+              ]},
+              {"id":"frame-160","type":"frame","gap":"$Irori:space.4","layout":"horizontal","width":"fill_container","children":[
+                {"id":"text-121","type":"text","content":"Genre","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":120},
+                {"id":"text-122","type":"text","content":"Vertical shooter","fill":"$Irori:type.body.color","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":"fill_container"}
+              ]},
+              {"id":"frame-161","type":"frame","gap":"$Irori:space.4","layout":"horizontal","width":"fill_container","children":[
+                {"id":"text-123","type":"text","content":"Players","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":120},
+                {"id":"text-124","type":"text","content":"1","fill":"$Irori:type.body.color","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":"fill_container"}
+              ]},
+              {"id":"frame-162","type":"frame","gap":"$Irori:space.4","layout":"horizontal","width":"fill_container","children":[
+                {"id":"text-125","type":"text","content":"Played","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":120},
+                {"id":"text-126","type":"text","content":"2 h 05 min · 3 days ago","fill":"$Irori:type.body.color","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","width":"fill_container"}
+              ]}
+            ]},
+            {"id":"frame-163","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","padding":["$Irori:space.2",0,0,0],"children":[
+              {"id":"frame-164","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.brand","gap":"$Irori:space.2","height":48,"layout":"horizontal","padding":[0,26,0,"$Irori:space.5"],"children":[
+                {"id":"icon-54","type":"icon","fill":"$Irori:color.on-brand","height":18,"icon":"play","width":18},
+                {"id":"text-127","type":"text","content":"Play","fill":"$Irori:color.on-brand","fontFamily":"$Irori:type.body-strong.family","fontSize":17,"fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+              ]}
+            ]}
+          ]}
+        ]},
+        {"id":"text-128","type":"text","content":"Compile's vertical shooter, released in Japan as Aleste. Fly the Aleste fighter through six stages, collecting power chips to level up eight sub-weapons.","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","lineHeight":1.5,"textGrowth":"fixed-width","width":600},
+        {"id":"frame-165","type":"frame","cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.hover","gap":0,"layout":"vertical","width":"fill_container","children":[
+          {"id":"frame-166","type":"frame","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.4","$Irori:space.5"],"width":"fill_container","children":[
+            {"id":"frame-167","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","width":"fill_container","children":[
+              {"id":"frame-168","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+                {"id":"icon-55","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"trophy","width":18},
+                {"id":"text-129","type":"text","content":"RetroAchievements","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+              ]},
+              {"id":"text-130","type":"text","content":"14 of 32 · 135 points","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+            ]},
+            {"id":"frame-169","type":"frame","cornerRadius":3,"fill":"$Irori:color.switch-off","height":6,"layout":"none","width":"fill_container","children":[
+              {"id":"rectangle-34","type":"rectangle","cornerRadius":3,"fill":"$Irori:color.success","height":6,"width":245,"x":0,"y":0}
+            ]}
+          ]},
+          {"id":"rectangle-35","type":"rectangle","fill":"$Irori:color.border","height":1,"width":"fill_container"},
+          {"id":"frame-170","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","padding":[14,"$Irori:space.5"],"width":"fill_container","children":[
+            {"id":"frame-171","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+              {"id":"icon-56","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"cpu","width":18},
+              {"id":"frame-183","type":"frame","gap":2,"layout":"vertical","children":[
+                {"id":"text-131","type":"text","content":"Genesis Plus GX","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                {"id":"text-132","type":"text","content":"RetroArch · system default","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+              ]}
+            ]},
+            {"id":"frame-172","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+              {"id":"frame-173","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+                {"id":"text-133","type":"text","content":"Y","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+              ]},
+              {"id":"text-134","type":"text","content":"Change","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":15,"fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+            ]}
+          ]}
+        ]}
+      ]},
+      {"id":"frame-174","type":"frame","justifyContent":"end","layout":"horizontal","name":"Hints","width":1248,"x":96,"y":846,"children":[
+        {"id":"frame-175","type":"frame","alignItems":"center","gap":48,"layout":"horizontal","children":[
+          {"id":"frame-176","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+            {"id":"frame-177","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+              {"id":"text-135","type":"text","content":"A","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-136","type":"text","content":"Play","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]},
+          {"id":"frame-178","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+            {"id":"frame-179","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+              {"id":"text-137","type":"text","content":"X","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-138","type":"text","content":"Favourite","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]},
+          {"id":"frame-180","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+            {"id":"frame-181","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,"$Irori:space.2"],"width":"fit_content","children":[
+              {"id":"text-139","type":"text","content":"LT","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"frame-182","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,"$Irori:space.2"],"width":"fit_content","children":[
+              {"id":"text-141","type":"text","content":"RT","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-140","type":"text","content":"Jump to letter","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]},
+          {"id":"frame-184","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+            {"id":"frame-185","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+              {"id":"text-143","type":"text","content":"≡","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-144","type":"text","content":"Commands","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]},
+          {"id":"frame-186","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+            {"id":"frame-187","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":0,"width":26,"children":[
+              {"id":"text-145","type":"text","content":"B","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+            ]},
+            {"id":"text-146","type":"text","content":"Systems","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav-active.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+          ]}
+        ]}
+      ]}
+    ]},
+    {"id":"bpc-logos","type":"frame","cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.page","gap":"$Irori:space.8","height":"fit_content","layout":"vertical","name":"Big Picture parts","padding":[48,96],"width":1632,"x":0,"y":1000,"children":[
+      {"id":"frame-188","type":"frame","gap":"$Irori:space.1","layout":"vertical","children":[
+        {"id":"text-142","type":"text","content":"Big Picture parts","fill":"$Irori:type.title.color","fontFamily":"$Irori:type.title.family","fontSize":"$Irori:type.title.size","fontStyle":"$Irori:type.title.style","fontWeight":"$Irori:type.title.weight","letterSpacing":"$Irori:type.title.tracking"},
+        {"id":"text-147","type":"text","content":"Logos are white marks from Wikimedia Commons (PlayStation from Simple Icons). Size a logo instance to its slot; the tile, hint and top bar are used by the Systems and game list screens.","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.body.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+      ]},
+      {"id":"bpc-logos-row","type":"frame","alignItems":"end","gap":56,"layout":"horizontal","children":[
+        {"id":"frame-189","type":"frame","alignItems":"start","gap":"$Irori:space.3","layout":"vertical","children":[
+          {"id":"logo-nes","type":"rectangle","fill":{"mode":"contain","type":"image","url":"assets/08ca8caf3283503e9bdabaa6ff42e43c864e2a3f8c59de676d2b36f32ca454c1.png"},"height":48,"name":"Logo / NES","reusable":true,"width":130},
+          {"id":"text-148","type":"text","content":"NES","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+        ]},
+        {"id":"frame-190","type":"frame","alignItems":"start","gap":"$Irori:space.3","layout":"vertical","children":[
+          {"id":"logo-snes","type":"rectangle","fill":{"mode":"contain","type":"image","url":"assets/933f3dab3244e3950b663bb70ea7904cd17764c13a5c2261d85ea6f2b0a7cd2a.png"},"height":48,"name":"Logo / SNES","reusable":true,"width":192},
+          {"id":"text-149","type":"text","content":"Super Nintendo","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+        ]},
+        {"id":"frame-191","type":"frame","alignItems":"start","gap":"$Irori:space.3","layout":"vertical","children":[
+          {"id":"logo-sms","type":"rectangle","fill":{"mode":"contain","type":"image","url":"assets/4e5ecaaf64988ba86f05a57dbbfe89f7a90746f1ead736a1af60a46a101367e5.png"},"height":48,"name":"Logo / Master System","reusable":true,"width":160},
+          {"id":"text-150","type":"text","content":"Master System","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+        ]},
+        {"id":"frame-192","type":"frame","alignItems":"start","gap":"$Irori:space.3","layout":"vertical","children":[
+          {"id":"logo-md","type":"rectangle","fill":{"mode":"contain","type":"image","url":"assets/2a8b98cafe10b350b70518934da241ad2ac53ff38f4f2a9599cbc93246f82822.png"},"height":40,"name":"Logo / Mega Drive","reusable":true,"width":248},
+          {"id":"text-151","type":"text","content":"Mega Drive","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+        ]},
+        {"id":"frame-193","type":"frame","alignItems":"start","gap":"$Irori:space.3","layout":"vertical","children":[
+          {"id":"logo-ps","type":"path","fill":"$Irori:color.text-strong","geometry":"M8.984 2.596 L8.984 20.143 L12.899 21.404 L12.899 6.688 C12.899 5.998 13.203 5.537 13.693 5.697 C14.329 5.877 14.453 6.511 14.453 7.202 L14.453 13.077 C16.894 14.27 18.815 13.075 18.815 9.925 C18.815 6.688 17.689 5.25 14.377 4.098 C13.07 3.65 10.649 2.912 8.987 2.596 Z M13.64 18.837 L19.936 16.562 C20.651 16.304 20.762 15.937 20.182 15.744 C19.596 15.552 18.545 15.605 17.825 15.867 L13.62 17.367 L13.62 14.98 L13.86 14.895 C13.86 14.895 15.061 14.475 16.773 14.28 C18.469 14.1 20.558 14.31 22.21 14.941 C24.058 15.542 24.25 16.413 23.786 17.013 C23.321 17.613 22.164 18.049 22.164 18.049 L13.62 21.156 L13.62 18.86 Z M1.807 18.6 C-0.093 18.055 -0.407 16.932 0.455 16.28 C1.256 15.694 2.615 15.228 2.615 15.228 L8.23 13.215 L8.23 15.528 L4.205 17 C3.5 17.271 3.38 17.632 3.966 17.826 C4.552 18.021 5.603 17.976 6.309 17.706 L8.247 17 L8.247 19.074 C8.127 19.104 7.991 19.118 7.857 19.147 C5.918 19.478 3.861 19.343 1.819 18.668 Z","height":56,"name":"Logo / PlayStation","reusable":true,"viewBox":[0,0,24,24],"width":56},
+          {"id":"text-152","type":"text","content":"PlayStation","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+        ]},
+        {"id":"frame-194","type":"frame","alignItems":"start","gap":"$Irori:space.3","layout":"vertical","children":[
+          {"id":"logo-dos","type":"rectangle","fill":{"mode":"contain","type":"image","url":"assets/2ed02a0ba9bb6c6fe89af4f6c0115cbff063bd8dac7a920b0d5c6354b56c6c30.png"},"height":56,"name":"Logo / MS-DOS","reusable":true,"width":52},
+          {"id":"text-153","type":"text","content":"MS-DOS","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+        ]}
+      ]},
+      {"id":"bpc-logos-components","type":"frame","alignItems":"start","gap":56,"layout":"horizontal","children":[
+        {"id":"frame-195","type":"frame","gap":"$Irori:space.3","layout":"vertical","children":[
+          {"id":"bp-system-tile","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":0,"height":288,"justifyContent":"start","layout":"none","name":"BP / System tile","padding":0,"reusable":true,"stroke":"$Irori:color.border","strokeAlignment":"inner","strokeWidth":1,"width":220,"children":[
+            {"id":"bp-system-tile-tint","type":"rectangle","fill":{"colors":[{"color":"#E2262D55","position":0},{"color":"#E2262D00","position":0.8}],"gradientType":"linear","rotation":180,"type":"gradient"},"height":288,"name":"System tint","width":220,"x":0,"y":0},
+            {"id":"bp-system-tile-logo","type":"frame","alignItems":"center","height":120,"justifyContent":"center","layout":"vertical","name":"Logo","slot":["logo-nes","logo-snes","logo-sms","logo-md","logo-ps","logo-dos"],"width":172,"x":24,"y":70},
+            {"id":"bp-system-tile-footer","type":"frame","alignItems":"center","gap":6,"height":22,"justifyContent":"center","layout":"horizontal","name":"Footer","width":172,"x":24,"y":243,"children":[
+              {"id":"bp-system-tile-status","type":"frame","alignItems":"center","layout":"horizontal","name":"Status","slot":[]},
+              {"id":"bp-system-tile-count","type":"text","content":"38 games","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.nav.family","fontSize":"$Irori:type.nav.size","fontStyle":"$Irori:type.nav.style","fontWeight":"$Irori:type.nav.weight","letterSpacing":"$Irori:type.nav.tracking"}
+            ]}
+          ]},
+          {"id":"text-154","type":"text","content":"BP / System tile: set the tint colour, fill the Logo slot with a logo instance, and show the count or a status","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+        ]},
+        {"id":"frame-85","type":"frame","gap":"$Irori:space.3","layout":"vertical","children":[
+          {"id":"bp-hint","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","name":"BP / Hint","reusable":true,"children":[
+            {"id":"bp-hint-key","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","name":"Key","padding":[0,9],"width":"fit_content","children":[
+              {"id":"bp-hint-key-label","type":"text","content":"A","fill":"$Irori:color.text-strong","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.caption.size","fontWeight":"$Irori:type.body-strong.weight"}
+            ]},
+            {"id":"bp-hint-label","type":"text","content":"Play","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav.size","fontWeight":"$Irori:type.body.weight"}
+          ]},
+          {"id":"text-45","type":"text","content":"BP / Hint: controller button and action","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+        ]}
+      ]},
+      {"id":"bpc-logos-topbar","type":"frame","gap":"$Irori:space.3","layout":"vertical","children":[
+        {"id":"bp-top-bar","type":"frame","layout":"vertical","name":"BP / Top bar","reusable":true,"width":1440,"children":[
+          {"id":"bp-top-bar-row","type":"frame","alignItems":"center","height":72,"justifyContent":"space_between","layout":"horizontal","padding":[0,56],"width":"fill_container","children":[
+            {"id":"bp-top-bar-left","type":"frame","alignItems":"center","gap":"$Irori:space.10","layout":"horizontal","children":[
+              {"id":"bp-top-bar-brand","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+                {"id":"bp-top-bar-brand-icon","type":"icon","fill":"$Irori:color.brand","height":26,"icon":"flame","width":26},
+                {"id":"bp-top-bar-brand-name","type":"text","content":"Irori","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":20,"fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"}
+              ]},
+              {"id":"bp-top-bar-nav","type":"frame","alignItems":"center","gap":"$Irori:space.4","layout":"horizontal","children":[
+                {"id":"bp-top-bar-nav-home","type":"frame","alignItems":"center","gap":6,"layout":"vertical","name":"home","padding":[10,0,0,0],"width":44,"children":[
+                  {"id":"bp-top-bar-nav-home-icon","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"house","width":24},
+                  {"id":"bp-top-bar-nav-home-dot","type":"ellipse","fill":"#00000000","height":5,"width":5}
+                ]},
+                {"id":"bp-top-bar-nav-library","type":"frame","alignItems":"center","gap":6,"layout":"vertical","name":"library","padding":[10,0,0,0],"width":44,"children":[
+                  {"id":"bp-top-bar-nav-library-icon","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"library-big","width":24},
+                  {"id":"bp-top-bar-nav-library-dot","type":"ellipse","fill":"#00000000","height":5,"width":5}
+                ]},
+                {"id":"bp-top-bar-nav-systems","type":"frame","alignItems":"center","gap":6,"layout":"vertical","name":"systems","padding":[10,0,0,0],"width":44,"children":[
+                  {"id":"bp-top-bar-nav-systems-icon","type":"icon","fill":"$Irori:color.text-strong","height":24,"icon":"gamepad-2","width":24},
+                  {"id":"bp-top-bar-nav-systems-dot","type":"ellipse","fill":"$Irori:color.brand","height":5,"width":5}
+                ]},
+                {"id":"bp-top-bar-nav-stats","type":"frame","alignItems":"center","gap":6,"layout":"vertical","name":"stats","padding":[10,0,0,0],"width":44,"children":[
+                  {"id":"bp-top-bar-nav-stats-icon","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"chart-no-axes-column","width":24},
+                  {"id":"bp-top-bar-nav-stats-dot","type":"ellipse","fill":"#00000000","height":5,"width":5}
+                ]},
+                {"id":"bp-top-bar-nav-downloads","type":"frame","alignItems":"center","gap":6,"layout":"vertical","name":"downloads","padding":[10,0,0,0],"width":44,"children":[
+                  {"id":"bp-top-bar-nav-downloads-icon","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"download","width":24},
+                  {"id":"bp-top-bar-nav-downloads-dot","type":"ellipse","fill":"#00000000","height":5,"width":5}
+                ]},
+                {"id":"bp-top-bar-nav-divider","type":"rectangle","fill":"$Irori:color.border","height":22,"width":1},
+                {"id":"bp-top-bar-nav-settings","type":"frame","alignItems":"center","gap":6,"layout":"vertical","name":"settings","padding":[10,0,0,0],"width":44,"children":[
+                  {"id":"bp-top-bar-nav-settings-icon","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"settings","width":24},
+                  {"id":"bp-top-bar-nav-settings-dot","type":"ellipse","fill":"#00000000","height":5,"width":5}
+                ]}
+              ]}
+            ]},
+            {"id":"bp-top-bar-right","type":"frame","alignItems":"center","gap":"$Irori:space.6","layout":"horizontal","children":[
+              {"id":"bp-top-bar-friends","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+                {"id":"bp-top-bar-friends-icon","type":"icon","fill":"$Irori:color.text-muted","height":20,"icon":"users","width":20},
+                {"id":"bp-top-bar-friends-label","type":"text","content":"4 online","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.nav.size","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking"}
+              ]},
+              {"id":"bp-top-bar-devices","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+                {"id":"bp-top-bar-controller","type":"icon","fill":"$Irori:color.text-muted","height":20,"icon":"gamepad","width":20},
+                {"id":"bp-top-bar-battery","type":"icon","fill":"$Irori:color.text-muted","height":20,"icon":"battery-medium","width":20}
+              ]},
+              {"id":"bp-top-bar-clock","type":"text","content":"20:14","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":20,"fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"},
+              {"id":"bp-top-bar-search","type":"icon","fill":"$Irori:color.text-muted","height":22,"icon":"search","width":22}
+            ]}
+          ]}
+        ]},
+        {"id":"text-182","type":"text","content":"BP / Top bar: Systems is active; move the active icon and dot by overriding bp-top-bar-nav-*","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+      ]}
+    ]},
+    {"id":"bpc-gamelist-grid","type":"frame","clip":true,"fill":"$Irori:color.bg.page","height":900,"layout":"none","name":"System game list · Grid","width":1440,"x":4560,"y":0,"children":[
+      {"id":"rectangle-36","type":"rectangle","effect":{"radius":60,"type":"blur"},"fill":{"mode":"cover","type":"image","url":"assets/76f0918d192923f4126f4cc26302ad74c85d13789b9d5237ee3ab46c208e2677.jpg"},"height":1100,"name":"Backdrop art","opacity":0.5,"width":1640,"x":-100,"y":-100},
+      {"id":"rectangle-37","type":"rectangle","fill":{"colors":[{"color":"#100E0DB3","position":0},{"color":"#100E0DD9","position":0.5},{"color":"#100E0DFF","position":1}],"gradientType":"linear","rotation":180,"type":"gradient"},"height":900,"name":"Scrim","width":1440,"x":0,"y":0},
+      {"id":"ref-1","type":"ref","ref":"bp-top-bar","x":0,"y":8},
+      {"id":"frame-86","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","name":"Header","width":1248,"x":96,"y":96,"children":[
+        {"id":"frame-87","type":"frame","alignItems":"center","gap":"$Irori:space.5","layout":"horizontal","children":[
+          {"id":"ref-2","type":"ref","height":48,"ref":"logo-sms","width":160},
+          {"id":"rectangle-38","type":"rectangle","fill":"$Irori:color.border","height":32,"width":1},
+          {"id":"text-46","type":"text","content":"24 games","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.body.weight"}
+        ]},
+        {"id":"frame-88","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+          {"id":"frame-89","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,9],"width":"fit_content","children":[
+            {"id":"text-47","type":"text","content":"LB","fill":"$Irori:color.text-strong","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.caption.size","fontWeight":"$Irori:type.body-strong.weight"}
+          ]},
+          {"id":"text-48","type":"text","content":"SNES","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.nav.size","fontWeight":"$Irori:type.body.weight"},
+          {"id":"frame-90","type":"frame","height":1,"layout":"none","width":16},
+          {"id":"text-49","type":"text","content":"Mega Drive","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.nav.size","fontWeight":"$Irori:type.body.weight"},
+          {"id":"frame-94","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,9],"width":"fit_content","children":[
+            {"id":"text-50","type":"text","content":"RB","fill":"$Irori:color.text-strong","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.caption.size","fontWeight":"$Irori:type.body-strong.weight"}
+          ]}
+        ]}
+      ]},
+      {"id":"frame-95","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","name":"Filters","width":1248,"x":96,"y":176,"children":[
+        {"id":"frame-96","type":"frame","alignItems":"center","gap":"$Irori:space.8","layout":"horizontal","children":[
+          {"id":"frame-97","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,9],"width":"fit_content","children":[
+            {"id":"text-51","type":"text","content":"LT","fill":"$Irori:color.text-strong","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.caption.size","fontWeight":"$Irori:type.body-strong.weight"}
+          ]},
+          {"id":"frame-98","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-99","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-52","type":"text","content":"All","fill":"$Irori:type.nav-active.color","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.nav-active.weight"},
+              {"id":"text-53","type":"text","content":"24","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":15,"fontWeight":"$Irori:type.body.weight"}
+            ]},
+            {"id":"rectangle-39","type":"rectangle","cornerRadius":2,"fill":"$Irori:color.brand","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-100","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-196","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-54","type":"text","content":"Favourites","fill":"$Irori:type.nav.color","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.nav.weight"},
+              {"id":"text-56","type":"text","content":"3","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":15,"fontWeight":"$Irori:type.body.weight"}
+            ]},
+            {"id":"rectangle-40","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-197","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-198","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-57","type":"text","content":"Recently played","fill":"$Irori:type.nav.color","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.nav.weight"},
+              {"id":"text-58","type":"text","content":"6","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":15,"fontWeight":"$Irori:type.body.weight"}
+            ]},
+            {"id":"rectangle-41","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-199","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-200","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-59","type":"text","content":"Never played","fill":"$Irori:type.nav.color","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.nav.weight"},
+              {"id":"text-60","type":"text","content":"9","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":15,"fontWeight":"$Irori:type.body.weight"}
+            ]},
+            {"id":"rectangle-42","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-201","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"vertical","padding":["$Irori:space.2",0,0,0],"children":[
+            {"id":"frame-202","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+              {"id":"text-61","type":"text","content":"Two players","fill":"$Irori:type.nav.color","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.nav.weight"},
+              {"id":"text-62","type":"text","content":"8","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":15,"fontWeight":"$Irori:type.body.weight"}
+            ]},
+            {"id":"rectangle-43","type":"rectangle","cornerRadius":2,"fill":"#00000000","height":3,"width":"fill_container"}
+          ]},
+          {"id":"frame-203","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":26,"justifyContent":"center","layout":"horizontal","padding":[0,9],"width":"fit_content","children":[
+            {"id":"text-63","type":"text","content":"RT","fill":"$Irori:color.text-strong","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.caption.size","fontWeight":"$Irori:type.body-strong.weight"}
+          ]}
+        ]},
+        {"id":"frame-204","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+          {"id":"icon-27","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"arrow-down-a-z","width":18},
+          {"id":"text-64","type":"text","content":"A–Z","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.nav.size","fontWeight":"$Irori:type.body.weight"}
+        ]}
+      ]},
+      {"id":"bpc-grid","type":"frame","gap":"$Irori:space.6","layout":"vertical","name":"Grid","x":96,"y":236,"children":[
+        {"id":"frame-226","type":"frame","gap":"$Irori:space.6","layout":"horizontal","name":"Row 1","children":[
+          {"id":"frame-227","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/867c8d17c3224b638561d9f73c7d34f132d4ec8cd8903cf15ceb920ecc05c2ce.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-228","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/85fd71b662f427fcd9a5e06f4bf81e08a3a91804f81ccfd207eab2bc422d0e49.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-229","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/358e8a1b029a295b50e241755fcb827bdc5b3f987342d794bc731282881d8e48.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-230","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/be0fb85b5cbfe2dce0d0869208413b7b9abeb0e3d5c9e6008bdf729f14e8ff75.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-231","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/c571b79ad4d45f565f9dc3206e5b15f5a8d7d6b02f48955d253de6d7a37a3cc6.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-243","type":"frame","height":204,"layout":"none","name":"Focus slot","width":148},
+          {"id":"frame-234","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/7618d83a81d8800d63562fecdb9b88884a687c8cbcf413b97ed428d2645c5580.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148}
+        ]},
+        {"id":"frame-235","type":"frame","gap":"$Irori:space.6","layout":"horizontal","name":"Row 2","children":[
+          {"id":"frame-236","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/695831c7c778e9c32d68e9a0520491e7ecbcd111aaa4118e26639fcfb39cc2fd.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-237","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/8501f9e6e00c31017111414bc2a418ca04d1b9f481e98ae60c1d2f4bf0c7a7bd.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-238","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/bd2bdf556fe51e135c807a581955e7b1db8897746add7ba30248ac5a77459b61.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-239","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/8d100226c0f49499219683103aa7349ea9100ee525bbe71abc7c6e7e2338b3ba.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-240","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/74987e2d8ff79019993ddcd0f362f1877791e4132161b4e17f3f1a30bfb72742.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-241","type":"frame","clip":true,"cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/5258cbf27fdac2bad3579cd31f40660ad4fbbe2b9f063958e4b026b92e605399.jpg"},"height":204,"layout":"none","name":"Cover","opacity":0.75,"width":148},
+          {"id":"frame-242","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"$Irori:color.bg.skeleton","gap":"$Irori:space.2","height":204,"justifyContent":"center","layout":"vertical","name":"Cover · missing art","opacity":0.75,"padding":"$Irori:space.4","width":148,"children":[
+            {"id":"icon-58","type":"icon","fill":"$Irori:color.text-muted","height":24,"icon":"image-off","width":24},
+            {"id":"text-172","type":"text","content":"Golvellius","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":15,"fontWeight":"$Irori:type.body-strong.weight"}
+          ]}
+        ]}
+      ]},
+      {"id":"frame-205","type":"frame","alignItems":"center","gap":"$Irori:space.1","layout":"vertical","name":"Letter rail","width":28,"x":1316,"y":236,"children":[
+        {"id":"frame-206","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.bg.control-active","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-155","type":"text","content":"A","fill":"$Irori:color.text-strong","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-207","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-156","type":"text","content":"C","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-208","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-157","type":"text","content":"F","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-209","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-158","type":"text","content":"G","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-210","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-159","type":"text","content":"K","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-211","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-160","type":"text","content":"L","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-212","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-161","type":"text","content":"M","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-213","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-162","type":"text","content":"P","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-214","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-163","type":"text","content":"R","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-215","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-164","type":"text","content":"S","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]},
+        {"id":"frame-216","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#00000000","height":28,"justifyContent":"center","layout":"horizontal","width":28,"children":[
+          {"id":"text-165","type":"text","content":"W","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.body.size","fontWeight":"$Irori:type.body-strong.weight"}
+        ]}
+      ]},
+      {"id":"frame-217","type":"frame","alignItems":"end","justifyContent":"space_between","layout":"horizontal","name":"Focus bar","width":1180,"x":96,"y":712,"children":[
+        {"id":"frame-218","type":"frame","gap":"$Irori:space.2","layout":"vertical","children":[
+          {"id":"text-166","type":"text","content":"Alex Kidd in Miracle World","fill":"$Irori:type.title.color","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.title.size","fontWeight":"$Irori:type.title.weight","letterSpacing":"$Irori:type.title.tracking"},
+          {"id":"frame-219","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+            {"id":"text-167","type":"text","content":"1986 · Sega · Platformer · 1 player","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.body.weight"},
+            {"id":"text-168","type":"text","content":"·","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.body.weight"},
+            {"id":"text-169","type":"text","content":"4 h 12 min played","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.body.weight"}
+          ]}
+        ]},
+        {"id":"frame-220","type":"frame","gap":"$Irori:space.2","layout":"vertical","width":240,"children":[
+          {"id":"frame-221","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","width":"fill_container","children":[
+            {"id":"frame-222","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","children":[
+              {"id":"icon-28","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"trophy","width":18},
+              {"id":"text-170","type":"text","content":"RetroAchievements","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":15,"fontWeight":"$Irori:type.body.weight"}
+            ]},
+            {"id":"text-171","type":"text","content":"21 of 40","fill":"$Irori:color.text","fontFamily":"$Irori:font.sans","fontSize":15,"fontWeight":"$Irori:type.body-strong.weight"}
+          ]},
+          {"id":"frame-223","type":"frame","cornerRadius":3,"fill":"$Irori:color.switch-off","height":6,"layout":"none","width":"fill_container","children":[
+            {"id":"rectangle-44","type":"rectangle","cornerRadius":3,"fill":"$Irori:color.success","height":6,"width":126,"x":0,"y":0}
+          ]}
+        ]}
+      ]},
+      {"id":"frame-224","type":"frame","justifyContent":"end","layout":"horizontal","name":"Hints","width":1248,"x":96,"y":846,"children":[
+        {"id":"frame-225","type":"frame","alignItems":"center","gap":48,"layout":"horizontal","children":[
+          {"id":"ref-3","type":"ref","descendants":{"bp-hint-key-label":{"content":"A"},"bp-hint-label":{"content":"Play"}},"ref":"bp-hint"},
+          {"id":"ref-4","type":"ref","descendants":{"bp-hint-key-label":{"content":"X"},"bp-hint-label":{"content":"Favourite"}},"ref":"bp-hint"},
+          {"id":"ref-5","type":"ref","descendants":{"bp-hint-key-label":{"content":"Y"},"bp-hint-label":{"content":"Sort"}},"ref":"bp-hint"},
+          {"id":"ref-6","type":"ref","descendants":{"bp-hint-key-label":{"content":"≡"},"bp-hint-label":{"content":"Commands"}},"ref":"bp-hint"},
+          {"id":"ref-7","type":"ref","descendants":{"bp-hint-key-label":{"content":"B"},"bp-hint-label":{"content":"Systems"}},"ref":"bp-hint"}
+        ]}
+      ]},
+      {"id":"frame-244","type":"frame","cornerRadius":"$Irori:radius.lg","height":240,"layout":"none","name":"Focus ring","stroke":"$Irori:color.text-strong","strokeAlignment":"inner","strokeWidth":3,"width":178,"x":941,"y":218},
+      {"id":"frame-232","type":"frame","clip":false,"cornerRadius":"$Irori:radius.md","effect":{"blur":32,"color":"#FF6B2C55","offset":{"x":0,"y":12},"shadowType":"outer","type":"shadow"},"fill":{"mode":"cover","type":"image","url":"assets/76f0918d192923f4126f4cc26302ad74c85d13789b9d5237ee3ab46c208e2677.jpg"},"height":226,"layout":"none","name":"Cover · focused","width":164,"x":948,"y":225,"children":[
+        {"id":"frame-233","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.overlay","height":32,"justifyContent":"center","layout":"horizontal","name":"Favourite badge","width":32,"x":124,"y":8,"children":[
+          {"id":"icon-57","type":"icon","fill":"$Irori:color.text-accent","height":18,"icon":"star","library":"lucide","width":18}
+        ]}
+      ]}
+    ]},
+    {"id":"bpc-gamelist-spotlight","type":"frame","clip":true,"fill":"$Irori:color.bg.page","height":900,"layout":"none","name":"System game list · Spotlight","width":1440,"x":6080,"y":0,"children":[
+      {"id":"rectangle-45","type":"rectangle","fill":{"mode":"cover","type":"image","url":"assets/d3701db1bb91041d74cc0573e21294506bcc722c273fc0c92af995780d6e125a.jpg"},"height":900,"name":"Screenshot","opacity":0.7,"width":1200,"x":240,"y":0},
+      {"id":"rectangle-46","type":"rectangle","fill":{"colors":[{"color":"#100E0DFF","position":0},{"color":"#100E0DF2","position":0.25},{"color":"#100E0D99","position":0.55},{"color":"#100E0D00","position":1}],"gradientType":"linear","rotation":270,"type":"gradient"},"height":900,"name":"Scrim left","width":1440,"x":0,"y":0},
+      {"id":"rectangle-47","type":"rectangle","fill":{"colors":[{"color":"#100E0DFF","position":0},{"color":"#100E0DF2","position":0.3},{"color":"#100E0D33","position":0.62},{"color":"#100E0D80","position":1}],"gradientType":"linear","rotation":0,"type":"gradient"},"height":900,"name":"Scrim bottom","width":1440,"x":0,"y":0},
+      {"id":"ref-8","type":"ref","ref":"bp-top-bar","x":0,"y":8},
+      {"id":"bpc-spot-hero","type":"frame","gap":"$Irori:space.5","layout":"vertical","name":"Spotlight","width":600,"x":96,"y":120,"children":[
+        {"id":"frame-245","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","children":[
+          {"id":"ref-9","type":"ref","height":32,"ref":"logo-sms","width":107},
+          {"id":"rectangle-48","type":"rectangle","fill":"$Irori:color.border","height":20,"width":1},
+          {"id":"text-173","type":"text","content":"6 of 24","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.nav.size","fontWeight":"$Irori:type.body.weight"}
+        ]},
+        {"id":"rectangle-49","type":"rectangle","fill":{"mode":"contain","type":"image","url":"assets/b816b9ecc9f12939814aada77be90268310f191ba8682572e88fdc6634254466.png"},"height":116,"name":"Title logo","width":340},
+        {"id":"frame-246","type":"frame","alignItems":"center","gap":"$Irori:space.4","layout":"horizontal","children":[
+          {"id":"text-174","type":"text","content":"1986 · Sega · Platformer","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.heading.size","fontWeight":"$Irori:type.body.weight"},
+          {"id":"text-175","type":"text","content":"·","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.heading.size","fontWeight":"$Irori:type.body.weight"},
+          {"id":"text-176","type":"text","content":"4 h 12 min played","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.heading.size","fontWeight":"$Irori:type.body.weight"},
+          {"id":"text-177","type":"text","content":"·","fill":"$Irori:color.text-muted","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.heading.size","fontWeight":"$Irori:type.body.weight"},
+          {"id":"frame-247","type":"frame","alignItems":"center","gap":6,"layout":"horizontal","children":[
+            {"id":"icon-59","type":"icon","fill":"$Irori:color.text-muted","height":18,"icon":"trophy","width":18},
+            {"id":"text-178","type":"text","content":"21 of 40","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":"$Irori:type.heading.size","fontWeight":"$Irori:type.body.weight"}
+          ]}
+        ]},
+        {"id":"text-179","type":"text","content":"Alex sets out across Miracle World to free his brother Egle and the city of Radaxian from Janken the Great. Punch through rock, ride the Sukopako motorcycle and win the rock-paper-scissors duels.","fill":"$Irori:color.text-sidebar","fontFamily":"$Irori:font.sans","fontSize":17,"fontWeight":"$Irori:type.body.weight","lineHeight":1.5,"textGrowth":"fixed-width","width":560},
+        {"id":"frame-250","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","padding":["$Irori:space.3",0,0,0],"children":[
+          {"id":"frame-251","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.brand","gap":"$Irori:space.2","height":52,"layout":"horizontal","padding":[0,28,0,22],"children":[
+            {"id":"icon-60","type":"icon","fill":"$Irori:color.on-brand","height":20,"icon":"play","width":20},
+            {"id":"text-180","type":"text","content":"Play","fill":"$Irori:color.on-brand","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]},
+          {"id":"frame-252","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#FFFFFF14","height":52,"layout":"horizontal","padding":[0,"$Irori:space.6"],"children":[
+            {"id":"text-181","type":"text","content":"Game page","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"}
+          ]},
+          {"id":"frame-253","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"#FFFFFF14","height":52,"justifyContent":"center","layout":"horizontal","width":52,"children":[
+            {"id":"icon-61","type":"icon","fill":"$Irori:color.text-accent","height":22,"icon":"star","width":22}
+          ]}
+        ]}
+      ]},
+      {"id":"bpc-spot-shelf","type":"frame","alignItems":"end","gap":"$Irori:space.6","layout":"horizontal","name":"Shelf","x":96,"y":572,"children":[
+        {"id":"rectangle-50","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/be0fb85b5cbfe2dce0d0869208413b7b9abeb0e3d5c9e6008bdf729f14e8ff75.jpg"},"height":189,"name":"Cover","opacity":0.75,"width":136},
+        {"id":"rectangle-51","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/c571b79ad4d45f565f9dc3206e5b15f5a8d7d6b02f48955d253de6d7a37a3cc6.jpg"},"height":189,"name":"Cover","opacity":0.75,"width":136},
+        {"id":"frame-254","type":"frame","height":233,"layout":"none","name":"Focus slot","width":168},
+        {"id":"rectangle-52","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/7618d83a81d8800d63562fecdb9b88884a687c8cbcf413b97ed428d2645c5580.jpg"},"height":189,"name":"Cover","opacity":0.75,"width":136},
+        {"id":"rectangle-53","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/695831c7c778e9c32d68e9a0520491e7ecbcd111aaa4118e26639fcfb39cc2fd.jpg"},"height":189,"name":"Cover","opacity":0.75,"width":136},
+        {"id":"rectangle-54","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/8501f9e6e00c31017111414bc2a418ca04d1b9f481e98ae60c1d2f4bf0c7a7bd.jpg"},"height":189,"name":"Cover","opacity":0.75,"width":136},
+        {"id":"rectangle-55","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/bd2bdf556fe51e135c807a581955e7b1db8897746add7ba30248ac5a77459b61.jpg"},"height":189,"name":"Cover","opacity":0.75,"width":136},
+        {"id":"rectangle-56","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/8d100226c0f49499219683103aa7349ea9100ee525bbe71abc7c6e7e2338b3ba.jpg"},"height":189,"name":"Cover","opacity":0.75,"width":136},
+        {"id":"rectangle-57","type":"rectangle","cornerRadius":"$Irori:radius.md","fill":{"mode":"cover","type":"image","url":"assets/74987e2d8ff79019993ddcd0f362f1877791e4132161b4e17f3f1a30bfb72742.jpg"},"height":189,"name":"Cover","opacity":0.75,"width":136}
+      ]},
+      {"id":"frame-248","type":"frame","justifyContent":"end","layout":"horizontal","name":"Hints","width":1248,"x":96,"y":846,"children":[
+        {"id":"frame-249","type":"frame","alignItems":"center","gap":48,"layout":"horizontal","children":[
+          {"id":"ref-10","type":"ref","descendants":{"bp-hint-key-label":{"content":"A"},"bp-hint-label":{"content":"Play"}},"ref":"bp-hint"},
+          {"id":"ref-11","type":"ref","descendants":{"bp-hint-key-label":{"content":"X"},"bp-hint-label":{"content":"Favourite"}},"ref":"bp-hint"},
+          {"id":"ref-12","type":"ref","descendants":{"bp-hint-key-label":{"content":"Y"},"bp-hint-label":{"content":"Game page"}},"ref":"bp-hint"},
+          {"id":"ref-13","type":"ref","descendants":{"bp-hint-key-label":{"content":"≡"},"bp-hint-label":{"content":"Commands"}},"ref":"bp-hint"},
+          {"id":"ref-14","type":"ref","descendants":{"bp-hint-key-label":{"content":"B"},"bp-hint-label":{"content":"Systems"}},"ref":"bp-hint"}
+        ]}
+      ]},
+      {"id":"frame-255","type":"frame","cornerRadius":"$Irori:radius.lg","height":247,"layout":"none","name":"Focus ring","stroke":"$Irori:color.text-strong","strokeAlignment":"inner","strokeWidth":3,"width":182,"x":409,"y":565},
+      {"id":"frame-256","type":"frame","cornerRadius":"$Irori:radius.md","effect":{"blur":32,"color":"#FF6B2C55","offset":{"x":0,"y":12},"shadowType":"outer","type":"shadow"},"fill":{"mode":"cover","type":"image","url":"assets/76f0918d192923f4126f4cc26302ad74c85d13789b9d5237ee3ab46c208e2677.jpg"},"height":233,"layout":"none","name":"Cover · focused","width":168,"x":416,"y":572,"children":[
+        {"id":"frame-257","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.full","fill":"$Irori:color.overlay","height":32,"justifyContent":"center","layout":"horizontal","name":"Favourite badge","width":32,"x":128,"y":8,"children":[
+          {"id":"icon-62","type":"icon","fill":"$Irori:color.text-accent","height":18,"icon":"star","library":"lucide","width":18}
+        ]}
+      ]}
+    ]}
+  ],
+  "blueline": {
+    "schemaVersion": 1,
+    "designSystemAlias": "Irori"
+  }
+}
