@@ -1,0 +1,333 @@
+{
+  "version": "1",
+  "themes": {
+    "mode": ["Dark","Light"]
+  },
+  "imports": {
+    "Irori": "Irori.lib.ble"
+  },
+  "children": [
+    {"id":"stores","type":"frame","clip":true,"fill":"$Irori:color.bg.page","height":1250,"layout":"vertical","name":"stores","width":1440,"x":0,"y":60,"children":[
+      {"id":"frame-1698","type":"frame","alignItems":"center","fill":"$Irori:color.bg.sidebar","height":32,"justifyContent":"space_between","layout":"horizontal","padding":[0,"$Irori:space.3"],"width":"fill_container","children":[
+        {"id":"frame-1699","type":"frame","layout":"none","width":140},
+        {"id":"frame-1700","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"$Irori:color.bg.control","gap":6,"height":"$Irori:size.control","layout":"horizontal","padding":[0,"$Irori:space.3"],"stroke":"$Irori:color.border-input","strokeWidth":1,"width":320,"children":[
+          {"id":"text-1251","type":"text","content":"Search games and commands…","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.body.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","textGrowth":"fixed-width","width":"fill_container"}
+        ]},
+        {"id":"text-1252","type":"text","content":"FPS N/A | GPU 3% | CPU 5% | LAT N/A","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+      ]},
+      {"id":"frame-1701","type":"frame","height":"fill_container","layout":"horizontal","width":"fill_container","children":[
+        {"id":"frame-1702","type":"frame","clip":true,"fill":"$Irori:color.bg.sidebar","height":"fill_container","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"$Irori:size.sidebar","children":[
+          {"id":"frame-1703","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","padding":["$Irori:space.2","$Irori:space.3","$Irori:space.4","$Irori:space.3"],"children":[
+            {"id":"icon-179","type":"icon","fill":"$Irori:color.brand","height":20,"icon":"flame","library":"lucide","width":20},
+            {"id":"text-1253","type":"text","content":"Irori","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.heading.style","fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"}
+          ]},
+          {"id":"ref-933","type":"ref","descendants":{"nav-item-icon":{"icon":"library-big"},"nav-item-label":{"content":"Library"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-934","type":"ref","descendants":{"nav-item-icon":{"icon":"download"},"nav-item-label":{"content":"Downloads"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-935","type":"ref","descendants":{"nav-item-icon":{"icon":"arrow-down-to-line"},"nav-item-label":{"content":"Updates"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-936","type":"ref","descendants":{"nav-item-active-icon":{"icon":"store"},"nav-item-active-label":{"content":"Stores"}},"ref":"Irori:nav-item-active","width":"fill_container"},
+          {"id":"ref-937","type":"ref","descendants":{"nav-item-icon":{"icon":"bar-chart-3"},"nav-item-label":{"content":"Stats"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"frame-1704","type":"frame","layout":"vertical","padding":["$Irori:space.3","$Irori:space.3","$Irori:space.1","$Irori:space.3"],"width":"fill_container","children":[
+            {"id":"text-1254","type":"text","content":"VIEWS","fill":"$Irori:type.overline.color","fontFamily":"$Irori:type.overline.family","fontSize":"$Irori:type.overline.size","fontStyle":"$Irori:type.overline.style","fontWeight":"$Irori:type.overline.weight","letterSpacing":"$Irori:type.overline.tracking"}
+          ]},
+          {"id":"ref-938","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Playing now"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-939","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Backlog"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-940","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Ready to play"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-941","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Recently added"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"frame-1705","type":"frame","layout":"vertical","padding":["$Irori:space.3","$Irori:space.3","$Irori:space.1","$Irori:space.3"],"width":"fill_container","children":[
+            {"id":"text-1255","type":"text","content":"RECENT","fill":"$Irori:type.overline.color","fontFamily":"$Irori:type.overline.family","fontSize":"$Irori:type.overline.size","fontStyle":"$Irori:type.overline.style","fontWeight":"$Irori:type.overline.weight","letterSpacing":"$Irori:type.overline.tracking"}
+          ]},
+          {"id":"frame-1706","type":"frame","height":"fill_container","layout":"none"},
+          {"id":"ref-942","type":"ref","descendants":{"nav-item-icon":{"icon":"gamepad-2"},"nav-item-label":{"content":"Emulators"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-943","type":"ref","descendants":{"nav-item-icon":{"icon":"key-round"},"nav-item-label":{"content":"Accounts"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-944","type":"ref","descendants":{"nav-item-icon":{"icon":"settings"},"nav-item-label":{"content":"Settings"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"frame-1707","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","padding":["$Irori:space.2","$Irori:space.3"],"children":[
+            {"id":"ref-945","type":"ref","descendants":{"nav-item-icon":{"icon":"monitor-play"},"nav-item-label":{"content":"Big Picture"}},"ref":"Irori:nav-item"},
+            {"id":"icon-180","type":"icon","fill":"$Irori:color.text-muted","height":14,"icon":"monitor","library":"lucide","width":14}
+          ]}
+        ]},
+        {"id":"frame-1708","type":"frame","fill":"$Irori:color.bg.page","height":"fill_container","layout":"vertical","width":"fill_container","children":[
+          {"id":"frame-1709","type":"frame","clip":true,"gap":"$Irori:space.4","height":"fill_container","layout":"vertical","padding":["$Irori:space.5","$Irori:space.6"],"width":"fill_container","children":[
+            {"id":"text-1256","type":"text","content":"Stores","fill":"$Irori:type.title.color","fontFamily":"$Irori:type.title.family","fontSize":"$Irori:type.title.size","fontStyle":"$Irori:type.title.style","fontWeight":"$Irori:type.title.weight","letterSpacing":"$Irori:type.title.tracking"},
+            {"id":"text-1257","type":"text","content":"Browse each store right inside Irori. Sign in on Accounts first.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","width":720},
+            {"id":"frame-1710","type":"frame","gap":"$Irori:space.4","layout":"horizontal","width":"fill_container","children":[
+              {"id":"frame-1711","type":"frame","gap":"$Irori:space.4","layout":"vertical","width":"fill_container","children":[
+                {"id":"frame-1712","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"fill_container","children":[
+                  {"id":"frame-1713","type":"frame","alignItems":"center","fill":"$Irori:color.bg.panel","height":110,"justifyContent":"center","layout":"vertical","children":[
+                    {"id":"icon-181","type":"icon","fill":"$Irori:color.text-muted","height":28,"icon":"gamepad-2","library":"lucide","width":28}
+                  ]},
+                  {"id":"frame-1714","type":"frame","gap":6,"layout":"vertical","padding":[0,"$Irori:space.4","$Irori:space.4","$Irori:space.4"],"children":[
+                    {"id":"text-1258","type":"text","content":"Epic Games","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                    {"id":"text-1259","type":"text","content":"Weekly free games, exclusives and your Epic library.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","width":"fill_container"},
+                    {"id":"frame-1715","type":"frame","height":4,"layout":"none"},
+                    {"id":"ref-946","type":"ref","descendants":{"button-secondary-icon":{"icon":"external-link"},"button-secondary-label":{"content":"Open store"}},"ref":"Irori:button-secondary"}
+                  ]}
+                ]},
+                {"id":"frame-1716","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"fill_container","children":[
+                  {"id":"frame-1717","type":"frame","alignItems":"center","fill":"$Irori:color.bg.panel","height":110,"justifyContent":"center","layout":"vertical","children":[
+                    {"id":"icon-182","type":"icon","fill":"$Irori:color.text-muted","height":28,"icon":"store","library":"lucide","width":28}
+                  ]},
+                  {"id":"frame-1718","type":"frame","gap":6,"layout":"vertical","padding":[0,"$Irori:space.4","$Irori:space.4","$Irori:space.4"],"children":[
+                    {"id":"text-1260","type":"text","content":"Amazon Games","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                    {"id":"text-1261","type":"text","content":"Prime Gaming titles and your Amazon library.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","width":"fill_container"},
+                    {"id":"frame-1719","type":"frame","height":4,"layout":"none"},
+                    {"id":"ref-947","type":"ref","descendants":{"button-secondary-icon":{"icon":"external-link"},"button-secondary-label":{"content":"Open store"}},"ref":"Irori:button-secondary"}
+                  ]}
+                ]},
+                {"id":"frame-1720","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"fill_container","children":[
+                  {"id":"frame-1721","type":"frame","alignItems":"center","fill":"$Irori:color.bg.panel","height":110,"justifyContent":"center","layout":"vertical","children":[
+                    {"id":"icon-183","type":"icon","fill":"$Irori:color.text-muted","height":28,"icon":"store","library":"lucide","width":28}
+                  ]},
+                  {"id":"frame-1722","type":"frame","gap":6,"layout":"vertical","padding":[0,"$Irori:space.4","$Irori:space.4","$Irori:space.4"],"children":[
+                    {"id":"text-1262","type":"text","content":"Steam","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                    {"id":"text-1263","type":"text","content":"The biggest PC catalogue. Requires the Steam client.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","width":"fill_container"},
+                    {"id":"frame-1723","type":"frame","height":4,"layout":"none"},
+                    {"id":"ref-948","type":"ref","descendants":{"button-secondary-icon":{"icon":"external-link"},"button-secondary-label":{"content":"Open store"}},"ref":"Irori:button-secondary"}
+                  ]}
+                ]},
+                {"id":"frame-1724","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"fill_container","children":[
+                  {"id":"frame-1725","type":"frame","alignItems":"center","fill":"$Irori:color.bg.panel","height":110,"justifyContent":"center","layout":"vertical","children":[
+                    {"id":"icon-184","type":"icon","fill":"$Irori:color.text-muted","height":28,"icon":"store","library":"lucide","width":28}
+                  ]},
+                  {"id":"frame-1726","type":"frame","gap":6,"layout":"vertical","padding":[0,"$Irori:space.4","$Irori:space.4","$Irori:space.4"],"children":[
+                    {"id":"text-1264","type":"text","content":"ZOOM Platform","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                    {"id":"text-1265","type":"text","content":"DRM-free classics, restored for modern systems.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","width":"fill_container"},
+                    {"id":"frame-1727","type":"frame","height":4,"layout":"none"},
+                    {"id":"ref-949","type":"ref","descendants":{"button-secondary-icon":{"icon":"external-link"},"button-secondary-label":{"content":"Open store"}},"ref":"Irori:button-secondary"}
+                  ]}
+                ]}
+              ]},
+              {"id":"frame-1728","type":"frame","gap":"$Irori:space.4","layout":"vertical","width":"fill_container","children":[
+                {"id":"frame-1729","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"fill_container","children":[
+                  {"id":"frame-1730","type":"frame","alignItems":"center","fill":"$Irori:color.bg.panel","height":110,"justifyContent":"center","layout":"vertical","children":[
+                    {"id":"icon-185","type":"icon","fill":"$Irori:color.text-muted","height":28,"icon":"store","library":"lucide","width":28}
+                  ]},
+                  {"id":"frame-1731","type":"frame","gap":6,"layout":"vertical","padding":[0,"$Irori:space.4","$Irori:space.4","$Irori:space.4"],"children":[
+                    {"id":"text-1266","type":"text","content":"GOG","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                    {"id":"text-1267","type":"text","content":"DRM-free games with offline installers.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","width":"fill_container"},
+                    {"id":"frame-1732","type":"frame","height":4,"layout":"none"},
+                    {"id":"ref-950","type":"ref","descendants":{"button-secondary-icon":{"icon":"external-link"},"button-secondary-label":{"content":"Open store"}},"ref":"Irori:button-secondary"}
+                  ]}
+                ]},
+                {"id":"frame-1733","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"fill_container","children":[
+                  {"id":"frame-1734","type":"frame","alignItems":"center","fill":"$Irori:color.bg.panel","height":110,"justifyContent":"center","layout":"vertical","children":[
+                    {"id":"icon-186","type":"icon","fill":"$Irori:color.text-muted","height":28,"icon":"store","library":"lucide","width":28}
+                  ]},
+                  {"id":"frame-1735","type":"frame","gap":6,"layout":"vertical","padding":[0,"$Irori:space.4","$Irori:space.4","$Irori:space.4"],"children":[
+                    {"id":"text-1268","type":"text","content":"Xbox","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                    {"id":"text-1269","type":"text","content":"PC Game Pass and your Xbox Play Anywhere titles.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","width":"fill_container"},
+                    {"id":"frame-1736","type":"frame","height":4,"layout":"none"},
+                    {"id":"ref-951","type":"ref","descendants":{"button-secondary-icon":{"icon":"external-link"},"button-secondary-label":{"content":"Open store"}},"ref":"Irori:button-secondary"}
+                  ]}
+                ]},
+                {"id":"frame-1737","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"fill_container","children":[
+                  {"id":"frame-1738","type":"frame","alignItems":"center","fill":"$Irori:color.bg.panel","height":110,"justifyContent":"center","layout":"vertical","children":[
+                    {"id":"icon-187","type":"icon","fill":"$Irori:color.text-muted","height":28,"icon":"store","library":"lucide","width":28}
+                  ]},
+                  {"id":"frame-1739","type":"frame","gap":6,"layout":"vertical","padding":[0,"$Irori:space.4","$Irori:space.4","$Irori:space.4"],"children":[
+                    {"id":"text-1270","type":"text","content":"itch.io","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                    {"id":"text-1271","type":"text","content":"Indie games, jams and oddities.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","width":"fill_container"},
+                    {"id":"frame-1740","type":"frame","height":4,"layout":"none"},
+                    {"id":"ref-952","type":"ref","descendants":{"button-secondary-icon":{"icon":"external-link"},"button-secondary-label":{"content":"Open store"}},"ref":"Irori:button-secondary"}
+                  ]}
+                ]},
+                {"id":"frame-1741","type":"frame","clip":true,"cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"fill_container","children":[
+                  {"id":"frame-1742","type":"frame","alignItems":"center","fill":"$Irori:color.bg.panel","height":110,"justifyContent":"center","layout":"vertical","children":[
+                    {"id":"icon-188","type":"icon","fill":"$Irori:color.text-muted","height":28,"icon":"store","library":"lucide","width":28}
+                  ]},
+                  {"id":"frame-1743","type":"frame","gap":6,"layout":"vertical","padding":[0,"$Irori:space.4","$Irori:space.4","$Irori:space.4"],"children":[
+                    {"id":"text-1272","type":"text","content":"RomM","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                    {"id":"text-1273","type":"text","content":"Your self-hosted ROM collection.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","width":"fill_container"},
+                    {"id":"frame-1744","type":"frame","height":4,"layout":"none"},
+                    {"id":"ref-953","type":"ref","descendants":{"button-secondary-icon":{"icon":"external-link"},"button-secondary-label":{"content":"Open store"}},"ref":"Irori:button-secondary"}
+                  ]}
+                ]}
+              ]}
+            ]}
+          ]}
+        ]}
+      ]}
+    ]},
+    {"id":"downloads","type":"frame","clip":true,"fill":"$Irori:color.bg.page","height":760,"layout":"vertical","name":"downloads","width":1440,"x":0,"y":1390,"children":[
+      {"id":"frame-1745","type":"frame","alignItems":"center","fill":"$Irori:color.bg.sidebar","height":32,"justifyContent":"space_between","layout":"horizontal","padding":[0,"$Irori:space.3"],"width":"fill_container","children":[
+        {"id":"frame-1746","type":"frame","layout":"none","width":200},
+        {"id":"frame-1747","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"$Irori:color.bg.control","gap":6,"height":"$Irori:size.control","layout":"horizontal","padding":[0,"$Irori:space.3"],"stroke":"$Irori:color.border-input","strokeWidth":1,"width":320,"children":[
+          {"id":"text-1274","type":"text","content":"Search games and commands…","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.body.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","textGrowth":"fixed-width","width":"fill_container"}
+        ]},
+        {"id":"text-1275","type":"text","content":"FPS N/A | GPU 3% | CPU 5% | LAT N/A","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+      ]},
+      {"id":"frame-1748","type":"frame","height":"fill_container","layout":"horizontal","width":"fill_container","children":[
+        {"id":"frame-1749","type":"frame","clip":true,"fill":"$Irori:color.bg.sidebar","height":"fill_container","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"$Irori:size.sidebar","children":[
+          {"id":"frame-1750","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","padding":["$Irori:space.2","$Irori:space.3","$Irori:space.4","$Irori:space.3"],"children":[
+            {"id":"icon-189","type":"icon","fill":"$Irori:color.brand","height":20,"icon":"flame","library":"lucide","width":20},
+            {"id":"text-1276","type":"text","content":"Irori","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.heading.style","fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"}
+          ]},
+          {"id":"ref-954","type":"ref","descendants":{"nav-item-icon":{"icon":"library-big"},"nav-item-label":{"content":"Library"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-955","type":"ref","descendants":{"nav-item-active-icon":{"icon":"download"},"nav-item-active-label":{"content":"Downloads"}},"ref":"Irori:nav-item-active","width":"fill_container"},
+          {"id":"ref-956","type":"ref","descendants":{"nav-item-icon":{"icon":"arrow-down-to-line"},"nav-item-label":{"content":"Updates"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-957","type":"ref","descendants":{"nav-item-icon":{"icon":"store"},"nav-item-label":{"content":"Stores"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-958","type":"ref","descendants":{"nav-item-icon":{"icon":"bar-chart-3"},"nav-item-label":{"content":"Stats"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"frame-1751","type":"frame","layout":"vertical","padding":["$Irori:space.3","$Irori:space.3","$Irori:space.1","$Irori:space.3"],"width":"fill_container","children":[
+            {"id":"text-1277","type":"text","content":"VIEWS","fill":"$Irori:type.overline.color","fontFamily":"$Irori:type.overline.family","fontSize":"$Irori:type.overline.size","fontStyle":"$Irori:type.overline.style","fontWeight":"$Irori:type.overline.weight","letterSpacing":"$Irori:type.overline.tracking"}
+          ]},
+          {"id":"ref-959","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Playing now"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-960","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Backlog"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-961","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Ready to play"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-962","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Recently added"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"frame-1752","type":"frame","layout":"vertical","padding":["$Irori:space.3","$Irori:space.3","$Irori:space.1","$Irori:space.3"],"width":"fill_container","children":[
+            {"id":"text-1278","type":"text","content":"RECENT","fill":"$Irori:type.overline.color","fontFamily":"$Irori:type.overline.family","fontSize":"$Irori:type.overline.size","fontStyle":"$Irori:type.overline.style","fontWeight":"$Irori:type.overline.weight","letterSpacing":"$Irori:type.overline.tracking"}
+          ]},
+          {"id":"frame-1753","type":"frame","height":"fill_container","layout":"none"},
+          {"id":"ref-963","type":"ref","descendants":{"nav-item-icon":{"icon":"gamepad-2"},"nav-item-label":{"content":"Emulators"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-964","type":"ref","descendants":{"nav-item-icon":{"icon":"key-round"},"nav-item-label":{"content":"Accounts"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-965","type":"ref","descendants":{"nav-item-icon":{"icon":"settings"},"nav-item-label":{"content":"Settings"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"frame-1754","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","padding":["$Irori:space.2","$Irori:space.3"],"children":[
+            {"id":"ref-966","type":"ref","descendants":{"nav-item-icon":{"icon":"monitor-play"},"nav-item-label":{"content":"Big Picture"}},"ref":"Irori:nav-item"},
+            {"id":"icon-190","type":"icon","fill":"$Irori:color.text-muted","height":14,"icon":"monitor","library":"lucide","width":14}
+          ]}
+        ]},
+        {"id":"frame-1755","type":"frame","fill":"$Irori:color.bg.page","height":"fill_container","layout":"vertical","width":"fill_container","children":[
+          {"id":"frame-1756","type":"frame","clip":true,"gap":"$Irori:space.4","height":"fill_container","layout":"vertical","padding":["$Irori:space.5","$Irori:space.6"],"width":"fill_container","children":[
+            {"id":"text-1279","type":"text","content":"Downloads","fill":"$Irori:type.title.color","fontFamily":"$Irori:type.title.family","fontSize":"$Irori:type.title.size","fontStyle":"$Irori:type.title.style","fontWeight":"$Irori:type.title.weight","letterSpacing":"$Irori:type.title.tracking"},
+            {"id":"frame-1757","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"vertical","padding":"$Irori:space.5","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":720,"children":[
+              {"id":"icon-191","type":"icon","fill":"$Irori:color.text-muted","height":28,"icon":"cloud-download","library":"lucide","width":28},
+              {"id":"text-1280","type":"text","content":"Your queue is empty","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+              {"id":"text-1281","type":"text","content":"Games you install or update appear here.","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"},
+              {"id":"frame-1758","type":"frame","height":4,"layout":"none"},
+              {"id":"ref-967","type":"ref","descendants":{"button-secondary-icon":{"icon":"store"},"button-secondary-label":{"content":"Manage stores"}},"ref":"Irori:button-secondary"}
+            ]}
+          ]}
+        ]}
+      ]}
+    ]},
+    {"id":"updates","type":"frame","clip":true,"fill":"$Irori:color.bg.page","height":720,"layout":"vertical","name":"updates","width":1440,"x":0,"y":2230,"children":[
+      {"id":"frame-1759","type":"frame","alignItems":"center","fill":"$Irori:color.bg.sidebar","height":32,"justifyContent":"space_between","layout":"horizontal","padding":[0,"$Irori:space.3"],"width":"fill_container","children":[
+        {"id":"frame-1760","type":"frame","layout":"none","width":200},
+        {"id":"frame-1761","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"$Irori:color.bg.control","gap":6,"height":"$Irori:size.control","layout":"horizontal","padding":[0,"$Irori:space.3"],"stroke":"$Irori:color.border-input","strokeWidth":1,"width":320,"children":[
+          {"id":"text-1282","type":"text","content":"Search games and commands…","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.body.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","textGrowth":"fixed-width","width":"fill_container"}
+        ]},
+        {"id":"text-1283","type":"text","content":"FPS N/A | GPU 3% | CPU 5% | LAT N/A","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+      ]},
+      {"id":"frame-1762","type":"frame","height":"fill_container","layout":"horizontal","width":"fill_container","children":[
+        {"id":"frame-1763","type":"frame","clip":true,"fill":"$Irori:color.bg.sidebar","height":"fill_container","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"$Irori:size.sidebar","children":[
+          {"id":"frame-1764","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","padding":["$Irori:space.2","$Irori:space.3","$Irori:space.4","$Irori:space.3"],"children":[
+            {"id":"icon-192","type":"icon","fill":"$Irori:color.brand","height":20,"icon":"flame","library":"lucide","width":20},
+            {"id":"text-1284","type":"text","content":"Irori","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.heading.style","fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"}
+          ]},
+          {"id":"ref-968","type":"ref","descendants":{"nav-item-icon":{"icon":"library-big"},"nav-item-label":{"content":"Library"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-969","type":"ref","descendants":{"nav-item-icon":{"icon":"download"},"nav-item-label":{"content":"Downloads"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-970","type":"ref","descendants":{"nav-item-active-icon":{"icon":"arrow-down-to-line"},"nav-item-active-label":{"content":"Updates"}},"ref":"Irori:nav-item-active","width":"fill_container"},
+          {"id":"ref-971","type":"ref","descendants":{"nav-item-icon":{"icon":"store"},"nav-item-label":{"content":"Stores"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-972","type":"ref","descendants":{"nav-item-icon":{"icon":"bar-chart-3"},"nav-item-label":{"content":"Stats"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"frame-1765","type":"frame","layout":"vertical","padding":["$Irori:space.3","$Irori:space.3","$Irori:space.1","$Irori:space.3"],"width":"fill_container","children":[
+            {"id":"text-1285","type":"text","content":"VIEWS","fill":"$Irori:type.overline.color","fontFamily":"$Irori:type.overline.family","fontSize":"$Irori:type.overline.size","fontStyle":"$Irori:type.overline.style","fontWeight":"$Irori:type.overline.weight","letterSpacing":"$Irori:type.overline.tracking"}
+          ]},
+          {"id":"ref-973","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Playing now"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-974","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Backlog"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-975","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Ready to play"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-976","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Recently added"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"frame-1766","type":"frame","layout":"vertical","padding":["$Irori:space.3","$Irori:space.3","$Irori:space.1","$Irori:space.3"],"width":"fill_container","children":[
+            {"id":"text-1286","type":"text","content":"RECENT","fill":"$Irori:type.overline.color","fontFamily":"$Irori:type.overline.family","fontSize":"$Irori:type.overline.size","fontStyle":"$Irori:type.overline.style","fontWeight":"$Irori:type.overline.weight","letterSpacing":"$Irori:type.overline.tracking"}
+          ]},
+          {"id":"frame-1767","type":"frame","height":"fill_container","layout":"none"},
+          {"id":"ref-977","type":"ref","descendants":{"nav-item-icon":{"icon":"gamepad-2"},"nav-item-label":{"content":"Emulators"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-978","type":"ref","descendants":{"nav-item-icon":{"icon":"key-round"},"nav-item-label":{"content":"Accounts"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-979","type":"ref","descendants":{"nav-item-icon":{"icon":"settings"},"nav-item-label":{"content":"Settings"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"frame-1768","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","padding":["$Irori:space.2","$Irori:space.3"],"children":[
+            {"id":"ref-980","type":"ref","descendants":{"nav-item-icon":{"icon":"monitor-play"},"nav-item-label":{"content":"Big Picture"}},"ref":"Irori:nav-item"},
+            {"id":"icon-193","type":"icon","fill":"$Irori:color.text-muted","height":14,"icon":"monitor","library":"lucide","width":14}
+          ]}
+        ]},
+        {"id":"frame-1769","type":"frame","fill":"$Irori:color.bg.page","height":"fill_container","layout":"vertical","width":"fill_container","children":[
+          {"id":"frame-1770","type":"frame","clip":true,"gap":"$Irori:space.4","height":"fill_container","layout":"vertical","padding":["$Irori:space.5","$Irori:space.6"],"width":"fill_container","children":[
+            {"id":"frame-1771","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","width":"fill_container","children":[
+              {"id":"text-1287","type":"text","content":"Updates","fill":"$Irori:type.title.color","fontFamily":"$Irori:type.title.family","fontSize":"$Irori:type.title.size","fontStyle":"$Irori:type.title.style","fontWeight":"$Irori:type.title.weight","letterSpacing":"$Irori:type.title.tracking"},
+              {"id":"text-1288","type":"text","content":"1 update","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"},
+              {"id":"frame-1772","type":"frame","layout":"none","width":"fill_container"},
+              {"id":"ref-981","type":"ref","descendants":{"button-primary-icon":{"icon":"arrow-down-to-line"},"button-primary-label":{"content":"Update all"}},"ref":"Irori:button-primary"}
+            ]},
+            {"id":"frame-1773","type":"frame","cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":720,"children":[
+              {"id":"frame-1774","type":"frame","alignItems":"center","gap":"$Irori:space.3","layout":"horizontal","padding":"$Irori:space.4","children":[
+                {"id":"rectangle-300","type":"rectangle","cornerRadius":"$Irori:radius.sm","fill":"$Irori:color.bg.skeleton","height":70,"width":52},
+                {"id":"frame-1775","type":"frame","gap":"$Irori:space.1","layout":"vertical","width":"fill_container","children":[
+                  {"id":"text-1289","type":"text","content":"Zortch","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                  {"id":"text-1290","type":"text","content":"4.7 → 4.8 · Steam","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"},
+                  {"id":"frame-1776","type":"frame","cornerRadius":3,"fill":"$Irori:color.bg.control","height":6,"layout":"none","width":"fill_container","children":[
+                    {"id":"rectangle-301","type":"rectangle","cornerRadius":3,"fill":"$Irori:color.brand","height":"fill_container","width":4}
+                  ]},
+                  {"id":"text-1291","type":"text","content":"Queued · 1.2 GiB","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+                ]},
+                {"id":"ref-982","type":"ref","descendants":{"button-secondary-icon":{"icon":"arrow-down-to-line"},"button-secondary-label":{"content":"Update"}},"ref":"Irori:button-secondary"}
+              ]},
+              {"id":"rectangle-302","type":"rectangle","fill":"$Irori:color.border","height":1,"width":"fill_container"},
+              {"id":"frame-1777","type":"frame","alignItems":"center","gap":6,"layout":"vertical","padding":"$Irori:space.4","children":[
+                {"id":"text-1292","type":"text","content":"Everything else is up to date","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+              ]}
+            ]}
+          ]}
+        ]}
+      ]}
+    ]},
+    {"id":"accounts","type":"frame","clip":true,"fill":"$Irori:color.bg.page","height":1350,"layout":"vertical","name":"accounts","width":1440,"x":0,"y":3030,"children":[
+      {"id":"frame-1778","type":"frame","alignItems":"center","fill":"$Irori:color.bg.sidebar","height":32,"justifyContent":"space_between","layout":"horizontal","padding":[0,"$Irori:space.3"],"width":"fill_container","children":[
+        {"id":"frame-1779","type":"frame","layout":"none","width":200},
+        {"id":"frame-1780","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.md","fill":"$Irori:color.bg.control","gap":6,"height":"$Irori:size.control","layout":"horizontal","padding":[0,"$Irori:space.3"],"stroke":"$Irori:color.border-input","strokeWidth":1,"width":320,"children":[
+          {"id":"text-1293","type":"text","content":"Search games and commands…","fill":"$Irori:color.text-muted","fontFamily":"$Irori:type.body.family","fontSize":"$Irori:type.body.size","fontStyle":"$Irori:type.body.style","fontWeight":"$Irori:type.body.weight","letterSpacing":"$Irori:type.body.tracking","textGrowth":"fixed-width","width":"fill_container"}
+        ]},
+        {"id":"text-1294","type":"text","content":"FPS N/A | GPU 3% | CPU 5% | LAT N/A","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"}
+      ]},
+      {"id":"frame-1781","type":"frame","height":"fill_container","layout":"horizontal","width":"fill_container","children":[
+        {"id":"frame-1782","type":"frame","clip":true,"fill":"$Irori:color.bg.sidebar","height":"fill_container","layout":"vertical","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":"$Irori:size.sidebar","children":[
+          {"id":"frame-1783","type":"frame","alignItems":"center","gap":"$Irori:space.2","layout":"horizontal","padding":["$Irori:space.2","$Irori:space.3","$Irori:space.4","$Irori:space.3"],"children":[
+            {"id":"icon-194","type":"icon","fill":"$Irori:color.brand","height":20,"icon":"flame","library":"lucide","width":20},
+            {"id":"text-1295","type":"text","content":"Irori","fill":"$Irori:type.heading.color","fontFamily":"$Irori:type.heading.family","fontSize":"$Irori:type.heading.size","fontStyle":"$Irori:type.heading.style","fontWeight":"$Irori:type.heading.weight","letterSpacing":"$Irori:type.heading.tracking"}
+          ]},
+          {"id":"ref-983","type":"ref","descendants":{"nav-item-icon":{"icon":"library-big"},"nav-item-label":{"content":"Library"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-984","type":"ref","descendants":{"nav-item-icon":{"icon":"download"},"nav-item-label":{"content":"Downloads"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-985","type":"ref","descendants":{"nav-item-icon":{"icon":"arrow-down-to-line"},"nav-item-label":{"content":"Updates"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-986","type":"ref","descendants":{"nav-item-icon":{"icon":"store"},"nav-item-label":{"content":"Stores"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-987","type":"ref","descendants":{"nav-item-icon":{"icon":"bar-chart-3"},"nav-item-label":{"content":"Stats"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"frame-1784","type":"frame","layout":"vertical","padding":["$Irori:space.3","$Irori:space.3","$Irori:space.1","$Irori:space.3"],"width":"fill_container","children":[
+            {"id":"text-1296","type":"text","content":"VIEWS","fill":"$Irori:type.overline.color","fontFamily":"$Irori:type.overline.family","fontSize":"$Irori:type.overline.size","fontStyle":"$Irori:type.overline.style","fontWeight":"$Irori:type.overline.weight","letterSpacing":"$Irori:type.overline.tracking"}
+          ]},
+          {"id":"ref-988","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Playing now"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-989","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Backlog"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-990","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Ready to play"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"ref-991","type":"ref","descendants":{"view-item-icon":{"icon":"square"},"view-item-label":{"content":"Recently added"}},"fill":null,"ref":"Irori:view-item","width":"fill_container"},
+          {"id":"frame-1785","type":"frame","layout":"vertical","padding":["$Irori:space.3","$Irori:space.3","$Irori:space.1","$Irori:space.3"],"width":"fill_container","children":[
+            {"id":"text-1297","type":"text","content":"RECENT","fill":"$Irori:type.overline.color","fontFamily":"$Irori:type.overline.family","fontSize":"$Irori:type.overline.size","fontStyle":"$Irori:type.overline.style","fontWeight":"$Irori:type.overline.weight","letterSpacing":"$Irori:type.overline.tracking"}
+          ]},
+          {"id":"frame-1786","type":"frame","height":"fill_container","layout":"none"},
+          {"id":"ref-992","type":"ref","descendants":{"nav-item-icon":{"icon":"gamepad-2"},"nav-item-label":{"content":"Emulators"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"ref-993","type":"ref","descendants":{"nav-item-active-icon":{"icon":"key-round"},"nav-item-active-label":{"content":"Accounts"}},"ref":"Irori:nav-item-active","width":"fill_container"},
+          {"id":"ref-994","type":"ref","descendants":{"nav-item-icon":{"icon":"settings"},"nav-item-label":{"content":"Settings"}},"ref":"Irori:nav-item","width":"fill_container"},
+          {"id":"frame-1787","type":"frame","alignItems":"center","justifyContent":"space_between","layout":"horizontal","padding":["$Irori:space.2","$Irori:space.3"],"children":[
+            {"id":"ref-995","type":"ref","descendants":{"nav-item-icon":{"icon":"monitor-play"},"nav-item-label":{"content":"Big Picture"}},"ref":"Irori:nav-item"},
+            {"id":"icon-195","type":"icon","fill":"$Irori:color.text-muted","height":14,"icon":"monitor","library":"lucide","width":14}
+          ]}
+        ]},
+        {"id":"frame-1788","type":"frame","fill":"$Irori:color.bg.page","height":"fill_container","layout":"vertical","width":"fill_container","children":[
+          {"id":"frame-1789","type":"frame","clip":true,"gap":"$Irori:space.4","height":"fill_container","layout":"vertical","padding":["$Irori:space.5","$Irori:space.6"],"width":"fill_container","children":[
+            {"id":"text-1298","type":"text","content":"Accounts","fill":"$Irori:type.title.color","fontFamily":"$Irori:type.title.family","fontSize":"$Irori:type.title.size","fontStyle":"$Irori:type.title.style","fontWeight":"$Irori:type.title.weight","letterSpacing":"$Irori:type.title.tracking"},
+            {"id":"frame-1790","type":"frame","alignItems":"center","cornerRadius":"$Irori:radius.lg","fill":"$Irori:color.bg.card","gap":"$Irori:space.3","layout":"horizontal","padding":"$Irori:space.4","stroke":"$Irori:color.border-subtle","strokeWidth":1,"width":720,"children":[
+              {"id":"ellipse-22","type":"ellipse","fill":"$Irori:color.bg.skeleton","height":48,"width":48},
+              {"id":"frame-1791","type":"frame","gap":2,"layout":"vertical","width":"fill_container","children":[
+                {"id":"text-1299","type":"text","content":"aaron","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","letterSpacing":"$Irori:type.body-strong.tracking"},
+                {"id":"text-1300","type":"text","content":"Steam · Level 11","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","letterSpacing":"$Irori:type.caption.tracking"},
+                {"id":"frame-1792","type":"frame","cornerRadius":3,"fill":"$Irori:color.bg.control","height":5,"layout":"none","width":220,"children":[
+                  {"id":"rectangle-303","type":"rectangle","cornerRadius":3,"fill":"$Irori:color.brand","height":"fill_container","width":70}
+                ]}
+              ]},
+              {"id":"ref-996","type":"ref","descendants":{"badge-label":{"content":"Level 11"}},"ref":"Irori:badge"}
+            ]},
+            {"id":"ref-997","type":"ref","descendants":{"settings-card-body":{"children":[{"alignItems":"center","children":[{"children":[{"content":"Steam","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","id":"text-1301","letterSpacing":"$Irori:type.body-strong.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"},{"content":"Signed in · aaron","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","id":"text-1302","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"}],"gap":2,"id":"frame-1794","layout":"vertical","type":"frame","width":460},{"alignItems":"center","children":[],"gap":6,"id":"frame-1795","layout":"horizontal","type":"frame"}],"gap":"$Irori:space.4","id":"frame-1793","layout":"horizontal","padding":["$Irori:space.3","$Irori:space.4"],"type":"frame","width":"fill_container"},{"alignItems":"center","children":[{"children":[{"content":"Epic Games","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","id":"text-1303","letterSpacing":"$Irori:type.body-strong.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"},{"content":"Not signed in","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","id":"text-1304","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"}],"gap":2,"id":"frame-1797","layout":"vertical","type":"frame","width":460},{"alignItems":"center","children":[],"gap":6,"id":"frame-1798","layout":"horizontal","type":"frame"}],"gap":"$Irori:space.4","id":"frame-1796","layout":"horizontal","padding":["$Irori:space.3","$Irori:space.4"],"type":"frame","width":"fill_container"},{"alignItems":"center","children":[{"children":[{"content":"GOG","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","id":"text-1305","letterSpacing":"$Irori:type.body-strong.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"},{"content":"Not signed in","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","id":"text-1306","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"}],"gap":2,"id":"frame-1800","layout":"vertical","type":"frame","width":460},{"alignItems":"center","children":[],"gap":6,"id":"frame-1801","layout":"horizontal","type":"frame"}],"gap":"$Irori:space.4","id":"frame-1799","layout":"horizontal","padding":["$Irori:space.3","$Irori:space.4"],"type":"frame","width":"fill_container"},{"alignItems":"center","children":[{"children":[{"content":"Amazon Games","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","id":"text-1307","letterSpacing":"$Irori:type.body-strong.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"},{"content":"Not signed in","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","id":"text-1308","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"}],"gap":2,"id":"frame-1803","layout":"vertical","type":"frame","width":460},{"alignItems":"center","children":[],"gap":6,"id":"frame-1804","layout":"horizontal","type":"frame"}],"gap":"$Irori:space.4","id":"frame-1802","layout":"horizontal","padding":["$Irori:space.3","$Irori:space.4"],"type":"frame","width":"fill_container"},{"alignItems":"center","children":[{"children":[{"content":"ZOOM Platform","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","id":"text-1309","letterSpacing":"$Irori:type.body-strong.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"},{"content":"Not connected","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","id":"text-1310","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"}],"gap":2,"id":"frame-1806","layout":"vertical","type":"frame","width":460},{"alignItems":"center","children":[],"gap":6,"id":"frame-1807","layout":"horizontal","type":"frame"}],"gap":"$Irori:space.4","id":"frame-1805","layout":"horizontal","padding":["$Irori:space.3","$Irori:space.4"],"type":"frame","width":"fill_container"},{"alignItems":"center","children":[{"children":[{"content":"itch.io","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","id":"text-1311","letterSpacing":"$Irori:type.body-strong.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"},{"content":"Not connected","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","id":"text-1312","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"}],"gap":2,"id":"frame-1809","layout":"vertical","type":"frame","width":460},{"alignItems":"center","children":[],"gap":6,"id":"frame-1810","layout":"horizontal","type":"frame"}],"gap":"$Irori:space.4","id":"frame-1808","layout":"horizontal","padding":["$Irori:space.3","$Irori:space.4"],"type":"frame","width":"fill_container"},{"alignItems":"center","children":[{"children":[{"content":"RomM","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","id":"text-1313","letterSpacing":"$Irori:type.body-strong.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"},{"content":"Connected · romm.home","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","id":"text-1314","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"}],"gap":2,"id":"frame-1812","layout":"vertical","type":"frame","width":460},{"alignItems":"center","children":[],"gap":6,"id":"frame-1813","layout":"horizontal","type":"frame"}],"gap":"$Irori:space.4","id":"frame-1811","layout":"horizontal","padding":["$Irori:space.3","$Irori:space.4"],"type":"frame","width":"fill_container"},{"alignItems":"center","children":[{"children":[{"content":"Xbox","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","id":"text-1315","letterSpacing":"$Irori:type.body-strong.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"},{"content":"Not connected","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","id":"text-1316","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"}],"gap":2,"id":"frame-1815","layout":"vertical","type":"frame","width":460},{"alignItems":"center","children":[],"gap":6,"id":"frame-1816","layout":"horizontal","type":"frame"}],"gap":"$Irori:space.4","id":"frame-1814","layout":"horizontal","padding":["$Irori:space.3","$Irori:space.4"],"type":"frame","width":"fill_container"},{"alignItems":"center","children":[{"children":[{"content":"RetroAchievements","fill":"$Irori:type.body-strong.color","fontFamily":"$Irori:type.body-strong.family","fontSize":"$Irori:type.body-strong.size","fontStyle":"$Irori:type.body-strong.style","fontWeight":"$Irori:type.body-strong.weight","id":"text-1317","letterSpacing":"$Irori:type.body-strong.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"},{"content":"Connected · @aaron","fill":"$Irori:type.caption.color","fontFamily":"$Irori:type.caption.family","fontSize":"$Irori:type.caption.size","fontStyle":"$Irori:type.caption.style","fontWeight":"$Irori:type.caption.weight","id":"text-1318","letterSpacing":"$Irori:type.caption.tracking","textGrowth":"fixed-width","type":"text","width":"fill_container"}],"gap":2,"id":"frame-1818","layout":"vertical","type":"frame","width":460},{"alignItems":"center","children":[],"gap":6,"id":"frame-1819","layout":"horizontal","type":"frame"}],"gap":"$Irori:space.4","id":"frame-1817","layout":"horizontal","padding":["$Irori:space.3","$Irori:space.4"],"type":"frame","width":"fill_container"}]},"settings-card-label":{"content":"STORES"}},"ref":"Irori:settings-card","width":720}
+          ]}
+        ]}
+      ]}
+    ]},
+    {"id":"text-1371","type":"text","content":"MANAGE","fill":"#6B5B4D","fontFamily":"$Irori:type.overline.family","fontSize":"$Irori:type.overline.size","fontStyle":"$Irori:type.overline.style","fontWeight":"$Irori:type.overline.weight","letterSpacing":"$Irori:type.overline.tracking","x":0,"y":0}
+  ],
+  "blueline": {
+    "schemaVersion": 1,
+    "designSystemAlias": "Irori"
+  }
+}
