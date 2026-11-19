@@ -661,7 +661,11 @@ fn the_wheel_moves_through_every_layout_the_library_and_the_page(cx: &mut TestAp
         // The theme another test left may or may not list the system's shelf.
         kinds.first() == Some(&RowKind::Installed)
     });
-    for layout in HomeLayout::ALL {
+    // (The Console layout's rows are filters; it has its own test.)
+    for layout in HomeLayout::ALL
+        .into_iter()
+        .filter(|l| *l != HomeLayout::Console)
+    {
         view.update(cx, |v, cx| {
             v.look.layout = layout;
             cx.notify();
@@ -719,7 +723,11 @@ fn every_layout_draws_and_moves_and_the_editor_changes_them_live(cx: &mut TestAp
 
     // Every layout draws, and the arrows walk the shelf in each (Compact's
     // list runs down).
-    for layout in HomeLayout::ALL {
+    // (The Console layout's rows are filters; it has its own test.)
+    for layout in HomeLayout::ALL
+        .into_iter()
+        .filter(|l| *l != HomeLayout::Console)
+    {
         view.update(cx, |v, cx| {
             v.look.layout = layout;
             cx.notify();
@@ -1136,4 +1144,48 @@ fn systems_open_a_system_and_every_layout_keeps_the_focused_game(cx: &mut TestAp
     cx.read(|cx| assert!(view.read(cx).systems.tab.open.is_none()));
     cx.dispatch_action(handle, gamepad::Back);
     cx.read(|cx| assert_eq!(view.read(cx).tab, Tab::Home));
+}
+
+#[gpui_kit::test]
+fn console_home_walks_its_filter_strip_with_the_shoulders(cx: &mut TestAppContext) {
+    use crate::layout::HomeLayout;
+
+    let (handle, view) = open(cx);
+    view.update(cx, |v, cx| {
+        v.look.layout = HomeLayout::Console;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let draw = |cx: &mut TestAppContext| {
+        cx.update_window(handle, |_, window, cx| {
+            window.refresh();
+            let _ = window.draw(cx);
+        })
+        .unwrap();
+    };
+    draw(cx);
+    let kinds = |cx: &mut TestAppContext| -> Vec<RowKind> {
+        cx.read(|cx| view.read(cx).rows.iter().map(|r| r.kind.clone()).collect())
+    };
+    // Stores and the system with games are filters; empty ones are left out.
+    let rows = kinds(cx);
+    assert!(rows.contains(&RowKind::Store(Runner::Gog)));
+    assert!(rows.contains(&RowKind::System("sms")));
+    assert!(!rows.contains(&RowKind::Store(Runner::Nile)));
+
+    // RB moves to the next filter; the focus follows its first game.
+    let before = focused_title(&view, cx);
+    cx.dispatch_action(handle, gamepad::NextPage);
+    draw(cx);
+    cx.read(|cx| assert_eq!(view.read(cx).tab, Tab::Home));
+    assert_ne!(focused_title(&view, cx), before);
+    cx.dispatch_action(handle, gamepad::PrevPage);
+    draw(cx);
+    assert_eq!(focused_title(&view, cx), before);
+
+    // Past the last filter, RB goes to "All systems".
+    for _ in 0..rows.len() {
+        cx.dispatch_action(handle, gamepad::NextPage);
+    }
+    cx.read(|cx| assert_eq!(view.read(cx).tab, Tab::Systems));
 }

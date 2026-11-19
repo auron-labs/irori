@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "Нет игр, подходящих под фильтр",
   "bigpicture.systems.one_emulator": "Для этой системы не установлен другой эмулятор",
   "bigpicture.systems.game_page": "Страница игры",
-  "bigpicture.systems.sort_by": "Сортировка: {sort}"
+  "bigpicture.systems.sort_by": "Сортировка: {sort}",
+  "bigpicture.layout.console": "Консоль",
+  "bigpicture.console.recent": "Недавние",
+  "bigpicture.console.all_systems": "Все системы"
 }

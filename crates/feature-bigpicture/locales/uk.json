@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "Жодна гра не відповідає цьому фільтру",
   "bigpicture.systems.one_emulator": "Для цієї системи не встановлено іншого емулятора",
   "bigpicture.systems.game_page": "Сторінка гри",
-  "bigpicture.systems.sort_by": "Сортування: {sort}"
+  "bigpicture.systems.sort_by": "Сортування: {sort}",
+  "bigpicture.layout.console": "Консоль",
+  "bigpicture.console.recent": "Нещодавні",
+  "bigpicture.console.all_systems": "Усі системи"
 }

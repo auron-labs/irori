@@ -410,6 +410,7 @@ impl BigPictureView {
     pub(super) fn next_layout(&mut self, cx: &mut Context<Self>) {
         let next = step(&HomeLayout::ALL, self.look.layout, true);
         self.look.layout = next;
+        self.refresh(cx);
         let b = irori_ui::backend(cx);
         irori_ui::state::run_infallible(cx, async move {
             b.settings

@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "Bu filtreyle eşleşen oyun yok",
   "bigpicture.systems.one_emulator": "Bu sistem için başka bir emülatör kurulu değil",
   "bigpicture.systems.game_page": "Oyun sayfası",
-  "bigpicture.systems.sort_by": "Sıralama: {sort}"
+  "bigpicture.systems.sort_by": "Sıralama: {sort}",
+  "bigpicture.layout.console": "Konsol",
+  "bigpicture.console.recent": "Son",
+  "bigpicture.console.all_systems": "Tüm sistemler"
 }

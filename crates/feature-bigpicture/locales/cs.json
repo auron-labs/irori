@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "Tomuto filtru neodpovídají žádné hry",
   "bigpicture.systems.one_emulator": "Pro tento systém není nainstalován jiný emulátor",
   "bigpicture.systems.game_page": "Stránka hry",
-  "bigpicture.systems.sort_by": "Řazení: {sort}"
+  "bigpicture.systems.sort_by": "Řazení: {sort}",
+  "bigpicture.layout.console": "Konzole",
+  "bigpicture.console.recent": "Nedávné",
+  "bigpicture.console.all_systems": "Všechny systémy"
 }

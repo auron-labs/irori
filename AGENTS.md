@@ -1116,11 +1116,13 @@ Microsoft's approval page (`irori_manage::login`).
 - Shelves, the grid and the page's list scroll by springing one offset toward the
   focus and build only the items near the view, so nothing animates once the focus
   rests.
-- Home has six layouts (`layout::HomeLayout`: Shelves, Spotlight, Cinema, Wall,
-  Carousel, Compact), each with its geometry in `layout/home.rs` and a renderer in
+- Home has seven layouts (`layout::HomeLayout`: Shelves, Spotlight, Cinema, Wall,
+  Carousel, Compact, Console), each with its geometry in `layout/home.rs` and a renderer in
   `view/`. They share one focus (`FocusGrid`), so switching keeps the focused game;
   Compact turns the arrows (`grid_move`) and the Wall crosses sections
-  (`wall_step`). The Carousel springs each cover toward its own place on the wheel.
+  (`wall_step`). Console (`view/console.rs`) builds its rows as filters
+  (`model::build_filter_rows`: recent, favourites, stores, systems), the shoulders
+  walk them and RB past the last opens the Systems tab. The Carousel springs each cover toward its own place on the wheel.
 - Themes (`theme/`) lay colours over the interface theme (held legible in
   `view/look.rs`), pick a font, a background (game art, gradient, an embedded
   picture, or plain), cover shape, size and corners, and Home's shelves. The

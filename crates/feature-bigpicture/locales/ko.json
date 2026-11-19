@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "이 필터에 맞는 게임이 없습니다",
   "bigpicture.systems.one_emulator": "이 시스템에 설치된 다른 에뮬레이터가 없습니다",
   "bigpicture.systems.game_page": "게임 페이지",
-  "bigpicture.systems.sort_by": "정렬: {sort}"
+  "bigpicture.systems.sort_by": "정렬: {sort}",
+  "bigpicture.layout.console": "콘솔",
+  "bigpicture.console.recent": "최근",
+  "bigpicture.console.all_systems": "모든 시스템"
 }

@@ -32,6 +32,8 @@ pub enum RowKind {
     PlanToPlay,
     /// Emulated games of one system (a systems catalog id).
     System(&'static str),
+    /// Games of one store, in the Console layout's filter strip.
+    Store(Runner),
     /// Every game; only when no other shelf has any.
     All,
     /// A pinned category of either kind, by its id or name, with its name.
@@ -48,6 +50,7 @@ impl RowKind {
             RowKind::RecentlyAdded => t("bigpicture.shelf.recently_added"),
             RowKind::PlanToPlay => t("bigpicture.shelf.plan_to_play"),
             RowKind::All => t("bigpicture.shelf.all"),
+            RowKind::Store(runner) => store_name(*runner),
             RowKind::System(id) => irori_engines::systems::get(id)
                 .map_or_else(|| SharedString::new_static(id), |s| s.name.clone().into()),
             RowKind::Category(_, name) => name.clone(),
@@ -63,6 +66,7 @@ impl RowKind {
             RowKind::RecentlyAdded => "recently-added",
             RowKind::PlanToPlay => "plan-to-play",
             RowKind::All => "all",
+            RowKind::Store(runner) => return format!("store-{}", runner.id()).into(),
             RowKind::System(id) => id,
             RowKind::Category(CategoryRef::Manual(name), _) => {
                 return format!("category-{name}").into();
@@ -188,6 +192,91 @@ pub fn build_rows(
         });
     }
     rows
+}
+
+/// The rows of the Console layout's filter strip: recent games, favourites,
+/// each store that has games, then each system that has. Hidden games are
+/// left out, and empty rows with them.
+pub fn build_filter_rows(
+    library: &LibrarySnapshot,
+    user: &UserData,
+    max_recent: usize,
+) -> Vec<Row> {
+    let visible: Vec<&Arc<GameInfo>> = library
+        .games
+        .iter()
+        .filter(|g| !user.hidden.contains(&g.id().key()))
+        .collect();
+    let by_key: HashMap<String, &Arc<GameInfo>> =
+        visible.iter().map(|g| (g.id().key(), *g)).collect();
+    let pick = |keep: &dyn Fn(&GameInfo) -> bool| -> Vec<Arc<GameInfo>> {
+        visible
+            .iter()
+            .filter(|g| keep(g))
+            .map(|g| (*g).clone())
+            .collect()
+    };
+    let mut rows = vec![
+        Row {
+            kind: RowKind::ContinuePlaying,
+            games: user
+                .recent
+                .iter()
+                .filter_map(|k| by_key.get(k.as_str()).map(|g| (*g).clone()))
+                .take(max_recent.max(1))
+                .collect(),
+        },
+        Row {
+            kind: RowKind::Favourites,
+            games: pick(&|g| user.favourites.contains(&g.id().key())),
+        },
+    ];
+    for runner in Runner::ALL {
+        if matches!(runner, Runner::Emulation | Runner::Sideload) {
+            continue;
+        }
+        rows.push(Row {
+            kind: RowKind::Store(runner),
+            games: pick(&|g| g.runner() == runner),
+        });
+    }
+    for system in irori_engines::systems::all() {
+        let id = system.id.as_str();
+        rows.push(Row {
+            kind: RowKind::System(id),
+            games: pick(&|g| g.system.as_deref() == Some(id)),
+        });
+    }
+    rows.retain(|r| !r.games.is_empty());
+    if rows.is_empty() && !visible.is_empty() {
+        rows.push(Row {
+            kind: RowKind::All,
+            games: pick(&|_| true),
+        });
+    }
+    rows
+}
+
+impl RowKind {
+    /// Which group of the filter strip the row sits in: recent and
+    /// favourites, stores, systems.
+    pub fn strip_group(&self) -> u8 {
+        match self {
+            RowKind::Store(_) => 1,
+            RowKind::System(_) => 2,
+            _ => 0,
+        }
+    }
+
+    /// The row's name in the filter strip.
+    pub fn strip_label(&self) -> SharedString {
+        match self {
+            RowKind::ContinuePlaying => t("bigpicture.console.recent"),
+            RowKind::System(id) => irori_engines::systems::get(id)
+                .map_or_else(|| SharedString::new_static(id), |s| s.short.clone().into()),
+            other => other.title(),
+        }
+    }
 }
 
 // ---- Library tab --------------------------------------------------------

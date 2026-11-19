@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "Nenhum jogo corresponde a este filtro",
   "bigpicture.systems.one_emulator": "Não há outro emulador instalado para este sistema",
   "bigpicture.systems.game_page": "Página do jogo",
-  "bigpicture.systems.sort_by": "Ordem: {sort}"
+  "bigpicture.systems.sort_by": "Ordem: {sort}",
+  "bigpicture.layout.console": "Console",
+  "bigpicture.console.recent": "Recentes",
+  "bigpicture.console.all_systems": "Todos os sistemas"
 }

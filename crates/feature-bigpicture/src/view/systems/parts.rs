@@ -33,7 +33,7 @@ pub(super) fn count_label(n: usize) -> SharedString {
     )
 }
 
-pub(super) fn active_kind(cx: &gpui_kit::App) -> Option<gamepad::ControllerKind> {
+pub(in crate::view) fn active_kind(cx: &gpui_kit::App) -> Option<gamepad::ControllerKind> {
     gamepad::model(cx).and_then(|m| m.read(cx).active_kind())
 }
 
@@ -361,5 +361,59 @@ impl BigPictureView {
                 )
                 .into_any_element(),
         )
+    }
+
+    /// Play (or install), Game page and favourite buttons for `game`, which
+    /// must be the focused game of the tab drawn.
+    pub(in crate::view) fn game_actions(
+        &self,
+        game: &GameInfo,
+        prefix: &'static str,
+        c: Colors,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        use gpui_kit::ClickEvent;
+        use gpui_kit::component::button::{Button, ButtonVariants as _};
+        let action = crate::model::cover_action(Self::game_state(game, cx));
+        let id = game.id();
+        let favourite = models(cx).library.read(cx).is_favourite(&id);
+        let page_id = id.clone();
+        let fav_id = id;
+        h_flex()
+            .gap_3()
+            .child(
+                Button::new(SharedString::from(format!("{prefix}-play")))
+                    .primary()
+                    .large()
+                    .icon(action.map_or(IconName::Play, |a| a.icon()))
+                    .label(action.map_or_else(|| t("bigpicture.hint.details"), |a| a.label()))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        if let Some(game) = this.tab_game().cloned() {
+                            this.cover_command(game, window, cx);
+                        }
+                        this.focus.focus(window, cx);
+                    })),
+            )
+            .child(
+                Button::new(SharedString::from(format!("{prefix}-page")))
+                    .large()
+                    .label(t("bigpicture.systems.game_page"))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.open_page(page_id.clone(), cx);
+                        this.focus.focus(window, cx);
+                    })),
+            )
+            .child(
+                Button::new(SharedString::from(format!("{prefix}-fav")))
+                    .large()
+                    .icon(IconName::Star)
+                    .when(favourite, |b| b.text_color(c.yellow))
+                    .accessibility_label(t("bigpicture.page.favourite"))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.set_favourite(fav_id.clone(), !favourite, cx);
+                        this.focus.focus(window, cx);
+                    })),
+            )
+            .into_any_element()
     }
 }

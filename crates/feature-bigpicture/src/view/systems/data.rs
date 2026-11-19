@@ -90,21 +90,35 @@ impl BigPictureView {
         .detach();
     }
 
+    /// The game whose emulator and achievements the screen shows: the open
+    /// system list's, or Home's in the Console layout.
+    fn detail_game(&self) -> Option<Arc<GameInfo>> {
+        match self.tab {
+            super::super::Tab::Systems => self.systems.tab.open.as_ref()?.game().cloned(),
+            super::super::Tab::Home if self.look.layout() == crate::layout::HomeLayout::Console => {
+                self.tab_game().cloned()
+            }
+            _ => None,
+        }
+    }
+
     /// Ask for the focused game's details once it rests, unless they are
     /// known.
     pub(in crate::view) fn schedule_detail(&mut self, cx: &mut Context<Self>) {
         let Some(game) = self
-            .systems
-            .tab
-            .open
-            .as_ref()
-            .and_then(|o| o.game())
-            .cloned()
+            .detail_game()
             .filter(|g| !self.systems.details.contains_key(&g.id()))
         else {
             self.systems.detail_task = None;
+            self.systems.detail_for = None;
             return;
         };
+        if self.systems.detail_for.as_ref() == Some(&game.id())
+            && self.systems.detail_task.is_some()
+        {
+            return;
+        }
+        self.systems.detail_for = Some(game.id());
         self.systems.detail_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DETAIL_DELAY).await;
             let Ok(task) = this.update(cx, |_, cx| fetch_detail(game.clone(), cx)) else {

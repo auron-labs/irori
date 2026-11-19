@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "Inga spel matchar det här filtret",
   "bigpicture.systems.one_emulator": "Ingen annan emulator är installerad för det här systemet",
   "bigpicture.systems.game_page": "Spelsida",
-  "bigpicture.systems.sort_by": "Sortering: {sort}"
+  "bigpicture.systems.sort_by": "Sortering: {sort}",
+  "bigpicture.layout.console": "Konsol",
+  "bigpicture.console.recent": "Senaste",
+  "bigpicture.console.all_systems": "Alla system"
 }
