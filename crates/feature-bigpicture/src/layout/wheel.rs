@@ -45,8 +45,12 @@ impl WheelView {
     pub fn direction(self, vertical: bool, back: bool) -> Dir {
         let along_strip = matches!(
             self,
-            WheelView::Home(HomeLayout::Spotlight | HomeLayout::Cinema | HomeLayout::Carousel)
-                | WheelView::Systems
+            WheelView::Home(
+                HomeLayout::Spotlight
+                    | HomeLayout::Cinema
+                    | HomeLayout::Carousel
+                    | HomeLayout::Console
+            ) | WheelView::Systems
                 | WheelView::SystemList(SystemListLayout::Spotlight)
         );
         match (vertical && !along_strip, back) {
@@ -191,7 +195,7 @@ mod tests {
                 strip_start(row, LENS.len(), 2) as f32,
                 strip_start(col, LENS[row], shown) as f32,
             ),
-            HomeLayout::Spotlight | HomeLayout::Cinema => {
+            HomeLayout::Spotlight | HomeLayout::Cinema | HomeLayout::Console => {
                 (row as f32, strip_start(col, LENS[row], shown) as f32)
             }
             HomeLayout::Carousel => (row as f32, col as f32),
@@ -219,7 +223,7 @@ mod tests {
                 (LENS.len() - 2) as f32,
                 LENS[row].saturating_sub(shown) as f32,
             ),
-            HomeLayout::Spotlight | HomeLayout::Cinema => (
+            HomeLayout::Spotlight | HomeLayout::Cinema | HomeLayout::Console => (
                 (LENS.len() - 1) as f32,
                 LENS[row].saturating_sub(shown) as f32,
             ),

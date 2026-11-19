@@ -26,6 +26,7 @@ use crate::layout::{Metrics, SystemListLayout};
 use crate::systems::{self, Kind, Source, SystemChip, SystemsTab};
 
 pub(super) use data::Detail;
+pub(super) use parts::active_kind;
 
 /// Everything the Systems tab holds besides its tiles and list: what its
 /// views were derived from and what was asked of the backend.
@@ -41,6 +42,8 @@ pub(super) struct SystemsState {
     /// What was learned about games that were focused, from the backend.
     pub details: HashMap<GameId, Detail>,
     detail_task: Option<Task<()>>,
+    /// The game `detail_task` is waiting to ask about.
+    detail_for: Option<GameId>,
 }
 
 impl BigPictureView {

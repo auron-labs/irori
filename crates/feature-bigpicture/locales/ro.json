@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "Niciun joc nu corespunde acestui filtru",
   "bigpicture.systems.one_emulator": "Pentru acest sistem nu este instalat alt emulator",
   "bigpicture.systems.game_page": "Pagina jocului",
-  "bigpicture.systems.sort_by": "Sortare: {sort}"
+  "bigpicture.systems.sort_by": "Sortare: {sort}",
+  "bigpicture.layout.console": "Consolă",
+  "bigpicture.console.recent": "Recente",
+  "bigpicture.console.all_systems": "Toate sistemele"
 }

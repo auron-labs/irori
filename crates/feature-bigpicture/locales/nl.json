@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "Geen spellen komen overeen met dit filter",
   "bigpicture.systems.one_emulator": "Voor dit systeem is geen andere emulator geïnstalleerd",
   "bigpicture.systems.game_page": "Spelpagina",
-  "bigpicture.systems.sort_by": "Sorteren: {sort}"
+  "bigpicture.systems.sort_by": "Sorteren: {sort}",
+  "bigpicture.layout.console": "Console",
+  "bigpicture.console.recent": "Recent",
+  "bigpicture.console.all_systems": "Alle systemen"
 }

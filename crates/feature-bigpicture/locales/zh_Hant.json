@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "沒有符合此篩選條件的遊戲",
   "bigpicture.systems.one_emulator": "此系統沒有安裝其他模擬器",
   "bigpicture.systems.game_page": "遊戲頁面",
-  "bigpicture.systems.sort_by": "排序：{sort}"
+  "bigpicture.systems.sort_by": "排序：{sort}",
+  "bigpicture.layout.console": "主機",
+  "bigpicture.console.recent": "最近",
+  "bigpicture.console.all_systems": "所有系統"
 }

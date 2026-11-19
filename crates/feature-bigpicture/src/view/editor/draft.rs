@@ -263,7 +263,7 @@ mod tests {
         assert_eq!(layout, HomeLayout::Spotlight);
         change_draft(&mut theme, &mut layout, None, EditorRow::Layout, false);
         change_draft(&mut theme, &mut layout, None, EditorRow::Layout, false);
-        assert_eq!(layout, HomeLayout::Compact);
+        assert_eq!(layout, HomeLayout::Console);
 
         // Shelves toggle and come back in the editor's order.
         let shelf = |k| EditorRow::Shelf(k);

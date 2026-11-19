@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "この条件に合うゲームはありません",
   "bigpicture.systems.one_emulator": "このシステム用の別のエミュレーターはインストールされていません",
   "bigpicture.systems.game_page": "ゲームページ",
-  "bigpicture.systems.sort_by": "並べ替え: {sort}"
+  "bigpicture.systems.sort_by": "並べ替え: {sort}",
+  "bigpicture.layout.console": "コンソール",
+  "bigpicture.console.recent": "最近",
+  "bigpicture.console.all_systems": "すべてのシステム"
 }

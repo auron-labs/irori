@@ -15,7 +15,9 @@
 //! `IRORI_SNAPSHOT_BP_SYSTEMS` adds emulated games and opens Big Picture's
 //! Systems tab (`irori://bigpicture`): `carousel` for the systems, or a system
 //! id such as `sms` for its games, in the layout `IRORI_SNAPSHOT_BP_LAYOUT`
-//! names (`list`, `grid` or `spotlight`).
+//! names (`list`, `grid` or `spotlight`); `home` opens Home in the layout
+//! `IRORI_SNAPSHOT_BP_HOME` names (`console`, …). The emulated games come with
+//! favourites, playtime, last played dates and achievement totals.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Once};
@@ -91,6 +93,76 @@ impl MemoryStore {
         }
         Arc::new(Self { games })
     }
+}
+
+/// `days` ago as an RFC 3339 timestamp at noon UTC.
+fn days_ago(days: u64) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    // Civil date from days since 1970 (Howard Hinnant's algorithm).
+    let z = (now / 86_400).saturating_sub(days) as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}T12:00:00Z")
+}
+
+/// What the user played in the ROM fixtures: favourites, playtime, last
+/// played and recent games, so Big Picture's lists show them.
+fn rom_user_data(backend: &Backend) {
+    use irori_core::{GameId, PlaytimeRecord};
+    let id = |app: &str| GameId::new(Runner::Emulation, app);
+    // (app, minutes, days ago, favourite)
+    let played: [(&str, u64, u64, bool); 8] = [
+        ("nes-2", 200, 0, false),
+        ("sms-17", 125, 3, true),
+        ("sms-4", 252, 5, true),
+        ("sms-0", 40, 9, false),
+        ("sms-16", 730, 12, true),
+        ("sms-19", 90, 20, false),
+        ("sms-5", 25, 40, false),
+        ("snes-0", 310, 2, false),
+    ];
+    backend.userdata.update(None, |d| {
+        for (app, minutes, ago, favourite) in played {
+            let key = id(app).key();
+            d.playtime.insert(
+                key.clone(),
+                PlaytimeRecord {
+                    total_minutes: minutes,
+                    last_played: Some(days_ago(ago)),
+                    ..Default::default()
+                },
+            );
+            if favourite {
+                d.favourites.insert(key.clone());
+            }
+            d.recent.push(key);
+        }
+        d.recent
+            .sort_by_key(|k| std::cmp::Reverse(d.playtime[k].last_played.clone()));
+    });
+}
+
+/// Recorded achievement totals of a few fixture games, written where the
+/// backend reads them.
+fn write_achievements() {
+    let games: serde_json::Value = serde_json::json!({
+        "games": {
+            "emulation:nes-2": {"total": 40, "unlocked": 18, "points_total": 400, "points_unlocked": 180},
+            "emulation:sms-17": {"total": 32, "unlocked": 14, "points_total": 300, "points_unlocked": 135},
+            "emulation:sms-4": {"total": 40, "unlocked": 21, "points_total": 410, "points_unlocked": 200},
+        }
+    });
+    let path = Paths::get().state_dir().join("achievements.json");
+    std::fs::create_dir_all(path.parent().expect("state folder")).expect("state folder");
+    std::fs::write(path, games.to_string()).expect("achievements written");
 }
 
 /// Games of a few systems, for the Systems page of Big Picture (shown only
@@ -296,7 +368,12 @@ fn init_app(backend: &Backend, cx: &mut gpui_kit::App) {
 }
 
 fn settle(cx: &mut HeadlessAppContext, window: AnyWindowHandle) {
-    for _ in 0..20 {
+    for round in 0..20 {
+        // Timers (a focused game's details, the backdrop following the
+        // focus) run on the test clock.
+        if round == 5 {
+            cx.advance_clock(Duration::from_millis(500));
+        }
         cx.update_window(window, |_, window, cx| {
             window.refresh();
             let _ = window.draw(cx);
@@ -325,6 +402,9 @@ fn snapshot() {
     );
     cx.allow_parking();
     let systems = std::env::var("IRORI_SNAPSHOT_BP_SYSTEMS").ok();
+    if systems.is_some() {
+        write_achievements();
+    }
     let store: DynStore = MemoryStore::new(systems.is_some());
     let expected = 12
         + if systems.is_some() {
@@ -333,6 +413,9 @@ fn snapshot() {
             0
         };
     let backend = Backend::start_for_tests(move |_, _| vec![store]).expect("backend starts");
+    if systems.is_some() {
+        rom_user_data(&backend);
+    }
     cx.update(|cx| init_app(&backend, cx));
     let deadline = Instant::now() + Duration::from_secs(10);
     while cx.update(|cx| models(cx).library.read(cx).snapshot.len()) != expected {
@@ -370,11 +453,15 @@ fn snapshot() {
                     // `carousel` shows the Systems tab, anything else opens
                     // that system's games in `IRORI_SNAPSHOT_BP_LAYOUT`.
                     let layout = std::env::var("IRORI_SNAPSHOT_BP_LAYOUT").unwrap_or_default();
-                    backend
-                        .settings
-                        .update_app(|app| app.ui.big_picture_system_layout = layout);
-                    let system = (request != "carousel").then(|| request.clone());
-                    cx.update(|cx| irori_bigpicture::show_systems(system, cx));
+                    let home = std::env::var("IRORI_SNAPSHOT_BP_HOME").unwrap_or_default();
+                    backend.settings.update_app(|app| {
+                        app.ui.big_picture_system_layout = layout;
+                        app.ui.big_picture_layout = home;
+                    });
+                    if request != "home" {
+                        let system = (request != "carousel").then(|| request.clone());
+                        cx.update(|cx| irori_bigpicture::show_systems(system, cx));
+                    }
                 }
                 let route = route_of(&link);
                 let (window, _) = cx

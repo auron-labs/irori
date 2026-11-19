@@ -13,7 +13,7 @@ use irori_ui::i18n::{t, t_args};
 use super::BigPictureView;
 use super::parts::active_kind;
 use crate::gamepad::GamepadInput;
-use crate::layout::systems::RAIL;
+use crate::layout::systems::{GRID_INSET, RAIL};
 use crate::layout::{GRID_FOCUS_SCALE, Metrics, TILE_GAP, strip_range, strip_start};
 use crate::systems;
 use crate::view::Colors;
@@ -232,13 +232,15 @@ impl BigPictureView {
                 d.child(
                     v_flex()
                         .absolute()
-                        .left(rems(0.25))
+                        .left(rems(
+                            GRID_INSET - (geo.tile * (GRID_FOCUS_SCALE - 1.0) + TILE_GAP) / 2.0,
+                        ))
                         .right_0()
                         .children(grid_rows)
                         .with_spring(
                             "bp-sys-grid-scroll",
                             SpringAnimation::new(SCROLL_SPRING).to(start as f32),
-                            move |el, v: f32| el.top(rems((first as f32 - v) * row_h)),
+                            move |el, v: f32| el.top(rems(GRID_INSET + (first as f32 - v) * row_h)),
                         ),
                 )
             });
@@ -309,7 +311,7 @@ impl BigPictureView {
                     .w_full()
                     .h(rems(grid_h))
                     .flex_shrink_0()
-                    .pl(rems(m.gutter))
+                    .pl(rems(m.gutter - GRID_INSET))
                     .pr(rems(m.gutter - 0.0))
                     .child(grid)
                     .child(self.letter_rail(grid_h, c, cx)),

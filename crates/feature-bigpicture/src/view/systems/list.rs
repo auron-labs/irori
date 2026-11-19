@@ -50,7 +50,7 @@ impl BigPictureView {
             .w_full()
             .h(rems(row - 0.25))
             .px_4()
-            .gap_4()
+            .gap_2()
             .items_center()
             .rounded(c.radius_lg)
             .cursor_pointer()
@@ -67,7 +67,7 @@ impl BigPictureView {
             .text_xl()
             .child(
                 div()
-                    .w(rems(1.5))
+                    .w(rems(1.25))
                     .flex_shrink_0()
                     .text_color(if favourite {
                         c.yellow

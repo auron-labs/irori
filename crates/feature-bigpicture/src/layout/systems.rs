@@ -149,7 +149,7 @@ pub struct Carousel {
 
 impl Metrics {
     pub fn carousel(&self) -> Carousel {
-        let header = if self.compact { 3.5 } else { 5.5 };
+        let header = if self.compact { 4.0 } else { 6.25 };
         let info = if self.compact { 6.5 } else { 11.5 };
         let dots = 1.75;
         let room = self.area() - header - info - dots;
@@ -195,6 +195,26 @@ impl Carousel {
         let slot = self.tile_w + self.gap;
         let extra = (self.focus_w - self.tile_w) / 2.0;
         offset * slot + offset.clamp(-1.0, 1.0) * extra
+    }
+
+    /// Where the focused tile's centre sits when the focus is at tile `p` of
+    /// `n` in a band `width` wide: the middle, but the first tile never
+    /// leaves empty room at the left edge nor the last at the right. When
+    /// all tiles fit they start at the left edge.
+    pub fn anchor(&self, p: f32, n: usize, width: f32, gutter: f32) -> f32 {
+        let last = (n.max(1) - 1) as f32;
+        // The furthest right the focus may sit before the first tile leaves
+        // room at the left edge, and the furthest left before the last tile
+        // leaves room at the right.
+        let left_limit = gutter - self.center_at(-p) + self.width_at(-p) / 2.0;
+        let right_limit = width - gutter - self.center_at(last - p) - self.width_at(last - p) / 2.0;
+        let group = (self.center_at(last - p) + self.width_at(last - p) / 2.0)
+            - (self.center_at(-p) - self.width_at(-p) / 2.0);
+        if group <= width - 2.0 * gutter {
+            // Every tile fits: they start at the left edge.
+            return left_limit;
+        }
+        (width / 2.0).max(right_limit).min(left_limit)
     }
 
     /// Tiles to build on each side of the focused one for a band `width`
@@ -246,6 +266,9 @@ impl Metrics {
 
 // ---- grid ---------------------------------------------------------------------
 
+/// Space around the grid's covers inside its clip, so the focused cover's
+/// scale, lift and glow never meet an edge, in rem.
+pub const GRID_INSET: f32 = 1.5;
 /// Width of the letter rail at the grid's right edge.
 pub const RAIL: f32 = 3.0;
 
@@ -267,14 +290,16 @@ impl Metrics {
         let header = if self.compact { 3.25 } else { 4.5 };
         let chips = 3.25;
         let summary = if self.compact { 3.5 } else { 6.5 };
-        let height = self.area() - header - chips - summary;
+        // Room above the first row for the focused cover to rise and glow.
+        let height = self.area() - header - chips - summary - GRID_INSET;
         let limit = shape_scale(self.ratio);
-        let target = ((height - TILE_GAP) / (self.ratio * GRID_FOCUS_SCALE))
-            .min(9.0 * limit * self.size)
-            .max(4.0 * limit);
+        // Two whole rows fit when the covers are no larger than this.
+        let fit = (height / 2.0 - TILE_GAP) / (self.ratio * GRID_FOCUS_SCALE);
+        let target = fit.min(9.0 * limit * self.size).max(4.0 * limit);
         let room = self.width - 2.0 * self.gutter - RAIL + TILE_GAP;
         let cols = ((room / (target * GRID_FOCUS_SCALE + TILE_GAP)).floor() as usize).max(2);
-        let tile = ((room / cols as f32 - TILE_GAP) / GRID_FOCUS_SCALE).min(target * 1.15);
+        let tile = ((room / cols as f32 - TILE_GAP) / GRID_FOCUS_SCALE)
+            .min(target.max(fit.min(target * 1.15)));
         let row = tile * self.ratio * GRID_FOCUS_SCALE + TILE_GAP;
         SystemGrid {
             header,
@@ -368,6 +393,25 @@ mod tests {
         assert!(c.focus_w > c.tile_w && c.focus_h > c.tile_h);
         // A tile between places is between sizes.
         assert!(c.width_at(0.5) < c.focus_w && c.width_at(0.5) > c.tile_w);
+    }
+
+    #[test]
+    fn the_carousel_fills_from_the_edges_and_centres_in_between() {
+        let m = Metrics::new(90.0, 56.25);
+        let c = m.carousel();
+        let (w, g, n) = (m.width, m.gutter, 9);
+        // The first tile starts at the gutter, not in the middle.
+        let at = c.anchor(0.0, n, w, g);
+        assert!((at - c.focus_w / 2.0 - g).abs() < 1e-3);
+        // Mid-way the focus is centred.
+        assert!((c.anchor(4.0, n, w, g) - w / 2.0).abs() < 1e-3);
+        // The last tile ends at the other gutter.
+        let last = c.anchor(8.0, n, w, g);
+        assert!((last + c.focus_w / 2.0 - (w - g)).abs() < 1e-3);
+        // Between places the anchor moves smoothly.
+        assert!(c.anchor(0.5, n, w, g) <= w / 2.0 && c.anchor(0.5, n, w, g) >= at);
+        // A few tiles that fit start at the left edge.
+        assert_eq!(c.anchor(0.0, 2, w, g), at);
     }
 
     #[test]

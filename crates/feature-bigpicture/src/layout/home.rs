@@ -27,16 +27,20 @@ pub enum HomeLayout {
     /// A list of titles beside the focused cover, for small screens such as
     /// the Steam Deck's.
     Compact,
+    /// A hero for the focused game over a filter strip (recent,
+    /// favourites, stores, systems) and one row of covers.
+    Console,
 }
 
 impl HomeLayout {
-    pub const ALL: [HomeLayout; 6] = [
+    pub const ALL: [HomeLayout; 7] = [
         HomeLayout::Shelves,
         HomeLayout::Spotlight,
         HomeLayout::Cinema,
         HomeLayout::Wall,
         HomeLayout::Carousel,
         HomeLayout::Compact,
+        HomeLayout::Console,
     ];
 
     /// The id in settings and theme files.
@@ -48,6 +52,7 @@ impl HomeLayout {
             HomeLayout::Wall => "wall",
             HomeLayout::Carousel => "carousel",
             HomeLayout::Compact => "compact",
+            HomeLayout::Console => "console",
         }
     }
 
@@ -68,6 +73,7 @@ impl HomeLayout {
             HomeLayout::Wall => "bigpicture.layout.wall",
             HomeLayout::Carousel => "bigpicture.layout.carousel",
             HomeLayout::Compact => "bigpicture.layout.compact",
+            HomeLayout::Console => "bigpicture.layout.console",
         })
     }
 }
@@ -133,6 +139,36 @@ impl Metrics {
             hero,
             feature_w,
             feature_h,
+        }
+    }
+}
+
+// ---- console ---------------------------------------------------------------
+
+/// The console layout: a hero, the filter strip and one row of covers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Console {
+    pub hero: f32,
+    /// Height of the filter strip.
+    pub strip_bar: f32,
+    /// Width of a cover at rest.
+    pub tile: f32,
+}
+
+impl Metrics {
+    pub fn console(&self) -> Console {
+        let hero = if self.compact { 8.5 } else { 14.0 };
+        let strip_bar = 3.25;
+        let limit = shape_scale(self.ratio);
+        let room = self.area() - hero - strip_bar;
+        let tile = ((room - TILE_GAP) / (self.ratio * FOCUS_SCALE))
+            .min(11.0 * limit * self.size)
+            .max(3.5 * limit)
+            .min(((self.width - self.gutter) / 2.0 - TILE_GAP) / FOCUS_SCALE);
+        Console {
+            hero,
+            strip_bar,
+            tile,
         }
     }
 }

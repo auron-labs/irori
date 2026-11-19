@@ -94,8 +94,9 @@ impl BigPictureView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let geo = m.carousel();
-        let offset = ix as f32 - self.systems.tab.tile as f32;
-        let focused = offset == 0.0;
+        let focus = self.systems.tab.tile;
+        let count = self.systems.tab.entries.len();
+        let focused = ix == focus;
         let tint = Self::entry_tint(entry, c, cx);
         let missing = matches!(&entry.source, crate::systems::Source::System(id) if self.systems.bios_missing.contains(id));
         let shape = self.look.theme().covers.shape;
@@ -205,11 +206,15 @@ impl BigPictureView {
             }))
             .with_spring(
                 spring_id,
-                SpringAnimation::new(SCROLL_SPRING).to(offset),
-                move |el, off: f32| {
+                // Every tile springs toward the same focus position, so
+                // they move together.
+                SpringAnimation::new(SCROLL_SPRING).to(focus as f32),
+                move |el, p: f32| {
+                    let off = ix as f32 - p;
                     let w = geo.width_at(off);
                     let h = geo.height_at(off);
-                    el.left(rems(m.width / 2.0 + geo.center_at(off) - w / 2.0))
+                    let at = geo.anchor(p, count, m.width, m.gutter);
+                    el.left(rems(at + geo.center_at(off) - w / 2.0))
                         .top(rems((geo.band() - h) / 2.0))
                         .w(rems(w))
                         .h(rems(h))

@@ -336,5 +336,8 @@
   "bigpicture.systems.no_games": "没有符合此筛选条件的游戏",
   "bigpicture.systems.one_emulator": "此系统没有安装其他模拟器",
   "bigpicture.systems.game_page": "游戏页面",
-  "bigpicture.systems.sort_by": "排序：{sort}"
+  "bigpicture.systems.sort_by": "排序：{sort}",
+  "bigpicture.layout.console": "主机",
+  "bigpicture.console.recent": "最近",
+  "bigpicture.console.all_systems": "所有系统"
 }

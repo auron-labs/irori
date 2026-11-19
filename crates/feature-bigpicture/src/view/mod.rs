@@ -24,6 +24,7 @@ mod chrome;
 mod cinema;
 mod commands;
 mod compact;
+mod console;
 mod editor;
 mod home;
 mod library;
@@ -63,14 +64,14 @@ use irori_ui::models;
 use look::{Colors, Look};
 
 use crate::gamepad::{self, GamepadInput};
-use crate::grid::FocusGrid;
+use crate::grid::{FocusGrid, GridMove};
 use crate::layout::home::{Dir, grid_move, wall_step};
 use crate::layout::wheel::{WheelTravel, WheelView};
 use crate::layout::{GridStep, HomeLayout, Metrics, grid_step};
 use crate::model::{
     Chip, ChipOptions, GameAction, GameState, LibraryFilter, PageRow, Row, StatusFilter,
-    build_rows, chip_options, cover_action, cycle, disabled_reason, install_platforms,
-    library_games, main_action, page_rows,
+    build_filter_rows, build_rows, chip_options, cover_action, cycle, disabled_reason,
+    install_platforms, library_games, main_action, page_rows,
 };
 use crate::theme::ShelfKind;
 use irori_services::{LibrarySnapshot, UserData};
@@ -181,7 +182,7 @@ pub struct BigPictureView {
     log_filter: log::LogFilter,
     overlay: Option<Overlay>,
     rows: Vec<Row>,
-    rows_key: Option<(u64, usize, u32, Vec<ShelfKind>)>,
+    rows_key: Option<(u64, usize, u32, Vec<ShelfKind>, bool)>,
     /// The Library tab's chip choices (Show, System), per library revision
     /// and user data: working them out reads every game, too much for each
     /// typed letter.
@@ -467,7 +468,8 @@ impl BigPictureView {
         let user_ptr = Arc::as_ptr(&categories) as usize;
 
         let shelves = self.look.theme().shelves.clone();
-        let key = (snapshot.revision, user_ptr, max_recent, shelves);
+        let console = self.look.layout() == HomeLayout::Console;
+        let key = (snapshot.revision, user_ptr, max_recent, shelves, console);
         if self.rows_key.as_ref() != Some(&key) {
             let previous = self.grid.focused(&self.lens()).and_then(|(r, c)| {
                 Some((
@@ -475,7 +477,11 @@ impl BigPictureView {
                     self.rows.get(r)?.games.get(c)?.id(),
                 ))
             });
-            self.rows = build_rows(&snapshot, &user, max_recent as usize, &key.3, &categories);
+            self.rows = if console {
+                build_filter_rows(&snapshot, &user, max_recent as usize)
+            } else {
+                build_rows(&snapshot, &user, max_recent as usize, &key.3, &categories)
+            };
             self.rows_key = Some(key);
             let lens = self.lens();
             self.grid.clamp(&lens);
@@ -518,6 +524,7 @@ impl BigPictureView {
         if self.hero.is_none() {
             self.hero = self.focused_game().cloned();
         }
+        self.schedule_detail(cx);
     }
 
     /// The Library tab's chip choices for this library.
@@ -598,6 +605,7 @@ impl BigPictureView {
             self.page_input(input, window, cx);
         } else if matches!(input, GamepadInput::PrevPage | GamepadInput::NextPage)
             && self.tab != Tab::Systems
+            && !self.console_home()
         {
             let ix = Tab::ALL.iter().position(|t| *t == self.tab).unwrap_or(0);
             let len = Tab::ALL.len();
@@ -623,6 +631,12 @@ impl BigPictureView {
         self.refresh_power(cx);
         self.refresh_outputs(cx);
         cx.notify();
+    }
+
+    /// Whether Home is drawn in the Console layout, where the shoulders
+    /// belong to its filter strip.
+    fn console_home(&self) -> bool {
+        self.tab == Tab::Home && self.look.layout() == HomeLayout::Console
     }
 
     fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
@@ -654,6 +668,24 @@ impl BigPictureView {
             }
             GamepadInput::Back => {
                 crate::exit_big_picture(cx);
+                return;
+            }
+            GamepadInput::PrevPage | GamepadInput::NextPage if self.console_home() => {
+                // The shoulders walk the filter strip; past its ends they
+                // leave for the neighbouring tabs ("All systems").
+                let lens = self.lens();
+                let mv = if input == GamepadInput::NextPage {
+                    GridMove::Down
+                } else {
+                    GridMove::Up
+                };
+                if self.grid.apply(mv, &lens) {
+                    self.after_focus_change(cx);
+                } else if input == GamepadInput::NextPage {
+                    self.set_tab(Tab::Systems, cx);
+                } else {
+                    self.set_tab(Tab::Library, cx);
+                }
                 return;
             }
             _ => return,
@@ -1170,6 +1202,12 @@ impl Render for BigPictureView {
         if empty || self.page.is_none() {
             self.sync_log(None, cx);
         }
+        // Console's rows are its filters; the layout may have just changed.
+        if self.rows_key.as_ref().is_some_and(|k| k.4)
+            != (self.look.layout() == HomeLayout::Console)
+        {
+            self.refresh(cx);
+        }
         if self
             .settings
             .as_ref()
@@ -1191,6 +1229,7 @@ impl Render for BigPictureView {
                     HomeLayout::Wall => self.render_wall(c, metrics, window, cx),
                     HomeLayout::Carousel => self.render_carousel(c, metrics, window, cx),
                     HomeLayout::Compact => self.render_compact(c, metrics, window, cx),
+                    HomeLayout::Console => self.render_console(c, metrics, window, cx),
                 },
                 Tab::Library => self.render_library(c, metrics, window, cx),
                 Tab::Systems => self.render_systems(c, metrics, window, cx),
