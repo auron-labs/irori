@@ -6,7 +6,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Role,
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Role,
     SharedString, StatefulInteractiveElement as _, Styled as _, div, rems,
 };
 use irori_core::{GameInfo, GameMode};
@@ -44,19 +44,40 @@ fn year(date: &str) -> Option<&str> {
 }
 
 impl BigPictureView {
-    /// A system's name where its logo goes, set in heavy type. Real logos
-    /// are trademarks Irori doesn't ship; this slot is where licensed ones
-    /// would go.
-    pub(super) fn system_wordmark(entry: &Entry, size: f32, tint: Option<Hsla>) -> AnyElement {
-        div()
-            .max_w_full()
-            .min_w_0()
-            .truncate()
-            .text_size(rems(size))
-            .font_extrabold()
-            .when_some(tint, |d, c| d.text_color(c))
-            .child(SharedString::from(entry.short.clone()))
-            .into_any_element()
+    /// A system's mark, drawn in the theme's text colour within `max_w` ×
+    /// `max_h` rem; its name in heavy type of `size` rem where no mark is
+    /// bundled (see [`crate::logos`]).
+    pub(super) fn system_mark(
+        entry: &Entry,
+        size: f32,
+        max_w: f32,
+        max_h: f32,
+        c: Colors,
+    ) -> AnyElement {
+        use gpui_kit::{ObjectFit, StyledImage as _, img};
+        let logo = match &entry.source {
+            crate::systems::Source::System(id) => crate::logos::logo(id, c.foreground),
+            crate::systems::Source::Category(_) => None,
+        };
+        match logo {
+            Some(logo) => {
+                let (w, h) = logo.fit(max_w, max_h);
+                img(logo.image)
+                    .w(rems(w))
+                    .h(rems(h))
+                    .flex_shrink_0()
+                    .object_fit(ObjectFit::Contain)
+                    .into_any_element()
+            }
+            None => div()
+                .max_w_full()
+                .min_w_0()
+                .truncate()
+                .text_size(rems(size))
+                .font_extrabold()
+                .child(SharedString::from(entry.short.clone()))
+                .into_any_element(),
+        }
     }
 
     /// The previous and next system with the shoulder that goes to each.
@@ -199,10 +220,12 @@ impl BigPictureView {
                     .min_w_0()
                     .gap_4()
                     .items_center()
-                    .child(v_flex().min_w_0().child(Self::system_wordmark(
+                    .child(v_flex().min_w_0().child(Self::system_mark(
                         &entry,
                         if m.compact { 1.75 } else { 2.25 },
-                        None,
+                        if m.compact { 9.0 } else { 13.0 },
+                        if m.compact { 2.25 } else { 3.0 },
+                        c,
                     )))
                     .child(
                         div()

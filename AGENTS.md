@@ -48,6 +48,8 @@ Wine, Proton or umu, and on macOS through Wine, CrossOver or Game Porting Toolki
   vendored `crates/webview`, `crates/comet` and `crates/gpui-pre-windows` are
   Apache-2.0 and keep their own `LICENSE-APACHE`; the vendored `crates/gilrs-core`
   is used under MIT and keeps its `LICENSE-MIT`.
+  The console marks in `assets/systems/logos/` are trademarks of their owners, bundled only to
+  identify a system; `README.md` there lists each file's source and licence.
 
 ## 2. Commands
 
@@ -1151,6 +1153,9 @@ Microsoft's approval page (`irori_manage::login`).
   and geometry in `layout/systems.rs` plus one renderer in `view/systems/`. LT/RT
   (`GamepadInput::PrevTrigger/NextTrigger`) and Start/Select (`Commands`, the quick
   menu) are inputs of their own; Y (`Menu`) is the screen's context action.
+  Console marks are bundled one-colour SVGs in `assets/systems/logos/` (Simple Icons, CC0,
+  and public-domain Commons text logos; sources and trademark note in its `README.md`),
+  drawn in the theme's text colour (`logos.rs`); a system without one shows its name.
 - The Library tab's System chip (`Chip::System`, `LibraryFilter::system`) appears only
   when a game has a system and cycles through the library's systems in the catalog's
   order, then "Any system"; hidden games count only while they aren't locked.

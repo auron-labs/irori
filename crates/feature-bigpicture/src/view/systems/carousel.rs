@@ -188,10 +188,12 @@ impl BigPictureView {
                     .gap_2()
                     .pb_5()
                     .px_3()
-                    .child(Self::system_wordmark(
+                    .child(Self::system_mark(
                         entry,
                         if focused { 1.5 } else { 1.25 },
-                        None,
+                        (if focused { geo.focus_w } else { geo.tile_w }) * 0.8,
+                        if focused { 4.0 } else { 3.25 },
+                        c,
                     ))
                     .child(div().text_color(c.foreground.opacity(0.8)).child(status)),
             )
