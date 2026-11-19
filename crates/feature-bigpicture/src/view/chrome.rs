@@ -23,7 +23,7 @@ use crate::layout::Metrics;
 use crate::model::{Chip, GameAction, main_action, page_rows};
 
 /// A hint: the buttons (one, or a pair such as LB RB) and what they do.
-type Hint = (Vec<GamepadInput>, SharedString);
+pub(super) type Hint = (Vec<GamepadInput>, SharedString);
 
 impl BigPictureView {
     pub(super) fn downloads_summary(cx: &App) -> Option<SharedString> {
@@ -82,32 +82,34 @@ impl BigPictureView {
             .id(match tab {
                 Tab::Home => "bp-tab-home",
                 Tab::Library => "bp-tab-library",
+                Tab::Systems => "bp-tab-systems",
             })
             .role(Role::Tab)
+            .aria_label(tab.label())
             .aria_selected(current)
             .flex_shrink_0()
             .items_center()
             .gap_1()
             .pt_1()
+            .px_2()
             .cursor_pointer()
-            .text_xl()
             .map(|d| {
                 if current {
-                    d.font_bold().text_color(c.foreground)
+                    d.text_color(c.foreground)
                 } else {
                     d.text_color(c.muted_foreground)
                 }
             })
-            .child(tab.label())
+            .child(Icon::new(tab.icon()).size_6())
             .child(
                 div()
-                    .h(rems(0.2))
-                    .w_full()
+                    .h(rems(0.3))
+                    .w(rems(0.3))
                     .rounded_full()
                     .when(active, |d| {
                         d.child(irori_ui::motion::fade_in(
                             SharedString::from(format!("bp-tab-line-{tab:?}")),
-                            div().size_full().rounded_full().bg(c.foreground),
+                            div().size_full().rounded_full().bg(c.primary),
                         ))
                     }),
             )
@@ -125,7 +127,6 @@ impl BigPictureView {
         metrics: Metrics,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let kind = active_kind(cx);
         let controller = gamepad::model(cx).and_then(|p| p.read(cx).primary().cloned());
         h_flex()
             .w_full()
@@ -166,9 +167,7 @@ impl BigPictureView {
                     .flex_shrink_0()
                     .gap_4()
                     .items_center()
-                    .child(glyph(GamepadInput::PrevPage, kind, c, cx))
-                    .children(Tab::ALL.map(|tab| self.render_tab(tab, c, cx)))
-                    .child(glyph(GamepadInput::NextPage, kind, c, cx)),
+                    .children(Tab::ALL.map(|tab| self.render_tab(tab, c, cx))),
             )
             .child(
                 h_flex()
@@ -237,6 +236,20 @@ impl BigPictureView {
                             .child(clock)
                     })
                     .child(
+                        Button::new("bp-search")
+                            .ghost()
+                            .large()
+                            .flex_shrink_0()
+                            .icon(IconName::Search)
+                            .tooltip(t("bigpicture.chip.search"))
+                            .accessibility_label(t("bigpicture.chip.search"))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.page = None;
+                                this.set_tab(Tab::Library, cx);
+                                this.activate_chip(Chip::Search, window, cx);
+                            })),
+                    )
+                    .child(
                         Button::new("bp-exit")
                             .ghost()
                             .large()
@@ -256,10 +269,6 @@ impl BigPictureView {
     pub(super) fn hints(&self, cx: &App) -> Vec<Hint> {
         use GamepadInput::*;
         let one = |input: GamepadInput, key: &str| (vec![input], t(key));
-        let other_tab = match self.tab {
-            Tab::Home => Tab::Library,
-            Tab::Library => Tab::Home,
-        };
         let main_hint = |out: &mut Vec<Hint>, game: Option<&irori_core::GameInfo>| {
             if let Some(game) = game {
                 let state = Self::game_state(game, cx);
@@ -339,8 +348,11 @@ impl BigPictureView {
                 out.push((vec![PrevPage, NextPage], t("bigpicture.hint.scroll_log")));
             }
             out.push(one(Back, "bigpicture.hint.back"));
-            out.push(one(Menu, "bigpicture.hint.menu"));
+            out.push(one(Commands, "bigpicture.hint.menu"));
             return out;
+        }
+        if self.tab == Tab::Systems {
+            return self.systems_hints();
         }
         match (self.tab, self.library.focus) {
             (Tab::Library, LibraryFocus::Chips(ix)) => {
@@ -359,11 +371,11 @@ impl BigPictureView {
                 main_hint(&mut out, self.tab_game().map(|g| &**g));
             }
         }
-        out.push((vec![PrevPage, NextPage], other_tab.label()));
-        out.push(one(Menu, "bigpicture.hint.menu"));
+        out.push((vec![PrevPage, NextPage], t("bigpicture.hint.tabs")));
+        out.push(one(Commands, "bigpicture.hint.menu"));
         out.push(match self.tab {
             Tab::Home => one(Back, "bigpicture.hint.exit"),
-            Tab::Library => one(Back, "bigpicture.hint.back"),
+            Tab::Library | Tab::Systems => one(Back, "bigpicture.hint.back"),
         });
         out
     }
@@ -530,7 +542,10 @@ fn keycap(input: GamepadInput, c: Colors) -> AnyElement {
         GamepadInput::Confirm => "Enter",
         GamepadInput::Back => "Esc",
         GamepadInput::Alt => "Space",
-        GamepadInput::Menu => "M",
+        GamepadInput::Menu => "Y",
+        GamepadInput::Commands => "M",
+        GamepadInput::PrevTrigger => "[",
+        GamepadInput::NextTrigger => "]",
         GamepadInput::PrevPage => "PgUp",
         GamepadInput::NextPage => "PgDn",
         _ => return arrow(input, c),

@@ -1141,6 +1141,14 @@ Microsoft's approval page (`irori_manage::login`).
   the springs that follow the focus scroll and nothing passes an end. Its tests run the
   travel through each layout's offset. Lists that scroll a row at a time stop at their
   end (`layout::end_scroll`).
+- The Systems tab (`systems.rs` data, `view/systems/`): a carousel of consoles or
+  collections (categories), then one system's games in a list layout
+  (`layout::SystemListLayout`, setting `iroriUi.bigPictureSystemLayout`, quick menu
+  entry "Systems layout"). All layouts share one focus (`OpenList::ix`), so switching
+  keeps the focused game. A layout is a variant with its `step`/`y_action`/`triggers`
+  and geometry in `layout/systems.rs` plus one renderer in `view/systems/`. LT/RT
+  (`GamepadInput::PrevTrigger/NextTrigger`) and Start/Select (`Commands`, the quick
+  menu) are inputs of their own; Y (`Menu`) is the screen's context action.
 - The Library tab's System chip (`Chip::System`, `LibraryFilter::system`) appears only
   when a game has a system and cycles through the library's systems in the catalog's
   order, then "Any system"; hidden games count only while they aren't locked.

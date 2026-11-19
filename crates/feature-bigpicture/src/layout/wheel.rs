@@ -9,10 +9,14 @@
 //! single-shelf layouts (Spotlight, Cinema, Carousel) move along their
 //! strip either way, as their shelf switcher changes the shelf; Compact's
 //! list runs vertically, so vertical travel goes along it and horizontal
-//! changes the shelf (its arrows are turned the same way). A game's page and
+//! changes the shelf (its arrows are turned the same way). The Systems
+//! carousel and the Spotlight list of a system's games run along their
+//! strip either way, the list's titles vertically and its grid like the
+//! Library's. A game's page and
 //! the quick menu only take vertical travel, through their rows.
 
 use super::home::{Dir, HomeLayout};
+use super::systems::SystemListLayout;
 
 /// Pixels of wheel or touchpad travel that move the focus by one item.
 pub const WHEEL_STEP: f32 = 60.0;
@@ -29,6 +33,10 @@ pub enum WheelView {
     /// A game's page, the quick menu or a tab of the in-game overlay:
     /// rows, vertical travel only.
     Rows,
+    /// The Systems page's carousel: along the strip either way.
+    Systems,
+    /// A system's games in one of the list layouts.
+    SystemList(SystemListLayout),
 }
 
 impl WheelView {
@@ -38,6 +46,8 @@ impl WheelView {
         let along_strip = matches!(
             self,
             WheelView::Home(HomeLayout::Spotlight | HomeLayout::Cinema | HomeLayout::Carousel)
+                | WheelView::Systems
+                | WheelView::SystemList(SystemListLayout::Spotlight)
         );
         match (vertical && !along_strip, back) {
             (true, true) => Dir::Up,

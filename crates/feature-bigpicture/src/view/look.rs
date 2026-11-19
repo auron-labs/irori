@@ -9,7 +9,7 @@ use irori_core::UiPrefs;
 use irori_ui::style::{ICON_CONTRAST, TEXT_CONTRAST, contrast, legible_towards};
 
 use super::editor::Editor;
-use crate::layout::HomeLayout;
+use crate::layout::{HomeLayout, SystemListLayout};
 use crate::theme::store::{ThemeRef, UserTheme};
 use crate::theme::{Corners, Palette, Theme, gallery};
 
@@ -159,6 +159,8 @@ impl Colors {
 pub(super) struct Look {
     /// The layout setting.
     pub layout: HomeLayout,
+    /// How the Systems tab lists a system's games.
+    system_layout: SystemListLayout,
     /// The theme setting.
     pub active: ThemeRef,
     /// The active theme, resolved.
@@ -173,6 +175,7 @@ impl Look {
     pub fn new(ui: &UiPrefs) -> Self {
         let mut look = Self {
             layout: HomeLayout::default(),
+            system_layout: SystemListLayout::default(),
             active: ThemeRef::BuiltIn(gallery::DEFAULT_ID.into()),
             theme: Theme::default(),
             user: Vec::new(),
@@ -199,13 +202,23 @@ impl Look {
         }
     }
 
+    pub fn system_layout(&self) -> SystemListLayout {
+        self.system_layout
+    }
+
+    pub fn set_system_layout(&mut self, layout: SystemListLayout) {
+        self.system_layout = layout;
+    }
+
     /// Take up changed settings. Returns whether anything changed.
     pub fn follow_settings(&mut self, ui: &UiPrefs) -> bool {
         let layout = HomeLayout::from_setting(&ui.big_picture_layout);
+        let system_layout = SystemListLayout::from_setting(&ui.big_picture_system_layout);
         let active = ThemeRef::parse(&ui.big_picture_theme);
-        if layout == self.layout && active == self.active {
+        if layout == self.layout && system_layout == self.system_layout && active == self.active {
             return false;
         }
+        self.system_layout = system_layout;
         self.layout = layout;
         self.active = active;
         self.resolve();

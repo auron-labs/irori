@@ -10,11 +10,13 @@
 //! Home's other layouts have their geometry in [`home`].
 
 pub mod home;
+pub mod systems;
 pub mod wheel;
 
 use std::ops::Range;
 
 pub use home::HomeLayout;
+pub use systems::SystemListLayout;
 
 use crate::theme::CoverStyle;
 

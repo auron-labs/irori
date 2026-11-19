@@ -53,8 +53,13 @@ pub(super) struct Cover {
 /// Where a cover sits: a shelf on Home, or the Library grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum CoverSlot {
-    Shelf { row: usize, col: usize },
+    Shelf {
+        row: usize,
+        col: usize,
+    },
     Grid(usize),
+    /// A game of the Systems tab's open list.
+    System(usize),
 }
 
 impl BigPictureView {
@@ -72,6 +77,7 @@ impl BigPictureView {
                 self.library.ix = ix;
                 self.library.focus = LibraryFocus::Grid;
             }
+            CoverSlot::System(ix) => self.focus_system_game(ix, cx),
         }
         self.after_focus_change(cx);
     }

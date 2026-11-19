@@ -22,8 +22,14 @@ pub enum GamepadInput {
     Back,
     /// X on Xbox and Nintendo, Square on PlayStation.
     Alt,
-    /// Y on Xbox and Nintendo, Triangle on PlayStation, or Start/Select.
+    /// Y on Xbox and Nintendo, Triangle on PlayStation.
     Menu,
+    /// Start or Select: the commands (quick menu, command palette).
+    Commands,
+    /// Left trigger (LT / L2 / ZL).
+    PrevTrigger,
+    /// Right trigger (RT / R2 / ZR).
+    NextTrigger,
     /// Left shoulder (LB / L1 / L).
     PrevPage,
     /// Right shoulder (RB / R1 / R).
@@ -119,6 +125,13 @@ impl ControllerKind {
             GamepadInput::Back if playstation => "○",
             GamepadInput::Alt if playstation => "□",
             GamepadInput::Menu if playstation => "△",
+            GamepadInput::PrevTrigger if playstation => "L2",
+            GamepadInput::NextTrigger if playstation => "R2",
+            GamepadInput::PrevTrigger if self == ControllerKind::Nintendo => "ZL",
+            GamepadInput::NextTrigger if self == ControllerKind::Nintendo => "ZR",
+            GamepadInput::PrevTrigger => "LT",
+            GamepadInput::NextTrigger => "RT",
+            GamepadInput::Commands => "≡",
             GamepadInput::PrevPage if playstation => "L1",
             GamepadInput::NextPage if playstation => "R1",
             GamepadInput::PrevPage if self == ControllerKind::Nintendo => "L",
@@ -163,6 +176,8 @@ pub enum PadButton {
     North,
     LeftShoulder,
     RightShoulder,
+    LeftTrigger,
+    RightTrigger,
     Start,
     Select,
     Guide,
@@ -184,7 +199,9 @@ pub fn map_button(button: PadButton, kind: ControllerKind) -> GamepadInput {
         PadButton::East => GamepadInput::Back,
         PadButton::West => GamepadInput::Alt,
         PadButton::North => GamepadInput::Menu,
-        PadButton::Start | PadButton::Select => GamepadInput::Menu,
+        PadButton::Start | PadButton::Select => GamepadInput::Commands,
+        PadButton::LeftTrigger => GamepadInput::PrevTrigger,
+        PadButton::RightTrigger => GamepadInput::NextTrigger,
         PadButton::LeftShoulder => GamepadInput::PrevPage,
         PadButton::RightShoulder => GamepadInput::NextPage,
         PadButton::Guide => GamepadInput::Guide,
