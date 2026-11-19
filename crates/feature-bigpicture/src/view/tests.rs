@@ -131,12 +131,26 @@ fn game(runner: Runner, app: &str, title: &str, installed: bool) -> Arc<GameInfo
     )
 }
 
+/// Games of one system, which the Systems tab lists.
+fn roms() -> Vec<Arc<GameInfo>> {
+    ["Zillion", "Zap Racer", "Zeta Strike"]
+        .into_iter()
+        .map(|title| {
+            let mut g = (*game(Runner::Emulation, title, title, false)).clone();
+            g.system = Some("sms".into());
+            Arc::new(g)
+        })
+        .collect()
+}
+
 fn library() -> Vec<Arc<GameInfo>> {
-    vec![
+    let mut games = vec![
         game(Runner::Gog, "a", "Alpha", true),
         game(Runner::Gog, "b", "Bravo", false),
         game(Runner::Legendary, "c", "Charlie", true),
-    ]
+    ];
+    games.extend(roms());
+    games
 }
 
 pub(crate) fn start_backend() -> Backend {
@@ -154,13 +168,17 @@ pub(crate) fn start_backend() -> Backend {
                     .collect(),
             })
         };
-        vec![store(Runner::Gog), store(Runner::Legendary)]
+        vec![
+            store(Runner::Gog),
+            store(Runner::Legendary),
+            store(Runner::Emulation),
+        ]
     })
     .expect("backend starts");
     // Never ask the real computer what it allows, let alone power it off.
     backend.set_power_system(Arc::new(FakePower::default()));
     let deadline = Instant::now() + Duration::from_secs(15);
-    while backend.library().len() != 3 {
+    while backend.library().len() != 3 + roms().len() {
         assert!(Instant::now() < deadline, "test library did not load");
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -227,7 +245,7 @@ fn home_library_page_and_overlays_follow_keyboard_and_gamepad(cx: &mut TestAppCo
     assert!(fullscreen, "Big Picture enters fullscreen");
     cx.read(|cx| {
         let kinds: Vec<RowKind> = view.read(cx).rows.iter().map(|r| r.kind.clone()).collect();
-        assert_eq!(kinds, vec![RowKind::Installed]);
+        assert_eq!(kinds, vec![RowKind::Installed, RowKind::System("sms")]);
     });
     assert_eq!(focused_title(&view, cx), "Alpha");
 
@@ -236,8 +254,11 @@ fn home_library_page_and_overlays_follow_keyboard_and_gamepad(cx: &mut TestAppCo
     assert_eq!(focused_title(&view, cx), "Charlie");
     cx.simulate_keystrokes(handle, "right");
     assert_eq!(focused_title(&view, cx), "Charlie", "no wrap at the end");
+    // The system's shelf is below; Up comes back to the column it left.
     cx.simulate_keystrokes(handle, "down");
-    assert_eq!(focused_title(&view, cx), "Charlie", "nothing below");
+    assert_eq!(focused_title(&view, cx), "Zap Racer");
+    cx.simulate_keystrokes(handle, "up");
+    assert_eq!(focused_title(&view, cx), "Charlie");
 
     // The shoulders switch to the Library, which lists every game A–Z.
     cx.dispatch_action(handle, gamepad::NextPage);
@@ -261,8 +282,8 @@ fn home_library_page_and_overlays_follow_keyboard_and_gamepad(cx: &mut TestAppCo
 
     // Search: letters go to the field (M doesn't open the menu), Enter
     // returns to the results.
-    // (Category sits between Status and Search.)
-    cx.simulate_keystrokes(handle, "up right right right right enter");
+    // (Category and System sit between Status and Search.)
+    cx.simulate_keystrokes(handle, "up right right right right right enter");
     cx.read(|cx| assert!(view.read(cx).library.searching));
     // The library revision and user data the Show choices were read for.
     let show_key = |v: &BigPictureView| v.chip_options.as_ref().map(|(key, _)| *key);
@@ -344,7 +365,14 @@ fn home_library_page_and_overlays_follow_keyboard_and_gamepad(cx: &mut TestAppCo
         let v = view.read(cx);
         assert_eq!(v.tab, Tab::Home);
         let kinds: Vec<RowKind> = v.rows.iter().map(|r| r.kind.clone()).collect();
-        assert_eq!(kinds, vec![RowKind::Favourites, RowKind::Installed]);
+        assert_eq!(
+            kinds,
+            vec![
+                RowKind::Favourites,
+                RowKind::Installed,
+                RowKind::System("sms")
+            ]
+        );
     });
 }
 
@@ -630,7 +658,8 @@ fn the_wheel_moves_through_every_layout_the_library_and_the_page(cx: &mut TestAp
     cx.update(|cx| irori_ui::backend(cx).userdata.set_favourite(&alpha, false));
     wait_for(cx, |cx| {
         let kinds: Vec<RowKind> = view.read(cx).rows.iter().map(|r| r.kind.clone()).collect();
-        kinds == [RowKind::Installed]
+        // The theme another test left may or may not list the system's shelf.
+        kinds.first() == Some(&RowKind::Installed)
     });
     for layout in HomeLayout::ALL {
         view.update(cx, |v, cx| {
@@ -716,7 +745,7 @@ fn every_layout_draws_and_moves_and_the_editor_changes_them_live(cx: &mut TestAp
     view.update(cx, |v, _| v.look.layout = HomeLayout::Shelves);
 
     // The quick menu opens the editor (after Interface size and Layout).
-    cx.simulate_keystrokes(handle, "m down down enter");
+    cx.simulate_keystrokes(handle, "m down down down enter");
     cx.read(|cx| assert!(view.read(cx).look.editor.is_some()));
     draw(cx);
 
@@ -756,7 +785,7 @@ fn every_layout_draws_and_moves_and_the_editor_changes_them_live(cx: &mut TestAp
     draw(cx);
 
     // Deleting it asks first, then goes back to Irori's own theme.
-    cx.simulate_keystrokes(handle, "m down down enter");
+    cx.simulate_keystrokes(handle, "m down down down enter");
     for _ in 0..30 {
         cx.simulate_keystrokes(handle, "down");
     }
@@ -1035,4 +1064,76 @@ fn sound_output_entry_names_the_output_and_explains_what_it_cant_do(cx: &mut Tes
                 .contains(irori_ui::i18n::t("bigpicture.overlay.output_unavailable").as_str())
         );
     });
+}
+
+#[gpui_kit::test]
+fn systems_open_a_system_and_every_layout_keeps_the_focused_game(cx: &mut TestAppContext) {
+    use crate::layout::SystemListLayout;
+    use crate::systems::Source;
+
+    let (handle, view) = open(cx);
+    let draw = |cx: &mut TestAppContext| {
+        cx.update_window(handle, |_, window, cx| {
+            window.refresh();
+            let _ = window.draw(cx);
+        })
+        .unwrap();
+    };
+
+    // The shoulders go Home, Library, Systems.
+    cx.dispatch_action(handle, gamepad::NextPage);
+    cx.dispatch_action(handle, gamepad::NextPage);
+    cx.read(|cx| assert_eq!(view.read(cx).tab, Tab::Systems));
+    draw(cx);
+    cx.read(|cx| {
+        let tab = &view.read(cx).systems.tab;
+        assert_eq!(tab.entries.len(), 1);
+        assert_eq!(tab.entries[0].source, Source::System("sms".into()));
+        assert_eq!(tab.entries[0].games, 3);
+    });
+
+    // A opens the system, with its games A–Z; Down walks the list.
+    cx.dispatch_action(handle, gamepad::Confirm);
+    draw(cx);
+    assert_eq!(focused_title(&view, cx), "Zap Racer");
+    cx.simulate_keystrokes(handle, "down");
+    assert_eq!(focused_title(&view, cx), "Zeta Strike");
+    cx.simulate_keystrokes(handle, "right");
+    assert_eq!(
+        focused_title(&view, cx),
+        "Zeta Strike",
+        "the list has no sideways"
+    );
+
+    // Every layout draws the same focus; its own axis moves it.
+    for layout in SystemListLayout::ALL {
+        view.update(cx, |v, cx| {
+            v.set_system_layout(layout, cx);
+        });
+        draw(cx);
+        assert_eq!(focused_title(&view, cx), "Zeta Strike", "{layout:?}");
+    }
+    cx.read(|cx| assert_eq!(view.read(cx).system_layout(), SystemListLayout::Spotlight));
+    cx.simulate_keystrokes(handle, "right");
+    assert_eq!(focused_title(&view, cx), "Zillion");
+    cx.simulate_keystrokes(handle, "left left");
+    assert_eq!(focused_title(&view, cx), "Zap Racer");
+
+    // A game the user hid is left out.
+    let hidden = GameId::new(Runner::Emulation, "Zillion");
+    cx.update(|cx| irori_ui::backend(cx).userdata.set_hidden(&hidden, true));
+    wait_for(cx, |cx| models(cx).library.read(cx).is_hidden(&hidden));
+    cx.read(|cx| {
+        let open = view.read(cx).systems.tab.open.as_ref().unwrap();
+        let titles: Vec<&str> = open.games.iter().map(|g| g.title.as_str()).collect();
+        assert_eq!(titles, vec!["Zap Racer", "Zeta Strike"]);
+    });
+
+    cx.update(|cx| irori_ui::backend(cx).userdata.set_hidden(&hidden, false));
+
+    // Back closes the list, then leaves the tab.
+    cx.dispatch_action(handle, gamepad::Back);
+    cx.read(|cx| assert!(view.read(cx).systems.tab.open.is_none()));
+    cx.dispatch_action(handle, gamepad::Back);
+    cx.read(|cx| assert_eq!(view.read(cx).tab, Tab::Home));
 }

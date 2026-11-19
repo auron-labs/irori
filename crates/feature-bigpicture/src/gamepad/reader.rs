@@ -229,6 +229,8 @@ fn pad_button(button: Button) -> Option<PadButton> {
         Button::North => PadButton::North,
         Button::LeftTrigger => PadButton::LeftShoulder,
         Button::RightTrigger => PadButton::RightShoulder,
+        Button::LeftTrigger2 => PadButton::LeftTrigger,
+        Button::RightTrigger2 => PadButton::RightTrigger,
         Button::Start => PadButton::Start,
         Button::Select => PadButton::Select,
         Button::Mode => PadButton::Guide,

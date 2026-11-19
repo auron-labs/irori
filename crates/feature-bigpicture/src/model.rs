@@ -18,7 +18,7 @@ use irori_services::{
 };
 use irori_ui::i18n::{t, t_args};
 
-use crate::layout::HomeLayout;
+use crate::layout::{HomeLayout, SystemListLayout};
 use crate::text::store_name;
 use crate::theme::ShelfKind;
 
@@ -503,7 +503,7 @@ pub fn library_games(
     games
 }
 
-fn sort_key(game: &GameInfo) -> String {
+pub(crate) fn sort_key(game: &GameInfo) -> String {
     if game.sort_title.is_empty() {
         game.title.to_lowercase()
     } else {
@@ -739,6 +739,8 @@ pub enum MenuItem {
     InterfaceSize(u32),
     /// Cycles Home's layout; carries the current one.
     Layout(HomeLayout),
+    /// Cycles the layout of a system's games; carries the current one.
+    SystemLayout(SystemListLayout),
     /// Opens the theme editor.
     Themes,
     ToggleFullscreen,
@@ -765,8 +767,16 @@ impl MenuItem {
                 &[("layout", layout.label().as_str())],
             );
         }
+        if let MenuItem::SystemLayout(layout) = self {
+            return t_args(
+                "bigpicture.menu.system_layout",
+                &[("layout", layout.label().as_str())],
+            );
+        }
         t(match self {
-            MenuItem::InterfaceSize(_) | MenuItem::Layout(_) => unreachable!("handled above"),
+            MenuItem::InterfaceSize(_) | MenuItem::Layout(_) | MenuItem::SystemLayout(_) => {
+                unreachable!("handled above")
+            }
             MenuItem::Themes => "bigpicture.menu.themes",
             MenuItem::SoundOutput => "bigpicture.overlay.output",
             MenuItem::PauseDownloads => "bigpicture.menu.pause_downloads",
@@ -786,6 +796,7 @@ impl MenuItem {
             MenuItem::SoundOutput => IconName::Volume2,
             MenuItem::InterfaceSize(_) => IconName::ZoomIn,
             MenuItem::Layout(_) => IconName::LayoutDashboard,
+            MenuItem::SystemLayout(layout) => layout.icon(),
             MenuItem::Themes => IconName::Palette,
             MenuItem::ToggleFullscreen => IconName::Maximize,
             MenuItem::SetUpEmulation => IconName::Joystick,
@@ -805,6 +816,7 @@ impl MenuItem {
             MenuItem::SoundOutput => "bp-menu-sound-output",
             MenuItem::InterfaceSize(_) => "bp-menu-size",
             MenuItem::Layout(_) => "bp-menu-layout",
+            MenuItem::SystemLayout(_) => "bp-menu-system-layout",
             MenuItem::Themes => "bp-menu-themes",
             MenuItem::ToggleFullscreen => "bp-menu-fullscreen",
             MenuItem::SetUpEmulation => "bp-menu-emulation",
@@ -830,16 +842,17 @@ pub fn power_label(action: PowerAction) -> &'static str {
 }
 
 /// Quick menu entries given the download queue state, the interface size
-/// in percent, Home's layout and the power actions the system allows (last,
+/// in percent, Home's layout, the system list's layout and the power actions the system allows (last,
 /// after leaving Big Picture and quitting Irori).
 pub fn menu_items(
     has_downloads: bool,
     paused: bool,
     scale: u32,
     layout: HomeLayout,
+    system_layout: SystemListLayout,
     power: &[PowerAction],
 ) -> Vec<MenuItem> {
-    let mut out = Vec::with_capacity(9 + power.len());
+    let mut out = Vec::with_capacity(10 + power.len());
     if has_downloads {
         out.push(if paused {
             MenuItem::ResumeDownloads
@@ -850,6 +863,7 @@ pub fn menu_items(
     out.extend([
         MenuItem::InterfaceSize(scale),
         MenuItem::Layout(layout),
+        MenuItem::SystemLayout(system_layout),
         MenuItem::Themes,
         MenuItem::ToggleFullscreen,
         MenuItem::SoundOutput,
@@ -1465,22 +1479,51 @@ mod tests {
     #[test]
     fn menu_offers_download_control_only_with_downloads() {
         assert_eq!(
-            menu_items(false, false, 100, HomeLayout::Shelves, &[])[0],
+            menu_items(
+                false,
+                false,
+                100,
+                HomeLayout::Shelves,
+                SystemListLayout::List,
+                &[]
+            )[0],
             MenuItem::InterfaceSize(100)
         );
         assert_eq!(
-            menu_items(true, false, 100, HomeLayout::Shelves, &[])[0],
+            menu_items(
+                true,
+                false,
+                100,
+                HomeLayout::Shelves,
+                SystemListLayout::List,
+                &[]
+            )[0],
             MenuItem::PauseDownloads
         );
         assert_eq!(
-            menu_items(true, true, 150, HomeLayout::Shelves, &[])[0],
+            menu_items(
+                true,
+                true,
+                150,
+                HomeLayout::Shelves,
+                SystemListLayout::List,
+                &[]
+            )[0],
             MenuItem::ResumeDownloads
         );
-        let items = menu_items(true, true, 150, HomeLayout::Wall, &[]);
+        let items = menu_items(
+            true,
+            true,
+            150,
+            HomeLayout::Wall,
+            SystemListLayout::List,
+            &[],
+        );
         assert_eq!(items[1], MenuItem::InterfaceSize(150));
         assert_eq!(items[2], MenuItem::Layout(HomeLayout::Wall));
-        assert_eq!(items[3], MenuItem::Themes);
-        assert_eq!(items[5], MenuItem::SoundOutput, "after Toggle fullscreen");
+        assert_eq!(items[3], MenuItem::SystemLayout(SystemListLayout::List));
+        assert_eq!(items[4], MenuItem::Themes);
+        assert_eq!(items[6], MenuItem::SoundOutput, "after Toggle fullscreen");
         assert_eq!(items.last(), Some(&MenuItem::QuitIrori));
     }
 
@@ -1491,6 +1534,7 @@ mod tests {
             false,
             100,
             HomeLayout::Shelves,
+            SystemListLayout::List,
             &[PowerAction::PowerOff, PowerAction::Sleep],
         );
         let quit = items
@@ -1504,7 +1548,14 @@ mod tests {
                 MenuItem::Power(PowerAction::Sleep)
             ]
         );
-        let none = menu_items(false, false, 100, HomeLayout::Shelves, &[]);
+        let none = menu_items(
+            false,
+            false,
+            100,
+            HomeLayout::Shelves,
+            SystemListLayout::List,
+            &[],
+        );
         assert!(!none.iter().any(|i| matches!(i, MenuItem::Power(_))));
         let ids: std::collections::HashSet<_> = PowerAction::ALL
             .map(|a| MenuItem::Power(a).id())

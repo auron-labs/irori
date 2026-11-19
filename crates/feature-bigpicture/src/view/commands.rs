@@ -208,6 +208,7 @@ impl BigPictureView {
             queue.paused,
             scale,
             self.look.layout(),
+            self.system_layout(),
             &self.power,
         )
     }
@@ -252,6 +253,7 @@ impl BigPictureView {
                 task.detach();
             }
             MenuItem::Layout(_) => self.next_layout(cx),
+            MenuItem::SystemLayout(_) => self.next_system_layout(cx),
             MenuItem::Themes => self.open_editor(window, cx),
             MenuItem::ToggleFullscreen => window.toggle_fullscreen(),
             MenuItem::SetUpEmulation => {

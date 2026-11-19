@@ -35,6 +35,7 @@ mod settings;
 mod sound;
 mod spotlight;
 mod system;
+mod systems;
 mod tile;
 mod wall;
 
@@ -85,15 +86,26 @@ const IMAGE_CACHE: usize = 128;
 pub enum Tab {
     Home,
     Library,
+    Systems,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 2] = [Tab::Home, Tab::Library];
+    pub const ALL: [Tab; 3] = [Tab::Home, Tab::Library, Tab::Systems];
+
+    pub fn icon(self) -> gpui_kit::assets::IconName {
+        use gpui_kit::assets::IconName;
+        match self {
+            Tab::Home => IconName::House,
+            Tab::Library => IconName::LibraryBig,
+            Tab::Systems => IconName::Gamepad2,
+        }
+    }
 
     pub fn label(self) -> SharedString {
         t(match self {
             Tab::Home => "bigpicture.tab.home",
             Tab::Library => "bigpicture.tab.library",
+            Tab::Systems => "bigpicture.tab.systems",
         })
     }
 }
@@ -177,6 +189,8 @@ pub struct BigPictureView {
     show_option_computes: usize,
     grid: FocusGrid,
     library: LibraryTab,
+    /// The Systems tab's tiles, open list and what was asked for them.
+    systems: systems::SystemsState,
     /// Wheel travel not yet turned into a focus move.
     wheel: WheelTravel,
     /// The cover under the mouse (its element id), which shows its button.
@@ -235,6 +249,7 @@ impl BigPictureView {
             cx.observe(&m.downloads, |_, _, cx| cx.notify()),
             cx.observe(&art_store(cx), |_, _, cx| cx.notify()),
             cx.observe_global::<crate::ShowGame>(|this, cx| this.show_requested_game(cx)),
+            cx.observe_global::<crate::ShowSystems>(|this, cx| this.show_requested_systems(cx)),
             cx.on_focus_lost(window, |this, window, cx| {
                 let naming = this.look.editor.as_ref().is_some_and(|e| e.naming);
                 if !this.library.searching
@@ -310,6 +325,7 @@ impl BigPictureView {
             rows: Vec::new(),
             rows_key: None,
             grid: FocusGrid::default(),
+            systems: Default::default(),
             library: LibraryTab {
                 filter: LibraryFilter::default(),
                 games: Vec::new(),
@@ -342,6 +358,7 @@ impl BigPictureView {
         this.refresh_outputs(cx);
         this.refresh(cx);
         this.show_requested_game(cx);
+        this.show_requested_systems(cx);
         this.hero = this.focused_game().cloned();
         this
     }
@@ -382,6 +399,7 @@ impl BigPictureView {
                 self.rows.get(row)?.games.get(col)
             }
             Tab::Library => self.library.games.get(self.library.ix),
+            Tab::Systems => self.systems.tab.open.as_ref()?.game(),
         }
     }
 
@@ -392,6 +410,7 @@ impl BigPictureView {
             .iter()
             .flat_map(|r| r.games.iter())
             .chain(self.library.games.iter())
+            .chain(self.systems.tab.open.iter().flat_map(|o| o.games.iter()))
             .find(|g| g.id() == *id)
     }
 
@@ -494,6 +513,8 @@ impl BigPictureView {
                 .unwrap_or(0);
         }
 
+        self.refresh_systems(&snapshot, &user, &categories);
+
         if self.hero.is_none() {
             self.hero = self.focused_game().cloned();
         }
@@ -569,11 +590,15 @@ impl BigPictureView {
             self.overlay_input(overlay, input, window, cx);
         } else if self.look.editor.is_some() {
             self.editor_input(input, window, cx);
-        } else if input == GamepadInput::Menu {
+        } else if input == GamepadInput::Commands
+            || (input == GamepadInput::Menu && !(self.tab == Tab::Systems && self.page.is_none()))
+        {
             self.open_menu(cx);
         } else if self.page.is_some() {
             self.page_input(input, window, cx);
-        } else if matches!(input, GamepadInput::PrevPage | GamepadInput::NextPage) {
+        } else if matches!(input, GamepadInput::PrevPage | GamepadInput::NextPage)
+            && self.tab != Tab::Systems
+        {
             let ix = Tab::ALL.iter().position(|t| *t == self.tab).unwrap_or(0);
             let len = Tab::ALL.len();
             let next = if input == GamepadInput::NextPage {
@@ -586,6 +611,7 @@ impl BigPictureView {
             match self.tab {
                 Tab::Home => self.home_input(input, window, cx),
                 Tab::Library => self.library_input(input, window, cx),
+                Tab::Systems => self.systems_input(input, window, cx),
             }
         }
     }
@@ -602,6 +628,10 @@ impl BigPictureView {
     fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if self.tab != tab {
             self.tab = tab;
+            if tab == Tab::Systems {
+                self.refresh_bios(cx);
+                self.refresh_system_engines(cx);
+            }
             self.after_focus_change(cx);
         }
     }
@@ -1035,6 +1065,7 @@ impl BigPictureView {
 
     fn after_focus_change(&mut self, cx: &mut Context<Self>) {
         self.schedule_hero(cx);
+        self.schedule_detail(cx);
         cx.notify();
     }
 
@@ -1072,6 +1103,10 @@ impl BigPictureView {
             match self.tab {
                 Tab::Home => WheelView::Home(self.look.layout()),
                 Tab::Library => WheelView::Grid,
+                Tab::Systems if self.systems.tab.open.is_some() => {
+                    WheelView::SystemList(self.system_layout())
+                }
+                Tab::Systems => WheelView::Systems,
             }
         };
         let delta = event.delta.pixel_delta(window.line_height());
@@ -1158,6 +1193,7 @@ impl Render for BigPictureView {
                     HomeLayout::Compact => self.render_compact(c, metrics, window, cx),
                 },
                 Tab::Library => self.render_library(c, metrics, window, cx),
+                Tab::Systems => self.render_systems(c, metrics, window, cx),
             };
             // A tab (or the tab under a closed page) rises in as it appears,
             // and again when Home changes layout; it keeps its id while
@@ -1210,6 +1246,15 @@ impl Render for BigPictureView {
                     }))
                     .on_action(cx.listener(|this, _: &gamepad::Menu, w, cx| {
                         this.on_input(GamepadInput::Menu, w, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &gamepad::Commands, w, cx| {
+                        this.on_input(GamepadInput::Commands, w, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &gamepad::PrevTrigger, w, cx| {
+                        this.on_input(GamepadInput::PrevTrigger, w, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &gamepad::NextTrigger, w, cx| {
+                        this.on_input(GamepadInput::NextTrigger, w, cx)
                     }))
                     .on_action(cx.listener(|this, _: &gamepad::PrevPage, w, cx| {
                         this.on_input(GamepadInput::PrevPage, w, cx)

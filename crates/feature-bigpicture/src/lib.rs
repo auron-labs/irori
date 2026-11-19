@@ -12,6 +12,7 @@ mod grid;
 mod layout;
 mod model;
 pub mod overlay;
+mod systems;
 mod text;
 mod theme;
 mod view;
@@ -88,7 +89,8 @@ pub fn init(cx: &mut App) {
 
 /// Keyboard equivalents of the controller inputs inside Big Picture: arrows
 /// move, Enter opens, Space or Ctrl+Enter plays, Escape or Backspace goes back,
-/// M or Shift+F10 opens the menu, Page Up/Down switch tabs (on a game's page,
+/// M or Shift+F10 opens the quick menu (Start), Y is the context action (Y),
+/// `[` and `]` are the triggers (LT and RT), Page Up/Down switch tabs (on a game's page,
 /// they page through its log). In the search and log filter fields, Escape,
 /// Enter and Down return to the results; in a game's settings, Escape (a
 /// controller's Back) returns to its page.
@@ -104,8 +106,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-enter", gamepad::Alt, ctx),
         KeyBinding::new("escape", gamepad::Back, ctx),
         KeyBinding::new("backspace", gamepad::Back, ctx),
-        KeyBinding::new("m", gamepad::Menu, ctx),
-        KeyBinding::new("shift-f10", gamepad::Menu, ctx),
+        KeyBinding::new("m", gamepad::Commands, ctx),
+        KeyBinding::new("shift-f10", gamepad::Commands, ctx),
+        KeyBinding::new("y", gamepad::Menu, ctx),
+        KeyBinding::new("[", gamepad::PrevTrigger, ctx),
+        KeyBinding::new("]", gamepad::NextTrigger, ctx),
         KeyBinding::new("pageup", gamepad::PrevPage, ctx),
         KeyBinding::new("pagedown", gamepad::NextPage, ctx),
         KeyBinding::new("escape", CloseSearch, Some(SEARCH_CONTEXT)),
@@ -150,6 +155,26 @@ impl Global for ShowGame {}
 /// opens next.
 pub fn show_game(id: GameId, cx: &mut App) {
     cx.set_global(ShowGame(Some(id)));
+}
+
+/// The Systems tab Big Picture should show next (see [`show_systems`]).
+#[derive(Default)]
+pub(crate) struct ShowSystems(pub Option<Option<String>>);
+
+impl Global for ShowSystems {}
+
+/// Show the Systems tab, with the games of `system` (a systems catalog id)
+/// open when given. Big Picture picks it up when it is open, or when it
+/// opens next.
+pub fn show_systems(system: Option<String>, cx: &mut App) {
+    cx.set_global(ShowSystems(Some(system)));
+}
+
+/// The Systems request made through [`show_systems`], once.
+pub(crate) fn take_shown_systems(cx: &mut App) -> Option<Option<String>> {
+    let request = cx.try_global::<ShowSystems>()?.0.clone()?;
+    cx.set_global(ShowSystems(None));
+    Some(request)
 }
 
 /// The game requested through [`show_game`], once.

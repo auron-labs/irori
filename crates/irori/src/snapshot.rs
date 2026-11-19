@@ -11,6 +11,11 @@
 //! `<link>-<theme>-<lang>.png`. Links are the `irori://` ones Irori opens
 //! (`irori://game/<runner>/<app>` shows a game's page); the games are the
 //! ones in [`MemoryStore`]. Sizes are `WIDTHxHEIGHT` in logical pixels.
+//!
+//! `IRORI_SNAPSHOT_BP_SYSTEMS` adds emulated games and opens Big Picture's
+//! Systems tab (`irori://bigpicture`): `carousel` for the systems, or a system
+//! id such as `sms` for its games, in the layout `IRORI_SNAPSHOT_BP_LAYOUT`
+//! names (`list`, `grid` or `spotlight`).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Once};
@@ -41,7 +46,7 @@ struct MemoryStore {
 }
 
 impl MemoryStore {
-    fn new() -> Arc<Self> {
+    fn new(roms: bool) -> Arc<Self> {
         let titles: [(&str, &str, bool); 12] = [
             ("1", "Alan Wake", false),
             ("2", "Celeste", true),
@@ -60,7 +65,7 @@ impl MemoryStore {
             ("11", "Baldur's Gate 3", false),
             ("12", "Pentiment", true),
         ];
-        let games = titles
+        let mut games: Vec<Arc<GameInfo>> = titles
             .into_iter()
             .map(|(app, title, installed)| {
                 let install = installed.then(|| irori_core::InstalledInfo {
@@ -81,8 +86,82 @@ impl MemoryStore {
                 )
             })
             .collect();
+        if roms {
+            games.extend(rom_games());
+        }
         Arc::new(Self { games })
     }
+}
+
+/// Games of a few systems, for the Systems page of Big Picture (shown only
+/// when `IRORI_SNAPSHOT_BP_SYSTEMS` is set).
+fn rom_games() -> Vec<Arc<GameInfo>> {
+    let systems: [(&str, &[&str]); 3] = [
+        (
+            "sms",
+            &[
+                "Action Fighter",
+                "Aerial Assault",
+                "After Burner",
+                "Air Rescue",
+                "Alex Kidd in Miracle World",
+                "Alex Kidd in Shinobi World",
+                "Alex Kidd: The Lost Stars",
+                "Alien Storm",
+                "Alien Syndrome",
+                "Altered Beast",
+                "Fantasy Zone",
+                "Golden Axe Warrior",
+                "Golvellius",
+                "Kenseiden",
+                "Lord of the Sword",
+                "Miracle Warriors",
+                "Phantasy Star",
+                "Power Strike",
+                "Psycho Fox",
+                "R-Type",
+                "Shinobi",
+                "Space Harrier",
+                "Wonder Boy III: The Dragon’s Trap",
+                "1943",
+            ],
+        ),
+        ("snes", &["Super Metroid", "F-Zero", "Chrono Trigger"]),
+        (
+            "nes",
+            &["Kirby’s Adventure", "Mega Man 2", "Adventure Island II"],
+        ),
+    ];
+    systems
+        .into_iter()
+        .flat_map(|(system, titles)| {
+            titles.iter().enumerate().map(move |(i, title)| {
+                let app = format!("{system}-{i}");
+                Arc::new(
+                    GameInfo {
+                        runner: Some(Runner::Emulation),
+                        app_name: app.clone(),
+                        title: (*title).into(),
+                        system: Some(system.into()),
+                        is_installed: true,
+                        install: Some(irori_core::InstalledInfo {
+                            install_path: format!("/nonexistent/irori-snapshots/{app}"),
+                            ..Default::default()
+                        }),
+                        developer: Some("Compile".into()),
+                        publisher: Some("Sega".into()),
+                        genres: vec!["Platformer".into()],
+                        release_date: Some("1988-06-01".into()),
+                        description: Some(
+                            "A short description of the game, as the library knows it.".into(),
+                        ),
+                        ..Default::default()
+                    }
+                    .finalize(),
+                )
+            })
+        })
+        .collect()
 }
 
 #[async_trait]
@@ -245,11 +324,18 @@ fn snapshot() {
         gpui_platform::current_headless_renderer,
     );
     cx.allow_parking();
-    let store: DynStore = MemoryStore::new();
+    let systems = std::env::var("IRORI_SNAPSHOT_BP_SYSTEMS").ok();
+    let store: DynStore = MemoryStore::new(systems.is_some());
+    let expected = 12
+        + if systems.is_some() {
+            rom_games().len()
+        } else {
+            0
+        };
     let backend = Backend::start_for_tests(move |_, _| vec![store]).expect("backend starts");
     cx.update(|cx| init_app(&backend, cx));
     let deadline = Instant::now() + Duration::from_secs(10);
-    while cx.update(|cx| models(cx).library.read(cx).snapshot.len()) != 12 {
+    while cx.update(|cx| models(cx).library.read(cx).snapshot.len()) != expected {
         cx.run_until_parked();
         assert!(Instant::now() < deadline, "the library never loaded");
         std::thread::sleep(Duration::from_millis(10));
@@ -280,6 +366,16 @@ fn snapshot() {
                     std::thread::sleep(Duration::from_millis(10));
                 }
                 irori_ui::i18n::set_language(&language);
+                if let Some(request) = &systems {
+                    // `carousel` shows the Systems tab, anything else opens
+                    // that system's games in `IRORI_SNAPSHOT_BP_LAYOUT`.
+                    let layout = std::env::var("IRORI_SNAPSHOT_BP_LAYOUT").unwrap_or_default();
+                    backend
+                        .settings
+                        .update_app(|app| app.ui.big_picture_system_layout = layout);
+                    let system = (request != "carousel").then(|| request.clone());
+                    cx.update(|cx| irori_bigpicture::show_systems(system, cx));
+                }
                 let route = route_of(&link);
                 let (window, _) = cx
                     .update(|cx| {

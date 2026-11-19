@@ -1222,6 +1222,9 @@ pub struct UiPrefs {
     /// `cinema`, `wall`, `carousel`, `compact`); unknown values read as
     /// `shelves`.
     pub big_picture_layout: String,
+    /// How Big Picture's Systems page lists the games of a system
+    /// (`list`, `grid`, `spotlight`); unknown values read as `list`.
+    pub big_picture_system_layout: String,
     /// Big Picture's theme: `builtin:<id>`, `user:<id>` (a file in the
     /// config folder's `bigpicture/themes`), or "" for Irori's own.
     pub big_picture_theme: String,
@@ -1431,6 +1434,7 @@ impl Default for UiPrefs {
             big_picture_in_game_mode: true,
             big_picture_scale: 100,
             big_picture_layout: String::new(),
+            big_picture_system_layout: String::new(),
             big_picture_theme: String::new(),
             big_picture_on_controller: false,
             big_picture_hold_button: HoldButton::Start,
