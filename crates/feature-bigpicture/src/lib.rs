@@ -10,6 +10,7 @@
 pub mod gamepad;
 mod grid;
 mod layout;
+mod logos;
 mod model;
 pub mod overlay;
 mod systems;
