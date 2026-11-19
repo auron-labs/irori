@@ -152,6 +152,17 @@ and tests unchanged. It uses GPUI's offscreen renderer without introducing a
 second application binary.
 
 - Paths: `crates/irori/src/snapshot.rs`, `crates/irori/src/main.rs`, `crates/irori/Cargo.toml`, `Cargo.lock`, `.agents/skills/irori-screenshots/`, `.gitignore`, `AGENTS.md`.
-- Check: `IRORI_SNAPSHOT_OUT=/tmp/irori-fork-snapshots IRORI_SNAPSHOT_LINKS=irori://library,irori://game/gog/3 IRORI_SNAPSHOT_THEMES=dark,light IRORI_SNAPSHOT_LANGS=en,de cargo test --locked -p irori snapshot -- --ignored --nocapture`; inspect the resulting PNGs. This fixture does not exercise RomM, emulator logos or controller filtering.
+- Check: `IRORI_SNAPSHOT_OUT=/tmp/irori-fork-snapshots IRORI_SNAPSHOT_LINKS=irori://library,irori://game/gog/3,irori://bigpicture IRORI_SNAPSHOT_THEMES=dark,light IRORI_SNAPSHOT_LANGS=en,de cargo test --locked -p irori snapshot -- --ignored --nocapture`; inspect the resulting PNGs. This fixture does not exercise RomM, emulator logos or controller filtering.
 - Upstream changes: adapt the harness to shell, routing, GPUI and dependency changes while retaining isolated headless rendering and its environment-variable interface. Keep it test-only and preserve the screenshot skill and instructions.
-- Local commit: `647e5b13a6c51826f6359bdce79e328fe32f46a4`.
+- Local commits: `647e5b13a6c51826f6359bdce79e328fe32f46a4`, `36b81bd41bc926bed9c094c57bc2f804400ed303`.
+
+## Blueline design sources
+
+Maintainers have editable Irori Day and Night design tokens, screen mockups,
+and Big Picture concepts with their artwork and a list of snapshot routes.
+The project MCP configuration lets maintainers open the sources with Blueline.
+
+- Paths: `.blueline/`, `.mcp.json`.
+- Check: confirm the Blueline library, mockups, artwork, route list, and `blueline-cli` MCP entry are present. Render `irori://bigpicture` through the snapshot check above.
+- Upstream changes: preserve the editable design sources and their assets while taking application UI changes. Keep the snapshot routes working when navigation changes.
+- Local commits: `36b81bd41bc926bed9c094c57bc2f804400ed303`, `eac35eb0a9bb90957831817313047df0354e8e5d`, `a4df10d0d3fcbfecbe72fe2391e5f11e97874fbb`.
