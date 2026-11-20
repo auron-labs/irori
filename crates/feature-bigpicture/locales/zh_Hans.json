@@ -308,7 +308,6 @@
   "bigpicture.systems.empty_collections": "还没有包含游戏的合集",
   "bigpicture.systems.favourites_count": "{count} 个收藏",
   "bigpicture.systems.played_total": "已玩 {playtime}",
-  "bigpicture.systems.last_played": "最近游玩",
   "bigpicture.systems.chip.all": "全部",
   "bigpicture.systems.chip.favourites": "收藏",
   "bigpicture.systems.chip.recent": "最近玩过",

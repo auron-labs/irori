@@ -308,7 +308,6 @@
   "bigpicture.systems.empty_collections": "Aucune collection contenant des jeux",
   "bigpicture.systems.favourites_count": "{count} favoris",
   "bigpicture.systems.played_total": "{playtime} de jeu",
-  "bigpicture.systems.last_played": "Dernière partie",
   "bigpicture.systems.chip.all": "Tous",
   "bigpicture.systems.chip.favourites": "Favoris",
   "bigpicture.systems.chip.recent": "Joués récemment",

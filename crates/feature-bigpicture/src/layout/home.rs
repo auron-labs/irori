@@ -157,7 +157,13 @@ pub struct Console {
 
 impl Metrics {
     pub fn console(&self) -> Console {
-        let hero = if self.compact { 8.5 } else { 14.0 };
+        // The hero takes the room the covers leave, up to the height the title
+        // and its buttons need with air around them.
+        let hero = if self.compact {
+            8.5
+        } else {
+            (self.area() * 0.47).clamp(14.0, 22.0)
+        };
         let strip_bar = 3.25;
         let limit = shape_scale(self.ratio);
         let room = self.area() - hero - strip_bar;

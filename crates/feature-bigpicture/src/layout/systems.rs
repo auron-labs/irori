@@ -141,10 +141,8 @@ pub struct Carousel {
     pub gap: f32,
     /// The page dots under the carousel.
     pub dots: f32,
-    /// Name, facts and chips under the dots, and the last played strip.
+    /// Name, facts and chips under the dots.
     pub info: f32,
-    /// Width of a last played cover.
-    pub recent: f32,
 }
 
 impl Metrics {
@@ -166,7 +164,6 @@ impl Metrics {
             gap: 1.5,
             dots,
             info,
-            recent: (info - 3.0).max(3.5) * 0.74,
         }
     }
 }

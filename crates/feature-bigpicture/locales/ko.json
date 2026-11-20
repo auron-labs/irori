@@ -308,7 +308,6 @@
   "bigpicture.systems.empty_collections": "게임이 있는 컬렉션이 아직 없습니다",
   "bigpicture.systems.favourites_count": "즐겨찾기 {count}개",
   "bigpicture.systems.played_total": "{playtime} 플레이",
-  "bigpicture.systems.last_played": "최근 플레이",
   "bigpicture.systems.chip.all": "전체",
   "bigpicture.systems.chip.favourites": "즐겨찾기",
   "bigpicture.systems.chip.recent": "최근 플레이한 게임",

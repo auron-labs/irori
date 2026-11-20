@@ -40,11 +40,10 @@ impl BigPictureView {
             || text::store_name(game.runner()),
             |s| SharedString::from(s.short.clone()),
         );
-        let origin = match detail.and_then(|d| d.engine.clone()) {
-            Some((engine, _)) => engine,
-            None if system.is_some() => SharedString::default(),
-            None => SharedString::default(),
-        };
+        let origin = detail
+            .and_then(|d| d.engine.clone())
+            .map(|(engine, _)| engine)
+            .unwrap_or_default();
         let played = if minutes > 0 {
             t_args(
                 "bigpicture.info.played",
@@ -66,23 +65,36 @@ impl BigPictureView {
                 )
             });
         let dim = c.foreground.opacity(0.8);
+        let dot = || {
+            div()
+                .text_color(c.foreground.opacity(0.45))
+                .child("·")
+                .into_any_element()
+        };
+        let mut facts: Vec<AnyElement> = Vec::new();
+        if !origin.is_empty() {
+            facts.push(origin.into_any_element());
+            facts.push(dot());
+        }
+        facts.push(played.into_any_element());
+        if let Some(trophies) = trophies {
+            facts.push(dot());
+            facts.push(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(Icon::new(IconName::Trophy).small())
+                    .child(trophies)
+                    .into_any_element(),
+            );
+        }
         h_flex()
             .gap_4()
             .items_center()
             .text_lg()
             .text_color(dim)
             .child(Tag::secondary().child(badge))
-            .when(!origin.is_empty(), |d| d.child(origin))
-            .child(played)
-            .when_some(trophies, |d, t| {
-                d.child(
-                    h_flex()
-                        .gap_2()
-                        .items_center()
-                        .child(Icon::new(IconName::Trophy).small())
-                        .child(t),
-                )
-            })
+            .children(facts)
             .into_any_element()
     }
 
@@ -215,8 +227,8 @@ impl BigPictureView {
                         .id("bp-title")
                         .role(Role::Heading)
                         .max_w(rems(m.width * 0.8))
-                        .text_size(rems(if m.compact { 2.25 } else { 4.5 }))
-                        .line_height(rems(if m.compact { 2.75 } else { 5.5 }))
+                        .text_size(rems(if m.compact { 2.25 } else { 4.0 }))
+                        .line_height(rems(if m.compact { 2.75 } else { 5.0 }))
                         .font_extrabold()
                         .line_clamp(1)
                         .child(SharedString::from(game.title.clone())),

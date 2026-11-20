@@ -308,7 +308,6 @@
   "bigpicture.systems.empty_collections": "Коллекций с играми пока нет",
   "bigpicture.systems.favourites_count": "Избранное: {count}",
   "bigpicture.systems.played_total": "Сыграно: {playtime}",
-  "bigpicture.systems.last_played": "Недавно играли",
   "bigpicture.systems.chip.all": "Все",
   "bigpicture.systems.chip.favourites": "Избранное",
   "bigpicture.systems.chip.recent": "Недавно сыгранные",

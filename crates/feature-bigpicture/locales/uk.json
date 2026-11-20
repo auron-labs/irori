@@ -308,7 +308,6 @@
   "bigpicture.systems.empty_collections": "Колекцій з іграми поки немає",
   "bigpicture.systems.favourites_count": "Обране: {count}",
   "bigpicture.systems.played_total": "Зіграно: {playtime}",
-  "bigpicture.systems.last_played": "Нещодавно грали",
   "bigpicture.systems.chip.all": "Усі",
   "bigpicture.systems.chip.favourites": "Обране",
   "bigpicture.systems.chip.recent": "Нещодавно зіграні",

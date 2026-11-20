@@ -15,7 +15,7 @@ use irori_ui::models;
 
 use super::BigPictureView;
 use crate::gamepad::{self, GamepadInput};
-use crate::layout::{Metrics, SystemListLayout};
+use crate::layout::Metrics;
 use crate::systems::Entry;
 use crate::text;
 use crate::view::Colors;
@@ -141,51 +141,6 @@ impl BigPictureView {
             .into_any_element()
     }
 
-    /// Buttons that switch the layout of a system's games.
-    pub(super) fn layout_switcher(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let current = self.system_layout();
-        h_flex()
-            .id("bp-sys-layouts")
-            .role(Role::RadioGroup)
-            .flex_shrink_0()
-            .gap_1()
-            .p_1()
-            .rounded(c.radius_lg)
-            .bg(c.foreground.opacity(0.08))
-            .children(
-                SystemListLayout::ALL
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, layout)| {
-                        let on = layout == current;
-                        div()
-                            .id(("bp-sys-layout", i))
-                            .role(Role::RadioButton)
-                            .aria_label(layout.label())
-                            .aria_selected(on)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(rems(2.25))
-                            .rounded(c.radius)
-                            .cursor_pointer()
-                            .map(|d| {
-                                if on {
-                                    d.bg(c.foreground).text_color(c.background)
-                                } else {
-                                    d.text_color(c.foreground.opacity(0.75))
-                                }
-                            })
-                            .child(Icon::new(layout.icon()).small())
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.set_system_layout(layout, cx);
-                                this.focus.focus(window, cx);
-                            }))
-                    }),
-            )
-            .into_any_element()
-    }
-
     /// The open system's name, game count and neighbours.
     pub(super) fn system_header(
         &self,
@@ -241,7 +196,6 @@ impl BigPictureView {
                     ),
             )
             .child(self.neighbours(c, cx))
-            .child(self.layout_switcher(c, cx))
             .into_any_element()
     }
 
@@ -408,6 +362,9 @@ impl BigPictureView {
                 Button::new(SharedString::from(format!("{prefix}-play")))
                     .primary()
                     .large()
+                    .rounded_full()
+                    .h(rems(3.25))
+                    .px_6()
                     .icon(action.map_or(IconName::Play, |a| a.icon()))
                     .label(action.map_or_else(|| t("bigpicture.hint.details"), |a| a.label()))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
@@ -420,6 +377,9 @@ impl BigPictureView {
             .child(
                 Button::new(SharedString::from(format!("{prefix}-page")))
                     .large()
+                    .rounded_full()
+                    .h(rems(3.25))
+                    .px_6()
                     .label(t("bigpicture.systems.game_page"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.open_page(page_id.clone(), cx);
@@ -429,6 +389,8 @@ impl BigPictureView {
             .child(
                 Button::new(SharedString::from(format!("{prefix}-fav")))
                     .large()
+                    .rounded_full()
+                    .size(rems(3.25))
                     .icon(IconName::Star)
                     .when(favourite, |b| b.text_color(c.yellow))
                     .accessibility_label(t("bigpicture.page.favourite"))
