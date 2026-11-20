@@ -1156,6 +1156,9 @@ Microsoft's approval page (`irori_manage::login`).
   Console marks are bundled one-colour SVGs in `assets/systems/logos/` (Simple Icons, CC0,
   and public-domain Commons text logos; sources and trademark note in its `README.md`),
   drawn in the theme's text colour (`logos.rs`); a system without one shows its name.
+  Tiles also show a picture of the console (`art.rs`, `assets/systems/art/`, KyleBing's
+  retro-game-console-icons under CC BY 4.0; credit and sources in its `README.md`); a system
+  or collection without one shows the covers of its latest games on the focused tile.
 - The Library tab's System chip (`Chip::System`, `LibraryFilter::system`) appears only
   when a game has a system and cycles through the library's systems in the catalog's
   order, then "Any system"; hidden games count only while they aren't locked.

@@ -10,7 +10,8 @@ use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div, rems,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div, linear_color_stop,
+    linear_gradient, rems,
 };
 use irori_ui::components::BrandMark;
 use irori_ui::i18n::{t, t_args};
@@ -132,8 +133,8 @@ impl BigPictureView {
             .w_full()
             .flex_shrink_0()
             .h(rems(metrics.top_bar))
-            .px(rems(metrics.gutter))
-            .gap_5()
+            .px(rems(metrics.bar_inset))
+            .gap_10()
             .items_center()
             .map(|d| {
                 if self.page.is_some() {
@@ -157,7 +158,14 @@ impl BigPictureView {
                             })),
                     )
                 } else {
-                    d.child(BrandMark::new(rems(1.75)))
+                    d.child(
+                        h_flex()
+                            .flex_shrink_0()
+                            .gap_2()
+                            .items_center()
+                            .child(BrandMark::new(rems(1.75)))
+                            .child(div().text_xl().font_bold().child("Irori")),
+                    )
                 }
             })
             .child(
@@ -394,12 +402,15 @@ impl BigPictureView {
             .flex_shrink_0()
             .h(rems(metrics.hints))
             .px(rems(metrics.gutter))
-            .gap_6()
+            .gap_12()
             .items_center()
+            .justify_end()
             .overflow_hidden()
-            .border_t_1()
-            .border_color(c.border.opacity(0.5))
-            .bg(c.background.opacity(0.55))
+            .bg(linear_gradient(
+                180.,
+                linear_color_stop(c.background.opacity(0.0), 0.),
+                linear_color_stop(c.background.opacity(0.7), 1.),
+            ))
             .text_base()
             .children(hints.into_iter().enumerate().map(|(i, (inputs, label))| {
                 let first = inputs[0];

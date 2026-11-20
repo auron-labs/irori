@@ -58,7 +58,7 @@ impl BigPictureView {
             .map(|d| {
                 if focused {
                     d.border_color(c.foreground)
-                        .bg(c.foreground.opacity(0.1))
+                        .bg(c.primary.opacity(0.18))
                         .font_bold()
                 } else {
                     d.border_color(gpui_kit::transparent_black())
@@ -126,6 +126,8 @@ impl BigPictureView {
         let action = cover_action(state);
         let detail = self.systems.details.get(&game.id());
         let engine = detail.and_then(|d| d.engine.clone());
+        let bar = self.achievement_bar(game, false, c);
+        let has_bar = bar.is_some();
         let kind = active_kind(cx);
         let description = (!m.compact).then(|| text::description(game)).flatten();
         let id = game.id();
@@ -213,57 +215,52 @@ impl BigPictureView {
                         .child(text),
                 )
             })
-            .when_some(
-                self.achievement_bar(game, false, c).map(|bar| (bar, ())),
-                |d, (bar, _)| {
-                    d.child(
-                        div()
-                            .p_4()
-                            .rounded(c.radius_lg)
-                            .bg(c.foreground.opacity(0.08))
-                            .child(bar),
-                    )
-                },
+            .child(
+                v_flex()
+                    .rounded(c.radius_lg)
+                    .overflow_hidden()
+                    .bg(c.foreground.opacity(0.08))
+                    .when_some(bar, |d, bar| d.child(div().px_4().py_3().child(bar)))
+                    .when_some(engine, |d, (label, can_change)| {
+                        d.child(
+                            h_flex()
+                                .id("bp-sys-engine")
+                                .role(Role::Button)
+                                .aria_label(label.clone())
+                                .p_4()
+                                .gap_3()
+                                .items_center()
+                                .border_color(c.foreground.opacity(0.1))
+                                .when(has_bar, |d| d.border_t_1())
+                                .when(can_change, |d| d.cursor_pointer())
+                                .child(Icon::new(IconName::Cpu))
+                                .child(div().flex_1().min_w_0().truncate().font_bold().child(label))
+                                .when(can_change, |d| {
+                                    d.child(
+                                        h_flex()
+                                            .gap_2()
+                                            .items_center()
+                                            .text_color(c.foreground.opacity(0.8))
+                                            .child(glyph(GamepadInput::Menu, kind, c, cx))
+                                            .child(t("bigpicture.systems.change")),
+                                    )
+                                })
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    let game = this
+                                        .systems
+                                        .tab
+                                        .open
+                                        .as_ref()
+                                        .and_then(|o| o.game())
+                                        .cloned();
+                                    if let Some(game) = game.filter(|g| g.id() == id) {
+                                        this.cycle_game_engine(game, window, cx);
+                                    }
+                                    this.focus.focus(window, cx);
+                                })),
+                        )
+                    }),
             )
-            .when_some(engine, |d, (label, can_change)| {
-                d.child(
-                    h_flex()
-                        .id("bp-sys-engine")
-                        .role(Role::Button)
-                        .aria_label(label.clone())
-                        .p_4()
-                        .gap_3()
-                        .items_center()
-                        .rounded(c.radius_lg)
-                        .bg(c.foreground.opacity(0.08))
-                        .when(can_change, |d| d.cursor_pointer())
-                        .child(Icon::new(IconName::Cpu))
-                        .child(div().flex_1().min_w_0().truncate().font_bold().child(label))
-                        .when(can_change, |d| {
-                            d.child(
-                                h_flex()
-                                    .gap_2()
-                                    .items_center()
-                                    .text_color(c.foreground.opacity(0.8))
-                                    .child(glyph(GamepadInput::Menu, kind, c, cx))
-                                    .child(t("bigpicture.systems.change")),
-                            )
-                        })
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            let game = this
-                                .systems
-                                .tab
-                                .open
-                                .as_ref()
-                                .and_then(|o| o.game())
-                                .cloned();
-                            if let Some(game) = game.filter(|g| g.id() == id) {
-                                this.cycle_game_engine(game, window, cx);
-                            }
-                            this.focus.focus(window, cx);
-                        })),
-                )
-            })
             .into_any_element()
     }
 

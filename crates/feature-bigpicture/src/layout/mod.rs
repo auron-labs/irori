@@ -54,6 +54,8 @@ pub struct Metrics {
     pub compact: bool,
     /// Space at the left and right of every screen.
     pub gutter: f32,
+    /// Space at the left and right of the top bar and the hints.
+    pub bar_inset: f32,
     pub top_bar: f32,
     pub hints: f32,
     /// Home's title, facts and description above the shelves.
@@ -90,7 +92,13 @@ impl Metrics {
         let size = style.size.factor();
         let limit = shape_scale(ratio);
         let compact = height < COMPACT_BELOW;
-        let gutter = if width < 60.0 { 2.0 } else { 3.0 };
+        let (gutter, bar_inset) = if width < 60.0 {
+            (2.0, 2.0)
+        } else if width < 80.0 {
+            (3.0, 3.0)
+        } else {
+            (6.0, 3.5)
+        };
         let top_bar = if compact { 3.75 } else { 5.0 };
         let hints = if compact { 3.25 } else { 4.25 };
         let hero = if compact { 5.5 } else { 13.0 };
@@ -121,6 +129,7 @@ impl Metrics {
             size,
             compact,
             gutter,
+            bar_inset,
             top_bar,
             hints,
             hero,

@@ -308,7 +308,6 @@
   "bigpicture.systems.empty_collections": "ゲームのあるコレクションはまだありません",
   "bigpicture.systems.favourites_count": "お気に入り {count} 本",
   "bigpicture.systems.played_total": "{playtime} プレイ",
-  "bigpicture.systems.last_played": "最近プレイ",
   "bigpicture.systems.chip.all": "すべて",
   "bigpicture.systems.chip.favourites": "お気に入り",
   "bigpicture.systems.chip.recent": "最近プレイした",

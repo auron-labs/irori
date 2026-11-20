@@ -7,6 +7,7 @@
 //! page. The in-game overlay ([`overlay`]) lives here too, since it is
 //! driven by the controller input this crate owns.
 
+mod art;
 pub mod gamepad;
 mod grid;
 mod layout;

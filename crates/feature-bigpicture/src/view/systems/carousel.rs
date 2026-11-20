@@ -8,9 +8,10 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnimationExt as _, AnyElement, Context, Hsla, InteractiveElement as _, IntoElement, ObjectFit,
-    ParentElement as _, Role, SharedString, SpringAnimation, StatefulInteractiveElement as _,
-    Styled as _, StyledImage as _, Window, div, linear_color_stop, linear_gradient, rems,
+    AnimationExt as _, AnyElement, BoxShadow, Context, Hsla, InteractiveElement as _, IntoElement,
+    ObjectFit, ParentElement as _, Role, SharedString, SpringAnimation,
+    StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window, div, img,
+    linear_color_stop, linear_gradient, point, px, rems,
 };
 use irori_ui::components::{art_img, physical_width};
 use irori_ui::i18n::{t, t_args};
@@ -53,7 +54,7 @@ impl BigPictureView {
                     .role(Role::RadioGroup)
                     .p_1()
                     .gap_1()
-                    .rounded(c.radius_lg)
+                    .rounded_full()
                     .bg(c.foreground.opacity(0.08))
                     .children(Kind::ALL.into_iter().enumerate().map(|(i, k)| {
                         let on = k == kind;
@@ -63,12 +64,14 @@ impl BigPictureView {
                             .aria_selected(on)
                             .px_5()
                             .py_2()
-                            .rounded(c.radius)
+                            .rounded_full()
                             .text_lg()
                             .cursor_pointer()
                             .map(|d| {
                                 if on {
-                                    d.bg(c.foreground).text_color(c.background).font_bold()
+                                    d.bg(c.foreground.opacity(0.16))
+                                        .text_color(c.foreground)
+                                        .font_bold()
                                 } else {
                                     d.text_color(c.foreground.opacity(0.8))
                                 }
@@ -100,7 +103,13 @@ impl BigPictureView {
         let tint = Self::entry_tint(entry, c, cx);
         let missing = matches!(&entry.source, crate::systems::Source::System(id) if self.systems.bios_missing.contains(id));
         let shape = self.look.theme().covers.shape;
-        let covers: Vec<AnyElement> = if focused {
+        let art = match &entry.source {
+            crate::systems::Source::System(id) => crate::art::console_art(id),
+            crate::systems::Source::Category(_) => None,
+        };
+        // A system with a picture of its console shows that; the rest show
+        // the covers of their latest games on the focused tile.
+        let covers: Vec<AnyElement> = if focused && art.is_none() {
             entry
                 .recent
                 .iter()
@@ -168,9 +177,18 @@ impl BigPictureView {
             .cursor_pointer()
             .border_2()
             .border_color(if focused {
-                c.foreground
+                c.primary
             } else {
                 c.foreground.opacity(0.08)
+            })
+            .when(focused, |d| {
+                d.shadow(vec![BoxShadow {
+                    color: tint.opacity(0.35),
+                    offset: point(px(0.), px(16.)),
+                    blur_radius: px(56.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
             })
             .bg(c.background)
             .child(div().absolute().inset_0().bg(linear_gradient(
@@ -179,6 +197,18 @@ impl BigPictureView {
                 linear_color_stop(tint.opacity(0.06), 1.),
             )))
             .children(covers)
+            .when_some(art, |d, art| {
+                d.child(
+                    div()
+                        .absolute()
+                        .top(rems(geo.focus_h * 0.14))
+                        .left_0()
+                        .right_0()
+                        .h(rems(geo.focus_h * 0.6))
+                        .p_3()
+                        .child(img(art).size_full().object_fit(ObjectFit::Contain)),
+                )
+            })
             .child(
                 v_flex()
                     .absolute()
@@ -197,6 +227,13 @@ impl BigPictureView {
                     ))
                     .child(div().text_color(c.foreground.opacity(0.8)).child(status)),
             )
+            .when(!focused, |d| {
+                d.child(
+                    div().absolute().inset_0().bg(c
+                        .background
+                        .opacity(if ix.abs_diff(focus) > 1 { 0.6 } else { 0.3 })),
+                )
+            })
             .on_click(cx.listener(move |this, _, window, cx| {
                 if this.systems.tab.tile == ix {
                     this.open_focused_system(cx);
@@ -289,7 +326,7 @@ impl BigPictureView {
                         div()
                             .id("bp-systems-title")
                             .role(Role::Heading)
-                            .text_size(rems(if m.compact { 1.75 } else { 2.5 }))
+                            .text_size(rems(if m.compact { 1.75 } else { 2.25 }))
                             .font_extrabold()
                             .child(t("bigpicture.tab.systems")),
                     )
@@ -354,127 +391,93 @@ impl BigPictureView {
                 .child(Icon::new(icon).small())
                 .child(text)
         };
-        let shape = self.look.theme().covers.shape;
-        let recent_w = geo.recent;
-        let recent: Vec<AnyElement> = entry
-            .recent
-            .iter()
-            .filter_map(|game| {
-                let img = art_img(
-                    shape.art(game)?,
-                    physical_width(rems(recent_w), window),
-                    false,
-                    cx,
-                )?;
-                Some(
-                    div()
-                        .w(rems(recent_w))
-                        .h(rems(recent_w * 1.4))
-                        .flex_shrink_0()
-                        .overflow_hidden()
-                        .rounded(c.radius)
-                        .child(
-                            img.image_cache(&self.image_cache)
-                                .size_full()
-                                .object_fit(ObjectFit::Cover),
-                        )
-                        .into_any_element(),
-                )
-            })
-            .collect();
-        let latest = entry.recent.first().map(|game| {
-            self.systems_last_played(game, cx)
-                .map(|w| SharedString::from(format!("{} · {w}", game.title)))
-                .unwrap_or_else(|| SharedString::from(game.title.clone()))
-        });
-        let info = h_flex()
+        let info = v_flex()
             .w_full()
             .h(rems(geo.info))
             .flex_shrink_0()
             .px(rems(m.gutter))
-            .gap_6()
-            .items_start()
+            .gap_3()
+            .items_center()
             .child(
-                v_flex()
-                    .flex_1()
+                div()
+                    .id("bp-systems-name")
+                    .role(Role::Heading)
+                    .max_w_full()
                     .min_w_0()
-                    .gap_2()
-                    .child(
-                        div()
-                            .id("bp-systems-name")
-                            .role(Role::Heading)
-                            .min_w_0()
-                            .truncate()
-                            .text_size(rems(if m.compact { 2.0 } else { 3.5 }))
-                            .font_extrabold()
-                            .child(SharedString::from(entry.name.clone())),
-                    )
-                    .when(!facts.is_empty(), |d| {
-                        d.child(
-                            div()
-                                .text_lg()
-                                .text_color(c.foreground.opacity(0.8))
-                                .child(SharedString::from(facts)),
-                        )
-                    })
-                    .child(
-                        h_flex()
-                            .flex_wrap()
-                            .gap_3()
-                            .when(entry.favourites > 0, |d| {
-                                d.child(chip(
-                                    IconName::Star,
-                                    t_args(
-                                        "bigpicture.systems.favourites_count",
-                                        &[("count", entry.favourites.to_string().as_str())],
-                                    ),
-                                ))
-                            })
-                            .when(entry.minutes > 0, |d| {
-                                d.child(chip(
-                                    IconName::Clock,
-                                    t_args(
-                                        "bigpicture.systems.played_total",
-                                        &[("playtime", text::playtime(entry.minutes).as_str())],
-                                    ),
-                                ))
-                            })
-                            .when_some(engine, |d, engine| d.child(chip(IconName::Cpu, engine))),
-                    ),
+                    .truncate()
+                    .text_size(rems(if m.compact { 2.0 } else { 3.0 }))
+                    .font_extrabold()
+                    .child(SharedString::from(entry.name.clone())),
             )
-            .when(!recent.is_empty(), |d| {
+            .when(!facts.is_empty(), |d| {
                 d.child(
-                    v_flex()
-                        .flex_shrink_0()
-                        .gap_2()
-                        .child(
-                            div()
-                                .text_color(c.foreground.opacity(0.65))
-                                .child(t("bigpicture.systems.last_played")),
-                        )
-                        .child(h_flex().gap_2().children(recent))
-                        .when_some(latest, |d, l| {
-                            d.child(
-                                div()
-                                    .max_w(rems(recent_w * 4.0 + 1.5))
-                                    .truncate()
-                                    .text_color(c.foreground.opacity(0.65))
-                                    .child(l),
-                            )
-                        }),
+                    div()
+                        .text_lg()
+                        .text_color(c.foreground.opacity(0.8))
+                        .child(SharedString::from(facts)),
                 )
-            });
+            })
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .justify_center()
+                    .gap_3()
+                    .pt_2()
+                    .when(entry.favourites > 0, |d| {
+                        d.child(chip(
+                            IconName::Star,
+                            t_args(
+                                "bigpicture.systems.favourites_count",
+                                &[("count", entry.favourites.to_string().as_str())],
+                            ),
+                        ))
+                    })
+                    .when(entry.minutes > 0, |d| {
+                        d.child(chip(
+                            IconName::Clock,
+                            t_args(
+                                "bigpicture.systems.played_total",
+                                &[("playtime", text::playtime(entry.minutes).as_str())],
+                            ),
+                        ))
+                    })
+                    .when_some(engine, |d, engine| d.child(chip(IconName::Cpu, engine))),
+            );
+
+        // The tiles fade into the page where they leave the band.
+        let fade = |left: bool| {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .w(rems(6.0))
+                .map(|d| if left { d.left_0() } else { d.right_0() })
+                .bg(linear_gradient(
+                    if left { 90. } else { 270. },
+                    linear_color_stop(c.background.opacity(0.55), 0.),
+                    linear_color_stop(c.background.opacity(0.0), 1.),
+                ))
+        };
 
         div()
             .id("bp-systems")
             .size_full()
             .relative()
             // The focused system's colour rising from the top.
-            .child(div().absolute().inset_0().bg(linear_gradient(
-                180.,
-                linear_color_stop(tint.opacity(0.22), 0.),
-                linear_color_stop(tint.opacity(0.0), 0.65),
-            )))
+            .child(
+                // Reaching up behind the top bar, so the colour has no seam.
+                div()
+                    .absolute()
+                    .top(rems(-m.top_bar))
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .bg(linear_gradient(
+                        180.,
+                        linear_color_stop(tint.opacity(0.22), 0.),
+                        linear_color_stop(tint.opacity(0.0), 0.65),
+                    )),
+            )
             .child(
                 v_flex()
                     .size_full()
@@ -488,24 +491,13 @@ impl BigPictureView {
                             .flex_shrink_0()
                             .relative()
                             .overflow_hidden()
-                            .children(tiles),
+                            .children(tiles)
+                            .child(fade(true))
+                            .child(fade(false)),
                     )
                     .child(dots)
                     .child(info),
             )
             .into_any_element()
-    }
-
-    /// When `game` was last played, as the covers' captions say.
-    fn systems_last_played(
-        &self,
-        game: &irori_core::GameInfo,
-        cx: &gpui_kit::App,
-    ) -> Option<SharedString> {
-        irori_ui::models(cx)
-            .library
-            .read(cx)
-            .last_played(&game.id())
-            .and_then(text::last_played)
     }
 }
