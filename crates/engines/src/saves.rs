@@ -312,6 +312,13 @@ pub fn for_game(
         });
     }
     let folders = crate::folders::folders(manifest, installation);
+    // Where Irori doesn't know the engine's data folder on this system
+    // (Cemu on macOS, Vita3K on Windows), it doesn't guess.
+    if folders.data.is_none() && spec.templates().iter().any(|t| t.contains("{data_dir}")) {
+        return Err(NotSynced::NoLayout {
+            engine: manifest.name.clone(),
+        });
+    }
     let rom_dir = rom.parent().unwrap_or(Path::new(""));
     let vars = Vars::new(manifest, installation, folders.data.as_deref()).with_game(rom, rom_dir);
     let stem = rom
@@ -919,6 +926,12 @@ mod tests {
                 .chain(manifest.cores.iter().filter_map(|c| c.saves.as_ref()));
             for layout in layouts {
                 for os in [crate::Os::Linux, crate::Os::Macos, crate::Os::Windows] {
+                    // Data folders not confirmed there: those saves aren't synced.
+                    let unknown = [("cemu", crate::Os::Macos), ("vita3k", crate::Os::Windows)];
+                    if unknown.contains(&(manifest.id.as_str(), os)) {
+                        assert!(manifest.data_dir.get(os).is_none(), "{}", manifest.id);
+                        continue;
+                    }
                     layout
                         .check_on(manifest, os)
                         .unwrap_or_else(|e| panic!("{}: {e:#}", manifest.id));
@@ -1103,8 +1116,14 @@ mod tests {
         let data = root.join("user");
         std::fs::create_dir_all(&data).unwrap();
         let m = crate::engine(engine).unwrap();
-        let saves = for_game(&m, core, &installation(engine, &root), &root.join("g.iso"), false)
-            .unwrap();
+        let saves = for_game(
+            &m,
+            core,
+            &installation(engine, &root),
+            &root.join("g.iso"),
+            false,
+        )
+        .unwrap();
         let place = if engine == "retroarch" {
             saves.root.clone()
         } else {
@@ -1142,8 +1161,14 @@ mod tests {
         let (learned, saves) = session(
             "duckstation",
             None,
-            &["memcards/shared_card_1.mcd", "memcards/Spyro the Dragon_1.mcd"],
-            &["memcards/shared_card_1.mcd", "memcards/Crash Bandicoot_1.mcd"],
+            &[
+                "memcards/shared_card_1.mcd",
+                "memcards/Spyro the Dragon_1.mcd",
+            ],
+            &[
+                "memcards/shared_card_1.mcd",
+                "memcards/Crash Bandicoot_1.mcd",
+            ],
         );
         assert_eq!(learned, ["0/Crash Bandicoot_1.mcd"]);
         assert_eq!(uploaded(&saves), ["0/Crash Bandicoot_1.mcd"]);
@@ -1168,10 +1193,7 @@ mod tests {
         );
         assert_eq!(
             learned,
-            [
-                "0/USA/Card A/01-GALE-SuperSmashBros.gci",
-                "1/52534245"
-            ]
+            ["0/USA/Card A/01-GALE-SuperSmashBros.gci", "1/52534245"]
         );
         assert_eq!(
             uploaded(&saves),
@@ -1185,7 +1207,8 @@ mod tests {
 
     #[test]
     fn azahar_learns_a_titles_save_data_without_its_installed_content() {
-        let ids = "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000";
+        let ids =
+            "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000";
         let title = format!("{ids}/title/00040000/00055d00");
         let other = format!("{ids}/title/00040000/00030700/data/00000001/save");
         let save = format!("{title}/data/00000001/main");
@@ -1204,11 +1227,90 @@ mod tests {
             &["ULUS10000OTHER/DATA.BIN"],
             &["UCUS98711DATA/DATA.BIN"],
         );
-        assert!(saves.root.ends_with("saves/PPSSPP/PSP/SAVEDATA"), "{:?}", saves.root);
+        assert!(
+            saves.root.ends_with("saves/PPSSPP/PSP/SAVEDATA"),
+            "{:?}",
+            saves.root
+        );
         assert_eq!(saves.slot, "irori-retroarch-ppsspp");
         assert_eq!(learned, ["0/UCUS98711DATA"]);
         // The other cores keep their battery files.
         let snes = retroarch_saves("snes9x", Path::new("/roms/Game.sfc"));
         assert!(!snes.is_learned());
+    }
+
+    #[test]
+    fn eden_learns_a_titles_save_under_whichever_profile_wrote_it() {
+        let user = "nand/user/save/0000000000000000/9A1B2C3D4E5F60718293A4B5C6D7E8F9";
+        let (learned, _) = session(
+            "eden",
+            None,
+            &[&format!("{user}/0100000000010000/save.dat")],
+            &[
+                &format!("{user}/01007EF00011E000/0/progress.bin"),
+                "nand/system/save/8000000000000010/su/avators/profiles.dat",
+                "keys/prod.keys",
+            ],
+        );
+        assert_eq!(
+            learned,
+            ["0/0000000000000000/9A1B2C3D4E5F60718293A4B5C6D7E8F9/01007EF00011E000"]
+        );
+    }
+
+    #[test]
+    fn cemu_learns_a_titles_save_folder() {
+        if cfg!(target_os = "macos") {
+            return;
+        }
+        let (learned, _) = session(
+            "cemu",
+            None,
+            &["mlc01/usr/save/00050000/10101c00/user/80000001/save.dat"],
+            &[
+                "mlc01/usr/save/00050000/101c9500/user/80000001/game.dat",
+                "mlc01/usr/save/00050000/101c9500/meta/saveinfo.xml",
+                "mlc01/usr/title/00050000/101c9500/content/app.rpx",
+            ],
+        );
+        assert_eq!(learned, ["0/00050000/101c9500"]);
+    }
+
+    #[test]
+    fn rpcs3_and_shadps4_learn_saves_of_any_profile_but_no_installed_content() {
+        let (learned, _) = session(
+            "rpcs3",
+            None,
+            &["dev_hdd0/home/00000001/savedata/BLUS30443-OTHER/SAVE.DAT"],
+            &[
+                "dev_hdd0/home/00000002/savedata/BCUS98174-AUTO/SAVE.DAT",
+                "dev_hdd0/game/BCUS98174/USRDIR/patch.bin",
+            ],
+        );
+        assert_eq!(learned, ["0/00000002/savedata/BCUS98174-AUTO"]);
+        let (learned, _) = session(
+            "shadps4",
+            None,
+            &[],
+            &["home/1000/savedata/CUSA00207/SPRJ0005/sdmemory/memory.dat"],
+        );
+        assert_eq!(learned, ["0/1000/savedata/CUSA00207"]);
+    }
+
+    #[test]
+    fn vita3k_learns_an_apps_savedata() {
+        if cfg!(windows) {
+            return;
+        }
+        let (learned, _) = session(
+            "vita3k",
+            None,
+            &["ux0/user/00/savedata/PCSE00001/sce_sys/param.sfo"],
+            &[
+                "ux0/user/00/savedata/PCSB00245/SAVEDATA.BIN",
+                "ux0/app/PCSB00245/eboot.bin",
+            ],
+        );
+        assert_eq!(learned, ["0/00/savedata/PCSB00245"]);
     }
 }

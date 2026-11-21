@@ -57,6 +57,16 @@
       "default": true
     }
   ],
+  "dataDir": {
+    "linux": "{xdg_data}/shadPS4",
+    "macos": "{home}/Library/Application Support/shadPS4",
+    "windows": "{app_data}/shadPS4"
+  },
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/home/*/savedata"],
+    "depth": 1
+  },
   "exitHotkey": "Esc",
   "experimental": true
 }

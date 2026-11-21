@@ -350,7 +350,12 @@ Synced engines: RetroArch's cores with a `libraryName` (battery files; mGBA and
 Gambatte with their clock files; PPSSPP learned below RetroArch's saves), mGBA and
 melonDS (the save beside the ROM), PPSSPP, DuckStation (per-game memory cards, never
 the shared ones), Dolphin (GameCube cards' GCI folders and Wii titles) and Azahar
-(each title's `data`; extra data isn't synced, its depth is unconfirmed).
+(each title's `data`; extra data isn't synced, its depth is unconfirmed), and the
+experimental Eden, Cemu, RPCS3, shadPS4 and Vita3K (a title's save folder under any user
+profile). Cemu on macOS and Vita3K on Windows aren't synced: their data folders there
+are unconfirmed, so their manifests name none. Eden's user folder is random per
+install, so a save restored on another computer lands under that install's user id,
+which Eden there may not use (unconfirmed).
 
 RetroArch's block applies to every core with a `libraryName` (the folder RetroArch sorts
 its saves into); a core may carry a `saves` block of its own. Irori pins RetroArch's

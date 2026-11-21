@@ -61,6 +61,17 @@
       "default": true
     }
   ],
+  "dataDir": {
+    "linux": "{xdg_config}/rpcs3",
+    "macos": "{home}/Library/Application Support/rpcs3",
+    "windows": "{engine_dir}"
+  },
+  "flatpakDataIn": "config",
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/dev_hdd0/home/*/savedata"],
+    "depth": 1
+  },
   "exitHotkey": "Esc",
   "experimental": true
 }
