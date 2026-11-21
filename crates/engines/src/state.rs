@@ -60,6 +60,10 @@ pub struct EngineState {
     pub cores: BTreeMap<String, CoreInstall>,
     /// Engines whose exit hotkey the user has been shown.
     pub hotkey_shown: std::collections::BTreeSet<String>,
+    /// Whether the user agreed to each engine's
+    /// [`SavesSetup`](crate::manifest::SavesSetup), by engine id; missing
+    /// while not asked.
+    pub saves_setup: BTreeMap<String, bool>,
 }
 
 fn file() -> PathBuf {

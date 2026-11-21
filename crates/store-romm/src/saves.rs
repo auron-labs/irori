@@ -47,6 +47,10 @@ pub enum SavesOff {
     NotInstalled(String),
     /// RetroArch (named) runs on the user's own settings.
     OwnSettings(String),
+    /// The emulator (named) keeps saves per game only once the user agrees
+    /// to a change of its settings (PCSX2's memory card); `declined` when
+    /// they said no.
+    SetupNeeded { engine: String, declined: bool },
 }
 
 impl SavesOff {
@@ -63,6 +67,9 @@ impl SavesOff {
             SavesOff::NotInstalled(engine) => {
                 format!("{engine} isn’t installed, so there are no saves to sync")
             }
+            SavesOff::SetupNeeded { engine, .. } => format!(
+                "{engine} keeps every game’s saves on shared memory cards, so they aren’t synced"
+            ),
             SavesOff::OwnSettings(engine) => format!(
                 "{engine} uses its own settings, so Irori doesn’t know where it keeps saves"
             ),
@@ -125,6 +132,10 @@ impl RommStore {
             .map_err(|e| match e {
                 NotSynced::NoLayout { .. } => SavesOff::NoLayout(name.clone()),
                 NotSynced::OwnSettings { .. } => SavesOff::OwnSettings(name.clone()),
+                NotSynced::SetupNeeded { declined, .. } => SavesOff::SetupNeeded {
+                    engine: name.clone(),
+                    declined,
+                },
             });
             Ok((Some(name), saves))
         })
@@ -256,6 +267,31 @@ impl RommStore {
             merge(&mut record.learned, entries)
         })
         .await
+    }
+
+    /// Remember whether the user agreed to change how `app`'s emulator
+    /// stores saves so they sync (PCSX2's per-game memory card), and make
+    /// the change when they did. `settings` are the game's effective
+    /// settings.
+    pub async fn decide_saves_setup(
+        &self,
+        app: &str,
+        settings: irori_core::GameSettings,
+        agreed: bool,
+    ) -> Result<()> {
+        let record = self.require_record(app)?;
+        let app_settings = (self.settings)();
+        Self::blocking(move || -> Result<()> {
+            let choice =
+                irori_engines::play::choice_for(&app_settings, &record.system, &settings.engine)
+                    .context("No emulator plays this game")?;
+            let manifest = irori_engines::engine(&choice.engine)
+                .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
+            let installation =
+                irori_engines::play::installation_for(&manifest, &settings.engine_version).ok();
+            irori_engines::saves::decide_setup(&manifest, installation.as_ref(), agreed)
+        })
+        .await?
     }
 
     /// Whether `app`'s saves sync, with which emulator, and when they last

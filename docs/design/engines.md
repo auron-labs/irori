@@ -369,13 +369,22 @@ install, so a save restored on another computer lands under that install's user 
 which Eden there may not use (unconfirmed). ScummVM (`--savepath`) and MAME
 (`-nvram_directory`, `-diff_directory`; settings, states and hi-scores aren't synced)
 keep a RomM game's saves in a folder of its own. DOSBox Staging syncs what a DOS game
-wrote into its folder.
+wrote into its folder. PCSX2 syncs each game's folders on its per-game memory card once
+the user agreed to it.
 
 A RetroArch core's `options` are core options Irori writes into its own core options
 file (RetroArch's managed settings point `core_options_path` there and turn on
 `global_core_options`) while it manages RetroArch's settings: the Flycast core keeps
 per-game memory units (`flycast_per_content_vmus`), which its learned layout syncs; the
 shared ones in the system folder are left alone.
+
+A manifest's `savesSetup` is a change to how an engine stores saves that its layout
+needs (PCSX2: a folder memory card `memcards/Irori.ps2` with PCSX2's empty
+`_pcsx2_superblock`, chosen for slot 1 in `inis/PCSX2.ini`). Irori makes it only after
+the user agreed in the game's saves panel (the answer is kept in `engines.json`) and
+keeps it in place before each launch; the shared cards are never touched. Until then,
+or with the engine's own settings on, the game's saves aren't synced and the panel
+says why.
 
 RetroArch's block applies to every core with a `libraryName` (the folder RetroArch sorts
 its saves into); a core may carry a `saves` block of its own. Irori pins RetroArch's

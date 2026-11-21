@@ -351,6 +351,50 @@ impl CloudSavesPanel {
         .detach();
     }
 
+    /// Ask before Irori changes how the emulator stores saves.
+    fn ask_saves_setup(&mut self, engine: String, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.entity();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let this = this.clone();
+            alert
+                .title(t_args(
+                    "game.saves.romm.setup.title",
+                    &[("engine", &engine)],
+                ))
+                .description(t_args(
+                    "game.saves.romm.setup.description",
+                    &[("engine", &engine)],
+                ))
+                .confirm()
+                .ok_text(t("game.saves.romm.setup.confirm"))
+                .on_ok(move |_, window, cx| {
+                    this.update(cx, |p, cx| p.decide_saves_setup(true, window, cx));
+                    true
+                })
+        });
+    }
+
+    fn decide_saves_setup(&mut self, agreed: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(store) = crate::hooks::romm_store(cx) else {
+            return;
+        };
+        let app = self.id.app_name.to_string();
+        let settings = backend(cx).settings.game(&self.id);
+        let task = irori_ui::run(cx, async move {
+            store.decide_saves_setup(&app, settings, agreed).await
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let result = task.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if let Err(e) = result {
+                    notify_error(window, cx, t("game.saves.sync_failed"), &e);
+                }
+                this.load_romm_status(window, cx);
+            });
+        })
+        .detach();
+    }
+
     fn render_romm(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
         let Some(Some(status)) = &self.romm else {
             return div().into_any_element();
@@ -364,9 +408,36 @@ impl CloudSavesPanel {
             .gap_1()
             .child(Self::section_title(t("game.saves.romm.heading"), cx));
         if let Some(off) = &status.off {
-            return col
-                .child(Alert::info("romm-saves-off", romm_off_text(off)))
-                .into_any_element();
+            col = col.child(Alert::info("romm-saves-off", romm_off_text(off)));
+            if let irori_romm::SavesOff::SetupNeeded { engine, declined } = off {
+                let engine = engine.clone();
+                col = col.child(
+                    h_flex()
+                        .gap_2()
+                        .flex_wrap()
+                        .child(
+                            Button::new("romm-setup-use")
+                                .small()
+                                .outline()
+                                .label(t("game.saves.romm.setup.use"))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.ask_saves_setup(engine.clone(), window, cx)
+                                })),
+                        )
+                        .when(!declined, |row| {
+                            row.child(
+                                Button::new("romm-setup-decline")
+                                    .small()
+                                    .ghost()
+                                    .label(t("game.saves.romm.setup.decline"))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.decide_saves_setup(false, window, cx)
+                                    })),
+                            )
+                        }),
+                );
+            }
+            return col.into_any_element();
         }
         if let Some(engine) = &status.engine {
             col = col.child(
@@ -734,6 +805,14 @@ fn romm_off_text(off: &irori_romm::SavesOff) -> SharedString {
         SavesOff::OwnSettings(engine) => {
             t_args("game.saves.romm.off.own_settings", &[("engine", engine)])
         }
+        SavesOff::SetupNeeded {
+            engine,
+            declined: false,
+        } => t_args("game.saves.romm.off.setup", &[("engine", engine)]),
+        SavesOff::SetupNeeded {
+            engine,
+            declined: true,
+        } => t_args("game.saves.romm.off.setup_declined", &[("engine", engine)]),
     }
 }
 
