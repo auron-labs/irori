@@ -77,7 +77,9 @@
     },
     { "id": "mednafen_pce_fast", "name": "Beetle PCE Fast", "license": "GPL-2.0", "systems": ["pce"] },
     { "id": "swanstation", "name": "SwanStation", "license": "GPL-3.0", "systems": ["psx"] },
-    { "id": "ppsspp", "name": "PPSSPP", "license": "GPL-2.0-or-later", "libraryName": "PPSSPP", "systems": ["psp"] },
+    { "id": "ppsspp", "name": "PPSSPP", "license": "GPL-2.0-or-later", "libraryName": "PPSSPP", "systems": ["psp"],
+      "saves": { "layout": "learned", "roots": ["{engine_home}/saves/{library_name}/PSP/SAVEDATA"], "depth": 1 }
+    },
     { "id": "flycast", "name": "Flycast", "license": "GPL-2.0-only", "libraryName": "Flycast", "systems": ["dreamcast"] },
     { "id": "neocd", "name": "NeoCD", "license": "LGPL-3.0", "libraryName": "NeoCD", "systems": ["neogeocd"] }
   ]

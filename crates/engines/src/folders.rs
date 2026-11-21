@@ -77,6 +77,7 @@ mod tests {
         };
         m.data_dir = per_os("{engine_home}/data");
         m.config_dir = per_os("{engine_home}/settings");
+        m.flatpak_data_in = crate::manifest::FlatpakFolder::Data;
         m.clone()
     }
 

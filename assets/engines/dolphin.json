@@ -74,5 +74,16 @@
   "portableMarker": {
     "windows": "portable.txt"
   },
+  "dataDir": {
+    "linux": "{xdg_data}/dolphin-emu",
+    "macos": "{home}/Library/Application Support/Dolphin",
+    "windows": "{engine_dir}/User"
+  },
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/GC/*/Card A", "{data_dir}/Wii/title/00010000"],
+    "depth": 1,
+    "exclude": ["MC_SYSTEM_AREA"]
+  },
   "exitHotkey": "Esc"
 }

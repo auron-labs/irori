@@ -1088,4 +1088,127 @@ mod tests {
             sandboxed.root
         );
     }
+
+    /// Play one session of `engine` (`core` for RetroArch) on a portable
+    /// install in a test folder: lay out `before`, record, write `during`,
+    /// and return what was learned and the saves with it.
+    fn session(
+        engine: &str,
+        core: Option<&str>,
+        before: &[&str],
+        during: &[&str],
+    ) -> (Vec<String>, GameSaves) {
+        let root = crate::test_root(&format!("saves-session-{engine}-{}", core.unwrap_or("")));
+        // A `user` folder beside the program makes it the data folder.
+        let data = root.join("user");
+        std::fs::create_dir_all(&data).unwrap();
+        let m = crate::engine(engine).unwrap();
+        let saves = for_game(&m, core, &installation(engine, &root), &root.join("g.iso"), false)
+            .unwrap();
+        let place = if engine == "retroarch" {
+            saves.root.clone()
+        } else {
+            data
+        };
+        let write = |rel: &&str| {
+            let path = place.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, format!("{}", path.display())).unwrap();
+        };
+        before.iter().for_each(write);
+        let snapshot = saves.snapshot().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        during.iter().for_each(|rel| {
+            let path = place.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, "changed in the session").unwrap();
+        });
+        let learned = saves.learn(&snapshot).unwrap();
+        let saves = saves.with_learned(learned.clone());
+        (learned, saves)
+    }
+
+    /// The names in the zip `saves` would upload.
+    fn uploaded(saves: &GameSaves) -> Vec<String> {
+        let local = saves.read().unwrap().unwrap();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(local.bytes)).unwrap();
+        (0..zip.len())
+            .map(|i| zip.by_index(i).unwrap().name().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn duckstation_learns_the_games_memory_card_not_the_shared_one() {
+        let (learned, saves) = session(
+            "duckstation",
+            None,
+            &["memcards/shared_card_1.mcd", "memcards/Spyro the Dragon_1.mcd"],
+            &["memcards/shared_card_1.mcd", "memcards/Crash Bandicoot_1.mcd"],
+        );
+        assert_eq!(learned, ["0/Crash Bandicoot_1.mcd"]);
+        assert_eq!(uploaded(&saves), ["0/Crash Bandicoot_1.mcd"]);
+    }
+
+    #[test]
+    fn dolphin_learns_gamecube_and_wii_saves_in_their_own_roots() {
+        let (learned, saves) = session(
+            "dolphin",
+            None,
+            &[
+                "GC/USA/Card A/MC_SYSTEM_AREA",
+                "GC/USA/Card A/01-GMSE-MetroidPrime.gci",
+                "Wii/title/00010000/524d4745/data/save.bin",
+            ],
+            &[
+                "GC/USA/Card A/MC_SYSTEM_AREA",
+                "GC/USA/Card A/01-GALE-SuperSmashBros.gci",
+                "Wii/title/00010000/52534245/data/banner.bin",
+                "Wii/title/00010000/52534245/data/save.bin",
+            ],
+        );
+        assert_eq!(
+            learned,
+            [
+                "0/USA/Card A/01-GALE-SuperSmashBros.gci",
+                "1/52534245"
+            ]
+        );
+        assert_eq!(
+            uploaded(&saves),
+            [
+                "0/USA/Card A/01-GALE-SuperSmashBros.gci",
+                "1/52534245/data/banner.bin",
+                "1/52534245/data/save.bin"
+            ]
+        );
+    }
+
+    #[test]
+    fn azahar_learns_a_titles_save_data_without_its_installed_content() {
+        let ids = "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000";
+        let title = format!("{ids}/title/00040000/00055d00");
+        let other = format!("{ids}/title/00040000/00030700/data/00000001/save");
+        let save = format!("{title}/data/00000001/main");
+        let update = format!("{title}/content/00000000.app");
+        let (learned, saves) = session("azahar", None, &[&other], &[&save, &update]);
+        let below = |path: &str| format!("0/{}", &path["sdmc/Nintendo 3DS/".len()..]);
+        assert_eq!(learned, [below(&title)]);
+        assert_eq!(uploaded(&saves), [below(&save)]);
+    }
+
+    #[test]
+    fn the_ppsspp_core_learns_below_retroarchs_saves() {
+        let (learned, saves) = session(
+            "retroarch",
+            Some("ppsspp"),
+            &["ULUS10000OTHER/DATA.BIN"],
+            &["UCUS98711DATA/DATA.BIN"],
+        );
+        assert!(saves.root.ends_with("saves/PPSSPP/PSP/SAVEDATA"), "{:?}", saves.root);
+        assert_eq!(saves.slot, "irori-retroarch-ppsspp");
+        assert_eq!(learned, ["0/UCUS98711DATA"]);
+        // The other cores keep their battery files.
+        let snes = retroarch_saves("snes9x", Path::new("/roms/Game.sfc"));
+        assert!(!snes.is_learned());
+    }
 }

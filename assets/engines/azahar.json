@@ -69,5 +69,16 @@
       "default": true
     }
   ],
+  "dataDir": {
+    "linux": "{xdg_data}/azahar-emu",
+    "macos": "{home}/Library/Application Support/Azahar",
+    "windows": "{app_data}/Azahar"
+  },
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/sdmc/Nintendo 3DS/*/*/title/00040000"],
+    "depth": 1,
+    "subPath": "data"
+  },
   "exitHotkey": "Ctrl+Q"
 }
