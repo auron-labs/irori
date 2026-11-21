@@ -1,0 +1,5 @@
+[lint]
+extend-select = ["I", "B", "UP", "SIM"]
+
+[format]
+docstring-code-format = true

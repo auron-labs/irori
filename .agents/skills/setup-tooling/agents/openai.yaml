@@ -1,0 +1,6 @@
+interface:
+  display_name: "Set Up Tooling"
+  short_description: "Configure tooling: --mise --hk --pitchfork"
+  default_prompt: "$setup-tooling"
+policy:
+  allow_implicit_invocation: false

@@ -1,7 +1,7 @@
 ---
 name: maintain-github-fork
 description: Inspect, replay, or import upstream GitHub changes into a fork when explicitly requested. Apply upstream commits one at a time, port the ones that conflict while keeping recorded local changes, and record what is skipped. Suits private or unpublished forks; never pushes.
-version: 2.0.0
+version: 2.1.0
 source: local
 license: MIT
 metadata:
@@ -39,9 +39,11 @@ A status or divergence request is read-only: do not create `.fork/`, a branch, o
 
 ## Replay Upstream
 
+A replay request authorizes the whole workflow, through to advancing the target branch. Carry it to that point without handing back for approval; ask only where a step says to. The result stays local and the target moves by fast-forward only, so a replay is cheap to undo.
+
 1. **Prepare.** Require the target branch checked out, no uncommitted changes to tracked files, and no merge, rebase, or cherry-pick in progress; never stash the user's work. Note the target branch, then create the replay branch: `git switch -c fork/replay-$(date -u +%F)`. All work, including `.fork/` commits, happens there. On first use run `upstream init <url> <branch>`, which writes `.fork/upstream`. Run `upstream fetch`.
-2. **Bring `LOCAL.md` up to date.** `upstream local` lists the fork's own commits since `.fork/` was last committed; use `upstream local --all` on first use to cover the whole fork delta. Read their diffs, not only their subjects, and add or update entries as described in [the local record](#the-local-record). Commit as `chore(fork): record local changes`. On first use, stop here and have the user confirm the record: every later decision rests on it.
-3. **Triage.** `upstream pending` prints `<sha> <date> <subject> <areas> <local files>` per commit, parents first. `local files` are files the commit changes that the fork's own commits also changed. Upstream often lands one change as a series; read the whole series (`git show <sha>`) and decide it as one unit:
+2. **Bring `LOCAL.md` up to date.** `upstream local` lists the fork's own commits since `.fork/` was last committed; use `upstream local --all` on first use to cover the whole fork delta. Read their diffs, not only their subjects, and add or update entries as described in [the local record](#the-local-record). A `.fork/ledger.json` left by this skill's 1.x versions is superseded: carry its feature entries into `LOCAL.md`, then remove it and `.fork/reports/` in the same commit. Commit as `chore(fork): record local changes`. On first use, do not wait for the record to be confirmed: carry on, and show the entries in the report so the user can correct them.
+3. **Triage.** `upstream pending` prints `<sha> <date> <subject> <areas> <local files>` per commit, parents first. `local files` are files the commit changes that the fork's own commits also changed. Most rows need no review: take a commit unread unless it lists `local files`, touches paths a `LOCAL.md` entry names, or its subject falls under an entry's `Upstream changes` rule. Read those (`git show <sha>`). Upstream often lands one change as a series; read the whole series and decide it as one unit:
    - **Take** it when the behaviour is wanted and absent. Leave it unmarked.
    - **Skip** it when `LOCAL.md` decides against it, it only touches something the fork removed or replaced, or the fork already implements it differently: `upstream mark <sha> skipped <reason>`. The reason must stand without rereading the diff. For a recurring category confined to certain paths, record one rule instead: `upstream mark 'path:platforms/android/' skipped <reason>`. The glob (a trailing `/` covers the directory) accounts for every commit that changes only matching paths, now and later.
    - **Needs decision** when it conflicts with local behaviour that `LOCAL.md` does not settle, or skipping would drop a user-facing fix or feature for a reason `LOCAL.md` does not give. Leave it unmarked so it stays pending, continue with units that do not depend on it, and ask at the end.
@@ -54,8 +56,10 @@ A status or divergence request is read-only: do not create `.fork/`, a branch, o
 
    Rerun the same `apply` command until it exits 0. Upstream merge commits are not replayed, only the commits they merge; when a series does not build without a resolution made in a merge, read it (`git show <merge>`) and port that resolution too.
 5. **Review clean applies that touch local work.** For each applied commit whose `pending` row listed local files, check the result against the `LOCAL.md` entries covering them. A clean cherry-pick can still break local behaviour; fix it in a follow-up commit.
-6. **Verify.** Run the checks listed in `LOCAL.md` and the repository's required checks. The replay branch has one commit per upstream commit, so `git bisect` between the target branch and the replay tip finds a regression.
-7. **Finish.** Commit remaining `.fork/` changes as `chore(fork): record upstream decisions`. Confirm `upstream pending` lists only the commits left for a decision, then `git switch <target>`, `git merge --ff-only <replay branch>`, and `git branch -d <replay branch>`. If verification fails or the fast-forward is refused, leave the target branch where it was, keep the replay branch, and report the blocker.
+6. **Verify.** Run the checks listed in `LOCAL.md` and the repository's required checks. Sort each failure before acting on it; when the cause is not obvious, rerun that check on the target branch and at `refs/fork/upstream` (`git worktree add --detach <dir> refs/fork/upstream` gives a checkout without disturbing the replay):
+   - **The replay's.** A `LOCAL.md` check, or a check that passes at `refs/fork/upstream`, that did not already fail on the target branch. Fix it in a follow-up commit and rerun. A failing check is work to do, not a result to hand back. The replay branch has one commit per upstream commit, so `git bisect` between the target branch and the replay tip finds the commit responsible.
+   - **Not the replay's.** It fails at `refs/fork/upstream` too, whether upstream broke it or this machine lacks something it needs, or it already failed on the target branch. It does not block the finish; put it in the report.
+7. **Finish.** Commit remaining `.fork/` changes as `chore(fork): record upstream decisions`. Confirm `upstream pending` lists only the commits left for a decision, then `git switch <target>`, `git merge --ff-only <replay branch>`, and `git branch -d <replay branch>`. Leave the target branch where it was and keep the replay branch only when a failure that is the replay's survives real attempts to fix it, or the fast-forward is refused; report the blocker and what was tried. When the user says to advance regardless, advance and list the failures in the report.
 
 ## Import An Upstream Pull Request
 
@@ -90,4 +94,4 @@ Search runs against cached documents with no network access; field users depend 
 
 ## Report
 
-List what was applied, what was ported (local commit and the upstream SHAs it covers), what was skipped and why, and each "needs decision" item as a question. Give the checks run with their results, including any that failed or could not run. State whether the target branch advanced or the replay branch was left in place, and that nothing was pushed.
+List what was applied, what was ported (local commit and the upstream SHAs it covers), what was skipped and why, and each "needs decision" item as a question. Give the checks run with their results; for each failure say whether upstream or the previous target fails it too, and name any check that could not run. On first use, include the `LOCAL.md` entries for correction. State whether the target branch advanced or the replay branch was left in place, and that nothing was pushed.
