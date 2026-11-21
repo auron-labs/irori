@@ -98,7 +98,7 @@ impl RommStore {
     ) -> Result<(Option<String>, Result<GameSaves, SavesOff>)> {
         let record = self.require_record(app)?;
         let app_settings = (self.settings)();
-        let (system, rom) = (record.system.clone(), record.path());
+        let (system, game) = (record.system.clone(), crate::game_file(app, &record));
         let found = Self::blocking(move || -> Result<_> {
             let choice = irori_engines::play::choice_for(&app_settings, &system, &settings.engine)
                 .with_context(|| format!("No emulator plays {system} games"))?;
@@ -117,7 +117,7 @@ impl RommStore {
                 &manifest,
                 choice.core.as_deref(),
                 &installation,
-                &rom,
+                &game,
                 settings.engine_own_settings,
             )
             .map_err(|e| match e {

@@ -343,6 +343,12 @@ one isn't synced. Layouts:
   `<root number>/<path below the root's fixed part>`, which also tells a fresh computer
   which entries to restore.
 
+- `launchArg`: `args` naming the game's save folder (`{save_dir}`). A game whose store
+  syncs saves (`GameFile::saves_key`, RomM's) gets `<engine home>/saves/<key>`, created
+  before the launch and shared with a Flatpak; everything in it is the save. Other
+  games launch as before and keep the engine's own folders. Command-line folders
+  override the engine's settings, so this holds with its own settings too.
+
 `flatpakDataIn` (`data` or `config`) says which folder of a Flatpak's sandbox holds
 `dataDir`.
 
@@ -355,7 +361,9 @@ experimental Eden, Cemu, RPCS3, shadPS4 and Vita3K (a title's save folder under 
 profile). Cemu on macOS and Vita3K on Windows aren't synced: their data folders there
 are unconfirmed, so their manifests name none. Eden's user folder is random per
 install, so a save restored on another computer lands under that install's user id,
-which Eden there may not use (unconfirmed).
+which Eden there may not use (unconfirmed). ScummVM (`--savepath`) and MAME
+(`-nvram_directory`, `-diff_directory`; settings, states and hi-scores aren't synced)
+keep a RomM game's saves in a folder of its own.
 
 RetroArch's block applies to every core with a `libraryName` (the folder RetroArch sorts
 its saves into); a core may carry a `saves` block of its own. Irori pins RetroArch's

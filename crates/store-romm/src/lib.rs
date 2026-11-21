@@ -790,12 +790,7 @@ impl Store for RommStore {
         {
             self.fetch_firmware(&rom, system, &ctx).await;
         }
-        let content_dir = record.content.then(|| PathBuf::from(&record.install_path));
-        let game = GameFile {
-            path: record.path(),
-            system: record.system,
-            content_dir,
-        };
+        let game = game_file(app_name, &record);
         let plan =
             irori_engines::play::launch_plan(&self.bus, (self.settings)(), game, request, &ctx)
                 .await?;
@@ -806,6 +801,18 @@ impl Store for RommStore {
     /// Learns which saves the session wrote, before services upload them.
     async fn after_exit(&self, app_name: &str, _played_secs: u64) -> Result<()> {
         self.end_session(app_name).await
+    }
+}
+
+/// What an emulator plays of the downloaded ROM `app`.
+pub(crate) fn game_file(app: &str, record: &InstalledRecord) -> GameFile {
+    GameFile {
+        path: record.path(),
+        system: record.system.clone(),
+        content_dir: record.content.then(|| PathBuf::from(&record.install_path)),
+        // Engines that take a save folder on their command line keep this
+        // game's saves apart, so they sync.
+        saves_key: Some(format!("romm-{app}")),
     }
 }
 

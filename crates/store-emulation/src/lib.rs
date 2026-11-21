@@ -615,6 +615,7 @@ impl Store for EmulationStore {
             path: entry.path,
             system: entry.system,
             content_dir: None,
+            saves_key: None,
         };
         irori_engines::play::launch_plan(&self.bus, (self.settings)(), game, request, &ctx).await
     }

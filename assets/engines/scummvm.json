@@ -79,5 +79,9 @@
       "advanced": true
     }
   ],
+  "saves": {
+    "layout": "launchArg",
+    "args": ["--savepath={save_dir}"]
+  },
   "exitHotkey": "Ctrl+Q"
 }

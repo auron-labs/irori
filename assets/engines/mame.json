@@ -58,5 +58,9 @@
       "default": true
     }
   ],
+  "saves": {
+    "layout": "launchArg",
+    "args": ["-nvram_directory", "{save_dir}/nvram", "-diff_directory", "{save_dir}/diff"]
+  },
   "exitHotkey": "Esc"
 }

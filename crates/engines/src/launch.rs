@@ -193,6 +193,10 @@ pub struct GameFile {
     /// A folder holding this game's updates and DLC, for an engine that reads
     /// them from a folder it is told about (Eden).
     pub content_dir: Option<PathBuf>,
+    /// The name of the game's own save folder, for engines that take one on
+    /// their command line ([`crate::saves::SaveSpec::LaunchArg`]). Only
+    /// stores that sync saves set it; other games keep the engine's default.
+    pub saves_key: Option<String>,
 }
 
 /// Everything [`command`] needs.
@@ -332,6 +336,26 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
         })
         .map(|(id, v)| (id.clone(), v.clone()))
         .collect();
+    if let (Some(crate::saves::SaveSpec::LaunchArg { args: save_args }), Some(key)) =
+        (&manifest.saves, &game.saves_key)
+    {
+        let dir = crate::saves::game_dir(&manifest.id, key);
+        std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+        let save_dir = dir.display().to_string();
+        for arg in save_args {
+            let arg = vars.expand(arg).replace("{save_dir}", &save_dir);
+            // The engine may not make the folders it is told to use.
+            if let Some(folder) = arg
+                .strip_prefix(save_dir.as_str())
+                .map(|rest| dir.join(rest.trim_start_matches(['/', '\\'])))
+            {
+                std::fs::create_dir_all(&folder)
+                    .with_context(|| format!("creating {}", folder.display()))?;
+            }
+            args.push(arg.into());
+        }
+        shared.push(dir);
+    }
     expand_args(&manifest.launch.args, &applicable, &vars, &mut args);
     let has_rom = manifest
         .launch
@@ -623,6 +647,7 @@ mod tests {
                 path: rom.clone(),
                 system: "switch".into(),
                 content_dir: Some(zelda.clone()),
+                saves_key: None,
             },
             core: None,
             values: &values,
@@ -691,6 +716,7 @@ mod tests {
                 path: rom.clone(),
                 system: "psx".into(),
                 content_dir: None,
+                saves_key: None,
             },
             core: None,
             values: &values,
@@ -716,6 +742,7 @@ mod tests {
                 path: rom.clone(),
                 system: "psx".into(),
                 content_dir: None,
+                saves_key: None,
             },
             core: None,
             values: &off,
@@ -739,6 +766,7 @@ mod tests {
             path: rom.clone(),
             system: "snes".into(),
             content_dir: None,
+            saves_key: None,
         };
         let input = LaunchInput {
             manifest: &m,
@@ -801,6 +829,7 @@ mod tests {
                 path: exe.clone(),
                 system: "dos".into(),
                 content_dir: None,
+                saves_key: None,
             },
             core: None,
             values: &values,
@@ -825,6 +854,7 @@ mod tests {
                 path: game.clone(),
                 system: "scummvm".into(),
                 content_dir: None,
+                saves_key: None,
             },
             core: None,
             values: &values,
@@ -844,6 +874,17 @@ mod tests {
 
     /// The arguments `engine` gets for `rom` with the options in `set`.
     fn args_of(engine: &str, system: &str, rom: &Path, set: &[(&str, Value)]) -> Vec<String> {
+        args_with_saves(engine, system, rom, set, None)
+    }
+
+    /// [`args_of`] for a game whose store names its save folder `saves_key`.
+    fn args_with_saves(
+        engine: &str,
+        system: &str,
+        rom: &Path,
+        set: &[(&str, Value)],
+        saves_key: Option<&str>,
+    ) -> Vec<String> {
         let m = crate::engine(engine).unwrap();
         let inst = installation(engine, Origin::System, Path::new("/usr/bin/emu"));
         let set: BTreeMap<String, Value> = set
@@ -858,6 +899,7 @@ mod tests {
                 path: rom.to_path_buf(),
                 system: system.into(),
                 content_dir: None,
+                saves_key: saves_key.map(str::to_string),
             },
             core: None,
             values: &values,
@@ -927,6 +969,42 @@ mod tests {
             args_of("epsxe", "psx", &psx, &[("boot_logo", Value::Bool(true))]),
             ["-nogui", "-slowboot", "-loadbin", psx.to_str().unwrap()]
         );
+    }
+
+    #[test]
+    fn scummvm_and_mame_get_a_save_folder_of_the_games_own_when_it_syncs() {
+        let root = crate::test_root("launch-save-folders");
+        let monkey = root.join("scummvm/monkey");
+        let pacman = root.join("arcade/pacman.zip");
+        std::fs::create_dir_all(&monkey).unwrap();
+        std::fs::create_dir_all(pacman.parent().unwrap()).unwrap();
+        std::fs::write(&pacman, b"x").unwrap();
+
+        let scummvm = crate::saves::game_dir("scummvm", "romm-16");
+        let args = args_with_saves("scummvm", "scummvm", &monkey, &[], Some("romm-16"));
+        assert!(
+            args.contains(&format!("--savepath={}", scummvm.display())),
+            "{args:?}"
+        );
+        assert!(scummvm.is_dir());
+        let mame = crate::saves::game_dir("mame", "romm-17");
+        let args = args_with_saves("mame", "arcade", &pacman, &[], Some("romm-17"));
+        let at = args.iter().position(|a| a == "-nvram_directory").unwrap();
+        assert_eq!(args[at + 1], mame.join("nvram").display().to_string());
+        assert!(args.contains(&"-diff_directory".to_string()), "{args:?}");
+        assert!(mame.join("diff").is_dir());
+
+        // A game of the ROM library keeps the engine's own folders.
+        for (engine, system, game) in [("scummvm", "scummvm", &monkey), ("mame", "arcade", &pacman)]
+        {
+            let args = args_of(engine, system, game, &[]);
+            assert!(
+                !args
+                    .iter()
+                    .any(|a| a.contains("savepath") || a == "-nvram_directory"),
+                "{args:?}"
+            );
+        }
     }
 
     #[test]
