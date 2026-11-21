@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori 不知道 {engine} 把每个游戏的存档放在哪里，因此不会同步。",
   "game.saves.romm.off.not_installed": "{engine} 未安装，因此没有可同步的存档。",
   "game.saves.romm.off.own_settings": "{engine} 使用自己的设置，因此 Irori 不知道它把存档放在哪里。存档不会同步。",
+  "game.saves.romm.replaced_kept": "下载替换存档时，Irori 会把被替换的存档复制一份保存在 {path}。",
   "game.screenshots.close": "关闭",
   "game.screenshots.counter": "第 {index} 张，共 {count} 张",
   "game.screenshots.next": "下一张截图",

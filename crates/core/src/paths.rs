@@ -159,6 +159,19 @@ impl Paths {
         self.data.join("tools")
     }
 
+    /// Copies of the saves a cloud download replaced, a few per game:
+    /// `<replaced saves>/<runner>/<app>/<time>/`.
+    pub fn replaced_saves_dir(&self) -> PathBuf {
+        self.data.join("replaced-saves")
+    }
+
+    /// [`Paths::replaced_saves_dir`] of one game.
+    pub fn game_replaced_saves_dir(&self, id: &GameId) -> PathBuf {
+        self.replaced_saves_dir()
+            .join(id.runner.id())
+            .join(sanitize(&id.app_name))
+    }
+
     /// Downloaded Wine builds.
     pub fn wine_dir(&self) -> PathBuf {
         self.tools_dir().join("wine")

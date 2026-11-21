@@ -219,6 +219,8 @@ pub struct CloudSavesPanel {
     output: Option<SharedString>,
     /// A RomM game's save sync state: `Some(None)` while it loads.
     romm: Option<Option<irori_romm::SaveStatus>>,
+    /// Copies of saves a download replaced exist for the game.
+    romm_kept: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -294,6 +296,7 @@ impl CloudSavesPanel {
             syncing: false,
             output: None,
             romm: is_romm.then_some(None),
+            romm_kept: false,
             _subscriptions: subscriptions,
         };
         if is_romm {
@@ -327,12 +330,19 @@ impl CloudSavesPanel {
         };
         let app = self.id.app_name.to_string();
         let settings = backend(cx).settings.game(&self.id);
-        let task = irori_ui::run(cx, async move { store.save_status(&app, settings).await });
+        let kept = irori_core::Paths::get().game_replaced_saves_dir(&self.id);
+        let task = irori_ui::run(cx, async move {
+            let status = store.save_status(&app, settings).await?;
+            Ok((status, tokio::fs::metadata(&kept).await.is_ok()))
+        });
         cx.spawn_in(window, async move |this, cx| {
             let status = task.await;
             let _ = this.update(cx, |this, cx| {
                 match status {
-                    Ok(status) => this.romm = Some(Some(status)),
+                    Ok((status, kept)) => {
+                        this.romm = Some(Some(status));
+                        this.romm_kept = kept;
+                    }
                     Err(e) => this.output = Some(format!("{e:#}").into()),
                 }
                 cx.notify();
@@ -366,6 +376,7 @@ impl CloudSavesPanel {
                     .child(t_args("game.saves.romm.emulator", &[("engine", engine)])),
             );
         }
+        let kept = irori_core::Paths::get().game_replaced_saves_dir(&self.id);
         col.child(
             div()
                 .text_xs()
@@ -375,6 +386,29 @@ impl CloudSavesPanel {
                     None => t("game.saves.romm.never_synced"),
                 }),
         )
+        .child(
+            div()
+                .pt_2()
+                .text_xs()
+                .text_color(muted)
+                .min_w_0()
+                .child(t_args(
+                    "game.saves.romm.replaced_kept",
+                    &[("path", &kept.display().to_string())],
+                )),
+        )
+        .when(self.romm_kept, |col| {
+            col.child(
+                h_flex().child(
+                    Button::new("saves-replaced-open")
+                        .small()
+                        .ghost()
+                        .icon(IconName::FolderOpen)
+                        .label(t("game.common.open_folder"))
+                        .on_click(move |_, window, cx| open_path(kept.clone(), window, cx)),
+                ),
+            )
+        })
         .into_any_element()
     }
 

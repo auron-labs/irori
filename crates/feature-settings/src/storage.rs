@@ -123,6 +123,7 @@ fn kind_id(kind: CleanupKind) -> &'static str {
         CleanupKind::UnusedWineBuilds => "unused_wine_builds",
         CleanupKind::ArtCache => "art_cache",
         CleanupKind::Logs => "logs",
+        CleanupKind::ReplacedSaves => "replaced_saves",
     }
 }
 
@@ -140,6 +141,7 @@ fn kind_icon(kind: CleanupKind) -> IconName {
         CleanupKind::UnusedWineBuilds => IconName::Wine,
         CleanupKind::ArtCache => IconName::Image,
         CleanupKind::Logs => IconName::ScrollText,
+        CleanupKind::ReplacedSaves => IconName::ArchiveRestore,
     }
 }
 
@@ -175,6 +177,10 @@ fn item_label(item: &CleanupItem) -> SharedString {
         ItemNote::LogFiles(count) => t_args(
             "settings.storage.item.log_files_other",
             &[("count", &count.to_string())],
+        ),
+        ItemNote::ReplacedSavesOf(title) => t_args(
+            "settings.storage.item.replaced_saves_of",
+            &[("title", title)],
         ),
     }
 }

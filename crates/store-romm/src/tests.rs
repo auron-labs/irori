@@ -968,3 +968,66 @@ async fn a_revoked_token_during_save_sync_asks_to_sign_in_again() {
     let e = sync(&s, irori_core::SyncDirection::Auto).await.unwrap_err();
     assert!(SessionExpired::of(&e).is_some(), "{e:#}");
 }
+
+#[tokio::test]
+async fn keeps_the_saves_a_download_replaced() {
+    use irori_core::SyncDirection::ForceDownload;
+
+    let _saves = RETROARCH_SAVES.lock().await;
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "7").await, Outcome::Done));
+    install_retroarch();
+    let srm = metroid_srm();
+    let kept = Paths::get().game_replaced_saves_dir(&irori_core::GameId::new(Runner::Romm, "7"));
+    let _ = std::fs::remove_dir_all(&kept);
+    let _ = std::fs::remove_file(&srm);
+    let on_server = |bytes: &[u8]| {
+        state.saves.lock().upload_elsewhere(
+            "autosave",
+            "snes9x",
+            "Super Metroid (Japan, USA) [2026-03-01_00-00-00].srm",
+            bytes,
+        )
+    };
+    let generations = || -> Vec<Vec<u8>> {
+        let mut dirs: Vec<_> = std::fs::read_dir(&kept)
+            .map(|d| d.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
+        dirs.sort();
+        dirs.iter()
+            .map(|d| std::fs::read(d.join("Super Metroid (Japan, USA).srm")).unwrap())
+            .collect()
+    };
+
+    // Nothing was replaced, so nothing is kept.
+    on_server(b"server 0");
+    sync(&s, ForceDownload).await.unwrap();
+    assert!(generations().is_empty());
+
+    // Each download keeps what it replaced, the newest few only.
+    for n in 1..=7 {
+        std::fs::write(&srm, format!("local {n}")).unwrap();
+        on_server(format!("server {n}").as_bytes());
+        sync(&s, ForceDownload).await.unwrap();
+        assert_eq!(
+            std::fs::read(&srm).unwrap(),
+            format!("server {n}").as_bytes()
+        );
+    }
+    let kept_bytes = generations();
+    assert_eq!(kept_bytes.len(), 5);
+    assert_eq!(kept_bytes.last().unwrap(), b"local 7");
+    assert_eq!(kept_bytes.first().unwrap(), b"local 3");
+
+    // A copy that can't be made leaves the saves as they were.
+    std::fs::remove_dir_all(&kept).unwrap();
+    std::fs::write(&kept, b"not a folder").unwrap();
+    std::fs::write(&srm, b"precious").unwrap();
+    on_server(b"server 8");
+    let e = sync(&s, ForceDownload).await.unwrap_err();
+    assert!(format!("{e:#}").contains("keep a copy"), "{e:#}");
+    assert_eq!(std::fs::read(&srm).unwrap(), b"precious");
+    std::fs::remove_file(&kept).unwrap();
+}

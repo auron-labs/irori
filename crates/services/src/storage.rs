@@ -152,15 +152,18 @@ pub enum CleanupKind {
     ArtCache,
     /// Game, install and older Irori logs.
     Logs,
+    /// Copies of the saves a cloud download replaced.
+    ReplacedSaves,
 }
 
 impl CleanupKind {
-    pub const ALL: [CleanupKind; 5] = [
+    pub const ALL: [CleanupKind; 6] = [
         CleanupKind::DownloadLeftovers,
         CleanupKind::OrphanPrefixes,
         CleanupKind::UnusedWineBuilds,
         CleanupKind::ArtCache,
         CleanupKind::Logs,
+        CleanupKind::ReplacedSaves,
     ];
 }
 
@@ -178,6 +181,8 @@ pub enum ItemNote {
     LauncherInstallers,
     /// This many log files.
     LogFiles(usize),
+    /// The saves of this game a download replaced.
+    ReplacedSavesOf(String),
 }
 
 /// One thing a cleanup deletes.
@@ -510,6 +515,8 @@ struct Plan {
     uninstalled_prefixes: HashMap<PathBuf, String>,
     /// Games with a download queued, running or paused.
     downloading: HashSet<GameId>,
+    /// Every game's title, by its folder of replaced saves.
+    replaced_saves: HashMap<PathBuf, String>,
 }
 
 impl Backend {
@@ -518,8 +525,13 @@ impl Backend {
         let library = self.library();
         let mut installed = Vec::new();
         let mut uninstalled_prefixes = HashMap::new();
+        let mut replaced_saves = HashMap::new();
         for game in library.all_games().filter(|g| !g.is_dlc) {
             let id = game.id();
+            replaced_saves.insert(
+                Paths::get().game_replaced_saves_dir(&id),
+                game.title.clone(),
+            );
             let settings = self.settings.game(&id);
             if game.is_installed {
                 let prefix = irori_runtime::prefix_path(&app, &settings, game);
@@ -546,6 +558,7 @@ impl Backend {
             installed,
             uninstalled_prefixes,
             downloading,
+            replaced_saves,
         }
     }
 
@@ -869,6 +882,32 @@ fn build(plan: &Plan, measurer: &mut Measurer, drives: Vec<Drive>) -> StorageRep
         .into_iter()
         .collect();
 
+    // Kept saves, one item per game.
+    let mut replaced: Vec<CleanupItem> = Vec::new();
+    let runners = std::fs::read_dir(paths.replaced_saves_dir())
+        .into_iter()
+        .flatten();
+    for game_dir in runners
+        .flatten()
+        .flat_map(|r| std::fs::read_dir(r.path()).into_iter().flatten())
+        .flatten()
+    {
+        let dir = game_dir.path();
+        let Some(size) = measurer.measure(&dir).filter(|s| s.bytes > 0) else {
+            continue;
+        };
+        let note = match plan.replaced_saves.get(&dir) {
+            Some(title) => ItemNote::ReplacedSavesOf(title.clone()),
+            None => ItemNote::None,
+        };
+        replaced.push(CleanupItem {
+            path: dir,
+            bytes: size.bytes,
+            note,
+        });
+    }
+    replaced.sort_by_key(|item| std::cmp::Reverse(item.bytes));
+
     leftovers.sort_by_key(|item| std::cmp::Reverse(item.bytes));
     let cleanups = vec![
         Cleanup {
@@ -890,6 +929,10 @@ fn build(plan: &Plan, measurer: &mut Measurer, drives: Vec<Drive>) -> StorageRep
         Cleanup {
             kind: CleanupKind::Logs,
             items: logs,
+        },
+        Cleanup {
+            kind: CleanupKind::ReplacedSaves,
+            items: replaced,
         },
     ];
     StorageReport {

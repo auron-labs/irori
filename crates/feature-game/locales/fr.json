@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori ne sait pas où {engine} range les sauvegardes de chaque jeu, elles ne sont donc pas synchronisées.",
   "game.saves.romm.off.not_installed": "{engine} n’est pas installé, il n’y a donc aucune sauvegarde à synchroniser.",
   "game.saves.romm.off.own_settings": "{engine} utilise ses propres réglages, Irori ne sait donc pas où il range les sauvegardes. Elles ne sont pas synchronisées.",
+  "game.saves.romm.replaced_kept": "Quand un téléchargement remplace des sauvegardes, Irori garde une copie des sauvegardes remplacées dans {path}.",
   "game.screenshots.close": "Fermer",
   "game.screenshots.counter": "{index} sur {count}",
   "game.screenshots.next": "Capture suivante",

@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori nu știe unde păstrează {engine} salvările fiecărui joc, așa că nu sunt sincronizate.",
   "game.saves.romm.off.not_installed": "{engine} nu este instalat, așa că nu există salvări de sincronizat.",
   "game.saves.romm.off.own_settings": "{engine} folosește propriile setări, așa că Irori nu știe unde păstrează salvările. Nu sunt sincronizate.",
+  "game.saves.romm.replaced_kept": "Când o descărcare înlocuiește salvări, Irori păstrează o copie a celor înlocuite în {path}.",
   "game.screenshots.close": "Închide",
   "game.screenshots.counter": "{index} din {count}",
   "game.screenshots.next": "Captura următoare",

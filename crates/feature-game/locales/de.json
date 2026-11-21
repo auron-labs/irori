@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori weiß nicht, wo {engine} die Spielstände der einzelnen Spiele ablegt, daher werden sie nicht synchronisiert.",
   "game.saves.romm.off.not_installed": "{engine} ist nicht installiert, daher gibt es keine Spielstände zu synchronisieren.",
   "game.saves.romm.off.own_settings": "{engine} nutzt eigene Einstellungen, daher weiß Irori nicht, wo es Spielstände ablegt. Sie werden nicht synchronisiert.",
+  "game.saves.romm.replaced_kept": "Ersetzt ein Download Spielstände, behält Irori eine Kopie der ersetzten in {path}.",
   "game.screenshots.close": "Schließen",
   "game.screenshots.counter": "{index} von {count}",
   "game.screenshots.next": "Nächster Screenshot",

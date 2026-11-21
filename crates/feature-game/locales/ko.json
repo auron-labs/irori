@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori는 {engine}이(가) 게임별 세이브를 어디에 보관하는지 알 수 없어 동기화하지 않습니다.",
   "game.saves.romm.off.not_installed": "{engine}이(가) 설치되어 있지 않아 동기화할 세이브가 없습니다.",
   "game.saves.romm.off.own_settings": "{engine}이(가) 자체 설정을 사용하므로 Irori는 세이브 위치를 알 수 없습니다. 동기화하지 않습니다.",
+  "game.saves.romm.replaced_kept": "다운로드가 세이브를 덮어쓰면 Irori는 덮어쓴 세이브의 사본을 {path}에 보관합니다.",
   "game.screenshots.close": "닫기",
   "game.screenshots.counter": "{count}개 중 {index}",
   "game.screenshots.next": "다음 스크린샷",
