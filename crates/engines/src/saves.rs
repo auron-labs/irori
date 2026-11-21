@@ -279,6 +279,24 @@ impl GameSaves {
         }))
     }
 
+    /// Copy the saves on disk into `dest`, laid out as below
+    /// [`GameSaves::root`]; whether there were any. Blocking.
+    pub fn copy_to(&self, dest: &Path) -> Result<bool> {
+        let mut copied = false;
+        for name in &self.files {
+            let from = self.root.join(name);
+            if !from.is_file() {
+                continue;
+            }
+            std::fs::create_dir_all(dest)
+                .with_context(|| format!("creating {}", dest.display()))?;
+            std::fs::copy(&from, dest.join(name))
+                .with_context(|| format!("copying {}", from.display()))?;
+            copied = true;
+        }
+        Ok(copied)
+    }
+
     /// Write saves downloaded as `bytes` where the engine reads them.
     /// Blocking.
     pub fn write(&self, bytes: &[u8]) -> Result<()> {
@@ -373,6 +391,14 @@ mod tests {
         let local = saves.read().unwrap().unwrap();
         assert_eq!(local.bytes, b"SRAM");
         assert_eq!(local.file_name, "Super Metroid (USA).v1.1.srm");
+
+        let copy = crate::test_root("saves-copy");
+        assert!(saves.copy_to(&copy).unwrap());
+        assert_eq!(
+            std::fs::read(copy.join("Super Metroid (USA).v1.1.srm")).unwrap(),
+            b"SRAM"
+        );
+        assert!(!copy.join("Other Game.srm").exists());
 
         saves.write(b"NEWER").unwrap();
         assert_eq!(

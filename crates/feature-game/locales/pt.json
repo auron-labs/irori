@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "O Irori não sabe onde o {engine} guarda as gravações de cada jogo, por isso não são sincronizadas.",
   "game.saves.romm.off.not_installed": "O {engine} não está instalado, por isso não há gravações para sincronizar.",
   "game.saves.romm.off.own_settings": "O {engine} usa as suas próprias definições, por isso o Irori não sabe onde guarda as gravações. Não são sincronizadas.",
+  "game.saves.romm.replaced_kept": "Quando uma transferência substitui gravações, o Irori guarda uma cópia das substituídas em {path}.",
   "game.screenshots.close": "Fechar",
   "game.screenshots.counter": "{index} de {count}",
   "game.screenshots.next": "Captura seguinte",

@@ -15,7 +15,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context as _, Result, bail};
 use std::sync::atomic::Ordering;
 
-use irori_core::{Notice, NoticeLevel, OpContext, SaveConflict, SyncDirection};
+use irori_core::{
+    GameId, Notice, NoticeLevel, OpContext, Paths, Runner, SaveConflict, SyncDirection,
+};
 use irori_engines::saves::{GameSaves, NotSynced};
 use irori_romm_api::saves::{Action, ClientSave, NewSave, SlotMovedOn, strip_time_tag};
 use irori_romm_api::{ApiError, Client, content_hash};
@@ -402,9 +404,18 @@ impl Sync<'_> {
             .context("Could not download the saves from RomM")?;
         let hash = content_hash(&bytes);
         let saves = self.saves.clone();
-        RommStore::blocking(move || saves.write(&bytes))
-            .await?
-            .context("Could not write the downloaded saves")?;
+        let kept = Paths::get().game_replaced_saves_dir(&GameId::new(Runner::Romm, self.app));
+        let app = (self.store.settings)();
+        RommStore::blocking(move || -> Result<()> {
+            // A copy that fails stops the download: saves are never
+            // replaced without one.
+            keep_replaced(&saves, &kept, &app)
+                .context("Could not keep a copy of the saves the download replaces")?;
+            saves
+                .write(&bytes)
+                .context("Could not write the downloaded saves")
+        })
+        .await??;
         self.api
             .confirm_download(&self.auth.device_id, save_id, &hash)
             .await
@@ -432,6 +443,41 @@ impl Sync<'_> {
         })
         .await?
     }
+}
+
+/// Generations of replaced saves kept per game.
+const KEEP_REPLACED: usize = 5;
+
+/// Copy the saves a download is about to replace into a new folder of
+/// `kept` named by the time, and drop the oldest copies beyond
+/// [`KEEP_REPLACED`].
+fn keep_replaced(
+    saves: &GameSaves,
+    kept: &std::path::Path,
+    app: &irori_core::AppSettings,
+) -> Result<()> {
+    let stamp = time::OffsetDateTime::now_utc()
+        .format(time::macros::format_description!(
+            "[year]-[month]-[day]_[hour]-[minute]-[second].[subsecond digits:6]"
+        ))
+        .unwrap_or_default();
+    // Names sort by time, so the oldest copies go first.
+    let dest = kept.join(stamp);
+    if !saves.copy_to(&dest)? {
+        return Ok(());
+    }
+    let mut generations: Vec<_> = std::fs::read_dir(kept)?
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .map(|e| e.path())
+        .collect();
+    generations.sort();
+    let surplus = generations.len().saturating_sub(KEEP_REPLACED);
+    for old in &generations[..surplus] {
+        irori_core::fs_guard::ensure_deletable(old, app)?;
+        std::fs::remove_dir_all(old).with_context(|| format!("removing {}", old.display()))?;
+    }
+    Ok(())
 }
 
 /// Whether RomM answered as a server without save sync does: the route

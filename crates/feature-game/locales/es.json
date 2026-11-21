@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori no sabe dónde guarda {engine} las partidas de cada juego, así que no se sincronizan.",
   "game.saves.romm.off.not_installed": "{engine} no está instalado, así que no hay partidas que sincronizar.",
   "game.saves.romm.off.own_settings": "{engine} usa su propia configuración, así que Irori no sabe dónde guarda las partidas. No se sincronizan.",
+  "game.saves.romm.replaced_kept": "Cuando una descarga sustituye partidas, Irori guarda una copia de las sustituidas en {path}.",
   "game.screenshots.close": "Cerrar",
   "game.screenshots.counter": "{index} de {count}",
   "game.screenshots.next": "Captura siguiente",

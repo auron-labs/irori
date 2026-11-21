@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori weet niet waar {engine} de opslagbestanden van elk spel bewaart, dus ze worden niet gesynchroniseerd.",
   "game.saves.romm.off.not_installed": "{engine} is niet geïnstalleerd, dus er zijn geen opslagbestanden om te synchroniseren.",
   "game.saves.romm.off.own_settings": "{engine} gebruikt eigen instellingen, dus Irori weet niet waar het opslagbestanden bewaart. Ze worden niet gesynchroniseerd.",
+  "game.saves.romm.replaced_kept": "Als een download opslagbestanden vervangt, bewaart Irori een kopie van de vervangen bestanden in {path}.",
   "game.screenshots.close": "Sluiten",
   "game.screenshots.counter": "{index} van {count}",
   "game.screenshots.next": "Volgende schermafbeelding",

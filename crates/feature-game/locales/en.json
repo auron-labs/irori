@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori doesn’t know where {engine} keeps each game’s saves, so they aren’t synced.",
   "game.saves.romm.off.not_installed": "{engine} isn’t installed, so there are no saves to sync.",
   "game.saves.romm.off.own_settings": "{engine} uses its own settings, so Irori doesn’t know where it keeps saves. They aren’t synced.",
+  "game.saves.romm.replaced_kept": "When a download replaces saves, Irori keeps a copy of the replaced ones in {path}.",
   "game.screenshots.close": "Close",
   "game.screenshots.counter": "{index} of {count}",
   "game.screenshots.next": "Next screenshot",

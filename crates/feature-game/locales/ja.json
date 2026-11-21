@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Iroriは {engine} がゲームごとのセーブデータをどこに保存するか分からないため、同期されません。",
   "game.saves.romm.off.not_installed": "{engine} がインストールされていないため、同期するセーブデータはありません。",
   "game.saves.romm.off.own_settings": "{engine} は独自の設定を使っているため、Iroriはセーブデータの保存先が分かりません。同期されません。",
+  "game.saves.romm.replaced_kept": "ダウンロードがセーブデータを置き換えると、Iroriは置き換えられたデータのコピーを {path} に保管します。",
   "game.screenshots.close": "閉じる",
   "game.screenshots.counter": "{index} / {count}",
   "game.screenshots.next": "次のスクリーンショット",

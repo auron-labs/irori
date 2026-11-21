@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori не знает, где {engine} хранит сохранения каждой игры, поэтому они не синхронизируются.",
   "game.saves.romm.off.not_installed": "{engine} не установлен, поэтому синхронизировать нечего.",
   "game.saves.romm.off.own_settings": "{engine} использует собственные настройки, поэтому Irori не знает, где он хранит сохранения. Они не синхронизируются.",
+  "game.saves.romm.replaced_kept": "Когда загрузка заменяет сохранения, Irori хранит копию заменённых в {path}.",
   "game.screenshots.close": "Закрыть",
   "game.screenshots.counter": "{index} из {count}",
   "game.screenshots.next": "Следующий скриншот",

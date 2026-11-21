@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori neví, kam {engine} ukládá pozice jednotlivých her, proto se nesynchronizují.",
   "game.saves.romm.off.not_installed": "{engine} není nainstalován, takže není co synchronizovat.",
   "game.saves.romm.off.own_settings": "{engine} používá vlastní nastavení, takže Irori neví, kam ukládá pozice. Nesynchronizují se.",
+  "game.saves.romm.replaced_kept": "Když stahování nahradí uložené pozice, Irori si ponechá kopii nahrazených v {path}.",
   "game.screenshots.close": "Zavřít",
   "game.screenshots.counter": "{index} z {count}",
   "game.screenshots.next": "Další snímek",

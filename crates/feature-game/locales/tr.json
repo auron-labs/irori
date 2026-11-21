@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori, {engine} uygulamasının her oyunun kayıtlarını nerede tuttuğunu bilmiyor, bu yüzden eşitlenmiyorlar.",
   "game.saves.romm.off.not_installed": "{engine} yüklü değil, bu yüzden eşitlenecek kayıt yok.",
   "game.saves.romm.off.own_settings": "{engine} kendi ayarlarını kullanıyor, bu yüzden Irori kayıtları nerede tuttuğunu bilmiyor. Eşitlenmiyorlar.",
+  "game.saves.romm.replaced_kept": "Bir indirme kayıtların yerine geçtiğinde Irori, değiştirilenlerin bir kopyasını {path} içinde tutar.",
   "game.screenshots.close": "Kapat",
   "game.screenshots.counter": "{index} / {count}",
   "game.screenshots.next": "Sonraki ekran görüntüsü",

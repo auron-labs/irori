@@ -687,6 +687,7 @@
   "game.saves.romm.off.no_layout": "Irori vet inte var {engine} lagrar varje spels sparfiler, så de synkas inte.",
   "game.saves.romm.off.not_installed": "{engine} är inte installerat, så det finns inga sparfiler att synka.",
   "game.saves.romm.off.own_settings": "{engine} använder egna inställningar, så Irori vet inte var det lagrar sparfiler. De synkas inte.",
+  "game.saves.romm.replaced_kept": "När en nedladdning ersätter sparfiler behåller Irori en kopia av de ersatta i {path}.",
   "game.screenshots.close": "Stäng",
   "game.screenshots.counter": "{index} av {count}",
   "game.screenshots.next": "Nästa skärmbild",
