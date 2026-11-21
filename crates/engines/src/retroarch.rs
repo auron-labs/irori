@@ -331,6 +331,13 @@ pub fn managed_settings(values: &BTreeMap<String, Value>) -> Vec<(&'static str, 
         ("input_menu_toggle_gamepad_combo", "4".to_string()),
         ("quit_press_twice", "true".to_string()),
         ("config_save_on_exit", "true".to_string()),
+        // One core options file, Irori's, so the options cores need for
+        // save sync (Flycast's per-game memory units) are the ones read.
+        (
+            "core_options_path",
+            core_options_file().display().to_string(),
+        ),
+        ("global_core_options", "true".to_string()),
     ];
     if let Some(driver) = values.get("video_driver").and_then(Value::as_str)
         && !driver.is_empty()
@@ -338,6 +345,25 @@ pub fn managed_settings(values: &BTreeMap<String, Value>) -> Vec<(&'static str, 
         out.push(("video_driver", driver.to_string()));
     }
     out
+}
+
+/// The core options file of Irori's RetroArch configuration.
+pub fn core_options_file() -> PathBuf {
+    home().join("retroarch-core-options.cfg")
+}
+
+/// Set the options `core` needs ([`crate::manifest::Core::options`]) in
+/// [`core_options_file`], keeping every other option.
+pub fn write_core_options(core: &crate::manifest::Core) -> Result<()> {
+    if core.options.is_empty() {
+        return Ok(());
+    }
+    let options: Vec<(&str, String)> = core
+        .options
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.clone()))
+        .collect();
+    write_config(&core_options_file(), &options)
 }
 
 /// Set `settings` in the RetroArch config at `path`, keeping every other
@@ -389,6 +415,21 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].crc32, "0a1b2c3d");
         assert_eq!(entries[0].file, "mgba_libretro.so.zip");
+    }
+
+    #[test]
+    fn flycast_keeps_per_game_memory_units_beside_the_users_options() {
+        crate::test_root("retroarch-core-options");
+        let file = core_options_file();
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "snes9x_overclock = \"10 MHz\"\n").unwrap();
+        let manifest = crate::engine("retroarch").unwrap();
+        write_core_options(manifest.core("flycast").unwrap()).unwrap();
+        write_core_options(manifest.core("snes9x").unwrap()).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "snes9x_overclock = \"10 MHz\"\nflycast_per_content_vmus = \"All VMUs\"\n"
+        );
     }
 
     #[test]

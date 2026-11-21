@@ -272,6 +272,9 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
                 args.extend(["--appendconfig".into(), append.into_os_string()]);
             } else {
                 crate::retroarch::write_config(&config, &settings)?;
+                if let Some(core) = manifest.core(core) {
+                    crate::retroarch::write_core_options(core)?;
+                }
                 args.extend(["--config".into(), config.into_os_string()]);
             }
             args.extend(["-L".into(), core_path.clone().into_os_string()]);
