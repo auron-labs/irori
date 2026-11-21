@@ -4,8 +4,8 @@
 //! [`install_hooks`]; without a compatibility provider the page reads
 //! `irori_extras` directly, and without a branch-password provider the
 //! private-branch field is hidden. Concrete store handles (Epic EOS overlay,
-//! GOG REDmod) come from [`install_store_handles`]; without them those
-//! sections are hidden.
+//! GOG REDmod, RomM save sync state) come from [`install_store_handles`];
+//! without them those sections are hidden.
 
 use std::sync::Arc;
 
@@ -15,6 +15,7 @@ use irori_core::{AppSettings, GameId, GameInfo};
 use irori_epic::EpicStore;
 use irori_extras::anticheat::{self, AntiCheatInfo, AntiCheatStatus, InstallGate};
 use irori_gog::GogStore;
+use irori_romm::RommStore;
 use irori_services::MultiAccountStore;
 use irori_ui::i18n::{t, t_args};
 
@@ -235,20 +236,27 @@ pub fn install_hooks(hooks: GameHooks, cx: &mut App) {
 struct StoreHandles {
     epic: Option<Arc<EpicStore>>,
     gog: Option<Arc<MultiAccountStore<GogStore>>>,
+    romm: Option<Arc<RommStore>>,
 }
 
 impl Global for StoreHandles {}
 
-/// Give the game page the concrete Epic and GOG stores (the same instances
-/// the backend drives; Epic's main account, every GOG account). Enables the
-/// EOS overlay section on Epic games and REDmod management for Cyberpunk
-/// 2077 on GOG. Call once at startup; later calls replace the handles.
+/// Give the game page the concrete Epic, GOG and RomM stores (the same
+/// instances the backend drives; Epic's main account, every GOG account).
+/// Enables the EOS overlay section on Epic games, REDmod management for
+/// Cyberpunk 2077 on GOG and the save sync state of RomM games. Call once
+/// at startup; later calls replace the handles.
 pub fn install_store_handles(
     epic: Option<Arc<EpicStore>>,
     gog: Option<Arc<MultiAccountStore<GogStore>>>,
+    romm: Option<Arc<RommStore>>,
     cx: &mut App,
 ) {
-    cx.set_global(StoreHandles { epic, gog });
+    cx.set_global(StoreHandles { epic, gog, romm });
+}
+
+pub(crate) fn romm_store(cx: &App) -> Option<Arc<RommStore>> {
+    cx.try_global::<StoreHandles>().and_then(|h| h.romm.clone())
 }
 
 pub(crate) fn epic_store(cx: &App) -> Option<Arc<EpicStore>> {

@@ -5341,6 +5341,7 @@ dependencies = [
  "irori-extras",
  "irori-gog",
  "irori-mods",
+ "irori-romm",
  "irori-runtime",
  "irori-services",
  "irori-ui",

@@ -1,5 +1,6 @@
 //! Cloud saves: save location (detected or chosen; one per named location
-//! for GOG), manual sync in every direction, and automatic sync around play
+//! for GOG; for a RomM game, the emulator whose saves sync and when they last
+//! did), manual sync in every direction, and automatic sync around play
 //! sessions.
 
 use std::sync::Arc;
@@ -216,6 +217,8 @@ pub struct CloudSavesPanel {
     detecting: bool,
     syncing: bool,
     output: Option<SharedString>,
+    /// A RomM game's save sync state: `Some(None)` while it loads.
+    romm: Option<Option<irori_romm::SaveStatus>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -278,6 +281,7 @@ impl CloudSavesPanel {
             cx.observe(&settings_model, |_, _, cx| cx.notify()),
         ];
         let is_gog = id.runner == Runner::Gog;
+        let is_romm = id.runner == Runner::Romm;
         let mut this = Self {
             id,
             game,
@@ -289,8 +293,15 @@ impl CloudSavesPanel {
             detecting: false,
             syncing: false,
             output: None,
+            romm: is_romm.then_some(None),
             _subscriptions: subscriptions,
         };
+        if is_romm {
+            if support == CloudSupport::Supported {
+                this.load_romm_status(window, cx);
+            }
+            return this;
+        }
         let initial = if !is_gog {
             None
         } else if !settings.gog_saves.is_empty() {
@@ -309,6 +320,64 @@ impl CloudSavesPanel {
         this
     }
 
+    /// Read which emulator's saves a RomM game syncs, and when they last did.
+    fn load_romm_status(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(store) = crate::hooks::romm_store(cx) else {
+            return;
+        };
+        let app = self.id.app_name.to_string();
+        let settings = backend(cx).settings.game(&self.id);
+        let task = irori_ui::run(cx, async move { store.save_status(&app, settings).await });
+        cx.spawn_in(window, async move |this, cx| {
+            let status = task.await;
+            let _ = this.update(cx, |this, cx| {
+                match status {
+                    Ok(status) => this.romm = Some(Some(status)),
+                    Err(e) => this.output = Some(format!("{e:#}").into()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn render_romm(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
+        let Some(Some(status)) = &self.romm else {
+            return div().into_any_element();
+        };
+        let muted = cx.theme().muted_foreground;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or_default();
+        let mut col = v_flex()
+            .gap_1()
+            .child(Self::section_title(t("game.saves.romm.heading"), cx));
+        if let Some(off) = &status.off {
+            return col
+                .child(Alert::info("romm-saves-off", romm_off_text(off)))
+                .into_any_element();
+        }
+        if let Some(engine) = &status.engine {
+            col = col.child(
+                div()
+                    .text_sm()
+                    .min_w_0()
+                    .child(t_args("game.saves.romm.emulator", &[("engine", engine)])),
+            );
+        }
+        col.child(
+            div()
+                .text_xs()
+                .text_color(muted)
+                .child(match status.last_synced {
+                    Some(at) => synced_ago(at, now),
+                    None => t("game.saves.romm.never_synced"),
+                }),
+        )
+        .into_any_element()
+    }
+
     fn has_any_path(&self, cx: &App) -> bool {
         match &self.locations {
             Some(rows) => rows
@@ -320,6 +389,9 @@ impl CloudSavesPanel {
 
     /// Every location has a folder (sync and auto-sync need all of them).
     fn is_complete(&self, cx: &App) -> bool {
+        if self.romm.is_some() {
+            return true;
+        }
         match &self.locations {
             Some(rows) => {
                 !rows.is_empty()
@@ -596,6 +668,9 @@ impl CloudSavesPanel {
                     }
                     Err(e) => notify_error(window, cx, t("game.saves.sync_failed"), &e),
                 }
+                if this.romm.is_some() {
+                    this.load_romm_status(window, cx);
+                }
                 cx.notify();
             });
         })
@@ -607,6 +682,53 @@ impl CloudSavesPanel {
             .settings
             .set_game_value(&self.id, "autoSyncSaves", Some(Value::Bool(on)));
         cx.notify();
+    }
+}
+
+/// Why a RomM game's saves aren't synced, in the interface language.
+fn romm_off_text(off: &irori_romm::SavesOff) -> SharedString {
+    use irori_romm::SavesOff;
+    match off {
+        SavesOff::SignInAgain => t("game.saves.romm.off.sign_in"),
+        SavesOff::ServerTooOld => t("game.saves.romm.off.server"),
+        SavesOff::NoLayout(engine) => {
+            t_args("game.saves.romm.off.no_layout", &[("engine", engine)])
+        }
+        SavesOff::NotInstalled(engine) => {
+            t_args("game.saves.romm.off.not_installed", &[("engine", engine)])
+        }
+        SavesOff::OwnSettings(engine) => {
+            t_args("game.saves.romm.off.own_settings", &[("engine", engine)])
+        }
+    }
+}
+
+/// "Last synced 5 minutes ago" for a sync at `at` (unix seconds).
+fn synced_ago(at: u64, now: u64) -> SharedString {
+    let secs = now.saturating_sub(at);
+    let plural = |n: u64, one: &str, other: &str| {
+        t_args(
+            if n == 1 { one } else { other },
+            &[("count", &n.to_string())],
+        )
+    };
+    match secs {
+        s if s < 60 => t("game.saves.romm.synced_just_now"),
+        s if s < 3600 => plural(
+            s / 60,
+            "game.saves.romm.synced_minutes_one",
+            "game.saves.romm.synced_minutes_other",
+        ),
+        s if s < 86_400 => plural(
+            s / 3600,
+            "game.saves.romm.synced_hours_one",
+            "game.saves.romm.synced_hours_other",
+        ),
+        s => plural(
+            s / 86_400,
+            "game.saves.romm.synced_days_one",
+            "game.saves.romm.synced_days_other",
+        ),
     }
 }
 
@@ -817,7 +939,9 @@ impl Render for CloudSavesPanel {
         let complete = self.is_complete(cx);
         let busy = self.syncing || self.detecting;
         let muted = cx.theme().muted_foreground;
-        let folders = if self.locations.is_some() {
+        let folders = if self.romm.is_some() {
+            self.render_romm(cx)
+        } else if self.locations.is_some() {
             self.render_locations(busy, cx)
         } else {
             self.render_single(busy, cx)

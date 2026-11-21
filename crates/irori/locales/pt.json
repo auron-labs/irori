@@ -86,6 +86,7 @@
   "shell.notice.exit_hotkey": "{engine}: para sair de um jogo, {keys}",
   "shell.notice.udmabuf": "{engine}: esta conta não pode usar /dev/udmabuf, por isso os jogos podem ficar lentos. Adicione-se ao grupo que o detém (muitas vezes kvm) e inicie sessão novamente.",
   "shell.notice.romm_firmware_denied": "O RomM não permitiu que o Irori lesse o seu firmware. Inicie sessão no RomM novamente para o permitir.",
+  "shell.notice.romm_saves_denied": "O RomM não permitiu que o Irori sincronizasse gravações. Inicie sessão no RomM novamente para o permitir.",
   "shell.notice.backup_failed": "O Irori não conseguiu fazer a cópia de segurança",
   "shell.notice.sync_failed": "A sincronização da biblioteca falhou",
   "shell.notice.mods_not_restored": "Os mods de {title} ainda estão na sua pasta",

@@ -164,7 +164,12 @@ fn main() -> Result<()> {
         irori_game::install_hooks(stores::game_hooks(), cx);
         let epic = stores::EPIC.get().map(|epic| epic.main());
         irori_settings::install_store_handles(epic.clone(), stores::STEAM.get().cloned(), cx);
-        irori_game::install_store_handles(epic, stores::GOG.get().cloned(), cx);
+        irori_game::install_store_handles(
+            epic,
+            stores::GOG.get().cloned(),
+            stores::ROMM.get().cloned(),
+            cx,
+        );
         if let Some(steam) = stores::STEAM.get() {
             irori_manage::install_steam_store(steam.clone(), cx);
             irori_manage::install_steam_library_store(steam.clone(), cx);

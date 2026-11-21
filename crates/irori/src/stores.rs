@@ -96,7 +96,9 @@ pub fn build(bus: EventBus, settings: SettingsFn) -> Vec<DynStore> {
     let _ = LAUNCHERS.set(launchers.clone());
     stores.push(launchers);
     // Empty until signed in to a RomM server.
-    stores.push(irori_romm::RommStore::new(bus.clone(), settings.clone()));
+    let romm = irori_romm::RommStore::new(bus.clone(), settings.clone());
+    let _ = ROMM.set(romm.clone());
+    stores.push(romm);
     let emulation = irori_emulation::EmulationStore::new(bus.clone(), settings.clone());
     let _ = EMULATION.set(emulation.clone());
     stores.push(emulation);
@@ -117,6 +119,10 @@ pub static GOG: once_cell::sync::OnceCell<Arc<MultiAccountStore<irori_gog::GogSt
 /// The concrete Xbox store (Linux): offline PC, Store browsing, social.
 #[cfg(target_os = "linux")]
 pub static XBOX: once_cell::sync::OnceCell<std::sync::Arc<irori_xbox::XboxStore>> =
+    once_cell::sync::OnceCell::new();
+
+/// The concrete RomM store (the state of a game's save sync).
+pub static ROMM: once_cell::sync::OnceCell<Arc<irori_romm::RommStore>> =
     once_cell::sync::OnceCell::new();
 
 /// The concrete Steam store (the compatibility tool choice of its games).

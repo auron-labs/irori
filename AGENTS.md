@@ -1352,6 +1352,13 @@ Design: `docs/design/engines.md`; Lutris behaviour: `docs/parity/lutris.md`.
   server's). A plain battery file goes to slot `autosave` with the core (`snes9x`) as
   its emulator; other formats go to `irori-<engine>`/`irori-retroarch-<core>`. What
   each ROM's saves last synced as is kept per computer in `<config>/saves.json`.
+  `autoSyncSaves` turns on the usual sync around a session; the save-folder fields are
+  hidden for ROM games, and the saves panel shows the emulator and the last sync
+  (`RommStore::save_status`, through `irori_game::install_store_handles`). A game whose
+  saves can't sync (`SavesOff`: a sign-in without the save scopes, which raises one
+  `shell.notice.romm_saves_denied` per run and never signs out; a server without save
+  sync; an emulator without a layout or not installed; RetroArch on its own settings)
+  syncs successfully with a message and never stops a launch.
 - **Fix dialogs.** `irori_ui::save_conflict::resolve_launch_error` also turns
   `EngineMissing` and `BiosMissing` into dialogs with a fix (install and play, use the
   default version, choose the BIOS folder). Every place that starts a game already

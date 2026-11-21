@@ -492,6 +492,12 @@ impl SettingsForm {
             {
                 return false;
             }
+            // A ROM's saves are its emulator's, which the store finds itself.
+            if matches!(&self.target, FormTarget::Game(id) if id.runner.plays_roms())
+                && matches!(f.path, "savesPath" | "gogSaves")
+            {
+                return false;
+            }
             match &self.filter {
                 FormFilter::Sections(s) => s.contains(&f.section),
                 FormFilter::Query(q) => f.matches(q),

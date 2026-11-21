@@ -27,6 +27,8 @@ struct Server {
     /// The status of the firmware list.
     firmware_status: Mutex<u16>,
     saves: Mutex<SaveServer>,
+    /// The server predates save sync.
+    no_save_sync: Mutex<bool>,
 }
 
 /// RomM's saves of one device, with the rules of its negotiate and upload
@@ -276,6 +278,7 @@ fn start_server() -> (TestServer, Arc<Server>) {
         revoked: Mutex::new(false),
         firmware_status: Mutex::new(200),
         saves: Mutex::new(SaveServer::default()),
+        no_save_sync: Mutex::new(false),
     });
     let s = state.clone();
     let server = TestServer::start(move |req| {
@@ -304,6 +307,11 @@ fn start_server() -> (TestServer, Arc<Server>) {
                     body: br#"{"detail":"Insufficient scope"}"#.to_vec(),
                     ..Resp::status(status)
                 },
+            }
+        } else if path == "/api/sync/negotiate" && *s.no_save_sync.lock() {
+            Resp {
+                body: br#"{"detail":"Not Found"}"#.to_vec(),
+                ..Resp::status(404)
             }
         } else if path == "/api/sync/negotiate" {
             let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
@@ -848,4 +856,115 @@ async fn saves_changed_on_both_sides_wait_for_the_users_choice() {
     assert_eq!(std::fs::read(&srm).unwrap(), b"theirs 3");
     assert_eq!(sync(&s, Auto).await.unwrap(), "");
     assert_eq!(state.saves.lock().uploads.len(), 2);
+}
+
+/// A sync of game 7 with these game settings.
+async fn sync_with(s: &RommStore, settings: irori_core::GameSettings) -> anyhow::Result<String> {
+    let ctx = OpContext {
+        settings: Some(Arc::new(settings)),
+        ..OpContext::detached()
+    };
+    s.sync_saves("7", irori_core::SyncDirection::Download, "", ctx)
+        .await
+}
+
+#[tokio::test]
+async fn says_why_saves_arent_synced_without_failing_the_sync() {
+    let _saves = RETROARCH_SAVES.lock().await;
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "7").await, Outcome::Done));
+    install_retroarch();
+    let status = |settings| async { s.save_status("7", settings).await.unwrap() };
+
+    let synced = status(Default::default()).await;
+    assert_eq!(synced.engine.as_deref(), Some("RetroArch (Snes9x)"));
+    assert_eq!(synced.off, None);
+
+    // An emulator Irori knows no save layout of.
+    let xemu = irori_core::GameSettings {
+        engine: "xemu".into(),
+        ..Default::default()
+    };
+    let said = sync_with(&s, xemu.clone()).await.unwrap();
+    assert!(said.contains("xemu"), "{said}");
+    assert_eq!(
+        status(xemu).await.off,
+        Some(SavesOff::NoLayout("xemu".into()))
+    );
+
+    // RetroArch on the user's own settings.
+    let own = irori_core::GameSettings {
+        engine_own_settings: true,
+        ..Default::default()
+    };
+    let said = sync_with(&s, own.clone()).await.unwrap();
+    assert!(said.contains("own settings"), "{said}");
+    assert!(matches!(
+        status(own).await.off,
+        Some(SavesOff::OwnSettings(_))
+    ));
+
+    // A server without save sync.
+    *state.no_save_sync.lock() = true;
+    let said = sync_with(&s, Default::default()).await.unwrap();
+    assert!(said.contains("RomM 5.0"), "{said}");
+    assert_eq!(
+        status(Default::default()).await.off,
+        Some(SavesOff::ServerTooOld)
+    );
+    assert!(state.saves.lock().uploads.is_empty());
+}
+
+#[tokio::test]
+async fn a_sign_in_without_the_save_scopes_asks_once_and_stays_signed_in() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = store(dir.path());
+    s.init().await.unwrap();
+    let old_sign_in = serde_json::to_string(&signin::SignedIn {
+        server: server.base(),
+        token: TOKEN.into(),
+        device_id: String::new(),
+        scopes: Vec::new(),
+    })
+    .unwrap();
+    s.login(&old_sign_in).await.unwrap();
+    s.refresh(false).await.unwrap();
+    assert!(matches!(install(&s, "7").await, Outcome::Done));
+    let mut events = s.bus.subscribe();
+
+    for _ in 0..2 {
+        let said = sync(&s, irori_core::SyncDirection::Download).await.unwrap();
+        assert!(said.contains("Sign in to RomM again"), "{said}");
+    }
+    let mut told = 0;
+    while let Ok(event) = events.try_recv() {
+        if matches!(event, Event::Notice(n) if n.title_key == Some("shell.notice.romm_saves_denied"))
+        {
+            told += 1;
+        }
+    }
+    assert_eq!(told, 1);
+    assert!(s.user().is_some(), "the sign-in stands");
+    s.refresh(false).await.unwrap();
+    assert_eq!(
+        s.save_status("7", Default::default()).await.unwrap().off,
+        Some(SavesOff::SignInAgain)
+    );
+    assert!(state.saves.lock().uploads.is_empty());
+}
+
+#[tokio::test]
+async fn a_revoked_token_during_save_sync_asks_to_sign_in_again() {
+    let _saves = RETROARCH_SAVES.lock().await;
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "7").await, Outcome::Done));
+    install_retroarch();
+    *state.revoked.lock() = true;
+    let e = sync(&s, irori_core::SyncDirection::Auto).await.unwrap_err();
+    assert!(SessionExpired::of(&e).is_some(), "{e:#}");
 }
