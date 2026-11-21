@@ -80,7 +80,15 @@
     { "id": "ppsspp", "name": "PPSSPP", "license": "GPL-2.0-or-later", "libraryName": "PPSSPP", "systems": ["psp"],
       "saves": { "layout": "learned", "roots": ["{engine_home}/saves/{library_name}/PSP/SAVEDATA"], "depth": 1 }
     },
-    { "id": "flycast", "name": "Flycast", "license": "GPL-2.0-only", "libraryName": "Flycast", "systems": ["dreamcast"] },
+    { "id": "flycast", "name": "Flycast", "license": "GPL-2.0-only", "libraryName": "Flycast", "systems": ["dreamcast"],
+      "options": { "flycast_per_content_vmus": "All VMUs" },
+      "saves": {
+        "layout": "learned",
+        "roots": ["{engine_home}/saves/{library_name}"],
+        "depth": 1,
+        "include": ["*.A1.bin", "*.A2.bin", "*.B1.bin", "*.B2.bin", "*.C1.bin", "*.C2.bin", "*.D1.bin", "*.D2.bin"]
+      }
+    },
     { "id": "neocd", "name": "NeoCD", "license": "LGPL-3.0", "libraryName": "NeoCD", "systems": ["neogeocd"] }
   ]
 }

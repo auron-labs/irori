@@ -1467,4 +1467,16 @@ mod tests {
         );
         assert_eq!(std::fs::read(saves.root.join("sub/extra")).unwrap(), b"x");
     }
+
+    #[test]
+    fn the_flycast_core_learns_the_games_own_memory_units() {
+        let (learned, saves) = session(
+            "retroarch",
+            Some("flycast"),
+            &["Soul Calibur (USA).A1.bin"],
+            &["Crazy Taxi (USA).A1.bin", "Crazy Taxi (USA).srm"],
+        );
+        assert!(saves.root.ends_with("saves/Flycast"), "{:?}", saves.root);
+        assert_eq!(learned, ["0/Crazy Taxi (USA).A1.bin"]);
+    }
 }

@@ -221,6 +221,9 @@ pub struct Core {
     /// [`EngineManifest::saves`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saves: Option<crate::saves::SaveSpec>,
+    /// Core options Irori sets while it manages RetroArch's settings.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: BTreeMap<String, String>,
 }
 
 /// Program names to look for in a managed install, per OS. A name may end in

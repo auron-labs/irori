@@ -302,6 +302,14 @@ fn rom_json(server: &Server) -> serde_json::Value {
             ]
         },
         {
+            "id": 18,
+            "name": "Crazy Taxi",
+            "fs_name_no_ext": "Crazy Taxi (USA)",
+            "platform_slug": "dc",
+            "platform_display_name": "Dreamcast",
+            "files": [file_json(180, "roms/dc", "Crazy Taxi (USA).chd", None)]
+        },
+        {
             "id": 11,
             "name": "Doom",
             "fs_name_no_ext": "Doom",
@@ -485,7 +493,7 @@ async fn lists_the_roms_of_systems_irori_plays() {
     let s = signed_in(dir.path(), &server).await;
 
     let games = s.games();
-    assert_eq!(games.len(), 9);
+    assert_eq!(games.len(), 10);
     assert!(s.game("9").is_none(), "Saturn games aren't playable yet");
     let metroid = s.game("7").unwrap();
     assert_eq!(metroid.title, "Super Metroid");
@@ -567,7 +575,7 @@ async fn offers_and_applies_updates_when_the_file_changes() {
     // Everything survives a restart.
     let again = store(dir.path());
     again.init().await.unwrap();
-    assert_eq!(again.games().len(), 9);
+    assert_eq!(again.games().len(), 10);
     assert!(again.game("7").unwrap().is_installed);
 
     let install_dir = PathBuf::from(&record.install_path);
@@ -1447,5 +1455,72 @@ async fn a_dos_games_saves_are_the_files_it_wrote_in_its_folder() {
     assert_eq!(
         std::fs::read(doom.join("DATA/DOOM1.WAD")).unwrap(),
         file_bytes(112)
+    );
+}
+
+#[tokio::test]
+async fn the_flycast_core_restores_and_uploads_the_games_memory_units() {
+    use std::io::Write as _;
+    let _saves = RETROARCH_SAVES.lock().await;
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "18").await, Outcome::Done));
+    install_retroarch();
+    let ctx = || OpContext {
+        settings: Some(Arc::new(irori_core::GameSettings {
+            engine: "retroarch:flycast".into(),
+            ..Default::default()
+        })),
+        ..OpContext::detached()
+    };
+    let folder = irori_engines::retroarch::home().join("saves/Flycast");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("Shared.A1.bin"), b"another game").unwrap();
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    zip.start_file(
+        "0/Crazy Taxi (USA).A1.bin",
+        zip::write::SimpleFileOptions::default(),
+    )
+    .unwrap();
+    zip.write_all(b"crazy box").unwrap();
+    let bytes = zip.finish().unwrap().into_inner();
+    state.saves.lock().upload_for(
+        18,
+        "irori-retroarch-flycast",
+        "flycast",
+        "Crazy Taxi (USA) [2026-05-01_00-00-00].zip",
+        &bytes,
+    );
+
+    s.sync_saves("18", irori_core::SyncDirection::Download, "", ctx())
+        .await
+        .unwrap();
+    let unit = folder.join("Crazy Taxi (USA).A1.bin");
+    assert_eq!(std::fs::read(&unit).unwrap(), b"crazy box");
+
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(&unit, b"crazy box, new record").unwrap();
+    let said = s
+        .sync_saves("18", irori_core::SyncDirection::Auto, "", ctx())
+        .await
+        .unwrap();
+    assert!(said.contains("Uploaded"), "{said}");
+    let uploaded = state
+        .saves
+        .lock()
+        .newest(18, "irori-retroarch-flycast")
+        .unwrap()
+        .bytes
+        .clone();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(uploaded)).unwrap();
+    assert_eq!(zip.len(), 1);
+    assert_eq!(
+        zip.by_index(0).unwrap().name().unwrap(),
+        "0/Crazy Taxi (USA).A1.bin"
+    );
+    assert_eq!(
+        std::fs::read(folder.join("Shared.A1.bin")).unwrap(),
+        b"another game"
     );
 }

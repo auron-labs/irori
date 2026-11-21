@@ -371,6 +371,12 @@ which Eden there may not use (unconfirmed). ScummVM (`--savepath`) and MAME
 keep a RomM game's saves in a folder of its own. DOSBox Staging syncs what a DOS game
 wrote into its folder.
 
+A RetroArch core's `options` are core options Irori writes into its own core options
+file (RetroArch's managed settings point `core_options_path` there and turn on
+`global_core_options`) while it manages RetroArch's settings: the Flycast core keeps
+per-game memory units (`flycast_per_content_vmus`), which its learned layout syncs; the
+shared ones in the system folder are left alone.
+
 RetroArch's block applies to every core with a `libraryName` (the folder RetroArch sorts
 its saves into); a core may carry a `saves` block of its own. Irori pins RetroArch's
 save-sorting keys in its managed settings, so the path is the same on every computer;
