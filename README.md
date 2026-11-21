@@ -309,7 +309,9 @@ build Irori yourself, see [Building](#building).
 - **RomM:** sign in to your RomM server (5.0 or later) in the browser and your whole
   ROMs of every system Irori emulates join the library. They download, update when their
   files change on the server, and play like any ROM. The BIOS files and Switch firmware
-  and keys a system needs come from the platform's firmware on your server.
+  and keys a system needs come from the platform's firmware on your server, and each
+  game's saves sync with your server around every session, for every emulator that
+  keeps saves per game.
 
 <p align="center">
   <picture>

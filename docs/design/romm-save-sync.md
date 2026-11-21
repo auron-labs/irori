@@ -1,6 +1,6 @@
 # RomM save sync
 
-Status: spec, not implemented.
+Status: implemented. What differs from this spec is noted in `engines.md` §3.6.
 
 ## Problem Statement
 
