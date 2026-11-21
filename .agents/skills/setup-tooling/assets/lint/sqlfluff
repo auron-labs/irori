@@ -1,0 +1,5 @@
+[sqlfluff]
+templater = raw
+# Change this to match your database dialect.
+dialect = ansi
+warn_unused_ignores = True

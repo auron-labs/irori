@@ -1,0 +1,42 @@
+# cargo-deny policy. Install as .cargo/deny.toml.
+# Adapted from https://github.com/vicnaum/rust-magic-linter (assets/deny.toml).
+
+[advisories]
+db-urls = ["https://github.com/rustsec/advisory-db"]
+# Vulnerabilities always fail. Unsound crates fail anywhere in the graph;
+# unmaintained crates fail only as direct workspace dependencies.
+unmaintained = "workspace"
+unsound = "all"
+yanked = "warn"
+# Record an assessed advisory here with the reason it does not apply.
+ignore = []
+
+[licenses]
+# Be explicit about which licenses the project accepts.
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.8
+
+[bans]
+external-default-features = "allow"
+highlight = "all"
+multiple-versions = "warn"
+wildcards = "deny"
+workspace-default-features = "allow"
+
+[sources]
+allow-git = []
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+unknown-git = "deny"
+unknown-registry = "deny"
