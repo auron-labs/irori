@@ -153,8 +153,38 @@ pub fn resume_downloads(cx: &mut App) {
     backend(cx).resume_downloads();
 }
 
-/// Verify installed files and redownload broken ones.
+/// Verify installed files and redownload broken ones. A RomM DOS game
+/// keeps its saves among its own files, which a repair replaces, so it asks
+/// first.
 pub fn verify(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> {
+    let game = backend(cx).game(id);
+    let replaces_saves =
+        id.runner == Runner::Romm && game.as_ref().and_then(|g| g.system.as_deref()) == Some("dos");
+    if !replaces_saves {
+        return verify_now(id, window, cx);
+    }
+    let title = title_of(id, cx);
+    let id = id.clone();
+    window.open_alert_dialog(cx, move |alert, _, _| {
+        let id = id.clone();
+        alert
+            .title(t_args(
+                "game.ops.verify_replaces_title",
+                &[("title", &title)],
+            ))
+            .description(t("game.ops.verify_replaces_description"))
+            .confirm()
+            .ok_text(t("game.menu.verify"))
+            .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
+            .on_ok(move |_, window, cx| {
+                verify_now(&id, window, cx).detach();
+                true
+            })
+    });
+    Task::ready(false)
+}
+
+fn verify_now(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> {
     let b = backend(cx);
     let title = title_of(id, cx);
     let id = id.clone();

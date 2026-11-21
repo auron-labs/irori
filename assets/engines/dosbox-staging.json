@@ -74,5 +74,6 @@
       "default": true
     }
   ],
+  "saves": { "layout": "gameFolder" },
   "exitHotkey": "Ctrl+F9"
 }

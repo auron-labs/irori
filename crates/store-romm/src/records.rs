@@ -106,6 +106,9 @@ pub struct InstalledRecord {
     pub pinned_version: bool,
     /// The folder also holds the game's updates and DLC.
     pub content: bool,
+    /// Size and modified time of each file as downloaded, by place, so the
+    /// files a game changed or added in its folder can be told apart.
+    pub served: irori_engines::saves::Served,
 }
 
 impl InstalledRecord {

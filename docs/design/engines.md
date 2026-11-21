@@ -349,6 +349,11 @@ one isn't synced. Layouts:
   games launch as before and keep the engine's own folders. Command-line folders
   override the engine's settings, so this holds with its own settings too.
 
+- `gameFolder`: the game writes saves among its own files (DOS games). The store
+  records each downloaded file's size and modified time; the saves are the files in the
+  game's folder it didn't download or that changed since. An update keeps them, a repair
+  replaces changed ones after asking, and a restore lays them over the folder.
+
 `flatpakDataIn` (`data` or `config`) says which folder of a Flatpak's sandbox holds
 `dataDir`.
 
@@ -363,7 +368,8 @@ are unconfirmed, so their manifests name none. Eden's user folder is random per
 install, so a save restored on another computer lands under that install's user id,
 which Eden there may not use (unconfirmed). ScummVM (`--savepath`) and MAME
 (`-nvram_directory`, `-diff_directory`; settings, states and hi-scores aren't synced)
-keep a RomM game's saves in a folder of its own.
+keep a RomM game's saves in a folder of its own. DOSBox Staging syncs what a DOS game
+wrote into its folder.
 
 RetroArch's block applies to every core with a `libraryName` (the folder RetroArch sorts
 its saves into); a core may carry a `saves` block of its own. Irori pins RetroArch's

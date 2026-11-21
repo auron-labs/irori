@@ -47,6 +47,24 @@ fn free_space(path: &Path) -> Option<u64> {
     fs4::available_space(existing).ok()
 }
 
+/// The stats of `places` in `dir` as just downloaded, over `kept` (files the
+/// game changed, which keep their old stats so they stay its own).
+pub(crate) fn served(
+    dir: &Path,
+    places: &[String],
+    mut kept: irori_engines::saves::Served,
+) -> irori_engines::saves::Served {
+    for place in places {
+        if kept.contains_key(place) {
+            continue;
+        }
+        if let Ok(stat) = irori_engines::saves::served_stat(&irori_depot::path::join(dir, place)) {
+            kept.insert(place.clone(), stat);
+        }
+    }
+    kept
+}
+
 impl RommStore {
     fn staging_dir(&self, app: &str, base: &Path) -> PathBuf {
         base.join(".romm-download")
@@ -61,13 +79,17 @@ impl RommStore {
     }
 
     /// Run the pipeline; errors become [`Outcome::Error`] for the queue.
+    /// `keep_changed` keeps the files the game changed in its folder since
+    /// they were downloaded (its saves, for a DOS game), as an update does;
+    /// a repair replaces them.
     pub(crate) async fn run_pipeline(
         &self,
         app: &str,
         install_dir: PathBuf,
+        keep_changed: bool,
         ctx: &OpContext,
     ) -> Result<Outcome> {
-        match self.pipeline(app, &install_dir, ctx).await {
+        match self.pipeline(app, &install_dir, keep_changed, ctx).await {
             Ok(o) => Ok(o),
             Err(e) => {
                 let e = session_error(e);
@@ -81,7 +103,13 @@ impl RommStore {
         }
     }
 
-    async fn pipeline(&self, app: &str, install_dir: &Path, ctx: &OpContext) -> Result<Outcome> {
+    async fn pipeline(
+        &self,
+        app: &str,
+        install_dir: &Path,
+        keep_changed: bool,
+        ctx: &OpContext,
+    ) -> Result<Outcome> {
         let (rom, download) = self.download_of(app)?;
         let previous = self.record(app);
         if previous.is_none()
@@ -166,7 +194,29 @@ impl RommStore {
         tokio::fs::create_dir_all(install_dir)
             .await
             .with_context(|| format!("creating {}", install_dir.display()))?;
+        // Files the game changed since they were downloaded stay as they are.
+        let changed: Vec<String> = match (&previous, keep_changed) {
+            (Some(old), true) => {
+                let (dir, served) = (install_dir.to_path_buf(), old.served.clone());
+                Self::blocking(move || {
+                    served
+                        .iter()
+                        .filter(|(place, stat)| {
+                            irori_engines::saves::served_stat(&irori_depot::path::join(&dir, place))
+                                .is_ok_and(|now| now != **stat)
+                        })
+                        .map(|(place, _)| place.clone())
+                        .collect()
+                })
+                .await?
+            }
+            _ => Vec::new(),
+        };
         for (place, _) in &download.files {
+            if changed.contains(place) {
+                log_line(ctx, &format!("keeping {place}, which the game changed"));
+                continue;
+            }
             let target = irori_depot::path::join(install_dir, place);
             if let Some(parent) = target.parent() {
                 tokio::fs::create_dir_all(parent)
@@ -180,14 +230,28 @@ impl RommStore {
         // RomM may now serve the game under other file names.
         let places: Vec<String> = download.files.iter().map(|(p, _)| p.clone()).collect();
         if let Some(old) = &previous {
-            for gone in old.files().iter().filter(|p| !places.contains(p)) {
+            for gone in old
+                .files()
+                .iter()
+                .filter(|p| !places.contains(p) && !changed.contains(p))
+            {
                 let _ = tokio::fs::remove_file(irori_depot::path::join(install_dir, gone)).await;
             }
         }
+        let served = {
+            let (dir, places) = (install_dir.to_path_buf(), places.clone());
+            let mut kept = previous
+                .as_ref()
+                .map(|p| p.served.clone())
+                .unwrap_or_default();
+            kept.retain(|place, _| changed.contains(place));
+            Self::blocking(move || served(&dir, &places, kept)).await?
+        };
         let record = InstalledRecord {
             title: rom.title().to_string(),
             install_path: install_dir.to_string_lossy().into_owned(),
             file: main_on_disk(&download.main, install_dir).await?,
+            served,
             files: places,
             system: download.system.id.clone(),
             revision: download.revision(),

@@ -644,7 +644,7 @@ impl Store for RommStore {
         let dir = self
             .base_dir(request)
             .join(irori_core::paths::sanitize(folder));
-        self.run_pipeline(app_name, dir, &ctx).await
+        self.run_pipeline(app_name, dir, false, &ctx).await
     }
 
     async fn update(
@@ -654,14 +654,14 @@ impl Store for RommStore {
         ctx: OpContext,
     ) -> Result<Outcome> {
         let record = self.require_record(app_name)?;
-        self.run_pipeline(app_name, PathBuf::from(&record.install_path), &ctx)
+        self.run_pipeline(app_name, PathBuf::from(&record.install_path), true, &ctx)
             .await
     }
 
-    /// Downloads the ROM again.
+    /// Downloads the ROM again, replacing files the game changed.
     async fn repair(&self, app_name: &str, ctx: OpContext) -> Result<Outcome> {
         let record = self.require_record(app_name)?;
-        self.run_pipeline(app_name, PathBuf::from(&record.install_path), &ctx)
+        self.run_pipeline(app_name, PathBuf::from(&record.install_path), false, &ctx)
             .await
     }
 
@@ -711,7 +711,12 @@ impl Store for RommStore {
             .iter()
             .any(|(place, file)| !file.is_game() && places.contains(place));
         let main = main_on_disk(&download.main, path).await?;
+        let served = {
+            let (dir, places) = (path.to_path_buf(), places.clone());
+            Self::blocking(move || install::served(&dir, &places, Default::default())).await?
+        };
         let record = InstalledRecord {
+            served,
             title: rom.title().to_string(),
             install_path: path.to_string_lossy().into_owned(),
             file: main,

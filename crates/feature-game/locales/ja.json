@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "{title} を停止できませんでした",
   "game.ops.verify_failed": "{title} を検証できませんでした",
   "game.ops.verify_offline": "検証にはインターネット接続が必要です。",
+  "game.ops.verify_replaces_title": "「{title}」を検証しますか？",
+  "game.ops.verify_replaces_description": "ゲームがフォルダー内で変更したファイル（セーブデータなど）は、RomMサーバー上のコピーに置き換えられます。",
   "game.ops.winecfg_failed": "Wine の設定を開けませんでした",
   "game.ops.winetricks_failed": "Winetricks を開けませんでした",
   "game.ops.protontricks_failed": "Protontricks を開けませんでした",

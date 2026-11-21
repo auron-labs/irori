@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "{title} se nepodařilo zastavit",
   "game.ops.verify_failed": "{title} se nepodařilo ověřit",
   "game.ops.verify_offline": "Ověření vyžaduje připojení k internetu.",
+  "game.ops.verify_replaces_title": "Ověřit „{title}“?",
+  "game.ops.verify_replaces_description": "Soubory, které hra ve své složce změnila, například uložené pozice, budou nahrazeny kopiemi z vašeho serveru RomM.",
   "game.ops.winecfg_failed": "Konfiguraci Wine se nepodařilo otevřít",
   "game.ops.winetricks_failed": "Winetricks se nepodařilo otevřít",
   "game.ops.protontricks_failed": "Protontricks se nepodařilo otevřít",

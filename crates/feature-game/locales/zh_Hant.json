@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "無法停止 {title}",
   "game.ops.verify_failed": "無法驗證 {title}",
   "game.ops.verify_offline": "驗證需要網路連線。",
+  "game.ops.verify_replaces_title": "驗證「{title}」？",
+  "game.ops.verify_replaces_description": "遊戲在其資料夾中變更過的檔案（例如存檔）會被取代為 RomM 伺服器上的副本。",
   "game.ops.winecfg_failed": "無法開啟 Wine 設定",
   "game.ops.winetricks_failed": "無法開啟 Winetricks",
   "game.ops.protontricks_failed": "無法開啟 Protontricks",

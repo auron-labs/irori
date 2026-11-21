@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "{title} durdurulamadı",
   "game.ops.verify_failed": "{title} doğrulanamadı",
   "game.ops.verify_offline": "Doğrulama için internet bağlantısı gerekir.",
+  "game.ops.verify_replaces_title": "“{title}” doğrulansın mı?",
+  "game.ops.verify_replaces_description": "Oyunun kendi klasöründe değiştirdiği dosyalar, örneğin kayıtları, RomM sunucunuzdaki kopyalarla değiştirilir.",
   "game.ops.winecfg_failed": "Wine yapılandırması açılamadı",
   "game.ops.winetricks_failed": "Winetricks açılamadı",
   "game.ops.protontricks_failed": "Protontricks açılamadı",

@@ -86,6 +86,10 @@ pub enum SaveSpec {
         /// Arguments naming the folder, templates with `{save_dir}`.
         args: Vec<String>,
     },
+    /// The game writes its saves into its own folder (DOS games): the saves
+    /// are the files there that its store didn't put there, or that changed
+    /// since ([`GameSaves::with_game_folder`]).
+    GameFolder,
 }
 
 /// The save folder of the game named `key` ([`crate::GameFile::saves_key`])
@@ -161,6 +165,7 @@ impl SaveSpec {
                     bail!("saves.args never name {{save_dir}}");
                 }
             }
+            SaveSpec::GameFolder => {}
         }
         Ok(())
     }
@@ -173,6 +178,7 @@ impl SaveSpec {
                 .collect(),
             SaveSpec::Learned { roots, .. } => roots.iter().map(String::as_str).collect(),
             SaveSpec::LaunchArg { args } => args.iter().map(String::as_str).collect(),
+            SaveSpec::GameFolder => Vec::new(),
         }
     }
 
@@ -270,6 +276,24 @@ enum Placed {
     Learned(Learned),
     /// Everything below [`GameSaves::root`].
     Folder,
+    /// The files below [`GameSaves::root`] that aren't as the store served
+    /// them; unknown until the store says what it served.
+    GameFolder(Option<Served>),
+}
+
+/// The files a store put in a game's folder: size and modified time
+/// (nanoseconds since the Unix epoch) by path there (`/`-separated).
+pub type Served = BTreeMap<String, (u64, u64)>;
+
+/// A file's size and modified time as [`Served`] records them.
+pub fn served_stat(path: &Path) -> std::io::Result<(u64, u64)> {
+    let meta = std::fs::metadata(path)?;
+    let modified = meta
+        .modified()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or_default();
+    Ok((meta.len(), modified))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -387,6 +411,15 @@ pub fn for_game(
                     engine: manifest.name.clone(),
                 })?;
             (own_slot, game_dir(&manifest.id, key), Placed::Folder)
+        }
+        SaveSpec::GameFolder => {
+            if game.saves_key.is_none() {
+                return Err(NotSynced::NoLayout {
+                    engine: manifest.name.clone(),
+                });
+            }
+            let folder = if rom.is_dir() { rom } else { rom_dir };
+            (own_slot, folder.to_path_buf(), Placed::GameFolder(None))
         }
         SaveSpec::Learned {
             roots,
@@ -583,8 +616,23 @@ impl GameSaves {
     pub fn learned(&self) -> &[String] {
         match &self.placed {
             Placed::Learned(l) => &l.entries,
-            Placed::Files(_) | Placed::Folder => &[],
+            Placed::Files(_) | Placed::Folder | Placed::GameFolder(_) => &[],
         }
+    }
+
+    /// These saves in the game's folder `dir`, where its store put the files
+    /// `served`.
+    pub fn with_game_folder(mut self, dir: PathBuf, served: Served) -> Self {
+        if let Placed::GameFolder(known) = &mut self.placed {
+            self.root = dir;
+            *known = Some(served);
+        }
+        self
+    }
+
+    /// Whether the saves are files among the game's own.
+    pub fn in_game_folder(&self) -> bool {
+        matches!(self.placed, Placed::GameFolder(_))
     }
 
     /// These saves with the game's learned entries.
@@ -604,6 +652,17 @@ impl GameSaves {
                 .filter(|(_, path)| path.is_file())
                 .collect(),
             Placed::Folder => tree(&self.root)?,
+            Placed::GameFolder(None) => {
+                bail!("Irori doesn’t know which files of the game were downloaded")
+            }
+            Placed::GameFolder(Some(served)) => tree(&self.root)?
+                .into_iter()
+                .filter(|(rel, path)| {
+                    served
+                        .get(rel)
+                        .is_none_or(|stat| served_stat(path).ok() != Some(*stat))
+                })
+                .collect(),
             Placed::Learned(l) if l.entries.is_empty() => Vec::new(),
             Placed::Learned(l) => l
                 .files()?
@@ -771,7 +830,9 @@ impl GameSaves {
                     }
                     _ => continue,
                 },
-                Placed::Folder => (self.root.clone(), self.root.join(&name)),
+                Placed::Folder | Placed::GameFolder(_) => {
+                    (self.root.clone(), self.root.join(&name))
+                }
                 Placed::Files(_) => continue,
             };
             let mut data = Vec::new();
