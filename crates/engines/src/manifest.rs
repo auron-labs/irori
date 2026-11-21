@@ -243,6 +243,24 @@ impl<T> PerOs<T> {
     }
 }
 
+/// A folder of a Flatpak's sandbox (`~/.var/app/<id>/<folder>`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FlatpakFolder {
+    #[default]
+    Data,
+    Config,
+}
+
+impl FlatpakFolder {
+    pub fn name(self) -> &'static str {
+        match self {
+            FlatpakFolder::Data => "data",
+            FlatpakFolder::Config => "config",
+        }
+    }
+}
+
 /// A firmware archive an engine needs: a zip of `.nca` files that Irori
 /// unpacks into `dir` below the engine's data folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -303,6 +321,11 @@ pub struct EngineManifest {
     /// `user` folder beside the program takes its place.
     #[serde(default)]
     pub data_dir: PerOs<Option<String>>,
+    /// Which folder of a Flatpak's sandbox holds [`EngineManifest::data_dir`]:
+    /// `data` unless the engine keeps its data with its configuration
+    /// (`config`: PPSSPP, DuckStation).
+    #[serde(default)]
+    pub flatpak_data_in: FlatpakFolder,
     /// Where the engine keeps its configuration file, per OS (as
     /// [`EngineManifest::data_dir`], with `{xdg_config}` for the XDG config
     /// folder; a Flatpak's sandbox or a portable `user/config` replace it).

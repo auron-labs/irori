@@ -3,12 +3,24 @@
 //! ([`GameSaves`]), and reading and writing those saves as the bytes a sync
 //! sends.
 //!
+//! Two layouts:
+//!
+//! - `files`: files named after the ROM in one folder (a RetroArch core's
+//!   battery file, mGBA's save beside the ROM).
+//! - `learned`: folders keyed by a title ID or serial Irori doesn't know
+//!   (PPSSPP's `PSP/SAVEDATA/<ID…>`). The roots are recorded before a
+//!   session ([`GameSaves::snapshot`]) and compared after it
+//!   ([`GameSaves::learn`]): the entries at the layout's depth that were
+//!   created or changed are the game's, and the store remembers them.
+//!
 //! The upload format is a property of the layout: a layout of one battery
 //! file sends that file as it is, so other RomM clients can read it; every
-//! other layout sends one zip whose entries are relative to its folder.
-//! Zips are deterministic (sorted, fixed times, no permissions), and
-//! unpacking writes only the files the layout names, inside its folder.
+//! other layout sends one zip whose entries are relative to its folder (for
+//! `learned`, `<root number>/<path below the root's fixed part>`). Zips are
+//! deterministic (sorted, fixed times, no permissions), and unpacking writes
+//! only what the layout names, inside its folders.
 
+use std::collections::BTreeMap;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -23,6 +35,10 @@ use crate::manifest::{EngineKind, EngineManifest};
 /// The slot other RomM clients (RomM's player, Argosy, Grout) file
 /// automatic progress under. Only plain battery files go there.
 pub const AUTOSAVE_SLOT: &str = "autosave";
+
+/// Files a snapshot looks at below one root, at most: a save folder is
+/// small, and a root that isn't one shouldn't make a launch wait.
+const MAX_FILES: usize = 100_000;
 
 /// How an engine keeps a game's saves (a manifest's `saves` block).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -41,6 +57,37 @@ pub enum SaveSpec {
         #[serde(default)]
         autosave: bool,
     },
+    /// Entries keyed by something only the game knows, learned by
+    /// comparing the roots before and after a session.
+    #[serde(rename_all = "camelCase")]
+    Learned {
+        /// Folder templates. From the first segment holding `*` or `?` on,
+        /// segments are patterns matched against the folders on disk
+        /// (`{data_dir}/GC/*/Card A`).
+        roots: Vec<String>,
+        /// How many folders below a root a game's entry sits (1: each
+        /// folder or file directly in it).
+        #[serde(default = "one")]
+        depth: usize,
+        /// Entry names that may be a game's (patterns); empty for any.
+        #[serde(default)]
+        include: Vec<String>,
+        /// Entry names that are never a game's (files every game shares).
+        #[serde(default)]
+        exclude: Vec<String>,
+        /// Only this folder inside an entry is the save (Azahar's `data`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sub_path: Option<String>,
+    },
+}
+
+fn one() -> usize {
+    1
+}
+
+/// Whether a path segment of a template is a pattern.
+fn is_pattern(segment: &str) -> bool {
+    !segment.contains('{') && segment.contains(['*', '?'])
 }
 
 impl SaveSpec {
@@ -63,9 +110,38 @@ impl SaveSpec {
                         bail!("saves.files entry {name:?} must be a file name");
                     }
                 }
-                Ok(())
+            }
+            SaveSpec::Learned {
+                roots,
+                depth,
+                sub_path,
+                ..
+            } => {
+                if roots.is_empty() || roots.iter().any(|r| r.trim().is_empty()) {
+                    bail!("saves.roots is empty");
+                }
+                if *depth == 0 {
+                    bail!("saves.depth must be at least 1");
+                }
+                for root in roots {
+                    let segments: Vec<&str> = root.split('/').collect();
+                    if let Some(first) = segments.iter().position(|s| is_pattern(s))
+                        && segments[first..]
+                            .iter()
+                            .any(|s| s.contains('{') || *s == ".." || *s == ".")
+                    {
+                        bail!("saves.roots entry {root:?} has a placeholder or .. after a pattern");
+                    }
+                }
+                if let Some(sub) = sub_path
+                    && (sub.contains(['/', '\\'])
+                        || irori_core::archive_guard::relative_entry_path(Path::new(sub)).is_none())
+                {
+                    bail!("saves.subPath {sub:?} must be a folder name");
+                }
             }
         }
+        Ok(())
     }
 
     /// The folder and file templates, for checks.
@@ -74,6 +150,7 @@ impl SaveSpec {
             SaveSpec::Files { root, files, .. } => std::iter::once(root.as_str())
                 .chain(files.iter().map(String::as_str))
                 .collect(),
+            SaveSpec::Learned { roots, .. } => roots.iter().map(String::as_str).collect(),
         }
     }
 
@@ -116,7 +193,7 @@ impl SaveSpec {
     fn format(&self) -> Format {
         match self {
             SaveSpec::Files { files, .. } if files.len() == 1 => Format::Plain,
-            SaveSpec::Files { .. } => Format::Zip,
+            _ => Format::Zip,
         }
     }
 }
@@ -155,12 +232,37 @@ pub struct GameSaves {
     /// `irori-retroarch-<core>` for a format other clients don't read.
     pub slot: String,
     pub format: Format,
-    /// The folder the saves are in.
+    /// The folder the saves are in (the first root's fixed part for a
+    /// learned layout).
     pub root: PathBuf,
     /// The ROM's file name without its last extension.
     stem: String,
+    placed: Placed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Placed {
     /// The save files, by name in [`GameSaves::root`].
-    files: Vec<String>,
+    Files(Vec<String>),
+    Learned(Learned),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Learned {
+    roots: Vec<Root>,
+    depth: usize,
+    include: Vec<String>,
+    exclude: Vec<String>,
+    sub_path: Option<String>,
+    /// The game's entries, as [`GameSaves::learn`] names them.
+    entries: Vec<String>,
+}
+
+/// A learned root: a fixed folder, then segments matched on disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Root {
+    base: PathBuf,
+    pattern: Vec<String>,
 }
 
 /// A game's saves as read from disk, ready to send.
@@ -172,6 +274,11 @@ pub struct LocalSave {
     /// The newest modified time of the files.
     pub modified: SystemTime,
 }
+
+/// What the roots of a learned layout held at one time: every file, by its
+/// name in an archive, with its size and modified time.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Snapshot(BTreeMap<String, (u64, Option<SystemTime>)>);
 
 /// The save layout of `manifest` played with `core` (a RetroArch core), if
 /// it has one.
@@ -224,25 +331,64 @@ pub fn for_game(
         None => (manifest.id.clone(), format!("irori-{}", manifest.id)),
     };
     let format = spec.format();
-    match spec {
+    let (slot, root, placed) = match spec {
         SaveSpec::Files {
             root,
             files,
             autosave,
-        } => Ok(GameSaves {
-            engine: manifest.id.clone(),
-            emulator: romm_emulator(&emulator),
-            slot: if *autosave && format == Format::Plain {
+        } => (
+            if *autosave && format == Format::Plain {
                 AUTOSAVE_SLOT.to_string()
             } else {
                 own_slot
             },
-            format,
-            root: PathBuf::from(expand(root)),
-            files: files.iter().map(|f| expand(f)).collect(),
-            stem,
-        }),
-    }
+            PathBuf::from(expand(root)),
+            Placed::Files(files.iter().map(|f| expand(f)).collect()),
+        ),
+        SaveSpec::Learned {
+            roots,
+            depth,
+            include,
+            exclude,
+            sub_path,
+        } => {
+            let roots: Vec<Root> = roots
+                .iter()
+                .map(|template| {
+                    let segments: Vec<&str> = template.split('/').collect();
+                    let first = segments
+                        .iter()
+                        .position(|s| is_pattern(s))
+                        .unwrap_or(segments.len());
+                    Root {
+                        base: PathBuf::from(expand(&segments[..first].join("/"))),
+                        pattern: segments[first..].iter().map(|s| s.to_string()).collect(),
+                    }
+                })
+                .collect();
+            (
+                own_slot,
+                roots[0].base.clone(),
+                Placed::Learned(Learned {
+                    roots,
+                    depth: *depth,
+                    include: include.clone(),
+                    exclude: exclude.clone(),
+                    sub_path: sub_path.clone(),
+                    entries: Vec::new(),
+                }),
+            )
+        }
+    };
+    Ok(GameSaves {
+        engine: manifest.id.clone(),
+        emulator: romm_emulator(&emulator),
+        slot,
+        format,
+        root,
+        stem,
+        placed,
+    })
 }
 
 /// An emulator name RomM takes as one folder name: letters, digits, `_` and
@@ -261,13 +407,108 @@ fn zip_time() -> zip::DateTime {
     zip::DateTime::from_date_and_time(2000, 1, 1, 0, 0, 0).expect("a valid date")
 }
 
+/// Whether `name` matches `pattern`, where `*` stands for any run of
+/// characters and `?` for one.
+fn matches(pattern: &str, name: &str) -> bool {
+    fn go(p: &[char], n: &[char]) -> bool {
+        match (p.first(), n.first()) {
+            (None, None) => true,
+            (Some('*'), _) => go(&p[1..], n) || (!n.is_empty() && go(p, &n[1..])),
+            (Some('?'), Some(_)) => go(&p[1..], &n[1..]),
+            (Some(a), Some(b)) if a == b => go(&p[1..], &n[1..]),
+            _ => false,
+        }
+    }
+    let p: Vec<char> = pattern.chars().collect();
+    let n: Vec<char> = name.chars().collect();
+    go(&p, &n)
+}
+
+impl Learned {
+    /// The entry an archive name `<root>/<segments…>` belongs to, if it is
+    /// inside one this layout counts.
+    fn entry_of(&self, name: &str) -> Option<String> {
+        let mut parts = name.split('/');
+        let index: usize = parts.next()?.parse().ok()?;
+        let root = self.roots.get(index)?;
+        let rest: Vec<&str> = parts.collect();
+        let at = root.pattern.len() + self.depth;
+        if rest.len() < at {
+            return None;
+        }
+        if !root.pattern.iter().zip(&rest).all(|(p, s)| matches(p, s)) {
+            return None;
+        }
+        let entry_name = rest[at - 1];
+        if !self.include.is_empty() && !self.include.iter().any(|p| matches(p, entry_name)) {
+            return None;
+        }
+        if self.exclude.iter().any(|p| matches(p, entry_name)) {
+            return None;
+        }
+        if let Some(sub) = &self.sub_path
+            && rest.get(at) != Some(&sub.as_str())
+        {
+            return None;
+        }
+        Some(format!("{index}/{}", rest[..at].join("/")))
+    }
+
+    /// The local path of archive name `<root>/<segments…>`.
+    fn path_of(&self, name: &str) -> Option<PathBuf> {
+        let (index, rest) = name.split_once('/')?;
+        let root = self.roots.get(index.parse::<usize>().ok()?)?;
+        Some(root.base.join(rest))
+    }
+
+    /// Every file below the roots, by archive name.
+    fn files(&self) -> Result<Vec<(String, PathBuf)>> {
+        let mut out = Vec::new();
+        for (index, root) in self.roots.iter().enumerate() {
+            let mut stack = vec![(root.base.clone(), String::new())];
+            let mut seen = 0;
+            while let Some((dir, rel)) = stack.pop() {
+                let entries = match std::fs::read_dir(&dir) {
+                    Ok(entries) => entries,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(e) => return Err(e).with_context(|| format!("reading {}", dir.display())),
+                };
+                for entry in entries.flatten() {
+                    let Ok(kind) = entry.file_type() else {
+                        continue;
+                    };
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let rel = if rel.is_empty() {
+                        name
+                    } else {
+                        format!("{rel}/{name}")
+                    };
+                    if kind.is_dir() {
+                        stack.push((entry.path(), rel));
+                    } else if kind.is_file() {
+                        seen += 1;
+                        if seen > MAX_FILES {
+                            bail!(
+                                "{} holds too many files to be a save folder",
+                                root.base.display()
+                            );
+                        }
+                        out.push((format!("{index}/{rel}"), entry.path()));
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+}
+
 impl GameSaves {
     /// The name the save uploads under: the battery file's own, or
     /// `<stem>.zip`.
     pub fn upload_name(&self) -> String {
-        match self.format {
-            Format::Plain => self.files[0].clone(),
-            Format::Zip => format!("{}.zip", self.stem),
+        match (&self.placed, self.format) {
+            (Placed::Files(files), Format::Plain) => files[0].clone(),
+            _ => format!("{}.zip", self.stem),
         }
     }
 
@@ -275,39 +516,81 @@ impl GameSaves {
     /// layout's format: a zip for zips, anything else for plain files.
     pub fn takes(&self, name: &str) -> bool {
         let zip = name.to_ascii_lowercase().ends_with(".zip");
-        match self.format {
-            Format::Zip => zip,
-            Format::Plain => !zip || self.files[0].to_ascii_lowercase().ends_with(".zip"),
+        match (&self.placed, self.format) {
+            (Placed::Files(files), Format::Plain) => {
+                !zip || files[0].to_ascii_lowercase().ends_with(".zip")
+            }
+            _ => zip,
         }
+    }
+
+    /// Whether the game's entries are learned during sessions.
+    pub fn is_learned(&self) -> bool {
+        matches!(self.placed, Placed::Learned(_))
+    }
+
+    /// The game's entries a learned layout knows of.
+    pub fn learned(&self) -> &[String] {
+        match &self.placed {
+            Placed::Learned(l) => &l.entries,
+            Placed::Files(_) => &[],
+        }
+    }
+
+    /// These saves with the game's learned entries.
+    pub fn with_learned(mut self, entries: Vec<String>) -> Self {
+        if let Placed::Learned(l) = &mut self.placed {
+            l.entries = entries;
+        }
+        self
+    }
+
+    /// The files of the game's saves on disk, by name in an archive, sorted.
+    fn present(&self) -> Result<Vec<(String, PathBuf)>> {
+        let mut found = match &self.placed {
+            Placed::Files(files) => files
+                .iter()
+                .map(|name| (name.clone(), self.root.join(name)))
+                .filter(|(_, path)| path.is_file())
+                .collect(),
+            Placed::Learned(l) if l.entries.is_empty() => Vec::new(),
+            Placed::Learned(l) => l
+                .files()?
+                .into_iter()
+                .filter(|(name, _)| {
+                    l.entry_of(name)
+                        .is_some_and(|entry| l.entries.contains(&entry))
+                })
+                .collect::<Vec<_>>(),
+        };
+        found.sort();
+        Ok(found)
     }
 
     /// The saves on disk, or `None` when the game has none. Blocking.
     pub fn read(&self) -> Result<Option<LocalSave>> {
-        let mut found = Vec::new();
-        for name in &self.files {
-            let path = self.root.join(name);
-            match std::fs::metadata(&path) {
-                Ok(meta) if meta.is_file() => found.push((name, path, meta.modified()?)),
-                Ok(_) => {}
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
-            }
+        let found = self.present()?;
+        let mut modified = None;
+        for (_, path) in &found {
+            let time = std::fs::metadata(path)
+                .and_then(|m| m.modified())
+                .with_context(|| format!("reading {}", path.display()))?;
+            modified = modified.max(Some(time));
         }
-        let Some(modified) = found.iter().map(|(_, _, m)| *m).max() else {
+        let Some(modified) = modified else {
             return Ok(None);
         };
         let bytes = match self.format {
             Format::Plain => std::fs::read(&found[0].1)
                 .with_context(|| format!("reading {}", found[0].1.display()))?,
             Format::Zip => {
-                found.sort_by(|a, b| a.0.cmp(b.0));
                 let mut out = std::io::Cursor::new(Vec::new());
                 let mut zip = zip::ZipWriter::new(&mut out);
                 let options = zip::write::SimpleFileOptions::default()
                     .compression_method(zip::CompressionMethod::Deflated)
                     .last_modified_time(zip_time())
                     .unix_permissions(0o644);
-                for (name, path, _) in &found {
+                for (name, path) in &found {
                     let data = std::fs::read(path)
                         .with_context(|| format!("reading {}", path.display()))?;
                     zip.start_file(name.as_str(), options)?;
@@ -324,44 +607,90 @@ impl GameSaves {
         }))
     }
 
-    /// Copy the saves on disk into `dest`, laid out as below
-    /// [`GameSaves::root`]; whether there were any. Blocking.
+    /// Copy the saves on disk into `dest`, by their names in an archive;
+    /// whether there were any. Blocking.
     pub fn copy_to(&self, dest: &Path) -> Result<bool> {
-        let mut copied = false;
-        for name in &self.files {
-            let from = self.root.join(name);
-            if !from.is_file() {
-                continue;
+        let found = self.present()?;
+        for (name, from) in &found {
+            let to = dest.join(name);
+            if let Some(parent) = to.parent() {
+                std::fs::create_dir_all(parent)
+                    .with_context(|| format!("creating {}", parent.display()))?;
             }
-            std::fs::create_dir_all(dest)
-                .with_context(|| format!("creating {}", dest.display()))?;
-            std::fs::copy(&from, dest.join(name))
-                .with_context(|| format!("copying {}", from.display()))?;
-            copied = true;
+            std::fs::copy(from, &to).with_context(|| format!("copying {}", from.display()))?;
         }
-        Ok(copied)
+        Ok(!found.is_empty())
     }
 
-    /// Write saves downloaded as `bytes` where the engine reads them.
-    /// Blocking.
-    pub fn write(&self, bytes: &[u8]) -> Result<()> {
-        match self.format {
-            Format::Plain => {
-                let path = self.root.join(&self.files[0]);
+    /// Write saves downloaded as `bytes` where the engine reads them; the
+    /// entries a learned layout restored. Blocking.
+    pub fn write(&self, bytes: &[u8]) -> Result<Vec<String>> {
+        match (&self.placed, self.format) {
+            (Placed::Files(files), Format::Plain) => {
+                let path = self.root.join(&files[0]);
                 irori_core::json_store::write_bytes(&path, bytes)
-                    .with_context(|| format!("writing {}", path.display()))
+                    .with_context(|| format!("writing {}", path.display()))?;
+                Ok(Vec::new())
             }
-            Format::Zip => self.unpack(bytes),
+            _ => self.unpack(bytes),
         }
     }
 
-    /// Unpack a zip of this layout's files. Entries the layout doesn't name,
-    /// folders and links are left out, so a bad archive can't write
+    /// Record what the roots of a learned layout hold, before a session.
+    /// Empty for other layouts. Blocking.
+    pub fn snapshot(&self) -> Result<Snapshot> {
+        let Placed::Learned(l) = &self.placed else {
+            return Ok(Snapshot::default());
+        };
+        let mut files = BTreeMap::new();
+        for (name, path) in l.files()? {
+            let meta = std::fs::metadata(&path).ok();
+            files.insert(
+                name,
+                (
+                    meta.as_ref().map_or(0, |m| m.len()),
+                    meta.and_then(|m| m.modified().ok()),
+                ),
+            );
+        }
+        Ok(Snapshot(files))
+    }
+
+    /// The entries created or changed since `before`, which the session
+    /// that ran in between wrote: the game's. Blocking.
+    pub fn learn(&self, before: &Snapshot) -> Result<Vec<String>> {
+        let Placed::Learned(l) = &self.placed else {
+            return Ok(Vec::new());
+        };
+        let after = self.snapshot()?;
+        let mut learned: Vec<String> = after
+            .0
+            .iter()
+            .filter(|(name, state)| before.0.get(*name) != Some(state))
+            .map(|(name, _)| name)
+            // A file removed from an entry that is still there changed it.
+            .chain(before.0.keys().filter(|name| !after.0.contains_key(*name)))
+            .filter_map(|name| l.entry_of(name))
+            .filter(|entry| {
+                after
+                    .0
+                    .keys()
+                    .any(|name| l.entry_of(name).as_ref() == Some(entry))
+            })
+            .collect();
+        learned.sort();
+        learned.dedup();
+        Ok(learned)
+    }
+
+    /// Unpack a zip of this layout's saves. Entries the layout doesn't
+    /// name, folders and links are left out, so a bad archive can't write
     /// anywhere else.
-    fn unpack(&self, bytes: &[u8]) -> Result<()> {
+    fn unpack(&self, bytes: &[u8]) -> Result<Vec<String>> {
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes))
             .context("the downloaded save is not a zip")?;
         let mut files = Vec::new();
+        let mut restored = Vec::new();
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i)?;
             let name = entry.name()?.to_string();
@@ -371,20 +700,41 @@ impl GameSaves {
             if entry.is_symlink() {
                 bail!("the downloaded save holds a link, {name:?}");
             }
-            if entry.is_dir() || !self.files.iter().any(|f| Path::new(f) == rel) {
+            if entry.is_dir() {
                 continue;
             }
+            let name = rel
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/");
+            let (base, path) = match &self.placed {
+                Placed::Files(names) if names.contains(&name) => {
+                    (self.root.clone(), self.root.join(&name))
+                }
+                Placed::Learned(l) => match (l.entry_of(&name), l.path_of(&name)) {
+                    (Some(entry), Some(path)) => {
+                        restored.push(entry);
+                        let index: usize = name.split('/').next().unwrap_or("0").parse()?;
+                        (l.roots[index].base.clone(), path)
+                    }
+                    _ => continue,
+                },
+                Placed::Files(_) => continue,
+            };
             let mut data = Vec::new();
             entry.read_to_end(&mut data)?;
-            files.push((rel, data));
+            files.push((base, path, data));
         }
-        for (rel, data) in files {
-            irori_core::archive_guard::ensure_no_symlinks(&self.root, &rel)?;
-            let path = self.root.join(&rel);
+        for (base, path, data) in files {
+            let rel = path.strip_prefix(&base).unwrap_or(&path);
+            irori_core::archive_guard::ensure_no_symlinks(&base, rel)?;
             irori_core::json_store::write_bytes(&path, &data)
                 .with_context(|| format!("writing {}", path.display()))?;
         }
-        Ok(())
+        restored.sort();
+        restored.dedup();
+        Ok(restored)
     }
 }
 
@@ -589,5 +939,153 @@ mod tests {
             assert_eq!(saves.slot, AUTOSAVE_SLOT);
             assert_eq!(saves.emulator, engine);
         }
+    }
+
+    /// An engine keeping saves in `<data>/cards/<region>/<entry>`, sharing
+    /// `shared.mcd` between games.
+    fn learned_engine(data: &Path) -> EngineManifest {
+        EngineManifest::parse(
+            &serde_json::json!({
+                "id": "learner", "name": "Learner", "license": "MIT", "systems": ["psx"],
+                "sources": [],
+                "dataDir": {"linux": data, "macos": data, "windows": data},
+                "saves": {
+                    "layout": "learned",
+                    "roots": ["{data_dir}/cards/*"],
+                    "depth": 1,
+                    "exclude": ["shared*"]
+                }
+            })
+            .to_string(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_session_teaches_which_entries_are_the_games() {
+        let root = crate::test_root("saves-learned");
+        let data = root.join("data");
+        let m = learned_engine(&data);
+        let saves = for_game(
+            &m,
+            None,
+            &installation("learner", &root),
+            &root.join("g.iso"),
+            false,
+        )
+        .unwrap();
+        assert!(saves.is_learned());
+        assert_eq!(saves.slot, "irori-learner");
+        let write = |rel: &str, bytes: &[u8]| {
+            let path = data.join("cards").join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, bytes).unwrap();
+        };
+        write("USA/OTHER-GAME/save.bin", b"other");
+        write("USA/OURS-1/save.bin", b"old");
+        write("USA/shared.mcd", b"shared");
+        let before = saves.snapshot().unwrap();
+        // Nothing learned yet: the game has no saves to send.
+        assert_eq!(saves.read().unwrap(), None);
+
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        write("USA/OURS-1/save.bin", b"newer");
+        write("USA/OURS-2/save.bin", b"new");
+        write("USA/shared.mcd", b"shared, changed");
+        let learned = saves.learn(&before).unwrap();
+        assert_eq!(learned, ["0/USA/OURS-1", "0/USA/OURS-2"]);
+
+        let saves = saves.with_learned(learned);
+        let local = saves.read().unwrap().unwrap();
+        assert_eq!(local.file_name, "g.zip");
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(local.bytes.clone())).unwrap();
+        let names: Vec<String> = (0..zip.len())
+            .map(|i| zip.by_index(i).unwrap().name().unwrap().to_string())
+            .collect();
+        assert_eq!(names, ["0/USA/OURS-1/save.bin", "0/USA/OURS-2/save.bin"]);
+
+        // Another computer, which never played the game, restores the
+        // entries and learns them from the archive.
+        let elsewhere = root.join("elsewhere");
+        let fresh = for_game(
+            &learned_engine(&elsewhere),
+            None,
+            &installation("learner", &root),
+            &root.join("g.iso"),
+            false,
+        )
+        .unwrap();
+        let restored = fresh.write(&local.bytes).unwrap();
+        assert_eq!(restored, ["0/USA/OURS-1", "0/USA/OURS-2"]);
+        assert_eq!(
+            std::fs::read(elsewhere.join("cards/USA/OURS-1/save.bin")).unwrap(),
+            b"newer"
+        );
+        assert!(!elsewhere.join("cards/USA/OTHER-GAME").exists());
+    }
+
+    #[test]
+    fn a_learned_archive_writes_only_the_games_entries() {
+        use std::io::Write as _;
+        let root = crate::test_root("saves-learned-evil");
+        let data = root.join("data");
+        let saves = for_game(
+            &learned_engine(&data),
+            None,
+            &installation("learner", &root),
+            &root.join("g.iso"),
+            false,
+        )
+        .unwrap();
+        let mut out = std::io::Cursor::new(Vec::new());
+        let mut zip = zip::ZipWriter::new(&mut out);
+        for name in [
+            "0/USA/shared.mcd",
+            "0/top.bin",
+            "1/USA/X/y",
+            "0/USA/OURS/save.bin",
+        ] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(b"x").unwrap();
+        }
+        zip.finish().unwrap();
+        let restored = saves.write(&out.into_inner()).unwrap();
+        assert_eq!(restored, ["0/USA/OURS"]);
+        assert!(data.join("cards/USA/OURS/save.bin").is_file());
+        assert!(!data.join("cards/USA/shared.mcd").exists());
+        assert!(!data.join("cards/top.bin").exists());
+    }
+
+    #[test]
+    fn ppsspp_learns_below_its_memory_stick_on_every_install() {
+        let root = crate::test_root("saves-ppsspp");
+        let m = crate::engine("ppsspp").unwrap();
+        let rom = root.join("game.iso");
+        let managed = for_game(&m, None, &installation("ppsspp", &root), &rom, false).unwrap();
+        assert!(managed.is_learned());
+        if cfg!(windows) {
+            assert_eq!(managed.root, root.join("memstick/PSP/SAVEDATA"));
+        } else {
+            assert!(
+                managed.root.ends_with("ppsspp/PSP/SAVEDATA"),
+                "{:?}",
+                managed.root
+            );
+        }
+        let flatpak = Installation {
+            origin: crate::Origin::Flatpak,
+            flatpak: Some("org.ppsspp.PPSSPP".into()),
+            dir: None,
+            ..installation("ppsspp", &root)
+        };
+        let sandboxed = for_game(&m, None, &flatpak, &rom, false).unwrap();
+        assert!(
+            sandboxed
+                .root
+                .ends_with(".var/app/org.ppsspp.PPSSPP/config/ppsspp/PSP/SAVEDATA"),
+            "{:?}",
+            sandboxed.root
+        );
     }
 }

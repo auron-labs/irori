@@ -339,6 +339,8 @@ pub struct RommStore {
     saves_denied_told: std::sync::atomic::AtomicBool,
     /// The server answered as one without save sync.
     saves_unsupported: std::sync::atomic::AtomicBool,
+    /// Running games whose saves are learned, by app name.
+    sessions: parking_lot::Mutex<HashMap<String, saves::Session>>,
 }
 
 impl RommStore {
@@ -366,6 +368,7 @@ impl RommStore {
             firmware_denied_told: Default::default(),
             saves_denied_told: Default::default(),
             saves_unsupported: Default::default(),
+            sessions: Default::default(),
         })
     }
 
@@ -793,7 +796,16 @@ impl Store for RommStore {
             system: record.system,
             content_dir,
         };
-        irori_engines::play::launch_plan(&self.bus, (self.settings)(), game, request, &ctx).await
+        let plan =
+            irori_engines::play::launch_plan(&self.bus, (self.settings)(), game, request, &ctx)
+                .await?;
+        self.start_session(app_name, &request.settings).await;
+        Ok(plan)
+    }
+
+    /// Learns which saves the session wrote, before services upload them.
+    async fn after_exit(&self, app_name: &str, _played_secs: u64) -> Result<()> {
+        self.end_session(app_name).await
     }
 }
 

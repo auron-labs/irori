@@ -99,7 +99,7 @@ impl RommStore {
         let record = self.require_record(app)?;
         let app_settings = (self.settings)();
         let (system, rom) = (record.system.clone(), record.path());
-        Self::blocking(move || {
+        let found = Self::blocking(move || -> Result<_> {
             let choice = irori_engines::play::choice_for(&app_settings, &system, &settings.engine)
                 .with_context(|| format!("No emulator plays {system} games"))?;
             let manifest = irori_engines::engine(&choice.engine)
@@ -126,7 +126,127 @@ impl RommStore {
             });
             Ok((Some(name), saves))
         })
+        .await??;
+        let (name, mut saves) = found;
+        if let Ok(learned) = &mut saves
+            && learned.is_learned()
+        {
+            let entries = self.record_of(app, learned).await?.learned;
+            *learned = learned.clone().with_learned(entries);
+        }
+        Ok((name, saves))
+    }
+
+    /// What `app`'s `saves` last synced as on this computer, with this server.
+    async fn record_of(&self, app: &str, saves: &GameSaves) -> Result<SaveRecord> {
+        let key = records::save_key(app, &saves.emulator, &saves.slot);
+        let server = self.state.read().auth.as_ref().map(|a| a.server.clone());
+        let layout = self.layout.clone();
+        Self::blocking(move || {
+            records::load_saves(&layout)
+                .remove(&key)
+                .filter(|r| Some(&r.server) == server.as_ref())
+                .unwrap_or_default()
+        })
+        .await
+    }
+
+    /// Change what `app`'s `saves` last synced as.
+    async fn update_record(
+        &self,
+        app: &str,
+        saves: &GameSaves,
+        change: impl FnOnce(&mut SaveRecord) + Send + 'static,
+    ) -> Result<()> {
+        let key = records::save_key(app, &saves.emulator, &saves.slot);
+        let server = self
+            .state
+            .read()
+            .auth
+            .as_ref()
+            .map(|a| a.server.clone())
+            .unwrap_or_default();
+        let engine = saves.engine.clone();
+        let layout = self.layout.clone();
+        let _guard = self.files_lock.lock().await;
+        Self::blocking(move || {
+            let mut all = records::load_saves(&layout);
+            let record = all.entry(key).or_default();
+            // A record of another server starts over.
+            if record.server != server {
+                *record = SaveRecord::default();
+            }
+            record.server = server;
+            record.engine = engine;
+            change(record);
+            records::save_saves(&layout, &all)
+        })
         .await?
+    }
+
+    /// Record what a learned layout's roots hold before `app` starts, so
+    /// the session's changes can be told apart afterwards. Never stops a
+    /// launch.
+    pub(crate) async fn start_session(&self, app: &str, settings: &irori_core::GameSettings) {
+        let saves = match self.game_saves(app, settings.clone().into()).await {
+            Ok((_, Ok(saves))) if saves.is_learned() => saves,
+            Ok(_) => return,
+            Err(e) => {
+                tracing::warn!("save layout of RomM game {app}: {e:#}");
+                return;
+            }
+        };
+        let snapshot = {
+            let saves = saves.clone();
+            match Self::blocking(move || saves.snapshot()).await {
+                Ok(Ok(snapshot)) => snapshot,
+                Ok(Err(e)) | Err(e) => {
+                    tracing::warn!("recording the saves of RomM game {app}: {e:#}");
+                    return;
+                }
+            }
+        };
+        let mut sessions = self.sessions.lock();
+        // Two games of one engine at once: neither session's changes can
+        // be told apart.
+        let mut overlapped = false;
+        for other in sessions
+            .values_mut()
+            .filter(|s| s.saves.engine == saves.engine)
+        {
+            other.overlapped = true;
+            overlapped = true;
+        }
+        sessions.insert(
+            app.to_string(),
+            Session {
+                saves,
+                before: snapshot,
+                overlapped,
+            },
+        );
+    }
+
+    /// Learn which entries `app`'s session created or changed.
+    pub(crate) async fn end_session(&self, app: &str) -> Result<()> {
+        let Some(session) = self.sessions.lock().remove(app) else {
+            return Ok(());
+        };
+        if session.overlapped {
+            tracing::info!(
+                "RomM game {app} ran beside another game of its emulator; its saves weren't learned"
+            );
+            return Ok(());
+        }
+        let saves = session.saves.clone();
+        let entries = Self::blocking(move || saves.learn(&session.before)).await??;
+        if entries.is_empty() {
+            return Ok(());
+        }
+        self.update_record(app, &session.saves, move |record| {
+            merge(&mut record.learned, entries)
+        })
+        .await
     }
 
     /// Whether `app`'s saves sync, with which emulator, and when they last
@@ -377,7 +497,7 @@ impl Sync<'_> {
                 return Err(crate::session_error(e).context("Could not upload the saves to RomM"));
             }
         };
-        self.remember(stored.id, hash).await?;
+        self.remember(stored.id, hash, Vec::new()).await?;
         Ok(file_name)
     }
 
@@ -406,7 +526,7 @@ impl Sync<'_> {
         let saves = self.saves.clone();
         let kept = Paths::get().game_replaced_saves_dir(&GameId::new(Runner::Romm, self.app));
         let app = (self.store.settings)();
-        RommStore::blocking(move || -> Result<()> {
+        let restored = RommStore::blocking(move || -> Result<Vec<String>> {
             // A copy that fails stops the download: saves are never
             // replaced without one.
             keep_replaced(&saves, &kept, &app)
@@ -421,28 +541,36 @@ impl Sync<'_> {
             .await
             .map_err(crate::session_error)
             .context("Could not tell RomM the saves were downloaded")?;
-        self.remember(save_id, hash).await?;
+        self.remember(save_id, hash, restored).await?;
         Ok(self.saves.upload_name())
     }
 
-    async fn remember(&self, save_id: u64, hash: String) -> Result<()> {
-        let key = records::save_key(self.app, &self.saves.emulator, &self.saves.slot);
-        let record = SaveRecord {
-            server: self.auth.server.clone(),
-            engine: self.saves.engine.clone(),
-            save_id,
-            hash,
-            synced_at: unix_now(),
-        };
-        let layout = self.store.layout.clone();
-        let _guard = self.store.files_lock.lock().await;
-        RommStore::blocking(move || {
-            let mut all = records::load_saves(&layout);
-            all.insert(key, record);
-            records::save_saves(&layout, &all)
-        })
-        .await?
+    /// Note a sync of server save `save_id`, and the entries it restored.
+    async fn remember(&self, save_id: u64, hash: String, restored: Vec<String>) -> Result<()> {
+        self.store
+            .update_record(self.app, self.saves, move |record| {
+                record.save_id = save_id;
+                record.hash = hash;
+                record.synced_at = unix_now();
+                merge(&mut record.learned, restored);
+            })
+            .await
     }
+}
+
+/// Add `more` entries to `learned`, keeping it sorted and without repeats.
+fn merge(learned: &mut Vec<String>, more: Vec<String>) {
+    learned.extend(more);
+    learned.sort();
+    learned.dedup();
+}
+
+/// A RomM game running with a learned save layout.
+pub(crate) struct Session {
+    saves: GameSaves,
+    before: irori_engines::saves::Snapshot,
+    /// Another game of the same engine ran at the same time.
+    overlapped: bool,
 }
 
 /// Generations of replaced saves kept per game.

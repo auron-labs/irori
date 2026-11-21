@@ -334,6 +334,17 @@ one isn't synced. Layouts:
   `{library_name}`) and file names built from the ROM's `{stem}`. One file travels as it
   is (`autosave: true` puts it in RomM's shared `autosave` slot); several travel as one
   deterministic zip.
+- `learned`: `roots` (templates; from the first segment with `*` or `?` on, segments
+  are matched on disk) and a `depth`, with optional `include`/`exclude` entry-name
+  patterns and a `subPath` inside each entry. The RomM store records the roots when it
+  builds a launch plan and compares them in its after-exit hook: entries created or
+  changed are the game's and are remembered per ROM and engine (a session beside
+  another of the same engine learns nothing). They travel as a zip of
+  `<root number>/<path below the root's fixed part>`, which also tells a fresh computer
+  which entries to restore.
+
+`flatpakDataIn` (`data` or `config`) says which folder of a Flatpak's sandbox holds
+`dataDir`.
 
 RetroArch's block applies to every core with a `libraryName` (the folder RetroArch sorts
 its saves into); a core may carry a `saves` block of its own. Irori pins RetroArch's
