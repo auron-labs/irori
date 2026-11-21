@@ -68,6 +68,51 @@ impl SaveSpec {
         }
     }
 
+    /// The folder and file templates, for checks.
+    fn templates(&self) -> Vec<&str> {
+        match self {
+            SaveSpec::Files { root, files, .. } => std::iter::once(root.as_str())
+                .chain(files.iter().map(String::as_str))
+                .collect(),
+        }
+    }
+
+    /// Why this layout can't be placed on `os` for `manifest`: a
+    /// placeholder Irori doesn't know, or `{data_dir}` where the manifest
+    /// names no data folder for that OS.
+    pub fn check_on(&self, manifest: &EngineManifest, os: crate::Os) -> Result<()> {
+        const KNOWN: &[&str] = &[
+            "rom",
+            "rom_dir",
+            "home",
+            "engine_home",
+            "engine_dir",
+            "data_dir",
+            "app_data",
+            "xdg_data",
+            "xdg_config",
+            "stem",
+            "library_name",
+        ];
+        for template in self.templates() {
+            let mut rest = template;
+            while let Some(start) = rest.find('{') {
+                let Some(len) = rest[start..].find('}') else {
+                    bail!("{template:?} has an unclosed placeholder");
+                };
+                let name = &rest[start + 1..start + len];
+                if !KNOWN.contains(&name) {
+                    bail!("{template:?} uses the unknown placeholder {{{name}}}");
+                }
+                if name == "data_dir" && manifest.data_dir.get(os).is_none() {
+                    bail!("{template:?} needs dataDir on {os:?}");
+                }
+                rest = &rest[start + len..];
+            }
+        }
+        Ok(())
+    }
+
     fn format(&self) -> Format {
         match self {
             SaveSpec::Files { files, .. } if files.len() == 1 => Format::Plain,
@@ -513,5 +558,36 @@ mod tests {
         saves.write(&other).unwrap();
         assert!(!saves.root.join("Other Game.srm").exists());
         assert_eq!(std::fs::read(saves.root.join("Evil.rtc")).unwrap(), b"x");
+    }
+
+    #[test]
+    fn every_built_in_save_layout_places_on_every_os() {
+        for manifest in crate::engines().iter() {
+            let layouts = manifest
+                .saves
+                .iter()
+                .chain(manifest.cores.iter().filter_map(|c| c.saves.as_ref()));
+            for layout in layouts {
+                for os in [crate::Os::Linux, crate::Os::Macos, crate::Os::Windows] {
+                    layout
+                        .check_on(manifest, os)
+                        .unwrap_or_else(|e| panic!("{}: {e:#}", manifest.id));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn standalone_handheld_emulators_keep_the_save_beside_the_rom() {
+        let roms = crate::test_root("saves-beside");
+        let rom = roms.join("Golden Sun (USA).gba");
+        for engine in ["mgba", "melonds"] {
+            let m = crate::engine(engine).unwrap();
+            let saves = for_game(&m, None, &installation(engine, &roms), &rom, false).unwrap();
+            assert_eq!(saves.root, roms);
+            assert_eq!(saves.upload_name(), "Golden Sun (USA).sav");
+            assert_eq!(saves.slot, AUTOSAVE_SLOT);
+            assert_eq!(saves.emulator, engine);
+        }
     }
 }

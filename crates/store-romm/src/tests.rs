@@ -732,12 +732,17 @@ fn picks_the_file_an_emulator_plays() {
 
 /// RetroArch, as if Irori had installed it, so sync finds its saves.
 fn install_retroarch() {
-    let dir = irori_engines::dirs::engine("retroarch").join("1.0");
+    install_engine("retroarch");
+}
+
+/// The emulator `engine`, as if Irori had installed it.
+fn install_engine(engine: &str) {
+    let dir = irori_engines::dirs::engine(engine).join("1.0");
     std::fs::create_dir_all(&dir).unwrap();
-    let program = dir.join("retroarch");
+    let program = dir.join(engine);
     std::fs::write(&program, b"").unwrap();
     irori_engines::state::update(|state| {
-        let managed = state.managed.entry("retroarch".into()).or_default();
+        let managed = state.managed.entry(engine.into()).or_default();
         if managed.is_empty() {
             managed.push(irori_engines::state::ManagedInstall {
                 version: "1.0".into(),
@@ -1122,13 +1127,61 @@ async fn a_save_of_several_files_syncs_as_one_zip() {
     assert_eq!(std::fs::read(&rtc).unwrap(), b"clock 3");
 }
 
-/// A sync of game `app` with the default emulator.
+/// A sync of game `app` with RetroArch's Gambatte core, whatever else the
+/// tests installed.
 async fn sync_game(s: &RommStore, app: &str) -> anyhow::Result<String> {
-    s.sync_saves(
-        app,
-        irori_core::SyncDirection::Auto,
-        "",
-        OpContext::detached(),
-    )
-    .await
+    let ctx = OpContext {
+        settings: Some(Arc::new(irori_core::GameSettings {
+            engine: "retroarch:gambatte".into(),
+            ..Default::default()
+        })),
+        ..OpContext::detached()
+    };
+    s.sync_saves(app, irori_core::SyncDirection::Auto, "", ctx)
+        .await
+}
+
+#[tokio::test]
+async fn mgba_syncs_the_save_beside_the_rom() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "13").await, Outcome::Done));
+    install_engine("mgba");
+    let ctx = || OpContext {
+        settings: Some(Arc::new(irori_core::GameSettings {
+            engine: "mgba".into(),
+            ..Default::default()
+        })),
+        ..OpContext::detached()
+    };
+    let sav = dir
+        .path()
+        .join("Games/Pokemon Gold (USA)/Pokemon Gold (USA).sav");
+
+    std::fs::write(&sav, b"cartridge").unwrap();
+    let said = s
+        .sync_saves("13", irori_core::SyncDirection::Auto, "", ctx())
+        .await
+        .unwrap();
+    assert!(said.contains("Uploaded Pokemon Gold (USA).sav"), "{said}");
+    {
+        let saves = state.saves.lock();
+        let query = saves.uploads.last().unwrap();
+        assert!(query.contains("&emulator=mgba&slot=autosave"), "{query}");
+    }
+    // The save is no game file: the ROM has no update to offer.
+    assert!(s.updatable_games().await.unwrap().is_empty());
+
+    state.saves.lock().upload_for(
+        13,
+        "autosave",
+        "mgba",
+        "Pokemon Gold (USA) [2026-04-01_00-00-00].sav",
+        b"cartridge 2",
+    );
+    s.sync_saves("13", irori_core::SyncDirection::Auto, "", ctx())
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(&sav).unwrap(), b"cartridge 2");
 }
