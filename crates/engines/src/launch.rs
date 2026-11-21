@@ -298,6 +298,11 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
                     shared.push(bios.root.clone());
                 }
             }
+            // Kept in place while the user wants it: the engine may have
+            // rewritten its settings since.
+            if !own_settings && crate::saves::setup_decision(manifest) == Some(true) {
+                crate::saves::apply_setup(manifest, installation)?;
+            }
             if let (Some(spec), Some(dir)) = (&manifest.content_folder, &config_dir) {
                 let marker = crate::dirs::home(&manifest.id).join("content-folder");
                 if let Err(e) =

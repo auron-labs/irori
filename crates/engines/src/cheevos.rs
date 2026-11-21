@@ -207,7 +207,7 @@ pub fn set_ini(text: &str, section: &str, pairs: &[(&str, String)]) -> String {
     out
 }
 
-fn update_ini(path: &Path, section: &str, pairs: &[(&str, String)]) -> Result<()> {
+pub(crate) fn update_ini(path: &Path, section: &str, pairs: &[(&str, String)]) -> Result<()> {
     let text = std::fs::read_to_string(path).unwrap_or_default();
     let text = set_ini(&text, section, pairs);
     if let Some(dir) = path.parent() {

@@ -247,6 +247,55 @@ pub enum NotSynced {
     /// user's.
     #[error("{engine} uses its own settings, so Irori doesn’t know where it keeps saves")]
     OwnSettings { engine: String },
+    /// The engine keeps saves per game only after a setup the user hasn't
+    /// agreed to (`declined`: they said no).
+    #[error("{engine} keeps every game’s saves on shared memory cards, so they aren’t synced")]
+    SetupNeeded { engine: String, declined: bool },
+}
+
+/// Whether the user agreed to `manifest`'s saves setup: `None` while not
+/// asked. Blocking.
+pub fn setup_decision(manifest: &EngineManifest) -> Option<bool> {
+    crate::state::load().saves_setup.get(&manifest.id).copied()
+}
+
+/// Remember whether the user agreed to `manifest`'s saves setup, and make it
+/// on `installation` when they did. Blocking.
+pub fn decide_setup(
+    manifest: &EngineManifest,
+    installation: Option<&Installation>,
+    agreed: bool,
+) -> Result<()> {
+    if let (true, Some(installation)) = (agreed, installation) {
+        apply_setup(manifest, installation)?;
+    }
+    crate::state::update(|s| s.saves_setup.insert(manifest.id.clone(), agreed))?;
+    Ok(())
+}
+
+/// Make `manifest`'s saves setup on `installation`: create its folder and
+/// marker files when missing and set its INI keys, keeping every other line.
+/// Blocking.
+pub fn apply_setup(manifest: &EngineManifest, installation: &Installation) -> Result<()> {
+    let Some(setup) = &manifest.saves_setup else {
+        return Ok(());
+    };
+    let folders = crate::folders::folders(manifest, installation);
+    let vars = Vars::new(manifest, installation, folders.data.as_deref());
+    let folder = PathBuf::from(vars.expand(&setup.folder));
+    std::fs::create_dir_all(&folder).with_context(|| format!("creating {}", folder.display()))?;
+    for name in &setup.files {
+        let file = folder.join(name);
+        if !file.exists() {
+            std::fs::write(&file, b"").with_context(|| format!("creating {}", file.display()))?;
+        }
+    }
+    let pairs: Vec<(&str, String)> = setup
+        .set
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.clone()))
+        .collect();
+    crate::cheevos::update_ini(Path::new(&vars.expand(&setup.ini)), &setup.section, &pairs)
 }
 
 /// One game's saves with one engine, resolved on this computer.
@@ -356,10 +405,21 @@ pub fn for_game(
         engine: manifest.name.clone(),
     })?;
     let core = core.and_then(|c| manifest.core(c));
-    if own_settings && manifest.kind == EngineKind::Retroarch {
+    if own_settings && (manifest.kind == EngineKind::Retroarch || manifest.saves_setup.is_some()) {
         return Err(NotSynced::OwnSettings {
             engine: manifest.name.clone(),
         });
+    }
+    if manifest.saves_setup.is_some() {
+        match setup_decision(manifest) {
+            Some(true) => {}
+            decided => {
+                return Err(NotSynced::SetupNeeded {
+                    engine: manifest.name.clone(),
+                    declined: decided == Some(false),
+                });
+            }
+        }
     }
     let folders = crate::folders::folders(manifest, installation);
     // Where Irori doesn't know the engine's data folder on this system
@@ -1478,5 +1538,64 @@ mod tests {
         );
         assert!(saves.root.ends_with("saves/Flycast"), "{:?}", saves.root);
         assert_eq!(learned, ["0/Crazy Taxi (USA).A1.bin"]);
+    }
+
+    #[test]
+    fn pcsx2_syncs_only_after_the_user_agrees_to_a_card_of_its_own() {
+        let root = crate::test_root("saves-pcsx2");
+        let data = root.join("user");
+        std::fs::create_dir_all(data.join("memcards")).unwrap();
+        std::fs::create_dir_all(data.join("inis")).unwrap();
+        std::fs::write(data.join("memcards/Mcd001.ps2"), b"shared card").unwrap();
+        let ini = data.join("inis/PCSX2.ini");
+        std::fs::write(
+            &ini,
+            "[UI]\nTheme = darkfusion\n\n[MemoryCards]\nSlot1_Enable = true\nSlot1_Filename = Mcd001.ps2\nSlot2_Enable = true\n",
+        )
+        .unwrap();
+        let m = crate::engine("pcsx2").unwrap();
+        let inst = installation("pcsx2", &root);
+        let rom = root.join("game.iso");
+
+        // Not asked yet, then declined: not synced, and nothing changes.
+        assert!(matches!(
+            for_rom(&m, None, &inst, &rom, false),
+            Err(NotSynced::SetupNeeded {
+                declined: false,
+                ..
+            })
+        ));
+        decide_setup(&m, Some(&inst), false).unwrap();
+        assert!(matches!(
+            for_rom(&m, None, &inst, &rom, false),
+            Err(NotSynced::SetupNeeded { declined: true, .. })
+        ));
+        assert!(!data.join("memcards/Irori.ps2").exists());
+
+        decide_setup(&m, Some(&inst), true).unwrap();
+        assert!(data.join("memcards/Irori.ps2/_pcsx2_superblock").is_file());
+        assert_eq!(
+            std::fs::read_to_string(&ini).unwrap(),
+            "[UI]\nTheme = darkfusion\n\n[MemoryCards]\nSlot1_Enable = true\nSlot1_Filename = Irori.ps2\nSlot2_Enable = true\n"
+        );
+        assert_eq!(
+            std::fs::read(data.join("memcards/Mcd001.ps2")).unwrap(),
+            b"shared card"
+        );
+        // The engine's own settings stay the user's.
+        assert!(matches!(
+            for_rom(&m, None, &inst, &rom, true),
+            Err(NotSynced::OwnSettings { .. })
+        ));
+
+        let saves = for_rom(&m, None, &inst, &rom, false).unwrap();
+        let before = saves.snapshot().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let card = data.join("memcards/Irori.ps2");
+        std::fs::create_dir_all(card.join("BASLUS-20312GRAN")).unwrap();
+        std::fs::write(card.join("BASLUS-20312GRAN/save.dat"), b"lap").unwrap();
+        std::fs::write(card.join("_pcsx2_superblock"), b"formatted").unwrap();
+        std::fs::write(card.join("_pcsx2_index"), b"index").unwrap();
+        assert_eq!(saves.learn(&before).unwrap(), ["0/BASLUS-20312GRAN"]);
     }
 }

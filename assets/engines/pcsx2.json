@@ -80,5 +80,24 @@
   "portableMarker": {
     "windows": "portable.ini"
   },
+  "dataDir": {
+    "linux": "{xdg_config}/PCSX2",
+    "macos": "{home}/Library/Application Support/PCSX2",
+    "windows": "{engine_dir}"
+  },
+  "flatpakDataIn": "config",
+  "savesSetup": {
+    "folder": "{data_dir}/memcards/Irori.ps2",
+    "files": ["_pcsx2_superblock"],
+    "ini": "{data_dir}/inis/PCSX2.ini",
+    "section": "MemoryCards",
+    "set": { "Slot1_Enable": "true", "Slot1_Filename": "Irori.ps2" }
+  },
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/memcards/Irori.ps2"],
+    "depth": 1,
+    "exclude": ["_pcsx2_*"]
+  },
   "exitHotkey": "Esc"
 }

@@ -246,6 +246,21 @@ impl<T> PerOs<T> {
     }
 }
 
+/// How Irori sets an engine up to keep saves per game (PCSX2: a folder
+/// memory card in slot 1). Nothing the engine had is removed or moved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavesSetup {
+    /// A folder to create (template).
+    pub folder: String,
+    /// Empty files created in it when missing.
+    #[serde(default)]
+    pub files: Vec<String>,
+    /// The engine's INI file (template) whose `section` gets `set`.
+    pub ini: String,
+    pub section: String,
+    pub set: BTreeMap<String, String>,
+}
+
 /// A folder of a Flatpak's sandbox (`~/.var/app/<id>/<folder>`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -349,6 +364,10 @@ pub struct EngineManifest {
     /// without one isn't synced.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saves: Option<crate::saves::SaveSpec>,
+    /// A change to how the engine stores saves that [`EngineManifest::saves`]
+    /// needs, made only once the user agreed ([`crate::saves::decide_setup`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saves_setup: Option<SavesSetup>,
     /// The key or buttons that leave a game, shown once per engine.
     #[serde(default)]
     pub exit_hotkey: String,
