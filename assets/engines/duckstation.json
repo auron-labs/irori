@@ -78,5 +78,17 @@
   "portableMarker": {
     "windows": "portable.txt"
   },
+  "dataDir": {
+    "linux": "{xdg_data}/duckstation",
+    "macos": "{home}/Library/Application Support/DuckStation",
+    "windows": "{engine_dir}"
+  },
+  "flatpakDataIn": "config",
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/memcards"],
+    "depth": 1,
+    "exclude": ["shared_card_*.mcd"]
+  },
   "exitHotkey": "Esc"
 }

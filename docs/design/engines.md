@@ -346,6 +346,12 @@ one isn't synced. Layouts:
 `flatpakDataIn` (`data` or `config`) says which folder of a Flatpak's sandbox holds
 `dataDir`.
 
+Synced engines: RetroArch's cores with a `libraryName` (battery files; mGBA and
+Gambatte with their clock files; PPSSPP learned below RetroArch's saves), mGBA and
+melonDS (the save beside the ROM), PPSSPP, DuckStation (per-game memory cards, never
+the shared ones), Dolphin (GameCube cards' GCI folders and Wii titles) and Azahar
+(each title's `data`; extra data isn't synced, its depth is unconfirmed).
+
 RetroArch's block applies to every core with a `libraryName` (the folder RetroArch sorts
 its saves into); a core may carry a `saves` block of its own. Irori pins RetroArch's
 save-sorting keys in its managed settings, so the path is the same on every computer;
