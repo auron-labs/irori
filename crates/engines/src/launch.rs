@@ -17,6 +17,7 @@ use serde_json::Value;
 
 use crate::bios::BiosIndex;
 use crate::discovery::{Installation, Origin};
+use crate::folders::Folders;
 use crate::host::{Host, Os};
 use crate::manifest::{Arg, EngineKind, EngineManifest, Source};
 
@@ -229,64 +230,13 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
             .unwrap_or_default()
     };
     let home = crate::dirs::home(&manifest.id);
-    let engine_dir = installation
-        .dir
-        .clone()
-        .or_else(|| installation.program.parent().map(Path::to_path_buf))
-        .unwrap_or_default();
-    let mut vars = Vars {
-        rom: game.path.display().to_string(),
-        rom_dir: rom_dir.display().to_string(),
-        home: dirs::home_dir().unwrap_or_default().display().to_string(),
-        engine_home: home.display().to_string(),
-        engine_dir: engine_dir.display().to_string(),
-        data_dir: String::new(),
-        app_data: dirs::data_dir().unwrap_or_default().display().to_string(),
-        xdg_config: std::env::var("XDG_CONFIG_HOME")
-            .ok()
-            .filter(|v| !v.is_empty())
-            .unwrap_or_else(|| {
-                dirs::home_dir()
-                    .unwrap_or_default()
-                    .join(".config")
-                    .display()
-                    .to_string()
-            }),
-        xdg_data: std::env::var("XDG_DATA_HOME")
-            .ok()
-            .filter(|v| !v.is_empty())
-            .unwrap_or_else(|| {
-                dirs::home_dir()
-                    .unwrap_or_default()
-                    .join(".local/share")
-                    .display()
-                    .to_string()
-            }),
-    };
-
-    // An engine's own folders: its template, but inside the sandbox for a
-    // Flatpak and below a `user` folder beside the program for a portable one.
-    let own_folder = |template: &Option<String>, sandbox: &str, portable: &str| {
-        template.as_deref().map(|template| {
-            let own = PathBuf::from(vars.expand(template));
-            let portable = engine_dir.join("user").join(portable);
-            match (&installation.flatpak, installation.origin) {
-                (Some(id), Origin::Flatpak) => dirs::home_dir()
-                    .unwrap_or_default()
-                    .join(".var/app")
-                    .join(id)
-                    .join(sandbox)
-                    .join(own.file_name().unwrap_or_default()),
-                _ if engine_dir.join("user").is_dir() => portable,
-                _ => own,
-            }
-        })
-    };
-    let data_dir = own_folder(manifest.data_dir.get(os), "data", "");
-    let config_dir = own_folder(manifest.config_dir.get(os), "config", "config");
-    if let Some(dir) = &data_dir {
-        vars.data_dir = dir.display().to_string();
-    }
+    let engine_dir = crate::folders::engine_dir(installation);
+    let Folders {
+        data: data_dir,
+        config: config_dir,
+    } = crate::folders::folders(manifest, installation);
+    let vars =
+        Vars::new(manifest, installation, data_dir.as_deref()).with_game(&game.path, &rom_dir);
 
     // Folders the Flatpak sandbox must see.
     let mut shared: Vec<PathBuf> = vec![rom_dir.clone()];
@@ -480,7 +430,10 @@ fn flag(values: &BTreeMap<String, Value>, id: &str) -> bool {
     values.get(id).and_then(Value::as_bool).unwrap_or(false)
 }
 
-struct Vars {
+/// The placeholders manifest templates expand: `{rom}`, `{rom_dir}`, `{home}`,
+/// `{engine_home}`, `{engine_dir}`, `{data_dir}`, `{app_data}`, `{xdg_data}`
+/// and `{xdg_config}`.
+pub struct Vars {
     rom: String,
     rom_dir: String,
     home: String,
@@ -493,7 +446,48 @@ struct Vars {
 }
 
 impl Vars {
-    fn expand(&self, s: &str) -> String {
+    /// The placeholders of `installation`, with no game: `{rom}` and
+    /// `{rom_dir}` expand to nothing until [`Vars::with_game`]. `data_dir` is
+    /// the installation's data folder (see [`crate::folders::folders`]), which
+    /// is itself expanded without it, so pass `None` there.
+    pub fn new(
+        manifest: &EngineManifest,
+        installation: &Installation,
+        data_dir: Option<&Path>,
+    ) -> Self {
+        let home = dirs::home_dir().unwrap_or_default();
+        let xdg = |var: &str, fallback: &str| {
+            std::env::var(var)
+                .ok()
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| home.join(fallback).display().to_string())
+        };
+        Self {
+            rom: String::new(),
+            rom_dir: String::new(),
+            home: home.display().to_string(),
+            engine_home: crate::dirs::home(&manifest.id).display().to_string(),
+            engine_dir: crate::folders::engine_dir(installation)
+                .display()
+                .to_string(),
+            data_dir: data_dir
+                .map(|d| d.display().to_string())
+                .unwrap_or_default(),
+            app_data: dirs::data_dir().unwrap_or_default().display().to_string(),
+            xdg_config: xdg("XDG_CONFIG_HOME", ".config"),
+            xdg_data: xdg("XDG_DATA_HOME", ".local/share"),
+        }
+    }
+
+    /// These placeholders for the game at `rom`, whose folder is `rom_dir`.
+    pub fn with_game(mut self, rom: &Path, rom_dir: &Path) -> Self {
+        self.rom = rom.display().to_string();
+        self.rom_dir = rom_dir.display().to_string();
+        self
+    }
+
+    /// `s` with every placeholder replaced.
+    pub fn expand(&self, s: &str) -> String {
         s.replace("{rom_dir}", &self.rom_dir)
             .replace("{rom}", &self.rom)
             .replace("{engine_home}", &self.engine_home)
