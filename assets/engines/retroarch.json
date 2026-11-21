@@ -61,8 +61,12 @@
     { "id": "snes9x", "name": "Snes9x", "license": "Snes9x (non-commercial)", "libraryName": "Snes9x", "systems": ["snes"] },
     { "id": "bsnes", "name": "bsnes", "license": "GPL-3.0", "libraryName": "bsnes", "systems": ["snes"] },
     { "id": "mupen64plus_next", "name": "Mupen64Plus-Next", "license": "GPL-2.0", "libraryName": "Mupen64Plus-Next", "systems": ["n64"] },
-    { "id": "gambatte", "name": "Gambatte", "license": "GPL-2.0", "libraryName": "Gambatte", "systems": ["gb", "gbc"] },
-    { "id": "mgba", "name": "mGBA", "license": "MPL-2.0", "libraryName": "mGBA", "systems": ["gb", "gbc", "gba"] },
+    { "id": "gambatte", "name": "Gambatte", "license": "GPL-2.0", "libraryName": "Gambatte", "systems": ["gb", "gbc"],
+      "saves": { "layout": "files", "root": "{engine_home}/saves/{library_name}", "files": ["{stem}.srm", "{stem}.rtc"] }
+    },
+    { "id": "mgba", "name": "mGBA", "license": "MPL-2.0", "libraryName": "mGBA", "systems": ["gb", "gbc", "gba"],
+      "saves": { "layout": "files", "root": "{engine_home}/saves/{library_name}", "files": ["{stem}.srm", "{stem}.rtc"] }
+    },
     { "id": "melondsds", "name": "melonDS DS", "license": "GPL-3.0", "libraryName": "melonDS DS", "systems": ["nds"] },
     {
       "id": "genesis_plus_gx",

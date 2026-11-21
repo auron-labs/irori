@@ -33,3 +33,4 @@ irori-engines = { workspace = true, features = ["test-support"] }
 tempfile = "3"
 sha1.workspace = true
 hex.workspace = true
+zip.workspace = true

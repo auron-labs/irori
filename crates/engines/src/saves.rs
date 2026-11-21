@@ -447,4 +447,71 @@ mod tests {
         assert!(saves.takes("Game.srm"));
         assert!(!saves.takes("Game.zip"));
     }
+
+    #[test]
+    fn several_files_travel_as_one_deterministic_zip() {
+        let roms = crate::test_root("saves-rtc-roms");
+        let saves = retroarch_saves("mgba", &roms.join("Pokemon Gold.gbc"));
+        assert_eq!(saves.format, Format::Zip);
+        assert_eq!(saves.slot, "irori-retroarch-mgba");
+        assert_eq!(saves.upload_name(), "Pokemon Gold.zip");
+        assert!(saves.takes("Pokemon Gold.zip") && !saves.takes("Pokemon Gold.srm"));
+        std::fs::create_dir_all(&saves.root).unwrap();
+        let rtc = saves.root.join("Pokemon Gold.rtc");
+        let srm = saves.root.join("Pokemon Gold.srm");
+        std::fs::write(&rtc, b"clock").unwrap();
+        std::fs::write(&srm, b"battery").unwrap();
+        let first = saves.read().unwrap().unwrap();
+
+        // The same saves give the same bytes, whatever their times or the
+        // order they were written in.
+        std::fs::remove_file(&srm).unwrap();
+        std::fs::remove_file(&rtc).unwrap();
+        std::fs::write(&srm, b"battery").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&rtc, b"clock").unwrap();
+        let again = saves.read().unwrap().unwrap();
+        assert_eq!(first.bytes, again.bytes);
+
+        // Restored on a computer with neither file.
+        std::fs::remove_file(&srm).unwrap();
+        std::fs::remove_file(&rtc).unwrap();
+        saves.write(&first.bytes).unwrap();
+        assert_eq!(std::fs::read(&srm).unwrap(), b"battery");
+        assert_eq!(std::fs::read(&rtc).unwrap(), b"clock");
+    }
+
+    #[test]
+    fn a_save_archive_never_writes_outside_its_folder() {
+        use std::io::Write as _;
+        let roms = crate::test_root("saves-evil-roms");
+        let saves = retroarch_saves("gambatte", &roms.join("Evil.gb"));
+        let zip_of = |entries: &[(&str, bool)]| {
+            let mut out = std::io::Cursor::new(Vec::new());
+            let mut zip = zip::ZipWriter::new(&mut out);
+            for (name, link) in entries {
+                let options = zip::write::SimpleFileOptions::default();
+                if *link {
+                    zip.add_symlink(*name, "/etc/passwd", options).unwrap();
+                } else {
+                    zip.start_file(*name, options).unwrap();
+                    zip.write_all(b"x").unwrap();
+                }
+            }
+            zip.finish().unwrap();
+            out.into_inner()
+        };
+        let escaping = zip_of(&[("../Evil.srm", false)]);
+        assert!(saves.write(&escaping).is_err());
+        assert!(!saves.root.parent().unwrap().join("Evil.srm").exists());
+        let linked = zip_of(&[("Evil.srm", true)]);
+        assert!(saves.write(&linked).is_err());
+        assert!(!saves.root.join("Evil.srm").exists());
+
+        // Entries the layout doesn't name are left out.
+        let other = zip_of(&[("Other Game.srm", false), ("Evil.rtc", false)]);
+        saves.write(&other).unwrap();
+        assert!(!saves.root.join("Other Game.srm").exists());
+        assert_eq!(std::fs::read(saves.root.join("Evil.rtc")).unwrap(), b"x");
+    }
 }
