@@ -74,5 +74,16 @@
       "default": true
     }
   ],
+  "dataDir": {
+    "linux": "{xdg_config}/ppsspp",
+    "macos": "{home}/.config/ppsspp",
+    "windows": "{engine_dir}/memstick"
+  },
+  "flatpakDataIn": "config",
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/PSP/SAVEDATA"],
+    "depth": 1
+  },
   "exitHotkey": "Esc"
 }

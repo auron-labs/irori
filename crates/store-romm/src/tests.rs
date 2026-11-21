@@ -274,6 +274,22 @@ fn rom_json(server: &Server) -> serde_json::Value {
             "files": [file_json(130, "roms/gbc", "Pokemon Gold (USA).gbc", None)]
         },
         {
+            "id": 14,
+            "name": "Patapon",
+            "fs_name_no_ext": "Patapon (USA)",
+            "platform_slug": "psp",
+            "platform_display_name": "PlayStation Portable",
+            "files": [file_json(140, "roms/psp", "Patapon (USA).iso", None)]
+        },
+        {
+            "id": 15,
+            "name": "Lumines",
+            "fs_name_no_ext": "Lumines (USA)",
+            "platform_slug": "psp",
+            "platform_display_name": "PlayStation Portable",
+            "files": [file_json(150, "roms/psp", "Lumines (USA).iso", None)]
+        },
+        {
             "id": 11,
             "name": "Doom",
             "fs_name_no_ext": "Doom",
@@ -457,7 +473,7 @@ async fn lists_the_roms_of_systems_irori_plays() {
     let s = signed_in(dir.path(), &server).await;
 
     let games = s.games();
-    assert_eq!(games.len(), 6);
+    assert_eq!(games.len(), 8);
     assert!(s.game("9").is_none(), "Saturn games aren't playable yet");
     let metroid = s.game("7").unwrap();
     assert_eq!(metroid.title, "Super Metroid");
@@ -539,7 +555,7 @@ async fn offers_and_applies_updates_when_the_file_changes() {
     // Everything survives a restart.
     let again = store(dir.path());
     again.init().await.unwrap();
-    assert_eq!(again.games().len(), 6);
+    assert_eq!(again.games().len(), 8);
     assert!(again.game("7").unwrap().is_installed);
 
     let install_dir = PathBuf::from(&record.install_path);
@@ -1184,4 +1200,114 @@ async fn mgba_syncs_the_save_beside_the_rom() {
         .await
         .unwrap();
     assert_eq!(std::fs::read(&sav).unwrap(), b"cartridge 2");
+}
+
+/// PPSSPP as a portable install, so its memory stick is inside the test's
+/// folders rather than the user's own.
+fn ppsspp_memory_stick() -> PathBuf {
+    install_engine("ppsspp");
+    let user = irori_engines::dirs::engine("ppsspp").join("1.0/user");
+    std::fs::create_dir_all(&user).unwrap();
+    user.join("PSP/SAVEDATA")
+}
+
+fn ppsspp_settings() -> irori_core::GameSettings {
+    irori_core::GameSettings {
+        engine: "ppsspp".into(),
+        ..Default::default()
+    }
+}
+
+/// Start `app` as services do, let `play` write saves, then end it.
+async fn play(s: &RommStore, apps: &[&str], play: impl FnOnce()) {
+    for app in apps {
+        let request = irori_core::LaunchRequest {
+            settings: ppsspp_settings(),
+            environment: Default::default(),
+            option: None,
+            extra_args: Vec::new(),
+            offline: false,
+            skip_version_check: false,
+            log_file: PathBuf::new(),
+        };
+        s.launch(app, &request, OpContext::detached())
+            .await
+            .unwrap();
+    }
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    play();
+    for app in apps {
+        s.after_exit(app, 60).await.unwrap();
+    }
+}
+
+async fn sync_psp(s: &RommStore, app: &str) -> anyhow::Result<String> {
+    let ctx = OpContext {
+        settings: Some(Arc::new(ppsspp_settings())),
+        ..OpContext::detached()
+    };
+    s.sync_saves(app, irori_core::SyncDirection::Auto, "", ctx)
+        .await
+}
+
+#[tokio::test]
+async fn ppsspp_learns_a_games_save_folders_and_restores_them_elsewhere() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "14").await, Outcome::Done));
+    assert!(matches!(install(&s, "15").await, Outcome::Done));
+    let stick = ppsspp_memory_stick();
+    let write = |rel: &str, bytes: &[u8]| {
+        let path = stick.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    };
+    write("ULUS10000OTHER/DATA.BIN", b"another game");
+
+    // Not played yet and nothing on the server: nothing to do.
+    assert_eq!(sync_psp(&s, "14").await.unwrap(), "");
+
+    // Two games of the emulator at once: their changes can't be told apart.
+    play(&s, &["14", "15"], || {
+        write("UCUS98711DATA/DATA.BIN", b"whose?")
+    })
+    .await;
+    assert_eq!(sync_psp(&s, "14").await.unwrap(), "");
+
+    play(&s, &["14"], || write("UCUS98711DATA/DATA.BIN", b"level 2")).await;
+    let said = sync_psp(&s, "14").await.unwrap();
+    assert!(said.contains("Uploaded Patapon (USA).zip"), "{said}");
+    let uploaded = {
+        let saves = state.saves.lock();
+        assert!(saves.uploads.last().unwrap().contains("slot=irori-ppsspp"));
+        saves.newest(14, "irori-ppsspp").unwrap().bytes.clone()
+    };
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(uploaded)).unwrap();
+    let names: Vec<String> = (0..zip.len())
+        .map(|i| zip.by_index(i).unwrap().name().unwrap().to_string())
+        .collect();
+    assert_eq!(names, ["0/UCUS98711DATA/DATA.BIN"]);
+
+    // A fresh computer restores the folders before the game first runs,
+    // and knows them as the game's from then on.
+    std::fs::remove_dir_all(stick.join("UCUS98711DATA")).unwrap();
+    std::fs::remove_file(s.layout.saves_file()).unwrap();
+    state.saves.lock().synced = None;
+    let said = sync_psp(&s, "14").await.unwrap();
+    assert!(said.contains("Downloaded"), "{said}");
+    assert_eq!(
+        std::fs::read(stick.join("UCUS98711DATA/DATA.BIN")).unwrap(),
+        b"level 2"
+    );
+    assert_eq!(
+        std::fs::read(stick.join("ULUS10000OTHER/DATA.BIN")).unwrap(),
+        b"another game"
+    );
+    let records = records::load_saves(&s.layout);
+    assert_eq!(
+        records["14/ppsspp/irori-ppsspp"].learned,
+        ["0/UCUS98711DATA"]
+    );
+    assert_eq!(sync_psp(&s, "14").await.unwrap(), "");
 }

@@ -177,6 +177,9 @@ pub struct SaveRecord {
     pub hash: String,
     /// Unix time of that sync.
     pub synced_at: u64,
+    /// The game's entries a learned layout found, by their names in its
+    /// archives.
+    pub learned: Vec<String>,
 }
 
 /// The key of a ROM's [`SaveRecord`]: the app name, the emulator and slot.

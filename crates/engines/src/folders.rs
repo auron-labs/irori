@@ -53,7 +53,11 @@ pub fn folders(manifest: &EngineManifest, installation: &Installation) -> Folder
         })
     };
     Folders {
-        data: own_folder(manifest.data_dir.get(os), "data", ""),
+        data: own_folder(
+            manifest.data_dir.get(os),
+            manifest.flatpak_data_in.name(),
+            "",
+        ),
         config: own_folder(manifest.config_dir.get(os), "config", "config"),
     }
 }
@@ -115,6 +119,14 @@ mod tests {
 
         assert_eq!(found.data, Some(sandbox.join("data/data")));
         assert_eq!(found.config, Some(sandbox.join("config/settings")));
+
+        let mut in_config = m.clone();
+        in_config.flatpak_data_in = crate::manifest::FlatpakFolder::Config;
+        let found = folders(
+            &in_config,
+            &installation(Origin::Flatpak, None, Some("org.example.Duck")),
+        );
+        assert_eq!(found.data, Some(sandbox.join("config/data")));
     }
 
     #[test]

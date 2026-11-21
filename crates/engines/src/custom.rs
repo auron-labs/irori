@@ -149,6 +149,7 @@ pub fn manifest(id: &str, def: &CustomEngine) -> Result<EngineManifest> {
         options: Vec::new(),
         bios_dir: Default::default(),
         data_dir: Default::default(),
+        flatpak_data_in: Default::default(),
         config_dir: Default::default(),
         content_folder: None,
         firmware: None,
