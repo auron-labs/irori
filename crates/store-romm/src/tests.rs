@@ -41,6 +41,9 @@ struct SaveServer {
     /// Downloads this device confirmed, with their body.
     confirmed: Vec<serde_json::Value>,
     next_id: u64,
+    /// Negotiate answers "upload" without comparing, as a server whose
+    /// slot moves on between negotiate and upload would.
+    stale_negotiate: bool,
 }
 
 struct StoredSave {
@@ -86,6 +89,7 @@ impl SaveServer {
         let newest = self.newest(slot);
         let synced = self.synced.as_ref();
         let action = match (client, newest) {
+            (Some(_), _) if self.stale_negotiate => Some("upload"),
             (None, None) => None,
             (Some(_), None) => Some("upload"),
             (None, Some(n)) => (synced.map(|s| s.0) != Some(n.id)).then_some("download"),
@@ -307,6 +311,15 @@ fn start_server() -> (TestServer, Arc<Server>) {
             s.saves.lock().negotiate(&body)
         } else if path == "/api/sync/sessions/1/complete" {
             Resp::json(json!({}))
+        } else if let Some(slot) = path.strip_prefix("/api/saves?rom_id=7&device_id=dev-1&slot=") {
+            let saves = s.saves.lock();
+            let listed: Vec<_> = saves
+                .stored
+                .iter()
+                .filter(|save| save.slot == slot)
+                .map(SaveServer::json)
+                .collect();
+            Resp::json(json!(listed))
         } else if let Some(query) = path.strip_prefix("/api/saves?rom_id=7&emulator=") {
             assert!(query.contains("device_id=dev-1"), "{query}");
             s.saves.lock().upload(query, &req.body)
@@ -694,6 +707,17 @@ fn install_retroarch() {
     .unwrap();
 }
 
+/// Held by tests that use RetroArch's save folder, which every store in
+/// this process shares.
+static RETROARCH_SAVES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Super Metroid's battery save in RetroArch's folder.
+fn metroid_srm() -> PathBuf {
+    let srm = irori_engines::retroarch::home().join("saves/Snes9x/Super Metroid (Japan, USA).srm");
+    std::fs::create_dir_all(srm.parent().unwrap()).unwrap();
+    srm
+}
+
 async fn sync(s: &RommStore, direction: irori_core::SyncDirection) -> anyhow::Result<String> {
     s.sync_saves("7", direction, "", OpContext::detached())
         .await
@@ -703,14 +727,14 @@ async fn sync(s: &RommStore, direction: irori_core::SyncDirection) -> anyhow::Re
 async fn syncs_a_retroarch_battery_save_with_romm() {
     use irori_core::SyncDirection::Auto;
 
+    let _saves = RETROARCH_SAVES.lock().await;
     let (server, state) = start_server();
     let dir = test_dir();
     let s = signed_in(dir.path(), &server).await;
     assert!(matches!(install(&s, "7").await, Outcome::Done));
     install_retroarch();
     assert!(s.game("7").unwrap().cloud_save_enabled);
-    let srm = irori_engines::retroarch::home().join("saves/Snes9x/Super Metroid (Japan, USA).srm");
-    std::fs::create_dir_all(srm.parent().unwrap()).unwrap();
+    let srm = metroid_srm();
 
     // Saves made before sync go up as they are, under their own name.
     std::fs::write(&srm, b"SRAM 1").unwrap();
@@ -765,4 +789,63 @@ async fn syncs_a_retroarch_battery_save_with_romm() {
 
     assert_eq!(sync(&s, Auto).await.unwrap(), "");
     assert_eq!(state.saves.lock().uploads.len(), 1);
+}
+
+#[tokio::test]
+async fn saves_changed_on_both_sides_wait_for_the_users_choice() {
+    use irori_core::SaveConflict;
+    use irori_core::SyncDirection::{Auto, Download, ForceDownload, ForceUpload};
+
+    let _saves = RETROARCH_SAVES.lock().await;
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "7").await, Outcome::Done));
+    install_retroarch();
+    let srm = metroid_srm();
+    std::fs::write(&srm, b"ours 1").unwrap();
+    sync(&s, Auto).await.unwrap();
+    let other_device = |bytes: &[u8]| {
+        state.saves.lock().upload_elsewhere(
+            "autosave",
+            "snes9x",
+            "Super Metroid (Japan, USA) [2026-02-01_00-00-00].srm",
+            bytes,
+        )
+    };
+
+    // Both sides moved on: nothing is overwritten, whichever direction.
+    other_device(b"theirs 2");
+    std::fs::write(&srm, b"ours 2").unwrap();
+    for direction in [Auto, Download] {
+        let e = sync(&s, direction).await.unwrap_err();
+        assert!(SaveConflict::of(&e).is_some(), "{e:#}");
+    }
+    assert_eq!(std::fs::read(&srm).unwrap(), b"ours 2");
+    assert_eq!(state.saves.lock().uploads.len(), 1);
+
+    // An upload RomM refuses because the slot moved on is a conflict too.
+    state.saves.lock().stale_negotiate = true;
+    let e = sync(&s, Auto).await.unwrap_err();
+    assert!(SaveConflict::of(&e).is_some(), "{e:#}");
+    state.saves.lock().stale_negotiate = false;
+    assert_eq!(state.saves.lock().uploads.len(), 1);
+
+    // Keeping this computer's saves puts them over the server's.
+    sync(&s, ForceUpload).await.unwrap();
+    {
+        let saves = state.saves.lock();
+        assert!(saves.uploads.last().unwrap().contains("overwrite=true"));
+        assert_eq!(saves.newest("autosave").unwrap().bytes, b"ours 2");
+    }
+    assert_eq!(sync(&s, Auto).await.unwrap(), "");
+
+    // Keeping the server's brings them down over this computer's.
+    other_device(b"theirs 3");
+    std::fs::write(&srm, b"ours 3").unwrap();
+    assert!(SaveConflict::of(&sync(&s, Auto).await.unwrap_err()).is_some());
+    sync(&s, ForceDownload).await.unwrap();
+    assert_eq!(std::fs::read(&srm).unwrap(), b"theirs 3");
+    assert_eq!(sync(&s, Auto).await.unwrap(), "");
+    assert_eq!(state.saves.lock().uploads.len(), 2);
 }
