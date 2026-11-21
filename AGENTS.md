@@ -1318,9 +1318,10 @@ Design: `docs/design/engines.md`; Lutris behaviour: `docs/parity/lutris.md`.
   ids): the user's self-hosted RomM server (5.0 or later). Sign-in is RomM's device flow:
   the login dialog draws a server field (`irori_manage` `login/romm.rs`), opens RomM's
   `/pair/device` page in the browser and polls until RomM issues a client API token
-  (`rmm_…`, scopes `me.read roms.read platforms.read firmware.read`), kept with `irori_secrets`; the
-  device id in `<config>/device-id` keeps one entry in RomM's device list per
-  installation. Every ROM the account sees is cached for offline; only those of RomM
+  (`rmm_…`, scopes `me.read roms.read platforms.read firmware.read` and, for save sync,
+  `assets.read assets.write devices.read devices.write`), kept with `irori_secrets` with
+  the device id and the scopes RomM granted; the identifier in `<config>/device-id` keeps
+  one entry in RomM's device list per installation. Every ROM the account sees is cached for offline; only those of RomM
   platforms `irori_romm::system_of` maps to a system (RomM's universal slugs) are listed.
   A download is the ROM's game files (not the files RomM files as manuals, patches
   and other extras; a system's `contentCategories`, Switch's `update` and `dlc`, are
@@ -1340,6 +1341,17 @@ Design: `docs/design/engines.md`; Lutris behaviour: `docs/parity/lutris.md`.
   `shell.notice.romm_firmware_denied` notice per run and never signs the user out.
   Covers come from the server's `/assets/romm/resources/`, which RomM serves without
   sign-in.
+  **Save sync** (`irori-romm` `saves.rs`, protocol `irori_romm_api::saves`; design
+  `docs/design/romm-save-sync.md`): the `Store` cloud-save methods, with no save path
+  (services pass none for `plays_roms()` runners). The engine is resolved as a launch
+  resolves it, then its saves through the manifest's `saves` block
+  (`irori_engines::saves`). RomM's negotiate (with this device's id on every call, and
+  RomM's content hash, `irori_romm_api::content_hash`) says what to do; only operations
+  for this ROM, slot and emulator are carried out. Downloads ask `optimistic=false` and
+  are confirmed after the file is written, under the name the emulator reads (never the
+  server's). A plain battery file goes to slot `autosave` with the core (`snes9x`) as
+  its emulator; other formats go to `irori-<engine>`/`irori-retroarch-<core>`. What
+  each ROM's saves last synced as is kept per computer in `<config>/saves.json`.
 - **Fix dialogs.** `irori_ui::save_conflict::resolve_launch_error` also turns
   `EngineMissing` and `BiosMissing` into dialogs with a fix (install and play, use the
   default version, choose the BIOS folder). Every place that starts a game already

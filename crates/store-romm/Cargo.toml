@@ -25,6 +25,7 @@ uuid.workspace = true
 sysinfo.workspace = true
 url.workspace = true
 fs4.workspace = true
+time.workspace = true
 
 [dev-dependencies]
 irori-depot = { workspace = true, features = ["test-server"] }

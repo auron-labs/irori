@@ -16,10 +16,13 @@
 //!   platform, when the user lacks them.
 //! * Launch: the file with its emulator, as the ROM library plays its games
 //!   ([`irori_engines::play`]).
+//! * Saves ([`saves`](mod@saves)): the emulator's saves of a ROM, synced
+//!   with the saves RomM keeps for it.
 
 mod firmware;
 mod install;
 mod records;
+mod saves;
 pub mod signin;
 #[cfg(test)]
 mod tests;
@@ -273,6 +276,9 @@ fn game_info(rom: &Rom, server: Option<&Url>, installed: Option<&InstalledRecord
         is_installed: installed.is_some(),
         install: installed.map(InstalledRecord::to_installed_info),
         installable: download.is_some(),
+        // Saves sync while signed in; the store says when an emulator's
+        // can't.
+        cloud_save_enabled: installed.is_some() && server.is_some(),
         can_run_offline: true,
         is_linux_native: native == InstallPlatform::Linux,
         is_mac_native: native == InstallPlatform::Mac,
@@ -488,6 +494,8 @@ impl Store for RommStore {
             server: server.to_string(),
             token: signed_in.token,
             user,
+            device_id: signed_in.device_id,
+            scopes: signed_in.scopes,
         };
         let layout = self.layout.clone();
         let saved = auth.clone();
@@ -737,6 +745,25 @@ impl Store for RommStore {
             Some(record) => tokio::fs::try_exists(record.path()).await.unwrap_or(false),
             None => false,
         }
+    }
+
+    fn supports_cloud_saves(&self) -> bool {
+        true
+    }
+
+    /// A ROM's saves are the emulator's, found by the store itself.
+    async fn default_save_path(&self, _app_name: &str, _prefix: Option<&Path>) -> Result<String> {
+        Ok(String::new())
+    }
+
+    async fn sync_saves(
+        &self,
+        app_name: &str,
+        direction: irori_core::SyncDirection,
+        _save_path: &str,
+        ctx: OpContext,
+    ) -> Result<String> {
+        self.sync_rom_saves(app_name, direction, &ctx).await
     }
 
     async fn launch(

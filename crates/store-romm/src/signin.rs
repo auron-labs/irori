@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use irori_core::{Paths, Runner};
-use irori_romm_api::device::{self, DeviceCode, DeviceInfo};
+use irori_romm_api::device::{self, DeviceCode, DeviceInfo, DeviceToken};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -20,6 +20,10 @@ use crate::records::{self, Layout};
 pub(crate) struct SignedIn {
     pub server: String,
     pub token: String,
+    #[serde(default)]
+    pub device_id: String,
+    #[serde(default)]
+    pub scopes: Vec<String>,
 }
 
 /// A started sign-in. Cheap to clone.
@@ -73,10 +77,12 @@ impl SignIn {
     }
 
     /// The login input for the token RomM issued.
-    pub fn login_input(&self, token: &str) -> String {
+    pub fn login_input(&self, token: &DeviceToken) -> String {
         serde_json::to_string(&SignedIn {
             server: self.server.to_string(),
-            token: token.to_string(),
+            token: token.access_token.clone(),
+            device_id: token.device_id.clone(),
+            scopes: token.scopes.clone(),
         })
         .expect("plain strings serialize")
     }

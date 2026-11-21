@@ -66,7 +66,11 @@ impl Client {
         &self.base
     }
 
-    fn auth_header(&self) -> String {
+    pub(crate) fn http(&self) -> &reqwest::Client {
+        &self.http
+    }
+
+    pub(crate) fn auth_header(&self) -> String {
         format!("Bearer {}", self.token)
     }
 

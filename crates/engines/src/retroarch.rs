@@ -310,6 +310,11 @@ pub fn managed_settings(values: &BTreeMap<String, Value>) -> Vec<(&'static str, 
             "savefile_directory",
             home.join("saves").display().to_string(),
         ),
+        // Save sync finds a game's battery file at
+        // `<saves>/<core library name>/<ROM stem>.srm` on every computer.
+        ("sort_savefiles_enable", "true".to_string()),
+        ("sort_savefiles_by_content_enable", "false".to_string()),
+        ("savefiles_in_content_dir", "false".to_string()),
         (
             "savestate_directory",
             home.join("states").display().to_string(),
