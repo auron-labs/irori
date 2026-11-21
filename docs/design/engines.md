@@ -324,6 +324,22 @@ Typed errors that the failed-start sheet turns into fix buttons:
 Running state follows the engine's process tree, which Irori started itself; nothing
 polls `/proc` and nothing sleeps at launch.
 
+### 3.6 Saves
+
+A manifest's optional `saves` block says where the engine keeps one game's saves, for
+RomM save sync (`irori-engines::saves`, design `romm-save-sync.md`). An engine without
+one isn't synced. Layouts:
+
+- `files`: a folder (`root`, a template with `{rom_dir}`, `{data_dir}`, `{engine_home}`,
+  `{library_name}`) and file names built from the ROM's `{stem}`. One file travels as it
+  is (`autosave: true` puts it in RomM's shared `autosave` slot); several travel as one
+  deterministic zip.
+
+RetroArch's block applies to every core with a `libraryName` (the folder RetroArch sorts
+its saves into); a core may carry a `saves` block of its own. Irori pins RetroArch's
+save-sorting keys in its managed settings, so the path is the same on every computer;
+with the engine's own settings on, RetroArch's saves aren't synced.
+
 ## 4. The ROM library
 
 - **Store** `irori-emulation`, `Runner::Emulation`, `LoginFlow::None`, no accounts. Its

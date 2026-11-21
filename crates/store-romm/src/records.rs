@@ -1,7 +1,8 @@
 //! What the RomM store keeps on disk: the server and its token
 //! (`auth.json`, through `irori_secrets`), this installation's device id
-//! (`device-id`), the library last fetched (`library.json` in the cache) and
-//! the downloaded ROMs (`installed.json`).
+//! (`device-id`), the library last fetched (`library.json` in the cache),
+//! the downloaded ROMs (`installed.json`) and what each ROM's saves last
+//! synced as (`saves.json`, per computer).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -32,6 +33,10 @@ impl Layout {
         self.config.join("installed.json")
     }
 
+    pub fn saves_file(&self) -> PathBuf {
+        self.config.join("saves.json")
+    }
+
     pub fn library_file(&self) -> PathBuf {
         self.cache.join("library.json")
     }
@@ -45,6 +50,21 @@ pub struct Auth {
     pub server: String,
     pub token: String,
     pub user: User,
+    /// RomM's id of this device; empty in sign-ins saved before save sync.
+    pub device_id: String,
+    /// What the user allowed; empty in sign-ins saved before save sync.
+    pub scopes: Vec<String>,
+}
+
+impl Auth {
+    /// Whether the sign-in allows save sync: RomM named this device and
+    /// granted every scope it needs.
+    pub fn can_sync_saves(&self) -> bool {
+        !self.device_id.is_empty()
+            && irori_romm_api::SAVE_SCOPES
+                .iter()
+                .all(|s| self.scopes.iter().any(|g| g == s))
+    }
 }
 
 impl std::fmt::Debug for Auth {
@@ -141,6 +161,35 @@ pub fn device_id(layout: &Layout) -> Result<String> {
     json_store::write_bytes(&file, id.as_bytes())
         .with_context(|| format!("saving {}", file.display()))?;
     Ok(id)
+}
+
+/// What one ROM's saves with one emulator last synced as, on this computer.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SaveRecord {
+    /// The server this record is of; a record of another server is ignored.
+    pub server: String,
+    /// The engine whose saves these are.
+    pub engine: String,
+    /// RomM's id of the save last uploaded or downloaded.
+    pub save_id: u64,
+    /// The content hash last written or uploaded.
+    pub hash: String,
+    /// Unix time of that sync.
+    pub synced_at: u64,
+}
+
+/// The key of a ROM's [`SaveRecord`]: the app name, the emulator and slot.
+pub fn save_key(app: &str, emulator: &str, slot: &str) -> String {
+    format!("{app}/{emulator}/{slot}")
+}
+
+pub fn load_saves(layout: &Layout) -> BTreeMap<String, SaveRecord> {
+    json_store::read_or_default(&layout.saves_file())
+}
+
+pub fn save_saves(layout: &Layout, saves: &BTreeMap<String, SaveRecord>) -> Result<()> {
+    json_store::write(&layout.saves_file(), saves).context("Could not save the save sync records")
 }
 
 pub fn load_installed(layout: &Layout) -> BTreeMap<String, InstalledRecord> {

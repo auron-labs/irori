@@ -41,8 +41,12 @@ pub struct DeviceCode {
 #[derive(Clone, Deserialize)]
 pub struct DeviceToken {
     pub access_token: String,
+    /// RomM's id of this device, which save sync names on every call.
     #[serde(default)]
     pub device_id: String,
+    /// What the user allowed; may be fewer than [`crate::SCOPES`].
+    #[serde(default)]
+    pub scopes: Vec<String>,
 }
 
 impl std::fmt::Debug for DeviceToken {
@@ -217,6 +221,8 @@ mod tests {
             panic!("expected a token");
         };
         assert_eq!(token.access_token, "rmm_abc");
+        assert_eq!(token.device_id, "dev-1");
+        assert_eq!(token.scopes, ["roms.read"]);
         assert!(!format!("{token:?}").contains("rmm_abc"));
     }
 

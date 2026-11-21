@@ -26,6 +26,146 @@ struct Server {
     revoked: Mutex<bool>,
     /// The status of the firmware list.
     firmware_status: Mutex<u16>,
+    saves: Mutex<SaveServer>,
+}
+
+/// RomM's saves of one device, with the rules of its negotiate and upload
+/// reduced to what the tests reach.
+#[derive(Default)]
+struct SaveServer {
+    stored: Vec<StoredSave>,
+    /// The save this device last synced, and its hash.
+    synced: Option<(u64, String)>,
+    /// Uploads RomM stored, with their query.
+    uploads: Vec<String>,
+    /// Downloads this device confirmed, with their body.
+    confirmed: Vec<serde_json::Value>,
+    next_id: u64,
+}
+
+struct StoredSave {
+    id: u64,
+    slot: String,
+    emulator: String,
+    file_name: String,
+    bytes: Vec<u8>,
+}
+
+impl SaveServer {
+    /// Another device uploads `bytes` to `slot`.
+    fn upload_elsewhere(&mut self, slot: &str, emulator: &str, file_name: &str, bytes: &[u8]) {
+        self.next_id += 1;
+        self.stored.push(StoredSave {
+            id: self.next_id,
+            slot: slot.into(),
+            emulator: emulator.into(),
+            file_name: file_name.into(),
+            bytes: bytes.to_vec(),
+        });
+    }
+
+    fn newest(&self, slot: &str) -> Option<&StoredSave> {
+        self.stored.iter().rev().find(|s| s.slot == slot)
+    }
+
+    fn json(save: &StoredSave) -> serde_json::Value {
+        json!({
+            "id": save.id, "rom_id": 7, "file_name": save.file_name,
+            "slot": save.slot, "emulator": save.emulator,
+            "content_hash": irori_romm_api::content_hash(&save.bytes),
+            "updated_at": format!("2026-01-01T00:00:{:02}+00:00", save.id),
+        })
+    }
+
+    fn negotiate(&self, body: &serde_json::Value) -> Resp {
+        let mut operations = Vec::new();
+        let client = body["saves"].as_array().and_then(|s| s.first());
+        let slot = client
+            .and_then(|c| c["slot"].as_str())
+            .unwrap_or(irori_engines::saves::AUTOSAVE_SLOT);
+        let newest = self.newest(slot);
+        let synced = self.synced.as_ref();
+        let action = match (client, newest) {
+            (None, None) => None,
+            (Some(_), None) => Some("upload"),
+            (None, Some(n)) => (synced.map(|s| s.0) != Some(n.id)).then_some("download"),
+            (Some(c), Some(n)) => {
+                let hash = c["content_hash"].as_str().unwrap_or_default();
+                let server_hash = irori_romm_api::content_hash(&n.bytes);
+                let client_changed = synced.is_none_or(|s| s.1 != hash);
+                let server_changed = synced.is_none_or(|s| s.0 != n.id);
+                if hash == server_hash {
+                    None
+                } else {
+                    match (client_changed, server_changed) {
+                        (true, true) => Some("conflict"),
+                        (true, false) => Some("upload"),
+                        (false, true) => Some("download"),
+                        (false, false) => None,
+                    }
+                }
+            }
+        };
+        if let Some(action) = action {
+            let mut op = json!({
+                "action": action, "rom_id": 7, "slot": slot,
+                "emulator": client.map_or("snes9x", |c| c["emulator"].as_str().unwrap()),
+                "file_name": client.map_or("", |c| c["file_name"].as_str().unwrap()),
+            });
+            if let Some(n) = newest.filter(|_| action != "upload") {
+                op["save_id"] = json!(n.id);
+                op["file_name"] = json!(n.file_name);
+                op["server_updated_at"] = Self::json(n)["updated_at"].clone();
+            }
+            operations.push(op);
+        }
+        // An operation of another ROM, which a server before 5.3 sends.
+        operations.push(json!({"action": "download", "rom_id": 99, "save_id": 1000, "file_name": "x.srm", "slot": slot}));
+        Resp::json(json!({"session_id": 1, "operations": operations}))
+    }
+
+    fn upload(&mut self, query: &str, body: &[u8]) -> Resp {
+        let param = |key: &str| {
+            query
+                .split('&')
+                .find_map(|kv| kv.strip_prefix(&format!("{key}=")))
+                .unwrap_or_default()
+                .to_string()
+        };
+        let slot = param("slot");
+        let overwrite = param("overwrite") == "true";
+        let moved_on = self
+            .newest(&slot)
+            .is_some_and(|n| self.synced.as_ref().map(|s| s.0) != Some(n.id));
+        if moved_on && !overwrite {
+            return Resp {
+                body: br#"{"detail":"Slot has a newer save since your last sync"}"#.to_vec(),
+                ..Resp::status(409)
+            };
+        }
+        let text = String::from_utf8_lossy(body);
+        let name = text
+            .split("filename=\"")
+            .nth(1)
+            .and_then(|r| r.split('"').next())
+            .unwrap_or_default()
+            .to_string();
+        // The part's bytes sit between the blank line after its headers and
+        // the closing boundary.
+        let start = body.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+        let end = body.len() - body.iter().rev().skip(2).position(|&b| b == b'\n').unwrap() - 4;
+        let bytes = &body[start..end];
+        let tagged = name.replacen(
+            '.',
+            &format!(" [2026-01-01_00-00-{:02}].", self.next_id + 1),
+            1,
+        );
+        self.upload_elsewhere(&slot, &param("emulator"), &tagged, bytes);
+        let stored = self.stored.last().unwrap();
+        self.synced = Some((stored.id, irori_romm_api::content_hash(bytes)));
+        self.uploads.push(query.to_string());
+        Resp::json(Self::json(stored))
+    }
 }
 
 fn rom_json(server: &Server) -> serde_json::Value {
@@ -131,6 +271,7 @@ fn start_server() -> (TestServer, Arc<Server>) {
         rom_bytes: Mutex::new(b"SNES ROM v1".to_vec()),
         revoked: Mutex::new(false),
         firmware_status: Mutex::new(200),
+        saves: Mutex::new(SaveServer::default()),
     });
     let s = state.clone();
     let server = TestServer::start(move |req| {
@@ -159,6 +300,32 @@ fn start_server() -> (TestServer, Arc<Server>) {
                     body: br#"{"detail":"Insufficient scope"}"#.to_vec(),
                     ..Resp::status(status)
                 },
+            }
+        } else if path == "/api/sync/negotiate" {
+            let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+            assert_eq!(body["device_id"], "dev-1");
+            s.saves.lock().negotiate(&body)
+        } else if path == "/api/sync/sessions/1/complete" {
+            Resp::json(json!({}))
+        } else if let Some(query) = path.strip_prefix("/api/saves?rom_id=7&emulator=") {
+            assert!(query.contains("device_id=dev-1"), "{query}");
+            s.saves.lock().upload(query, &req.body)
+        } else if let Some(rest) = path.strip_prefix("/api/saves/") {
+            let (id, rest) = rest.split_once('/').unwrap();
+            let id: u64 = id.parse().unwrap();
+            let mut saves = s.saves.lock();
+            if rest == "downloaded" {
+                let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                saves.synced = Some((id, body["content_hash"].as_str().unwrap().into()));
+                saves.confirmed.push(body);
+                Resp::json(json!({}))
+            } else {
+                assert!(rest.contains("optimistic=false"), "{rest}");
+                let save = saves.stored.iter().find(|s| s.id == id).unwrap();
+                Resp {
+                    body: save.bytes.clone(),
+                    ..Resp::status(200)
+                }
             }
         } else if path == "/api/firmware/50/content/scph5501.bin" {
             serve_bytes(req, BIOS_BYTES, true)
@@ -201,6 +368,11 @@ fn login_input(server: &TestServer) -> String {
     serde_json::to_string(&signin::SignedIn {
         server: server.base(),
         token: TOKEN.into(),
+        device_id: "dev-1".into(),
+        scopes: irori_romm_api::SCOPES
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
     })
     .unwrap()
 }
@@ -498,4 +670,99 @@ fn picks_the_file_an_emulator_plays() {
     assert_eq!(system_of("neo-geo-cd"), Some("neogeocd"));
     assert_eq!(system_of("psvita"), Some("psvita"));
     assert_eq!(system_of("saturn"), None);
+}
+
+/// RetroArch, as if Irori had installed it, so sync finds its saves.
+fn install_retroarch() {
+    let dir = irori_engines::dirs::engine("retroarch").join("1.0");
+    std::fs::create_dir_all(&dir).unwrap();
+    let program = dir.join("retroarch");
+    std::fs::write(&program, b"").unwrap();
+    irori_engines::state::update(|state| {
+        let managed = state.managed.entry("retroarch".into()).or_default();
+        if managed.is_empty() {
+            managed.push(irori_engines::state::ManagedInstall {
+                version: "1.0".into(),
+                dir: dir.clone(),
+                program: program.clone(),
+                size: 0,
+                installed_at: String::new(),
+                url: String::new(),
+            });
+        }
+    })
+    .unwrap();
+}
+
+async fn sync(s: &RommStore, direction: irori_core::SyncDirection) -> anyhow::Result<String> {
+    s.sync_saves("7", direction, "", OpContext::detached())
+        .await
+}
+
+#[tokio::test]
+async fn syncs_a_retroarch_battery_save_with_romm() {
+    use irori_core::SyncDirection::Auto;
+
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "7").await, Outcome::Done));
+    install_retroarch();
+    assert!(s.game("7").unwrap().cloud_save_enabled);
+    let srm = irori_engines::retroarch::home().join("saves/Snes9x/Super Metroid (Japan, USA).srm");
+    std::fs::create_dir_all(srm.parent().unwrap()).unwrap();
+
+    // Saves made before sync go up as they are, under their own name.
+    std::fs::write(&srm, b"SRAM 1").unwrap();
+    let said = sync(&s, Auto).await.unwrap();
+    assert!(said.contains("Uploaded"), "{said}");
+    {
+        let saves = state.saves.lock();
+        assert_eq!(saves.uploads.len(), 1);
+        let query = &saves.uploads[0];
+        assert!(query.contains("slot=autosave"), "{query}");
+        assert!(query.starts_with("snes9x&"), "{query}");
+        assert!(query.contains("overwrite=false"), "{query}");
+        assert_eq!(saves.stored[0].bytes, b"SRAM 1");
+        assert_eq!(
+            saves.stored[0].file_name,
+            "Super Metroid (Japan, USA) [2026-01-01_00-00-01].srm"
+        );
+    }
+
+    // Nothing changed on either side: nothing moves.
+    assert_eq!(sync(&s, Auto).await.unwrap(), "");
+    assert_eq!(state.saves.lock().uploads.len(), 1);
+
+    // Another device saved since: its save comes down under the name the
+    // core reads, and RomM hears of it only once it is written.
+    state.saves.lock().upload_elsewhere(
+        "autosave",
+        "snes9x",
+        "Super Metroid (Japan, USA) [2026-01-02_00-00-00].srm",
+        b"SRAM 2",
+    );
+    let said = sync(&s, Auto).await.unwrap();
+    assert!(said.contains("Downloaded"), "{said}");
+    assert_eq!(std::fs::read(&srm).unwrap(), b"SRAM 2");
+    {
+        let saves = state.saves.lock();
+        assert_eq!(saves.confirmed.len(), 1);
+        assert_eq!(
+            saves.confirmed[0]["content_hash"],
+            irori_romm_api::content_hash(b"SRAM 2")
+        );
+    }
+    assert!(
+        !dir.path().join("Games/x.srm").exists(),
+        "other ROMs' operations are skipped"
+    );
+    let records = records::load_saves(&s.layout);
+    let record = &records["7/snes9x/autosave"];
+    assert_eq!(record.server, server.base() + "/");
+    assert_eq!(record.hash, irori_romm_api::content_hash(b"SRAM 2"));
+    assert_eq!(record.engine, "retroarch");
+
+    assert_eq!(sync(&s, Auto).await.unwrap(), "");
+    assert_eq!(state.saves.lock().uploads.len(), 1);
 }

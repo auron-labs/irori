@@ -17,6 +17,7 @@
 //! - turning a game file into a command ([`launch`]);
 //! - turning a ROM into the launch plan services run, for every store of
 //!   ROMs ([`play`]);
+//! - where each engine keeps a game's saves, for save sync ([`saves`]);
 //! - reading the titles PlayStation games give themselves ([`sfo`]), also
 //!   inside disc images ([`iso9660`]).
 //!
@@ -40,6 +41,7 @@ pub mod play;
 pub mod releases;
 pub mod relink;
 pub mod retroarch;
+pub mod saves;
 pub mod sfo;
 pub mod state;
 pub mod systems;

@@ -109,7 +109,7 @@ impl RommSignInView {
                             false
                         }
                         Ok(Poll::Approved(token)) => {
-                            cx.emit(RommSignedIn(signin.login_input(&token.access_token)));
+                            cx.emit(RommSignedIn(signin.login_input(&token)));
                             true
                         }
                         Err(e) => {

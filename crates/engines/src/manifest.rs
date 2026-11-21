@@ -207,11 +207,20 @@ pub struct EngineOption {
 
 /// A libretro core offered through RetroArch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Core {
     pub id: String,
     pub name: String,
     pub license: String,
     pub systems: Vec<String>,
+    /// The name the core reports to RetroArch, which names its folder of
+    /// saves (`Snes9x`, `melonDS DS`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library_name: Option<String>,
+    /// How this core keeps saves, when it differs from RetroArch's own
+    /// [`EngineManifest::saves`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saves: Option<crate::saves::SaveSpec>,
 }
 
 /// Program names to look for in a managed install, per OS. A name may end in
@@ -310,6 +319,10 @@ pub struct EngineManifest {
     /// settings in its own folder, per OS.
     #[serde(default)]
     pub portable_marker: PerOs<Option<String>>,
+    /// Where the engine keeps each game's saves, for save sync. An engine
+    /// without one isn't synced.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saves: Option<crate::saves::SaveSpec>,
     /// The key or buttons that leave a game, shown once per engine.
     #[serde(default)]
     pub exit_hotkey: String,
@@ -368,6 +381,15 @@ impl EngineManifest {
             {
                 bail!("{}: firmware needs dataDir", self.id);
             }
+        }
+        let layouts = self
+            .saves
+            .iter()
+            .chain(self.cores.iter().filter_map(|c| c.saves.as_ref()));
+        for saves in layouts {
+            saves
+                .validate()
+                .with_context(|| format!("{}: bad saves block", self.id))?;
         }
         let ids: Vec<&str> = self.options.iter().map(|o| o.id.as_str()).collect();
         for option in &self.options {

@@ -12,10 +12,13 @@
 //!   token in the `Authorization` header (see [`Client::download_client`]).
 //! * Firmware ([`Client::firmware`]): the BIOS and system files the server
 //!   keeps for a platform, downloaded the same way ([`Client::firmware_url`]).
+//! * Saves ([`saves`]): device-tracked save sync, compared by
+//!   [`content_hash`].
 
 mod api;
 pub mod device;
 mod model;
+pub mod saves;
 
 pub use api::{ApiError, Client};
 pub use model::{Firmware, Rom, RomFile, User};
@@ -23,9 +26,59 @@ pub use model::{Firmware, Rom, RomFile, User};
 use anyhow::{Context as _, Result, bail};
 use url::Url;
 
-/// What Irori asks RomM to allow: the account (to name it), and reading the
-/// library, its files and the platforms' firmware.
-pub const SCOPES: &[&str] = &["me.read", "roms.read", "platforms.read", "firmware.read"];
+/// What Irori asks RomM to allow: the account (to name it), reading the
+/// library, its files and the platforms' firmware, and syncing saves
+/// ([`SAVE_SCOPES`]).
+pub const SCOPES: &[&str] = &[
+    "me.read",
+    "roms.read",
+    "platforms.read",
+    "firmware.read",
+    "assets.read",
+    "assets.write",
+    "devices.read",
+    "devices.write",
+];
+
+/// The scopes save sync needs, all of them. The approval page lets the user
+/// untick scopes, so a token may lack some.
+pub const SAVE_SCOPES: &[&str] = &[
+    "assets.read",
+    "assets.write",
+    "devices.read",
+    "devices.write",
+];
+
+/// RomM's content hash of a save: MD5 of the bytes, lower-case hex, except
+/// that a zip is hashed by its entries (sorted names, folders skipped,
+/// `<name>:<md5 of the entry>` lines joined with `\n`, then MD5 of that
+/// text), so the hash follows the content, not the zip's encoding.
+pub fn content_hash(bytes: &[u8]) -> String {
+    use md5::{Digest as _, Md5};
+    let md5 = |data: &[u8]| hex::encode(Md5::digest(data));
+    let Ok(mut zip) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) else {
+        return md5(bytes);
+    };
+    let mut lines = Vec::new();
+    for i in 0..zip.len() {
+        let Ok(mut entry) = zip.by_index(i) else {
+            return md5(bytes);
+        };
+        let Ok(name) = entry.name().map(|n| n.to_string()) else {
+            return md5(bytes);
+        };
+        if name.ends_with('/') {
+            continue;
+        }
+        let mut data = Vec::new();
+        if std::io::Read::read_to_end(&mut entry, &mut data).is_err() {
+            return md5(bytes);
+        }
+        lines.push(format!("{name}:{}", md5(&data)));
+    }
+    lines.sort();
+    md5(lines.join("\n").as_bytes())
+}
 
 /// The server address the user typed, as a base URL without a trailing
 /// slash. A bare host gets `https://`; a path (RomM behind a reverse proxy
@@ -59,6 +112,34 @@ pub(crate) fn join(base: &Url, path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hashes_a_zip_by_its_entries() {
+        use std::io::Write as _;
+        assert_eq!(content_hash(b"abc"), "900150983cd24fb0d6963f7d28e17f72");
+        let zip_of = |entries: &[(&str, &[u8])], method| {
+            let mut out = std::io::Cursor::new(Vec::new());
+            let mut zip = zip::ZipWriter::new(&mut out);
+            zip.add_directory("dir/", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            for (name, data) in entries {
+                let options = zip::write::SimpleFileOptions::default().compression_method(method);
+                zip.start_file(*name, options).unwrap();
+                zip.write_all(data).unwrap();
+            }
+            zip.finish().unwrap();
+            out.into_inner()
+        };
+        let stored = zip_of(&[("b", b"2"), ("a", b"1")], zip::CompressionMethod::Stored);
+        let deflated = zip_of(
+            &[("a", b"1"), ("b", b"2")],
+            zip::CompressionMethod::Deflated,
+        );
+        assert_ne!(stored, deflated);
+        assert_eq!(content_hash(&stored), content_hash(&deflated));
+        let text = format!("a:{}\nb:{}", content_hash(b"1"), content_hash(b"2"));
+        assert_eq!(content_hash(&stored), content_hash(text.as_bytes()));
+    }
 
     #[test]
     fn reads_the_server_address_the_way_people_type_it() {

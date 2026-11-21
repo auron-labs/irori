@@ -1,0 +1,316 @@
+//! Save sync with the RomM server ([`irori_core::Store::sync_saves`]).
+//!
+//! A ROM's saves are those of the emulator it plays with, resolved as a
+//! launch resolves it (the game's choice, else the system's default), found
+//! through the engine's save layout ([`irori_engines::saves`]). RomM's
+//! negotiate compares them with the server's and says what to do; Irori
+//! carries out only the operations for this ROM, slot and emulator.
+//! Downloads are confirmed to RomM only after the files are written.
+//!
+//! What each ROM's saves last synced as is kept per computer in
+//! `saves.json` ([`SaveRecord`]), never in Irori's own sync or backups.
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context as _, Result, bail};
+use irori_core::{OpContext, SaveConflict, SyncDirection};
+use irori_engines::saves::GameSaves;
+use irori_romm_api::saves::{Action, ClientSave, NewSave, SlotMovedOn, strip_time_tag};
+use irori_romm_api::{Client, content_hash};
+
+use crate::RommStore;
+use crate::records::{self, Auth, SaveRecord};
+
+/// What one sync did, for the message it returns.
+#[derive(Default)]
+struct Done {
+    uploaded: Option<String>,
+    downloaded: Option<String>,
+}
+
+impl RommStore {
+    pub(crate) async fn sync_rom_saves(
+        &self,
+        app: &str,
+        direction: SyncDirection,
+        ctx: &OpContext,
+    ) -> Result<String> {
+        let record = self.require_record(app)?;
+        let rom_id: u64 = app
+            .parse()
+            .with_context(|| format!("{app} is not a RomM game"))?;
+        let auth = self
+            .state
+            .read()
+            .auth
+            .clone()
+            .context("Sign in to RomM first")?;
+        if !auth.can_sync_saves() {
+            bail!("Sign in to RomM again to allow save sync");
+        }
+        let settings = ctx.settings.clone().unwrap_or_default();
+        let app_settings = (self.settings)();
+        let (system, rom) = (record.system.clone(), record.path());
+        let saves = Self::blocking(move || -> Result<GameSaves> {
+            let choice = irori_engines::play::choice_for(&app_settings, &system, &settings.engine)
+                .with_context(|| format!("No emulator plays {system} games"))?;
+            let manifest = irori_engines::engine(&choice.engine)
+                .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
+            let installation =
+                irori_engines::play::installation_for(&manifest, &settings.engine_version)?;
+            Ok(irori_engines::saves::for_game(
+                &manifest,
+                choice.core.as_deref(),
+                &installation,
+                &rom,
+                settings.engine_own_settings,
+            )?)
+        })
+        .await??;
+
+        let api = self.api()?;
+        let local = {
+            let saves = saves.clone();
+            Self::blocking(move || saves.read()).await??
+        };
+        let local_hash = local.as_ref().map(|l| content_hash(&l.bytes));
+        let mut done = Done::default();
+        let mut sync = Sync {
+            store: self,
+            api: &api,
+            auth: &auth,
+            app,
+            rom_id,
+            saves: &saves,
+        };
+
+        match direction {
+            SyncDirection::ForceUpload => {
+                let local = local.context("This computer has no saves of the game to upload")?;
+                let hash = local_hash.unwrap_or_default();
+                done.uploaded = Some(
+                    sync.upload(local.file_name, local.bytes, hash, None, true)
+                        .await?,
+                );
+            }
+            SyncDirection::ForceDownload => {
+                let mut on_server: Vec<_> = api
+                    .saves(&auth.device_id, rom_id, &saves.slot)
+                    .await
+                    .map_err(crate::session_error)?
+                    .into_iter()
+                    .filter(|s| s.emulator.as_deref().is_none_or(|e| e == saves.emulator))
+                    .filter(|s| saves.takes(&strip_time_tag(&s.file_name)))
+                    .collect();
+                on_server.sort_by(|a, b| a.updated_at.cmp(&b.updated_at));
+                let newest = on_server
+                    .pop()
+                    .context("The RomM server has no saves of the game to download")?;
+                done.downloaded = Some(sync.download(newest.id, &newest.file_name, None).await?);
+            }
+            SyncDirection::Auto | SyncDirection::Download | SyncDirection::Upload => {
+                let client: Vec<ClientSave> = local
+                    .iter()
+                    .map(|l| ClientSave {
+                        rom_id,
+                        file_name: l.file_name.clone(),
+                        slot: saves.slot.clone(),
+                        emulator: saves.emulator.clone(),
+                        content_hash: local_hash.clone().unwrap_or_default(),
+                        updated_at: rfc3339(l.modified),
+                        file_size_bytes: l.bytes.len() as u64,
+                    })
+                    .collect();
+                let negotiation = api
+                    .negotiate(&auth.device_id, rom_id, &saves.emulator, &client)
+                    .await
+                    .map_err(crate::session_error)
+                    .context("Could not compare the saves with RomM")?;
+                let session = negotiation.session_id;
+                let ours = negotiation.operations.into_iter().filter(|op| {
+                    op.rom_id == rom_id
+                        && op.slot.as_deref() == Some(saves.slot.as_str())
+                        && op.emulator.as_deref().is_none_or(|e| e == saves.emulator)
+                });
+                let (mut completed, mut failed) = (0, 0);
+                let mut outcome = Ok(());
+                for op in ours {
+                    let step = match op.action {
+                        Action::Upload => match &local {
+                            Some(l) => sync
+                                .upload(
+                                    l.file_name.clone(),
+                                    l.bytes.clone(),
+                                    local_hash.clone().unwrap_or_default(),
+                                    session,
+                                    false,
+                                )
+                                .await
+                                .map(|name| done.uploaded = Some(name)),
+                            None => continue,
+                        },
+                        Action::Download => match op.save_id {
+                            Some(id) => sync
+                                .download(id, &op.file_name, session)
+                                .await
+                                .map(|name| done.downloaded = Some(name)),
+                            None => continue,
+                        },
+                        Action::Conflict => Err(conflict(local.as_ref(), &op.server_updated_at)),
+                        Action::NoOp | Action::Unknown => continue,
+                    };
+                    match step {
+                        Ok(()) => completed += 1,
+                        Err(e) => {
+                            failed += 1;
+                            outcome = Err(e);
+                            break;
+                        }
+                    }
+                }
+                if let Some(session) = session
+                    && let Err(e) = api.complete_session(session, completed, failed).await
+                {
+                    tracing::warn!("closing the RomM sync session of {app}: {e:#}");
+                }
+                outcome?;
+            }
+        }
+        Ok(match (done.uploaded, done.downloaded) {
+            (Some(name), _) => format!("Uploaded {name} to RomM"),
+            (None, Some(name)) => format!("Downloaded {name} from RomM"),
+            (None, None) => String::new(),
+        })
+    }
+}
+
+/// One sync's context.
+struct Sync<'a> {
+    store: &'a RommStore,
+    api: &'a Client,
+    auth: &'a Auth,
+    app: &'a str,
+    rom_id: u64,
+    saves: &'a GameSaves,
+}
+
+impl Sync<'_> {
+    /// Upload the saves; the name they went up under.
+    async fn upload(
+        &mut self,
+        file_name: String,
+        bytes: Vec<u8>,
+        hash: String,
+        session_id: Option<u64>,
+        overwrite: bool,
+    ) -> Result<String> {
+        let save = NewSave {
+            rom_id: self.rom_id,
+            file_name: file_name.clone(),
+            slot: self.saves.slot.clone(),
+            emulator: self.saves.emulator.clone(),
+            content_hash: hash.clone(),
+            session_id,
+            overwrite,
+            bytes,
+        };
+        let stored = match self.api.upload_save(&self.auth.device_id, save).await {
+            Ok(stored) => stored,
+            Err(e) if e.downcast_ref::<SlotMovedOn>().is_some() => {
+                return Err(e.context(SaveConflict {
+                    local: None,
+                    cloud: None,
+                }));
+            }
+            Err(e) => {
+                return Err(crate::session_error(e).context("Could not upload the saves to RomM"));
+            }
+        };
+        self.remember(stored.id, hash).await?;
+        Ok(file_name)
+    }
+
+    /// Download save `save_id` (named `file_name` on the server) into the
+    /// engine's save folder; the name it was written under.
+    async fn download(
+        &mut self,
+        save_id: u64,
+        file_name: &str,
+        session_id: Option<u64>,
+    ) -> Result<String> {
+        let name = strip_time_tag(file_name);
+        if !self.saves.takes(&name) {
+            bail!(
+                "The RomM server's save {name} isn't in the format {} keeps, so it wasn't downloaded",
+                self.saves.engine
+            );
+        }
+        let bytes = self
+            .api
+            .save_content(&self.auth.device_id, save_id, session_id)
+            .await
+            .map_err(crate::session_error)
+            .context("Could not download the saves from RomM")?;
+        let hash = content_hash(&bytes);
+        let saves = self.saves.clone();
+        RommStore::blocking(move || saves.write(&bytes))
+            .await?
+            .context("Could not write the downloaded saves")?;
+        self.api
+            .confirm_download(&self.auth.device_id, save_id, &hash)
+            .await
+            .map_err(crate::session_error)
+            .context("Could not tell RomM the saves were downloaded")?;
+        self.remember(save_id, hash).await?;
+        Ok(self.saves.upload_name())
+    }
+
+    async fn remember(&self, save_id: u64, hash: String) -> Result<()> {
+        let key = records::save_key(self.app, &self.saves.emulator, &self.saves.slot);
+        let record = SaveRecord {
+            server: self.auth.server.clone(),
+            engine: self.saves.engine.clone(),
+            save_id,
+            hash,
+            synced_at: unix_now(),
+        };
+        let layout = self.store.layout.clone();
+        let _guard = self.store.files_lock.lock().await;
+        RommStore::blocking(move || {
+            let mut all = records::load_saves(&layout);
+            all.insert(key, record);
+            records::save_saves(&layout, &all)
+        })
+        .await?
+    }
+}
+
+/// The conflict negotiate found, with the times both sides changed.
+fn conflict(
+    local: Option<&irori_engines::saves::LocalSave>,
+    server: &Option<String>,
+) -> anyhow::Error {
+    let local = local.and_then(|l| l.modified.duration_since(UNIX_EPOCH).ok());
+    let cloud = server.as_deref().and_then(|t| {
+        time::OffsetDateTime::parse(t, &time::format_description::well_known::Rfc3339).ok()
+    });
+    SaveConflict {
+        local: local.map(|d| d.as_secs()),
+        cloud: cloud.map(|t| t.unix_timestamp().max(0) as u64),
+    }
+    .into()
+}
+
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or_default()
+}
+
+/// `t` as RFC 3339 in UTC, as RomM compares times.
+fn rfc3339(t: SystemTime) -> String {
+    time::OffsetDateTime::from(t)
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_default()
+}

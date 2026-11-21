@@ -153,6 +153,7 @@ pub fn manifest(id: &str, def: &CustomEngine) -> Result<EngineManifest> {
         content_folder: None,
         firmware: None,
         portable_marker: Default::default(),
+        saves: None,
         exit_hotkey: String::new(),
         experimental: false,
         cpu_features: Vec::new(),

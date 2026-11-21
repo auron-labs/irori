@@ -15,7 +15,10 @@ use irori_core::{
 };
 
 use crate::launch::{GameFile, LaunchInput};
-use crate::{BiosMissing, EngineKind, EngineMissing, EngineRef, EngineUnavailable, Host, bios};
+use crate::{
+    BiosMissing, EngineKind, EngineManifest, EngineMissing, EngineRef, EngineUnavailable, Host,
+    bios,
+};
 
 /// The `/dev/udmabuf` warning is shown once per run.
 static UDMABUF_WARNED: AtomicBool = AtomicBool::new(false);
@@ -32,6 +35,32 @@ pub fn choice_for(app: &AppSettings, system: &str, chosen: &str) -> Option<Engin
         app.system_engines.get(system).map(String::as_str),
         |c| crate::plays_now(c, &state),
     )
+}
+
+/// The installation of `manifest` a game plays with: the version `pin`
+/// names (an [`crate::Installation::id`]; empty for none), else the one
+/// the user prefers, else the best found. Blocking.
+pub fn installation_for(manifest: &EngineManifest, pin: &str) -> Result<crate::Installation> {
+    let state = crate::state::load();
+    let installs = crate::discovery::find(manifest, &state);
+    let found = crate::launch::resolve(
+        manifest,
+        &installs,
+        Some(pin),
+        state.preferred.get(&manifest.id).map(String::as_str),
+    );
+    match found {
+        Ok(installation) => Ok(installation.clone()),
+        // Offering to install an engine Irori can't download here would
+        // only fail: say why instead.
+        Err(missing) if missing.pinned.is_none() => Err(
+            match EngineUnavailable::no_build(manifest, Host::current()) {
+                Some(unavailable) => unavailable.into(),
+                None => missing.into(),
+            },
+        ),
+        Err(missing) => Err(missing.into()),
+    }
 }
 
 /// The plan that plays `game` with the emulator its settings choose.
@@ -106,30 +135,9 @@ pub async fn launch_plan(
         choice.core.clone(),
     );
     let m2 = m.clone();
-    let installation = tokio::task::spawn_blocking(move || -> Result<_> {
-        let state = crate::state::load();
-        let installs = crate::discovery::find(&m2, &state);
-        let found = crate::launch::resolve(
-            &m2,
-            &installs,
-            Some(pin.as_str()),
-            state.preferred.get(&m2.id).map(String::as_str),
-        );
-        match found {
-            Ok(installation) => Ok(installation.clone()),
-            // Offering to install an engine Irori can't download here
-            // would only fail: say why instead.
-            Err(missing) if missing.pinned.is_none() => {
-                Err(match EngineUnavailable::no_build(&m2, Host::current()) {
-                    Some(unavailable) => unavailable.into(),
-                    None => missing.into(),
-                })
-            }
-            Err(missing) => Err(missing.into()),
-        }
-    })
-    .await
-    .context("finding the emulator stopped")??;
+    let installation = tokio::task::spawn_blocking(move || installation_for(&m2, &pin))
+        .await
+        .context("finding the emulator stopped")??;
 
     if manifest.kind == EngineKind::Relinker {
         if crate::relink::udmabuf_denied() && !UDMABUF_WARNED.swap(true, Ordering::Relaxed) {
