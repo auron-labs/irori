@@ -5716,6 +5716,7 @@ dependencies = [
  "tracing",
  "url",
  "uuid 1.28.0",
+ "zip",
 ]
 
 [[package]]
