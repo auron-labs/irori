@@ -321,6 +321,7 @@ mod tests {
             path: rom.clone(),
             system: "snes".into(),
             content_dir: None,
+            saves_key: None,
         };
         let installation = Installation {
             engine: "custom-my-emu".into(),

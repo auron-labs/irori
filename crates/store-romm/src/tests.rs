@@ -290,6 +290,18 @@ fn rom_json(server: &Server) -> serde_json::Value {
             "files": [file_json(150, "roms/psp", "Lumines (USA).iso", None)]
         },
         {
+            "id": 16,
+            "name": "The Secret of Monkey Island",
+            "fs_name_no_ext": "monkey",
+            "full_path": "roms/scummvm/monkey",
+            "platform_slug": "scummvm",
+            "platform_display_name": "ScummVM",
+            "files": [
+                file_json(160, "roms/scummvm/monkey", "MONKEY.000", None),
+                file_json(161, "roms/scummvm/monkey", "MONKEY.001", None),
+            ]
+        },
+        {
             "id": 11,
             "name": "Doom",
             "fs_name_no_ext": "Doom",
@@ -473,7 +485,7 @@ async fn lists_the_roms_of_systems_irori_plays() {
     let s = signed_in(dir.path(), &server).await;
 
     let games = s.games();
-    assert_eq!(games.len(), 8);
+    assert_eq!(games.len(), 9);
     assert!(s.game("9").is_none(), "Saturn games aren't playable yet");
     let metroid = s.game("7").unwrap();
     assert_eq!(metroid.title, "Super Metroid");
@@ -555,7 +567,7 @@ async fn offers_and_applies_updates_when_the_file_changes() {
     // Everything survives a restart.
     let again = store(dir.path());
     again.init().await.unwrap();
-    assert_eq!(again.games().len(), 8);
+    assert_eq!(again.games().len(), 9);
     assert!(again.game("7").unwrap().is_installed);
 
     let install_dir = PathBuf::from(&record.install_path);
@@ -1310,4 +1322,41 @@ async fn ppsspp_learns_a_games_save_folders_and_restores_them_elsewhere() {
         ["0/UCUS98711DATA"]
     );
     assert_eq!(sync_psp(&s, "14").await.unwrap(), "");
+}
+
+#[tokio::test]
+async fn scummvm_syncs_the_games_own_save_folder() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "16").await, Outcome::Done));
+    install_engine("scummvm");
+    let ctx = || OpContext {
+        settings: Some(Arc::new(irori_core::GameSettings {
+            engine: "scummvm".into(),
+            ..Default::default()
+        })),
+        ..OpContext::detached()
+    };
+    let folder = irori_engines::saves::game_dir("scummvm", "romm-16");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("monkey.s01"), b"on the ship").unwrap();
+
+    let said = s
+        .sync_saves("16", irori_core::SyncDirection::Auto, "", ctx())
+        .await
+        .unwrap();
+    assert!(said.contains("Uploaded monkey.zip"), "{said}");
+    assert!(state.saves.lock().uploads[0].contains("slot=irori-scummvm"));
+
+    // A fresh computer gets the folder back before the game first starts.
+    std::fs::remove_dir_all(&folder).unwrap();
+    state.saves.lock().synced = None;
+    s.sync_saves("16", irori_core::SyncDirection::Download, "", ctx())
+        .await
+        .unwrap();
+    assert_eq!(
+        std::fs::read(folder.join("monkey.s01")).unwrap(),
+        b"on the ship"
+    );
 }

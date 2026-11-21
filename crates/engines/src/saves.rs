@@ -79,6 +79,22 @@ pub enum SaveSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sub_path: Option<String>,
     },
+    /// The engine takes its save folder on its command line: a game Irori
+    /// syncs gets a folder of its own ([`game_dir`]), and everything in it
+    /// is the game's.
+    LaunchArg {
+        /// Arguments naming the folder, templates with `{save_dir}`.
+        args: Vec<String>,
+    },
+}
+
+/// The save folder of the game named `key` ([`crate::GameFile::saves_key`])
+/// for an engine whose layout is [`SaveSpec::LaunchArg`], below the engine's
+/// folder in Irori's data.
+pub fn game_dir(engine: &str, key: &str) -> PathBuf {
+    crate::dirs::home(engine)
+        .join("saves")
+        .join(irori_core::paths::sanitize(key))
 }
 
 fn one() -> usize {
@@ -140,6 +156,11 @@ impl SaveSpec {
                     bail!("saves.subPath {sub:?} must be a folder name");
                 }
             }
+            SaveSpec::LaunchArg { args } => {
+                if !args.iter().any(|a| a.contains("{save_dir}")) {
+                    bail!("saves.args never name {{save_dir}}");
+                }
+            }
         }
         Ok(())
     }
@@ -151,6 +172,7 @@ impl SaveSpec {
                 .chain(files.iter().map(String::as_str))
                 .collect(),
             SaveSpec::Learned { roots, .. } => roots.iter().map(String::as_str).collect(),
+            SaveSpec::LaunchArg { args } => args.iter().map(String::as_str).collect(),
         }
     }
 
@@ -170,6 +192,7 @@ impl SaveSpec {
             "xdg_config",
             "stem",
             "library_name",
+            "save_dir",
         ];
         for template in self.templates() {
             let mut rest = template;
@@ -245,6 +268,8 @@ enum Placed {
     /// The save files, by name in [`GameSaves::root`].
     Files(Vec<String>),
     Learned(Learned),
+    /// Everything below [`GameSaves::root`].
+    Folder,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -293,15 +318,16 @@ pub fn spec_for<'a>(manifest: &'a EngineManifest, core: Option<&str>) -> Option<
         .or(manifest.saves.as_ref())
 }
 
-/// The saves `manifest` keeps for the ROM at `rom`, played with `core` (a
-/// RetroArch core) from `installation`.
+/// The saves `manifest` keeps for `game`, played with `core` (a RetroArch
+/// core) from `installation`.
 pub fn for_game(
     manifest: &EngineManifest,
     core: Option<&str>,
     installation: &Installation,
-    rom: &Path,
+    game: &crate::GameFile,
     own_settings: bool,
 ) -> Result<GameSaves, NotSynced> {
+    let rom = game.path.as_path();
     let spec = spec_for(manifest, core).ok_or_else(|| NotSynced::NoLayout {
         engine: manifest.name.clone(),
     })?;
@@ -352,6 +378,16 @@ pub fn for_game(
             PathBuf::from(expand(root)),
             Placed::Files(files.iter().map(|f| expand(f)).collect()),
         ),
+        SaveSpec::LaunchArg { .. } => {
+            // Only games whose store syncs saves get a folder of their own.
+            let key = game
+                .saves_key
+                .as_deref()
+                .ok_or_else(|| NotSynced::NoLayout {
+                    engine: manifest.name.clone(),
+                })?;
+            (own_slot, game_dir(&manifest.id, key), Placed::Folder)
+        }
         SaveSpec::Learned {
             roots,
             depth,
@@ -431,6 +467,40 @@ fn matches(pattern: &str, name: &str) -> bool {
     go(&p, &n)
 }
 
+/// Every file below `dir`, by its path there (`/`-separated). Links are
+/// not followed.
+fn tree(dir: &Path) -> Result<Vec<(String, PathBuf)>> {
+    let mut out = Vec::new();
+    let mut stack = vec![(dir.to_path_buf(), String::new())];
+    while let Some((folder, rel)) = stack.pop() {
+        let entries = match std::fs::read_dir(&folder) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e).with_context(|| format!("reading {}", folder.display())),
+        };
+        for entry in entries.flatten() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let rel = if rel.is_empty() {
+                name
+            } else {
+                format!("{rel}/{name}")
+            };
+            if kind.is_dir() {
+                stack.push((entry.path(), rel));
+            } else if kind.is_file() {
+                if out.len() >= MAX_FILES {
+                    bail!("{} holds too many files to be a save folder", dir.display());
+                }
+                out.push((rel, entry.path()));
+            }
+        }
+    }
+    Ok(out)
+}
+
 impl Learned {
     /// The entry an archive name `<root>/<segments…>` belongs to, if it is
     /// inside one this layout counts.
@@ -472,38 +542,11 @@ impl Learned {
     fn files(&self) -> Result<Vec<(String, PathBuf)>> {
         let mut out = Vec::new();
         for (index, root) in self.roots.iter().enumerate() {
-            let mut stack = vec![(root.base.clone(), String::new())];
-            let mut seen = 0;
-            while let Some((dir, rel)) = stack.pop() {
-                let entries = match std::fs::read_dir(&dir) {
-                    Ok(entries) => entries,
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-                    Err(e) => return Err(e).with_context(|| format!("reading {}", dir.display())),
-                };
-                for entry in entries.flatten() {
-                    let Ok(kind) = entry.file_type() else {
-                        continue;
-                    };
-                    let name = entry.file_name().to_string_lossy().into_owned();
-                    let rel = if rel.is_empty() {
-                        name
-                    } else {
-                        format!("{rel}/{name}")
-                    };
-                    if kind.is_dir() {
-                        stack.push((entry.path(), rel));
-                    } else if kind.is_file() {
-                        seen += 1;
-                        if seen > MAX_FILES {
-                            bail!(
-                                "{} holds too many files to be a save folder",
-                                root.base.display()
-                            );
-                        }
-                        out.push((format!("{index}/{rel}"), entry.path()));
-                    }
-                }
-            }
+            out.extend(
+                tree(&root.base)?
+                    .into_iter()
+                    .map(|(rel, path)| (format!("{index}/{rel}"), path)),
+            );
         }
         Ok(out)
     }
@@ -540,7 +583,7 @@ impl GameSaves {
     pub fn learned(&self) -> &[String] {
         match &self.placed {
             Placed::Learned(l) => &l.entries,
-            Placed::Files(_) => &[],
+            Placed::Files(_) | Placed::Folder => &[],
         }
     }
 
@@ -560,6 +603,7 @@ impl GameSaves {
                 .map(|name| (name.clone(), self.root.join(name)))
                 .filter(|(_, path)| path.is_file())
                 .collect(),
+            Placed::Folder => tree(&self.root)?,
             Placed::Learned(l) if l.entries.is_empty() => Vec::new(),
             Placed::Learned(l) => l
                 .files()?
@@ -727,6 +771,7 @@ impl GameSaves {
                     }
                     _ => continue,
                 },
+                Placed::Folder => (self.root.clone(), self.root.join(&name)),
                 Placed::Files(_) => continue,
             };
             let mut data = Vec::new();
@@ -750,6 +795,23 @@ mod tests {
     use super::*;
     use crate::discovery::Origin;
 
+    /// [`for_game`] of a ROM file of no store that syncs saves.
+    fn for_rom(
+        manifest: &EngineManifest,
+        core: Option<&str>,
+        installation: &Installation,
+        rom: &Path,
+        own_settings: bool,
+    ) -> Result<GameSaves, NotSynced> {
+        let game = crate::GameFile {
+            path: rom.to_path_buf(),
+            system: String::new(),
+            content_dir: None,
+            saves_key: None,
+        };
+        for_game(manifest, core, installation, &game, own_settings)
+    }
+
     fn installation(engine: &str, dir: &Path) -> Installation {
         Installation {
             engine: engine.into(),
@@ -765,7 +827,7 @@ mod tests {
     fn retroarch_saves(core: &str, rom: &Path) -> GameSaves {
         let root = crate::test_root("saves-retroarch");
         let m = crate::engine("retroarch").unwrap();
-        for_game(
+        for_rom(
             &m,
             Some(core),
             &installation("retroarch", &root),
@@ -819,11 +881,11 @@ mod tests {
         let xemu = crate::engine("xemu").unwrap();
         let rom = root.join("game.iso");
         assert!(matches!(
-            for_game(&xemu, None, &installation("xemu", &root), &rom, false),
+            for_rom(&xemu, None, &installation("xemu", &root), &rom, false),
             Err(NotSynced::NoLayout { .. })
         ));
         let retroarch = crate::engine("retroarch").unwrap();
-        let unnamed = for_game(
+        let unnamed = for_rom(
             &retroarch,
             Some("swanstation"),
             &installation("retroarch", &root),
@@ -832,7 +894,7 @@ mod tests {
         );
         assert!(matches!(unnamed, Err(NotSynced::NoLayout { .. })));
         assert!(matches!(
-            for_game(
+            for_rom(
                 &retroarch,
                 Some("snes9x"),
                 &installation("retroarch", &root),
@@ -946,7 +1008,7 @@ mod tests {
         let rom = roms.join("Golden Sun (USA).gba");
         for engine in ["mgba", "melonds"] {
             let m = crate::engine(engine).unwrap();
-            let saves = for_game(&m, None, &installation(engine, &roms), &rom, false).unwrap();
+            let saves = for_rom(&m, None, &installation(engine, &roms), &rom, false).unwrap();
             assert_eq!(saves.root, roms);
             assert_eq!(saves.upload_name(), "Golden Sun (USA).sav");
             assert_eq!(saves.slot, AUTOSAVE_SLOT);
@@ -979,7 +1041,7 @@ mod tests {
         let root = crate::test_root("saves-learned");
         let data = root.join("data");
         let m = learned_engine(&data);
-        let saves = for_game(
+        let saves = for_rom(
             &m,
             None,
             &installation("learner", &root),
@@ -1020,7 +1082,7 @@ mod tests {
         // Another computer, which never played the game, restores the
         // entries and learns them from the archive.
         let elsewhere = root.join("elsewhere");
-        let fresh = for_game(
+        let fresh = for_rom(
             &learned_engine(&elsewhere),
             None,
             &installation("learner", &root),
@@ -1042,7 +1104,7 @@ mod tests {
         use std::io::Write as _;
         let root = crate::test_root("saves-learned-evil");
         let data = root.join("data");
-        let saves = for_game(
+        let saves = for_rom(
             &learned_engine(&data),
             None,
             &installation("learner", &root),
@@ -1075,7 +1137,7 @@ mod tests {
         let root = crate::test_root("saves-ppsspp");
         let m = crate::engine("ppsspp").unwrap();
         let rom = root.join("game.iso");
-        let managed = for_game(&m, None, &installation("ppsspp", &root), &rom, false).unwrap();
+        let managed = for_rom(&m, None, &installation("ppsspp", &root), &rom, false).unwrap();
         assert!(managed.is_learned());
         if cfg!(windows) {
             assert_eq!(managed.root, root.join("memstick/PSP/SAVEDATA"));
@@ -1092,7 +1154,7 @@ mod tests {
             dir: None,
             ..installation("ppsspp", &root)
         };
-        let sandboxed = for_game(&m, None, &flatpak, &rom, false).unwrap();
+        let sandboxed = for_rom(&m, None, &flatpak, &rom, false).unwrap();
         assert!(
             sandboxed
                 .root
@@ -1116,7 +1178,7 @@ mod tests {
         let data = root.join("user");
         std::fs::create_dir_all(&data).unwrap();
         let m = crate::engine(engine).unwrap();
-        let saves = for_game(
+        let saves = for_rom(
             &m,
             core,
             &installation(engine, &root),
@@ -1312,5 +1374,36 @@ mod tests {
             ],
         );
         assert_eq!(learned, ["0/00/savedata/PCSB00245"]);
+    }
+
+    #[test]
+    fn a_launch_arg_layout_syncs_the_games_whole_folder() {
+        let root = crate::test_root("saves-launch-arg");
+        let m = crate::engine("scummvm").unwrap();
+        let game = |key: Option<&str>| crate::GameFile {
+            path: root.join("monkey"),
+            system: "scummvm".into(),
+            content_dir: None,
+            saves_key: key.map(str::to_string),
+        };
+        let inst = installation("scummvm", &root);
+        assert!(matches!(
+            for_game(&m, None, &inst, &game(None), false),
+            Err(NotSynced::NoLayout { .. })
+        ));
+        let saves = for_game(&m, None, &inst, &game(Some("romm-16")), false).unwrap();
+        assert_eq!(saves.root, game_dir("scummvm", "romm-16"));
+        assert_eq!(saves.slot, "irori-scummvm");
+        std::fs::create_dir_all(saves.root.join("sub")).unwrap();
+        std::fs::write(saves.root.join("monkey.s01"), b"slot 1").unwrap();
+        std::fs::write(saves.root.join("sub/extra"), b"x").unwrap();
+        let local = saves.read().unwrap().unwrap();
+        std::fs::remove_dir_all(&saves.root).unwrap();
+        assert!(saves.write(&local.bytes).unwrap().is_empty());
+        assert_eq!(
+            std::fs::read(saves.root.join("monkey.s01")).unwrap(),
+            b"slot 1"
+        );
+        assert_eq!(std::fs::read(saves.root.join("sub/extra")).unwrap(), b"x");
     }
 }

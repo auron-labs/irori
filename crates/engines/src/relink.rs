@@ -380,6 +380,7 @@ mod tests {
             path: root.join("eboot.bin"),
             system: "ps5".into(),
             content_dir: None,
+            saves_key: None,
         };
         std::fs::write(&game.path, b"SCE\0encrypted").unwrap();
         let e = check(&manifest(&[]), &game).unwrap_err();
@@ -441,6 +442,7 @@ mod tests {
             path: folder.join("eboot.bin"),
             system: "ps5".into(),
             content_dir: None,
+            saves_key: None,
         };
         let m = manifest(&[]);
 
