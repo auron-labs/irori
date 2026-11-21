@@ -343,13 +343,15 @@ pub(crate) struct PlayStore {
     pub(crate) command: irori_core::process::CommandSpec,
     /// Has cloud saves, and the cloud can't be reached.
     pub(crate) saves_fail: bool,
+    /// Has cloud saves that record each sync's direction and save path.
+    pub(crate) synced: Option<parking_lot::Mutex<Vec<(irori_core::SyncDirection, String)>>>,
 }
 
 #[cfg(unix)]
 #[async_trait]
 impl Store for PlayStore {
     fn runner(&self) -> Runner {
-        Runner::Sideload
+        self.game.runner.unwrap_or(Runner::Sideload)
     }
     async fn init(&self) -> Result<()> {
         Ok(())
@@ -408,7 +410,7 @@ impl Store for PlayStore {
         Ok(())
     }
     fn supports_cloud_saves(&self) -> bool {
-        self.saves_fail
+        self.saves_fail || self.synced.is_some()
     }
     async fn default_save_path(&self, _: &str, _: Option<&Path>) -> Result<String> {
         Ok("/saves".into())
@@ -416,11 +418,17 @@ impl Store for PlayStore {
     async fn sync_saves(
         &self,
         _: &str,
-        _: irori_core::SyncDirection,
-        _: &str,
+        direction: irori_core::SyncDirection,
+        saves: &str,
         _: OpContext,
     ) -> Result<String> {
-        bail!("the cloud can't be reached")
+        match &self.synced {
+            Some(synced) => {
+                synced.lock().push((direction, saves.to_string()));
+                Ok("Saves synced".into())
+            }
+            None => bail!("the cloud can't be reached"),
+        }
     }
     async fn launch(&self, _: &str, request: &LaunchRequest, _: OpContext) -> Result<LaunchPlan> {
         Ok(LaunchPlan {
@@ -457,6 +465,7 @@ fn programs_alongside_start_and_stop_with_the_game() {
         game,
         command: irori_core::process::CommandSpec::new("sh").args(["-c", "sleep 2"]),
         saves_fail: false,
+        synced: None,
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     // The first program writes its game's name and then lives on until it is
@@ -536,6 +545,7 @@ fn play_with(app: &str, script: &str, saves_fail: bool) -> (Backend, irori_core:
         game,
         command: irori_core::process::CommandSpec::new("sh").args(["-c", script]),
         saves_fail,
+        synced: None,
     });
     (
         Backend::start_headless(move |_, _| vec![store]).unwrap(),
@@ -565,6 +575,64 @@ fn a_failed_save_download_stops_the_launch_until_the_user_plays_anyway() {
     b.runtime().block_on(b.launch_with(&id, params)).unwrap();
     let ended = session_end(&b, &mut rx, &id, std::time::Duration::from_secs(15));
     assert!(ended.is_some(), "the game ran");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_rom_syncs_its_saves_around_a_session_without_a_save_path() {
+    isolate_paths();
+    let game = Arc::new(
+        GameInfo {
+            runner: Some(Runner::Romm),
+            app_name: "rom-saves".into(),
+            title: "ROM Saves".into(),
+            is_installed: true,
+            install: Some(irori_core::InstalledInfo {
+                install_path: std::env::temp_dir().display().to_string(),
+                platform: InstallPlatform::Linux,
+                ..Default::default()
+            }),
+            cloud_save_enabled: true,
+            ..Default::default()
+        }
+        .finalize(),
+    );
+    let id = game.id();
+    let store = Arc::new(PlayStore {
+        game,
+        command: irori_core::process::CommandSpec::new("sh").args(["-c", "exit 0"]),
+        saves_fail: false,
+        synced: Some(Default::default()),
+    });
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
+    b.settings
+        .set_game_value(&id, "autoSyncSaves", Some(serde_json::Value::Bool(true)));
+
+    let mut rx = b.subscribe();
+    b.runtime()
+        .block_on(b.launch(&id, None, Vec::new()))
+        .unwrap();
+    let ended = session_end(&b, &mut rx, &id, std::time::Duration::from_secs(15));
+    assert!(ended.is_some(), "the game ran");
+    // The upload ran before `GameExited`; a manual sync comes after it.
+    b.runtime()
+        .block_on(b.sync_saves(&id, irori_core::SyncDirection::Auto))
+        .unwrap();
+
+    use irori_core::SyncDirection::*;
+    assert_eq!(
+        *store.synced.as_ref().unwrap().lock(),
+        [
+            (Download, String::new()),
+            (Upload, String::new()),
+            (Auto, String::new()),
+        ]
+    );
+    assert!(
+        !b.settings.overrides(&id).is_overridden("savesPath"),
+        "no save folder is kept for a ROM"
+    );
 }
 
 /// Wait up to `limit` for `id`'s session to end; how long that took.
