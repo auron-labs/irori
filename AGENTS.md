@@ -740,7 +740,7 @@ commands without a window.
   prefixes, Wine builds, emulators and Irori's caches take per disk, measured on a
   blocking thread and cached in `<cache>/storage.json` by folder and modified time, plus
   the cleanups (download leftovers, unused prefixes, old Wine builds, art thumbnails,
-  logs). `clean_up` rebuilds the report and deletes only what it still offers, each item
+  logs, the saves cloud downloads replaced). `clean_up` rebuilds the report and deletes only what it still offers, each item
   through `fs_guard::ensure_deletable`. Settings → Storage draws it.
 - **Replay buffer** (`replay/`, Linux only): with `iroriReplay.enabled` (game
   defaults or one game), gpu-screen-recorder runs as its own process for the session,
@@ -1358,7 +1358,10 @@ Design: `docs/design/engines.md`; Lutris behaviour: `docs/parity/lutris.md`.
   saves can't sync (`SavesOff`: a sign-in without the save scopes, which raises one
   `shell.notice.romm_saves_denied` per run and never signs out; a server without save
   sync; an emulator without a layout or not installed; RetroArch on its own settings)
-  syncs successfully with a message and never stops a launch.
+  syncs successfully with a message and never stops a launch. Before a download
+  replaces local saves they are copied to `Paths::game_replaced_saves_dir` (five copies
+  per game, newest kept; a failed copy stops the download), which Settings → Storage
+  offers to clean up.
 - **Fix dialogs.** `irori_ui::save_conflict::resolve_launch_error` also turns
   `EngineMissing` and `BiosMissing` into dialogs with a fix (install and play, use the
   default version, choose the BIOS folder). Every place that starts a game already
