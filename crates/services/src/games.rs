@@ -1010,12 +1010,16 @@ impl Backend {
 
     /// The game's save locations as its store takes them: the save folder
     /// (the settings', else the store's default, which is then kept), or
-    /// GOG's named locations as `name=path` lines.
+    /// GOG's named locations as `name=path` lines. Empty for ROMs: their
+    /// store finds the emulator's save files itself, and they have no prefix.
     async fn save_locations(&self, id: &GameId) -> Result<String> {
         let game = self.installed_game(id)?;
         let store = self.store(id.runner).context("store not available")?;
         if !store.supports_cloud_saves() || !game.cloud_save_enabled {
             bail!("{} has no cloud saves", game.title);
+        }
+        if id.runner.plays_roms() {
+            return Ok(String::new());
         }
         let mut settings = self.settings.game(id);
         if settings.saves_path.is_empty() && settings.gog_saves.is_empty() {
