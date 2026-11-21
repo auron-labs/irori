@@ -65,6 +65,15 @@
       "default": true
     }
   ],
+  "dataDir": {
+    "linux": "{xdg_data}/Cemu",
+    "windows": "{app_data}/Cemu"
+  },
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/mlc01/usr/save"],
+    "depth": 2
+  },
   "exitHotkey": "Esc",
   "experimental": true
 }

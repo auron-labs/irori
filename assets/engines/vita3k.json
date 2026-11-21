@@ -62,6 +62,15 @@
       "default": true
     }
   ],
+  "dataDir": {
+    "linux": "{xdg_data}/Vita3K/Vita3K",
+    "macos": "{home}/Library/Application Support/Vita3K/Vita3K/fs"
+  },
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/ux0/user/*/savedata"],
+    "depth": 1
+  },
   "exitHotkey": "Esc",
   "experimental": true
 }

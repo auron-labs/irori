@@ -90,5 +90,10 @@
       "default": true
     }
   ],
+  "saves": {
+    "layout": "learned",
+    "roots": ["{data_dir}/nand/user/save/*/*"],
+    "depth": 1
+  },
   "exitHotkey": "Ctrl+Q"
 }
