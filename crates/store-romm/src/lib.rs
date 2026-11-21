@@ -46,6 +46,7 @@ use url::Url;
 
 pub use records::Layout;
 use records::{Auth, InstalledRecord, LibraryCache};
+pub use saves::{SaveStatus, SavesOff};
 
 /// Heroic has no RomM library, so there is nothing to import.
 pub fn import_from_heroic(_heroic_config_dir: &Path) -> Result<()> {
@@ -334,6 +335,10 @@ pub struct RommStore {
     firmware_checked: parking_lot::Mutex<std::collections::HashSet<String>>,
     /// The notice about RomM refusing firmware was shown this run.
     firmware_denied_told: std::sync::atomic::AtomicBool,
+    /// The notice asking to sign in again for save sync was shown this run.
+    saves_denied_told: std::sync::atomic::AtomicBool,
+    /// The server answered as one without save sync.
+    saves_unsupported: std::sync::atomic::AtomicBool,
 }
 
 impl RommStore {
@@ -359,6 +364,8 @@ impl RommStore {
             files_lock: tokio::sync::Mutex::new(()),
             firmware_checked: Default::default(),
             firmware_denied_told: Default::default(),
+            saves_denied_told: Default::default(),
+            saves_unsupported: Default::default(),
         })
     }
 

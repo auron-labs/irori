@@ -13,10 +13,12 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
-use irori_core::{OpContext, SaveConflict, SyncDirection};
-use irori_engines::saves::GameSaves;
+use std::sync::atomic::Ordering;
+
+use irori_core::{Notice, NoticeLevel, OpContext, SaveConflict, SyncDirection};
+use irori_engines::saves::{GameSaves, NotSynced};
 use irori_romm_api::saves::{Action, ClientSave, NewSave, SlotMovedOn, strip_time_tag};
-use irori_romm_api::{Client, content_hash};
+use irori_romm_api::{ApiError, Client, content_hash};
 
 use crate::RommStore;
 use crate::records::{self, Auth, SaveRecord};
@@ -28,14 +30,161 @@ struct Done {
     downloaded: Option<String>,
 }
 
+/// Why a RomM game's saves aren't synced.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SavesOff {
+    /// The sign-in predates save sync: its token lacks the scopes, or RomM
+    /// didn't name this device.
+    SignInAgain,
+    /// The server has no save sync (older than RomM 5.0).
+    ServerTooOld,
+    /// The emulator (named) keeps no saves Irori knows how to find.
+    NoLayout(String),
+    /// The emulator (named) isn't installed, so it has no saves here.
+    NotInstalled(String),
+    /// RetroArch (named) runs on the user's own settings.
+    OwnSettings(String),
+}
+
+impl SavesOff {
+    /// What a sync says instead of syncing.
+    fn message(&self) -> String {
+        match self {
+            SavesOff::SignInAgain => "Sign in to RomM again to allow save sync".into(),
+            SavesOff::ServerTooOld => "Save sync needs RomM 5.0 or later".into(),
+            SavesOff::NoLayout(engine) => {
+                format!(
+                    "Irori doesn’t know where {engine} keeps each game’s saves, so they aren’t synced"
+                )
+            }
+            SavesOff::NotInstalled(engine) => {
+                format!("{engine} isn’t installed, so there are no saves to sync")
+            }
+            SavesOff::OwnSettings(engine) => format!(
+                "{engine} uses its own settings, so Irori doesn’t know where it keeps saves"
+            ),
+        }
+    }
+}
+
+/// A RomM game's save sync as the saves panel shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SaveStatus {
+    /// The emulator whose saves are synced (`RetroArch (Snes9x)`).
+    pub engine: Option<String>,
+    /// Why they aren't, when they aren't.
+    pub off: Option<SavesOff>,
+    /// Unix time of the last sync on this computer.
+    pub last_synced: Option<u64>,
+}
+
+/// The emulator's name, with the core for a RetroArch core.
+fn engine_name(manifest: &irori_engines::EngineManifest, core: Option<&str>) -> String {
+    match core.and_then(|c| manifest.core(c)) {
+        Some(core) => format!("{} ({})", manifest.name, core.name),
+        None => manifest.name.clone(),
+    }
+}
+
 impl RommStore {
+    /// The saves `app` syncs with the emulator its settings choose, or why
+    /// none are.
+    async fn game_saves(
+        &self,
+        app: &str,
+        settings: std::sync::Arc<irori_core::GameSettings>,
+    ) -> Result<(Option<String>, Result<GameSaves, SavesOff>)> {
+        let record = self.require_record(app)?;
+        let app_settings = (self.settings)();
+        let (system, rom) = (record.system.clone(), record.path());
+        Self::blocking(move || {
+            let choice = irori_engines::play::choice_for(&app_settings, &system, &settings.engine)
+                .with_context(|| format!("No emulator plays {system} games"))?;
+            let manifest = irori_engines::engine(&choice.engine)
+                .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
+            let name = engine_name(&manifest, choice.core.as_deref());
+            if irori_engines::saves::spec_for(&manifest, choice.core.as_deref()).is_none() {
+                return Ok((Some(name.clone()), Err(SavesOff::NoLayout(name))));
+            }
+            let Ok(installation) =
+                irori_engines::play::installation_for(&manifest, &settings.engine_version)
+            else {
+                return Ok((Some(name.clone()), Err(SavesOff::NotInstalled(name))));
+            };
+            let saves = irori_engines::saves::for_game(
+                &manifest,
+                choice.core.as_deref(),
+                &installation,
+                &rom,
+                settings.engine_own_settings,
+            )
+            .map_err(|e| match e {
+                NotSynced::NoLayout { .. } => SavesOff::NoLayout(name.clone()),
+                NotSynced::OwnSettings { .. } => SavesOff::OwnSettings(name.clone()),
+            });
+            Ok((Some(name), saves))
+        })
+        .await?
+    }
+
+    /// Whether `app`'s saves sync, with which emulator, and when they last
+    /// did. `settings` are the game's effective settings.
+    pub async fn save_status(
+        &self,
+        app: &str,
+        settings: irori_core::GameSettings,
+    ) -> Result<SaveStatus> {
+        let auth = self.state.read().auth.clone();
+        let (engine, saves) = self.game_saves(app, settings.into()).await?;
+        let off = match (&auth, &saves) {
+            (Some(auth), _) if !auth.can_sync_saves() => Some(SavesOff::SignInAgain),
+            _ if self.saves_unsupported.load(Ordering::Relaxed) => Some(SavesOff::ServerTooOld),
+            (_, Err(off)) => Some(off.clone()),
+            _ => None,
+        };
+        let last_synced = match (&auth, &saves) {
+            (Some(auth), Ok(saves)) => {
+                let key = records::save_key(app, &saves.emulator, &saves.slot);
+                let layout = self.layout.clone();
+                let server = auth.server.clone();
+                Self::blocking(move || {
+                    records::load_saves(&layout)
+                        .remove(&key)
+                        .filter(|r| r.server == server)
+                        .map(|r| r.synced_at)
+                })
+                .await?
+            }
+            _ => None,
+        };
+        Ok(SaveStatus {
+            engine,
+            off,
+            last_synced,
+        })
+    }
+
+    /// Tell the user once per run that the sign-in doesn't allow save sync.
+    fn tell_sign_in_again(&self) {
+        if self.saves_denied_told.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        self.bus.notice(
+            Notice::new(
+                NoticeLevel::Warning,
+                "RomM didn’t let Irori sync saves. Sign in to RomM again to allow it.",
+            )
+            .keys("shell.notice.romm_saves_denied", None, &[])
+            .account(irori_core::Runner::Romm),
+        );
+    }
+
     pub(crate) async fn sync_rom_saves(
         &self,
         app: &str,
         direction: SyncDirection,
         ctx: &OpContext,
     ) -> Result<String> {
-        let record = self.require_record(app)?;
         let rom_id: u64 = app
             .parse()
             .with_context(|| format!("{app} is not a RomM game"))?;
@@ -45,28 +194,19 @@ impl RommStore {
             .auth
             .clone()
             .context("Sign in to RomM first")?;
+        // Nothing to do isn't a failure: a launch goes ahead.
         if !auth.can_sync_saves() {
-            bail!("Sign in to RomM again to allow save sync");
+            self.tell_sign_in_again();
+            return Ok(SavesOff::SignInAgain.message());
+        }
+        if self.saves_unsupported.load(Ordering::Relaxed) {
+            return Ok(SavesOff::ServerTooOld.message());
         }
         let settings = ctx.settings.clone().unwrap_or_default();
-        let app_settings = (self.settings)();
-        let (system, rom) = (record.system.clone(), record.path());
-        let saves = Self::blocking(move || -> Result<GameSaves> {
-            let choice = irori_engines::play::choice_for(&app_settings, &system, &settings.engine)
-                .with_context(|| format!("No emulator plays {system} games"))?;
-            let manifest = irori_engines::engine(&choice.engine)
-                .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
-            let installation =
-                irori_engines::play::installation_for(&manifest, &settings.engine_version)?;
-            Ok(irori_engines::saves::for_game(
-                &manifest,
-                choice.core.as_deref(),
-                &installation,
-                &rom,
-                settings.engine_own_settings,
-            )?)
-        })
-        .await??;
+        let saves = match self.game_saves(app, settings).await?.1 {
+            Ok(saves) => saves,
+            Err(off) => return Ok(off.message()),
+        };
 
         let api = self.api()?;
         let local = {
@@ -121,11 +261,20 @@ impl RommStore {
                         file_size_bytes: l.bytes.len() as u64,
                     })
                     .collect();
-                let negotiation = api
+                let negotiation = match api
                     .negotiate(&auth.device_id, rom_id, &saves.emulator, &client)
                     .await
-                    .map_err(crate::session_error)
-                    .context("Could not compare the saves with RomM")?;
+                {
+                    Ok(n) => n,
+                    Err(e) if lacks_save_sync(&e) => {
+                        self.saves_unsupported.store(true, Ordering::Relaxed);
+                        return Ok(SavesOff::ServerTooOld.message());
+                    }
+                    Err(e) => {
+                        return Err(crate::session_error(e)
+                            .context("Could not compare the saves with RomM"));
+                    }
+                };
                 let session = negotiation.session_id;
                 let ours = negotiation.operations.into_iter().filter(|op| {
                     op.rom_id == rom_id
@@ -283,6 +432,17 @@ impl Sync<'_> {
         })
         .await?
     }
+}
+
+/// Whether RomM answered as a server without save sync does: the route
+/// doesn't exist (FastAPI's own 404 or 405), not a device it doesn't know.
+fn lacks_save_sync(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<ApiError>().is_some_and(|a| {
+        matches!(
+            (a.status, a.message.as_str()),
+            (404, "Not Found") | (405, "Method Not Allowed")
+        )
+    })
 }
 
 /// The conflict negotiate found, with the times both sides changed.

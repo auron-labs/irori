@@ -128,6 +128,19 @@ pub struct LocalSave {
     pub modified: SystemTime,
 }
 
+/// The save layout of `manifest` played with `core` (a RetroArch core), if
+/// it has one.
+pub fn spec_for<'a>(manifest: &'a EngineManifest, core: Option<&str>) -> Option<&'a SaveSpec> {
+    let core = core.and_then(|c| manifest.core(c));
+    // A core whose folder name isn't known would put its saves in
+    // RetroArch's shared folder.
+    if manifest.kind == EngineKind::Retroarch && core.is_none_or(|c| c.library_name.is_none()) {
+        return None;
+    }
+    core.and_then(|c| c.saves.as_ref())
+        .or(manifest.saves.as_ref())
+}
+
 /// The saves `manifest` keeps for the ROM at `rom`, played with `core` (a
 /// RetroArch core) from `installation`.
 pub fn for_game(
@@ -137,20 +150,10 @@ pub fn for_game(
     rom: &Path,
     own_settings: bool,
 ) -> Result<GameSaves, NotSynced> {
+    let spec = spec_for(manifest, core).ok_or_else(|| NotSynced::NoLayout {
+        engine: manifest.name.clone(),
+    })?;
     let core = core.and_then(|c| manifest.core(c));
-    let spec = core
-        .and_then(|c| c.saves.as_ref())
-        .or(manifest.saves.as_ref())
-        .ok_or_else(|| NotSynced::NoLayout {
-            engine: manifest.name.clone(),
-        })?;
-    // A core whose folder name isn't known would put its saves in
-    // RetroArch's shared folder.
-    if manifest.kind == EngineKind::Retroarch && core.is_none_or(|c| c.library_name.is_none()) {
-        return Err(NotSynced::NoLayout {
-            engine: manifest.name.clone(),
-        });
-    }
     if own_settings && manifest.kind == EngineKind::Retroarch {
         return Err(NotSynced::OwnSettings {
             engine: manifest.name.clone(),
