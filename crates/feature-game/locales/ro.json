@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "{title} nu a putut fi oprit",
   "game.ops.verify_failed": "{title} nu a putut fi verificat",
   "game.ops.verify_offline": "Verificarea necesită conexiune la internet.",
+  "game.ops.verify_replaces_title": "Verifici „{title}”?",
+  "game.ops.verify_replaces_description": "Fișierele pe care jocul le-a modificat în dosarul său, cum ar fi salvările, sunt înlocuite cu copiile de pe serverul tău RomM.",
   "game.ops.winecfg_failed": "Configurarea Wine nu a putut fi deschisă",
   "game.ops.winetricks_failed": "Winetricks nu a putut fi deschis",
   "game.ops.protontricks_failed": "Protontricks nu a putut fi deschis",

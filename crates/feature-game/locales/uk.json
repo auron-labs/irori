@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "Не вдалося зупинити {title}",
   "game.ops.verify_failed": "Не вдалося перевірити {title}",
   "game.ops.verify_offline": "Для перевірки потрібне підключення до інтернету.",
+  "game.ops.verify_replaces_title": "Перевірити «{title}»?",
+  "game.ops.verify_replaces_description": "Файли, які гра змінила у своїй теці, наприклад збереження, буде замінено копіями з вашого сервера RomM.",
   "game.ops.winecfg_failed": "Не вдалося відкрити налаштування Wine",
   "game.ops.winetricks_failed": "Не вдалося відкрити Winetricks",
   "game.ops.protontricks_failed": "Не вдалося відкрити Protontricks",

@@ -1360,3 +1360,92 @@ async fn scummvm_syncs_the_games_own_save_folder() {
         b"on the ship"
     );
 }
+
+#[tokio::test]
+async fn a_dos_games_saves_are_the_files_it_wrote_in_its_folder() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    assert!(matches!(install(&s, "11").await, Outcome::Done));
+    install_engine("dosbox-staging");
+    let ctx = || OpContext {
+        settings: Some(Arc::new(irori_core::GameSettings {
+            engine: "dosbox-staging".into(),
+            ..Default::default()
+        })),
+        ..OpContext::detached()
+    };
+    let doom = dir.path().join("Games/Doom");
+    let zip_names = |state: &Server| {
+        let saves = state.saves.lock();
+        let save = saves.newest(11, "irori-dosbox-staging").unwrap();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(save.bytes.clone())).unwrap();
+        (0..zip.len())
+            .map(|i| zip.by_index(i).unwrap().name().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+
+    // Nothing written yet: the served files are no saves.
+    assert_eq!(
+        s.sync_saves("11", irori_core::SyncDirection::Auto, "", ctx())
+            .await
+            .unwrap(),
+        ""
+    );
+
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(doom.join("DOOMSAV0.DSG"), b"E1M3").unwrap();
+    std::fs::write(doom.join("DATA/DOOM1.WAD"), b"patched by the game").unwrap();
+    s.sync_saves("11", irori_core::SyncDirection::Auto, "", ctx())
+        .await
+        .unwrap();
+    assert_eq!(zip_names(&state), ["DATA/DOOM1.WAD", "DOOMSAV0.DSG"]);
+
+    // An update from RomM keeps what the game wrote.
+    s.update("11", &UpdateRequest::default(), OpContext::detached())
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(doom.join("DOOMSAV0.DSG")).unwrap(), b"E1M3");
+    assert_eq!(
+        std::fs::read(doom.join("DATA/DOOM1.WAD")).unwrap(),
+        b"patched by the game"
+    );
+    assert_eq!(
+        std::fs::read(doom.join("DOOM.EXE")).unwrap(),
+        file_bytes(111),
+        "files the game left alone are updated"
+    );
+
+    // A fresh install gets the saves laid over the served files.
+    s.uninstall(
+        "11",
+        RemoveArgs {
+            delete_files: true,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(matches!(install(&s, "11").await, Outcome::Done));
+    assert_eq!(
+        std::fs::read(doom.join("DATA/DOOM1.WAD")).unwrap(),
+        file_bytes(112)
+    );
+    state.saves.lock().synced = None;
+    s.sync_saves("11", irori_core::SyncDirection::Download, "", ctx())
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(doom.join("DOOMSAV0.DSG")).unwrap(), b"E1M3");
+    assert_eq!(
+        std::fs::read(doom.join("DATA/DOOM1.WAD")).unwrap(),
+        b"patched by the game"
+    );
+    assert!(doom.join("DOOM.EXE").is_file(), "no served file is removed");
+
+    // Repair puts the server's files back.
+    s.repair("11", OpContext::detached()).await.unwrap();
+    assert_eq!(
+        std::fs::read(doom.join("DATA/DOOM1.WAD")).unwrap(),
+        file_bytes(112)
+    );
+}

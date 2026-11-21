@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "无法停止 {title}",
   "game.ops.verify_failed": "无法验证 {title}",
   "game.ops.verify_offline": "验证需要联网。",
+  "game.ops.verify_replaces_title": "验证“{title}”？",
+  "game.ops.verify_replaces_description": "游戏在其文件夹中更改过的文件（例如存档）会被替换为 RomM 服务器上的副本。",
   "game.ops.winecfg_failed": "无法打开 Wine 配置",
   "game.ops.winetricks_failed": "无法打开 Winetricks",
   "game.ops.protontricks_failed": "无法打开 Protontricks",

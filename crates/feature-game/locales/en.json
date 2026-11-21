@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "Couldn't stop {title}",
   "game.ops.verify_failed": "Couldn't verify {title}",
   "game.ops.verify_offline": "Verifying needs an internet connection.",
+  "game.ops.verify_replaces_title": "Verify “{title}”?",
+  "game.ops.verify_replaces_description": "Files the game changed in its folder, such as its saves, are replaced with the copies on your RomM server.",
   "game.ops.winecfg_failed": "Couldn't open Wine configuration",
   "game.ops.winetricks_failed": "Couldn't open Winetricks",
   "game.ops.protontricks_failed": "Couldn’t open Protontricks",

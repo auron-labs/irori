@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "{title} konnte nicht beendet werden",
   "game.ops.verify_failed": "{title} konnte nicht überprüft werden",
   "game.ops.verify_offline": "Für die Überprüfung wird eine Internetverbindung benötigt.",
+  "game.ops.verify_replaces_title": "„{title}“ überprüfen?",
+  "game.ops.verify_replaces_description": "Dateien, die das Spiel in seinem Ordner geändert hat, etwa seine Spielstände, werden durch die Kopien auf deinem RomM-Server ersetzt.",
   "game.ops.winecfg_failed": "Die Wine-Konfiguration konnte nicht geöffnet werden",
   "game.ops.winetricks_failed": "Winetricks konnte nicht geöffnet werden",
   "game.ops.protontricks_failed": "Protontricks konnte nicht geöffnet werden",

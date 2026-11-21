@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "{title} kon niet worden gestopt",
   "game.ops.verify_failed": "{title} kon niet worden gecontroleerd",
   "game.ops.verify_offline": "Voor het controleren is een internetverbinding nodig.",
+  "game.ops.verify_replaces_title": "“{title}” controleren?",
+  "game.ops.verify_replaces_description": "Bestanden die het spel in zijn map heeft gewijzigd, zoals opslagbestanden, worden vervangen door de kopieën op je RomM-server.",
   "game.ops.winecfg_failed": "De Wine-configuratie kon niet worden geopend",
   "game.ops.winetricks_failed": "Winetricks kon niet worden geopend",
   "game.ops.protontricks_failed": "Protontricks kon niet worden geopend",

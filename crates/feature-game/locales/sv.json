@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "Det gick inte att stoppa {title}",
   "game.ops.verify_failed": "Det gick inte att verifiera {title}",
   "game.ops.verify_offline": "Verifiering kräver en internetanslutning.",
+  "game.ops.verify_replaces_title": "Verifiera ”{title}”?",
+  "game.ops.verify_replaces_description": "Filer som spelet har ändrat i sin mapp, till exempel sparfiler, ersätts med kopiorna på din RomM-server.",
   "game.ops.winecfg_failed": "Det gick inte att öppna Wine-konfigurationen",
   "game.ops.winetricks_failed": "Det gick inte att öppna Winetricks",
   "game.ops.protontricks_failed": "Det gick inte att öppna Protontricks",

@@ -588,6 +588,8 @@
   "game.ops.stop_failed": "{title}을(를) 중지할 수 없습니다",
   "game.ops.verify_failed": "{title}을(를) 확인할 수 없습니다",
   "game.ops.verify_offline": "확인하려면 인터넷 연결이 필요합니다.",
+  "game.ops.verify_replaces_title": "“{title}”을(를) 검사할까요?",
+  "game.ops.verify_replaces_description": "게임이 폴더에서 변경한 파일(세이브 등)은 RomM 서버의 사본으로 바뀝니다.",
   "game.ops.winecfg_failed": "Wine 설정을 열 수 없습니다",
   "game.ops.winetricks_failed": "Winetricks를 열 수 없습니다",
   "game.ops.protontricks_failed": "Protontricks를 열 수 없습니다",

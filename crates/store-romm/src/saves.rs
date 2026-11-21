@@ -10,6 +10,7 @@
 //! What each ROM's saves last synced as is kept per computer in
 //! `saves.json` ([`SaveRecord`]), never in Irori's own sync or backups.
 
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
@@ -99,6 +100,7 @@ impl RommStore {
         let record = self.require_record(app)?;
         let app_settings = (self.settings)();
         let (system, game) = (record.system.clone(), crate::game_file(app, &record));
+        let record = record.clone();
         let found = Self::blocking(move || -> Result<_> {
             let choice = irori_engines::play::choice_for(&app_settings, &system, &settings.engine)
                 .with_context(|| format!("No emulator plays {system} games"))?;
@@ -128,6 +130,13 @@ impl RommStore {
         })
         .await??;
         let (name, mut saves) = found;
+        if let Ok(own) = &mut saves
+            && own.in_game_folder()
+        {
+            *own = own
+                .clone()
+                .with_game_folder(PathBuf::from(&record.install_path), record.served.clone());
+        }
         if let Ok(learned) = &mut saves
             && learned.is_learned()
         {
