@@ -705,6 +705,7 @@ mod tests {
             game,
             command: irori_core::process::CommandSpec::new("true"),
             saves_fail: false,
+            synced: None,
         });
         let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
         let rt = b.runtime();
@@ -861,6 +862,7 @@ mod tests {
             game,
             command: irori_core::process::CommandSpec::new("true"),
             saves_fail: false,
+            synced: None,
         });
         let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
         let rt = b.runtime();
