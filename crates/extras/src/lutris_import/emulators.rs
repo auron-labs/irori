@@ -47,6 +47,9 @@ pub(crate) fn is_emulator(runner: &str) -> bool {
             | "cemu"
             | "yuzu"
             | "eden"
+            | "flycast"
+            | "reicast"
+            | "ryujinx"
     )
 }
 
@@ -82,6 +85,9 @@ pub(crate) fn map(runner: &str, hints: &Hints<'_>) -> Result<EmulatorTarget, Ski
         "cemu" => standalone("wiiu", "cemu"),
         // Eden carries on yuzu, as Azahar does Citra.
         "yuzu" | "eden" => standalone("switch", "eden"),
+        // Flycast is reicast's continuation and reads the same discs.
+        "flycast" | "reicast" => standalone("dreamcast", "flycast"),
+        "ryujinx" => standalone("switch", "ryujinx"),
         other => return Err(SkipReason::UnknownRunner(other.to_string())),
     })
 }
@@ -112,6 +118,7 @@ fn core_system(core: &str, ext: &str) -> Option<&'static str> {
         "neocd" => "neogeocd",
         "dosbox_pure" | "dosbox_core" => "dos",
         "scummvm" => "scummvm",
+        "flycast" => "dreamcast",
         _ => return None,
     })
 }

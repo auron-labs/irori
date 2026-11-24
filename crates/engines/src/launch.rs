@@ -318,17 +318,7 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
                 // firmware install); the log says why Irori's didn't.
                 tracing::warn!("{} firmware: {e:#}", manifest.name);
             }
-            if installation.origin == Origin::Managed
-                && let Some(marker) = manifest.portable_marker.get(os)
-            {
-                let marker = engine_dir.join(marker);
-                if !own_settings && !marker.exists() {
-                    std::fs::write(&marker, b"")
-                        .with_context(|| format!("creating {}", marker.display()))?;
-                } else if own_settings && marker.exists() {
-                    let _ = std::fs::remove_file(&marker);
-                }
-            }
+            sync_portable_marker(manifest, installation, &engine_dir, own_settings)?;
         }
     }
 
@@ -365,6 +355,18 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
         shared.push(dir);
     }
     expand_args(&manifest.launch.args, &applicable, &vars, &mut args);
+    // Vita3K opens installed games by title ID. RomM can also supply a Vita archive.
+    if manifest.id == "vita3k"
+        && game
+            .path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("vpk") || ext.eq_ignore_ascii_case("zip"))
+        && let Some(index) = args
+            .windows(2)
+            .position(|args| args[0] == "--installed-path")
+    {
+        args.splice(index..index + 2, [game.path.clone().into_os_string()]);
+    }
     let has_rom = manifest
         .launch
         .args
@@ -447,8 +449,31 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
     Ok(spec)
 }
 
+/// A managed version keeps its settings beside itself (the manifest's
+/// portable marker) while Irori manages them, and in the engine's usual
+/// place when the user keeps their own.
+pub(crate) fn sync_portable_marker(
+    manifest: &EngineManifest,
+    installation: &Installation,
+    engine_dir: &Path,
+    own_settings: bool,
+) -> Result<()> {
+    if installation.origin == Origin::Managed
+        && let Some(marker) = manifest.portable_marker.get(Os::current())
+    {
+        let marker = engine_dir.join(marker);
+        if !own_settings && !marker.exists() {
+            std::fs::write(&marker, b"")
+                .with_context(|| format!("creating {}", marker.display()))?;
+        } else if own_settings && marker.exists() {
+            let _ = std::fs::remove_file(&marker);
+        }
+    }
+    Ok(())
+}
+
 /// The executable of `program`: itself, or the binary of an app bundle.
-fn program_of(program: &Path) -> Result<PathBuf> {
+pub(crate) fn program_of(program: &Path) -> Result<PathBuf> {
     if program.extension().is_some_and(|e| e == "app") {
         if cfg!(target_os = "macos") {
             return irori_core::platform::bundle_executable(program);
@@ -462,12 +487,13 @@ fn flag(values: &BTreeMap<String, Value>, id: &str) -> bool {
     values.get(id).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// The placeholders manifest templates expand: `{rom}`, `{rom_dir}`, `{home}`,
+/// The placeholders manifest templates expand: `{rom}`, `{rom_dir}`, `{rom_dir_name}`, `{home}`,
 /// `{engine_home}`, `{engine_dir}`, `{data_dir}`, `{app_data}`, `{xdg_data}`
 /// and `{xdg_config}`.
 pub struct Vars {
     rom: String,
     rom_dir: String,
+    rom_dir_name: String,
     home: String,
     engine_home: String,
     engine_dir: String,
@@ -497,6 +523,7 @@ impl Vars {
         Self {
             rom: String::new(),
             rom_dir: String::new(),
+            rom_dir_name: String::new(),
             home: home.display().to_string(),
             engine_home: crate::dirs::home(&manifest.id).display().to_string(),
             engine_dir: crate::folders::engine_dir(installation)
@@ -515,12 +542,18 @@ impl Vars {
     pub fn with_game(mut self, rom: &Path, rom_dir: &Path) -> Self {
         self.rom = rom.display().to_string();
         self.rom_dir = rom_dir.display().to_string();
+        self.rom_dir_name = rom_dir
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
         self
     }
 
     /// `s` with every placeholder replaced.
     pub fn expand(&self, s: &str) -> String {
-        s.replace("{rom_dir}", &self.rom_dir)
+        s.replace("{rom_dir_name}", &self.rom_dir_name)
+            .replace("{rom_dir}", &self.rom_dir)
             .replace("{rom}", &self.rom)
             .replace("{engine_home}", &self.engine_home)
             .replace("{engine_dir}", &self.engine_dir)
@@ -922,6 +955,47 @@ mod tests {
     }
 
     #[test]
+    fn dreamcast_vita_and_switch_engines_follow_their_templates() {
+        let root = crate::test_root("launch-dc-vita-switch");
+        let gdi = root.join("dreamcast/Shenmue (USA)/Shenmue.gdi");
+        let vita = root.join("ux0/app/PCSE00000/eboot.bin");
+        let vpk = root.join("psvita/Game.vpk");
+        let nsp = root.join("switch/Game [0100000000010000].nsp");
+        for file in [&gdi, &vita, &vpk, &nsp] {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, b"x").unwrap();
+        }
+        assert_eq!(
+            args_of("flycast", "dreamcast", &gdi, &[]),
+            ["-config", "window:fullscreen=yes", gdi.to_str().unwrap()]
+        );
+        // Vita3K runs an installed game by its title id, the folder's name;
+        // the game is never passed as a path, which would install it again.
+        assert_eq!(
+            args_of(
+                "vita3k",
+                "psvita",
+                &vita,
+                &[("fullscreen", Value::Bool(false))]
+            ),
+            ["--installed-path", "PCSE00000"]
+        );
+        assert_eq!(
+            args_of(
+                "vita3k",
+                "psvita",
+                &vpk,
+                &[("fullscreen", Value::Bool(false))]
+            ),
+            [vpk.to_str().unwrap()]
+        );
+        assert_eq!(
+            args_of("ryujinx", "switch", &nsp, &[]),
+            ["--fullscreen", nsp.to_str().unwrap()]
+        );
+    }
+
+    #[test]
     fn n64_ds_and_ps1_engines_follow_their_templates() {
         let root = crate::test_root("launch-more-engines");
         let n64 = root.join("n64/Game (USA).z64");
@@ -1039,6 +1113,7 @@ mod tests {
         let vars = Vars {
             rom: "r".into(),
             rom_dir: String::new(),
+            rom_dir_name: String::new(),
             home: String::new(),
             engine_home: String::new(),
             engine_dir: String::new(),
