@@ -5051,6 +5051,7 @@ dependencies = [
  "url",
  "uuid 1.28.0",
  "windows-registry 0.6.1",
+ "windows-sys 0.61.2",
  "winresource",
 ]
 
@@ -5124,12 +5125,14 @@ dependencies = [
  "libc",
  "once_cell",
  "parking_lot",
+ "raw-window-handle",
  "regex",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "tracing",
+ "which 8.0.6",
  "windows-sys 0.61.2",
 ]
 
@@ -5197,6 +5200,7 @@ dependencies = [
  "irori-core",
  "irori-depot",
  "irori-engines",
+ "irori-extras",
  "irori-retroachievements-api",
  "irori-secrets",
  "notify",
@@ -5210,6 +5214,7 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "zip",
 ]
 
 [[package]]
@@ -5309,6 +5314,7 @@ dependencies = [
  "once_cell",
  "parking_lot",
  "plist",
+ "quick-xml 0.42.0",
  "regex",
  "reqwest",
  "rusqlite",
@@ -5323,6 +5329,7 @@ dependencies = [
  "tracing",
  "url",
  "windows-registry 0.6.1",
+ "zip",
 ]
 
 [[package]]
@@ -5843,6 +5850,7 @@ dependencies = [
  "irori-scripts",
  "irori-secrets",
  "irori-steam-api",
+ "notify",
  "once_cell",
  "parking_lot",
  "plist",
@@ -5864,6 +5872,7 @@ dependencies = [
  "windows-registry 0.6.1",
  "windows-sys 0.61.2",
  "x11rb",
+ "zip",
 ]
 
 [[package]]
@@ -5875,6 +5884,7 @@ dependencies = [
  "gpui-pre",
  "irori-bigpicture",
  "irori-core",
+ "irori-emulation",
  "irori-epic",
  "irori-extras",
  "irori-reshade",
@@ -5890,6 +5900,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "url",
 ]
 
 [[package]]
