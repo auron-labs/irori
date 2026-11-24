@@ -703,6 +703,7 @@
       ],
       "folders": [
         "3ds",
+        "n3ds",
         "nintendo 3ds"
       ],
       "engines": [
@@ -796,7 +797,8 @@
         ]
       },
       "engines": [
-        "eden"
+        "eden",
+        "ryujinx"
       ]
     },
     {
@@ -955,7 +957,8 @@
         "sega dreamcast"
       ],
       "engines": [
-        "retroarch:flycast"
+        "retroarch:flycast",
+        "flycast"
       ]
     },
     {
@@ -997,15 +1000,28 @@
       ],
       "extensions": [
         "vpk",
-        "zip"
+        "zip",
+        "bin"
       ],
       "folders": [
         "psvita",
         "ps vita",
         "vita",
-        "playstation vita"
+        "playstation vita",
+        "ux0"
       ],
       "folderOnly": true,
+      "folderGames": true,
+      "folderMain": [
+        "eboot.bin"
+      ],
+      "folderTitle": [
+        "sce_sys/param.sfo"
+      ],
+      "layoutFolders": [
+        "sce_sys",
+        "sce_module"
+      ],
       "engines": [
         "vita3k"
       ]

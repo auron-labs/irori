@@ -12,9 +12,12 @@
 //! - managed installs with several versions side by side ([`install`]);
 //! - RetroArch cores ([`retroarch`]);
 //! - the BIOS index and per-system BIOS status ([`bios`]);
+//! - the ROM folders EmuDeck, RetroDECK and users usually keep
+//!   ([`rom_sources`]);
 //! - converting games for engines that turn them into programs of this
 //!   computer ([`relink`]);
-//! - turning a game file into a command ([`launch`]);
+//! - turning a game file into a command ([`launch`]), and starting an
+//!   engine on its own, without a game ([`open`]);
 //! - turning a ROM into the launch plan services run, for every store of
 //!   ROMs ([`play`]);
 //! - where each engine keeps a game's saves, for save sync ([`saves`]);
@@ -37,10 +40,12 @@ pub mod install;
 pub mod iso9660;
 pub mod launch;
 pub mod manifest;
+pub mod open;
 pub mod play;
 pub mod releases;
 pub mod relink;
 pub mod retroarch;
+pub mod rom_sources;
 pub mod saves;
 pub mod sfo;
 pub mod state;
@@ -125,8 +130,16 @@ pub const BUILT_IN: &[(&str, &str)] = &[
         include_str!("../../../assets/engines/anyps5.json"),
     ),
     (
+        "flycast",
+        include_str!("../../../assets/engines/flycast.json"),
+    ),
+    (
         "vita3k",
         include_str!("../../../assets/engines/vita3k.json"),
+    ),
+    (
+        "ryujinx",
+        include_str!("../../../assets/engines/ryujinx.json"),
     ),
 ];
 

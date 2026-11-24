@@ -1,7 +1,7 @@
 {
   "id": "vita3k",
   "name": "Vita3K",
-  "license": "GPL-3.0-only",
+  "license": "GPL-2.0-or-later",
   "homepage": "https://vita3k.org",
   "icon": "https://raw.githubusercontent.com/Vita3K/Vita3K/master/android/app/src/main/res/mipmap/ic_launcher.png",
   "kind": "standalone",
@@ -34,7 +34,8 @@
   ],
   "binaries": {
     "linux": [
-      "Vita3K-*.AppImage",
+      "Vita3K-x86_64.AppImage",
+      "Vita3K-aarch64.AppImage",
       "Vita3K"
     ],
     "macos": [
@@ -52,7 +53,8 @@
           "--fullscreen"
         ]
       },
-      "{rom}"
+      "--installed-path",
+      "{rom_dir_name}"
     ]
   },
   "options": [
@@ -71,6 +73,6 @@
     "roots": ["{data_dir}/ux0/user/*/savedata"],
     "depth": 1
   },
-  "exitHotkey": "Esc",
+  "exitHotkey": "Alt+F4",
   "experimental": true
 }
