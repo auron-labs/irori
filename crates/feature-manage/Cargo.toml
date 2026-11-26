@@ -44,3 +44,6 @@ irori-gog-api.workspace = true
 irori-steam-api.workspace = true
 # A stand-in RomM server for its sign-in.
 irori-depot = { workspace = true, features = ["test-server"] }
+
+[lints]
+workspace = true
