@@ -118,7 +118,6 @@ fn core_system(core: &str, ext: &str) -> Option<&'static str> {
         "neocd" => "neogeocd",
         "dosbox_pure" | "dosbox_core" => "dos",
         "scummvm" => "scummvm",
-        "flycast" => "dreamcast",
         _ => return None,
     })
 }

@@ -232,6 +232,13 @@ type NavKey = (
     FocusGrid,
     LibraryFocus,
     usize,
+    SystemsNavKey,
+);
+
+type SystemsNavKey = (
+    crate::systems::Kind,
+    usize,
+    Option<(crate::systems::SystemChip, crate::model::Sort, usize)>,
 );
 
 /// The sound an input makes: a move or a tab change only when it moved
@@ -245,6 +252,7 @@ fn nav_cue(input: GamepadInput, changed: bool, editing: bool) -> Option<crate::n
         GamepadInput::Menu | GamepadInput::Commands if changed => Some(Cue::Confirm),
         GamepadInput::Back if changed => Some(Cue::Back),
         GamepadInput::PrevPage | GamepadInput::NextPage if changed => Some(Cue::Tab),
+        GamepadInput::PrevTrigger | GamepadInput::NextTrigger if changed => Some(Cue::Move),
         input if input.is_directional() && (changed || editing) => Some(Cue::Move),
         _ => None,
     }
@@ -617,6 +625,7 @@ impl BigPictureView {
     /// What a navigation sound follows: where the focus is and what is
     /// open.
     fn nav_key(&self) -> NavKey {
+        let systems = &self.systems.tab;
         (
             self.tab,
             self.page.as_ref().map(|p| (p.id.clone(), p.ix)),
@@ -629,6 +638,14 @@ impl BigPictureView {
             self.grid.clone(),
             self.library.focus,
             self.library.ix,
+            (
+                systems.kind,
+                systems.tile,
+                systems
+                    .open
+                    .as_ref()
+                    .map(|open| (open.chip, open.sort, open.ix)),
+            ),
         )
     }
 
