@@ -25,7 +25,7 @@ playable after sign-out or removal from the server.
 - Paths: `crates/romm/`, `crates/store-romm/`, `crates/feature-manage/src/login/`, `crates/feature-manage/src/accounts.rs`, `crates/feature-manage/src/stores.rs`, `crates/feature-manage/locales/`, `crates/irori/src/stores.rs`, `Cargo.toml`, `Cargo.lock`.
 - Check: `cargo test --locked -p irori-romm-api -p irori-romm`; `xvfb-run -a cargo test --locked -p irori-manage romm_signs_in_once_approved_in_the_browser` on Linux.
 - Upstream changes: port authentication, API and library fixes while retaining self-hosted server addresses, reverse-proxy prefixes, offline access and downloaded games after sign-out. Do not replace browser approval with a password or a bundled server.
-- Local commits: `a9f182d2c610f17664d1228c0c51bc1a31eb6bc1`, `565ca4a208dbc1b0e6d5db7f4796a4289beaab26`.
+- Local commits: `a9f182d2c610f17664d1228c0c51bc1a31eb6bc1`, `565ca4a208dbc1b0e6d5db7f4796a4289beaab26`, `444fb8a3`.
 
 ## RomM downloads for every supported system
 
@@ -130,7 +130,7 @@ engine for Vita. Lutris imports recognize the two new RetroArch cores.
 - Paths: `assets/engines/retroarch.json`, `assets/engines/vita3k.json`, `assets/engines/systems.json`, `crates/engines/src/lib.rs`, `crates/store-romm/src/`, `crates/extras/src/lutris_import/`, `docs/design/engines.md`, `website/src/`.
 - Check: `cargo test --locked -p irori-engines -p irori-romm`; `cargo test --locked -p irori-extras maps_emulators_to_systems_and_engines`.
 - Upstream changes: port system, core and emulator fixes while retaining discovery, RomM slug mappings, import support and experimental status for Vita3K.
-- Local commit: `6129d32b190d3a4259ae4db1630bcd4cd5de550a`.
+- Local commits: `6129d32b190d3a4259ae4db1630bcd4cd5de550a`, `5c50324e`.
 
 ## Repository agent skills
 
@@ -178,7 +178,7 @@ concepts keep the design editable.
 - Paths: `crates/feature-bigpicture/`, `crates/core/src/settings/`, `crates/irori/src/`, `assets/systems/`, `.blueline/`.
 - Check: `xvfb-run -a cargo test --locked -p irori-bigpicture`; render Big Picture with the headless snapshot check above.
 - Upstream changes: port overlay, appearance, navigation and controller improvements while preserving system browsing, the Console home layout and the local controls in those views.
-- Local commits: `a8d23d8a`, `5c56b7de`, `e4a4a868`, `e5692f65`.
+- Local commits: `a8d23d8a`, `5c56b7de`, `e4a4a868`, `e5692f65`, `708622a2`.
 
 ## RomM save sync
 
@@ -194,7 +194,7 @@ and lets the player continue playing. The game's saves panel shows its status.
 - Paths: `crates/romm/`, `crates/store-romm/`, `crates/engines/`, `assets/engines/`, `crates/core/src/paths.rs`, `crates/services/src/`, `crates/feature-game/`, `crates/feature-settings/`, `crates/feature-manage/`, `crates/irori/`, `docs/design/romm-save-sync.md`, `docs/design/romm-save-sync/`, `docs/design/engines.md`.
 - Check: `cargo test --locked -p irori-romm-api -p irori-romm -p irori-engines -p irori-services`; `xvfb-run -a cargo test --locked -p irori-game -p irori-settings` on Linux.
 - Upstream changes: port emulator, launch and cloud-save fixes while keeping per-game sync across the existing engines, conflict resolution, recovery copies and compatibility with existing RomM slots and local records.
-- Local series: `ba2053fa` through `abc8b686`.
+- Local series: `ba2053fa` through `abc8b686`. The upstream test fixtures retain save tracking through `0f15a660`.
 
 ## Windows launch and install options
 
