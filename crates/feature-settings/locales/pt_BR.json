@@ -2361,5 +2361,7 @@
   "settings.storage.cleanup.replaced_saves.description": "Cópias de saves que um download do RomM substituiu, algumas por jogo.",
   "settings.storage.cleanup.replaced_saves.confirm_title": "Excluir os saves substituídos?",
   "settings.storage.cleanup.replaced_saves.confirm_description": "Essas cópias serão excluídas, então um save substituído não poderá mais ser recuperado manualmente.",
-  "settings.storage.item.replaced_saves_of": "Saves substituídos de {title}"
+  "settings.storage.item.replaced_saves_of": "Saves substituídos de {title}",
+  "settings.field.ui_cover_compat_badges.label": "Selos ProtonDB e Steam Deck nas capas",
+  "settings.field.ui_cover_compat_badges.help": "Mostra classificações ProtonDB e selos Steam Deck Verified nas capas de jogos não instalados."
 }

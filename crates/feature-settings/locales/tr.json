@@ -2323,5 +2323,7 @@
   "settings.storage.cleanup.replaced_saves.description": "RomM'dan bir indirmenin yerine geçtiği kayıtların kopyaları, oyun başına birkaç tane.",
   "settings.storage.cleanup.replaced_saves.confirm_title": "Değiştirilen kayıtlar silinsin mi?",
   "settings.storage.cleanup.replaced_saves.confirm_description": "Bu kopyalar silinir, bu yüzden değiştirilen bir kayıt sonradan elle geri getirilemez.",
-  "settings.storage.item.replaced_saves_of": "{title} için değiştirilen kayıtlar"
+  "settings.storage.item.replaced_saves_of": "{title} için değiştirilen kayıtlar",
+  "settings.field.ui_cover_compat_badges.label": "Kapaklarda ProtonDB ve Steam Deck rozetleri",
+  "settings.field.ui_cover_compat_badges.help": "Yüklü olmayan oyunların kapaklarında ProtonDB derecelendirmelerini ve Steam Deck Verified rozetlerini göster."
 }

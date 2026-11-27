@@ -2323,5 +2323,7 @@
   "settings.storage.cleanup.replaced_saves.description": "Kopieën van opslagbestanden die een download van RomM heeft vervangen, een paar per spel.",
   "settings.storage.cleanup.replaced_saves.confirm_title": "Vervangen opslagbestanden verwijderen?",
   "settings.storage.cleanup.replaced_saves.confirm_description": "Deze kopieën worden verwijderd, zodat een vervangen opslagbestand daarna niet meer met de hand terug te halen is.",
-  "settings.storage.item.replaced_saves_of": "Vervangen opslagbestanden van {title}"
+  "settings.storage.item.replaced_saves_of": "Vervangen opslagbestanden van {title}",
+  "settings.field.ui_cover_compat_badges.label": "ProtonDB- en Steam Deck-badges op hoezen",
+  "settings.field.ui_cover_compat_badges.help": "Toon ProtonDB-beoordelingen en Steam Deck Verified-badges op hoezen van niet-geïnstalleerde games."
 }
