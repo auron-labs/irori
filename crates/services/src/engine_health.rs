@@ -78,7 +78,7 @@ impl Backend {
             let games: Vec<(GameId, Option<String>, String)> = b
                 .library()
                 .all_games()
-                .filter(|g| g.runner() == irori_core::Runner::Emulation)
+                .filter(|g| g.runner().plays_roms())
                 .filter_map(|g| {
                     let system = g.system.clone()?;
                     let id = g.id();

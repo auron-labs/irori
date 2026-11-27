@@ -333,8 +333,11 @@ impl Backend {
             self.forget_steam_page(&game).await;
             let store = self.extra_info(id).await;
             // ROMs are console games: the PC wikis would name another.
-            let wiki = (id.runner != irori_core::Runner::Emulation)
-                .then_some(self.wiki_info(&game).await.map(|_| ()));
+            let wiki = if id.runner.plays_roms() {
+                None
+            } else {
+                Some(self.wiki_info(&game).await.map(|_| ()))
+            };
             let read = store.is_ok() || wiki.as_ref().is_some_and(Result::is_ok);
             if read {
                 report.refreshed += 1;

@@ -266,7 +266,7 @@ impl SteamLinkService {
         let links = self.links.read();
         games
             .iter()
-            .filter(|g| !matches!(g.runner(), Runner::Steam | Runner::Emulation))
+            .filter(|g| g.runner() != Runner::Steam && !g.runner().plays_roms())
             .filter(|g| !g.title.trim().is_empty())
             .filter(|g| {
                 let key = g.id().key();
@@ -747,7 +747,8 @@ impl Backend {
                 skipped += 1;
                 continue;
             };
-            let usable = !matches!(game.runner(), Runner::Steam | Runner::Emulation)
+            let usable = game.runner() != Runner::Steam
+                && !game.runner().plays_roms()
                 && matches!(
                     self.steam_link(&game),
                     SteamLink::Unknown | SteamLink::Title(_)
@@ -982,6 +983,7 @@ mod tests {
         let games: Vec<Arc<GameInfo>> = [
             game(Runner::Steam, "620", "Portal 2"),
             game(Runner::Emulation, "rom", "Chrono Trigger"),
+            game(Runner::Romm, "remote-rom", "Super Metroid"),
             game(Runner::Gog, "a", "Hades"),
             game(Runner::Gog, "b", "Celeste"),
             game(Runner::Gog, "c", "Inside"),

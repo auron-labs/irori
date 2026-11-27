@@ -416,7 +416,7 @@ pub(super) fn build_menu(
         item("game.menu.detail_rows", IconName::Settings2)
             .on_click(|_, window, cx| crate::detail_rows::open_detail_rows_dialog(window, cx)),
     );
-    if !matches!(id.runner, Runner::Steam | Runner::Emulation) {
+    if id.runner != Runner::Steam && !id.runner.plays_roms() {
         let i = id.clone();
         menu = menu.item(item("game.menu.steam_link", IconName::Link).on_click(
             move |_, window, cx| crate::steam_match::open_steam_link_dialog(i.clone(), window, cx),

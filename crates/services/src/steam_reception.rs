@@ -55,7 +55,7 @@ impl Backend {
     /// Steam app (or a ROM). Either half failing leaves it out; both
     /// failing is an error (Steam out of reach).
     pub async fn steam_reception(&self, game: &GameInfo) -> Result<Option<SteamReception>> {
-        if game.runner() == irori_core::Runner::Emulation {
+        if game.runner().plays_roms() {
             return Ok(None);
         }
         let Some(app) = self.steam_link(game).app_id() else {

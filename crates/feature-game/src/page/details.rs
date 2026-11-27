@@ -269,10 +269,7 @@ impl GamePage {
     /// The Steam app a game of another store is linked to, with "Link to
     /// Steam" to change it.
     fn steam_rows(&self, muted: Hsla) -> Vec<AnyElement> {
-        if matches!(
-            self.id.runner,
-            irori_core::Runner::Steam | irori_core::Runner::Emulation
-        ) {
+        if self.id.runner == irori_core::Runner::Steam || self.id.runner.plays_roms() {
             return Vec::new();
         }
         let link = self.steam_link;
