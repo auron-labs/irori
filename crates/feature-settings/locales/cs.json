@@ -2323,5 +2323,7 @@
   "settings.storage.cleanup.replaced_saves.description": "Kopie uložených pozic, které nahradilo stahování z RomM, několik na hru.",
   "settings.storage.cleanup.replaced_saves.confirm_title": "Smazat nahrazené uložené pozice?",
   "settings.storage.cleanup.replaced_saves.confirm_description": "Tyto kopie budou smazány, takže nahrazenou pozici už nepůjde ručně obnovit.",
-  "settings.storage.item.replaced_saves_of": "Nahrazené uložené pozice hry {title}"
+  "settings.storage.item.replaced_saves_of": "Nahrazené uložené pozice hry {title}",
+  "settings.field.ui_cover_compat_badges.label": "Štítky ProtonDB a Steam Deck na obalech",
+  "settings.field.ui_cover_compat_badges.help": "Zobrazovat hodnocení ProtonDB a odznaky Steam Deck Verified na obalech nenainstalovaných her."
 }

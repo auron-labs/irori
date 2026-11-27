@@ -2323,5 +2323,7 @@
   "settings.storage.cleanup.replaced_saves.description": "Kopien von Spielständen, die ein Download aus RomM ersetzt hat, einige pro Spiel.",
   "settings.storage.cleanup.replaced_saves.confirm_title": "Ersetzte Spielstände löschen?",
   "settings.storage.cleanup.replaced_saves.confirm_description": "Diese Kopien werden gelöscht, sodass sich ein ersetzter Spielstand danach nicht mehr von Hand zurückholen lässt.",
-  "settings.storage.item.replaced_saves_of": "Ersetzte Spielstände von {title}"
+  "settings.storage.item.replaced_saves_of": "Ersetzte Spielstände von {title}",
+  "settings.field.ui_cover_compat_badges.label": "ProtonDB- und Steam-Deck-Abzeichen auf Covern",
+  "settings.field.ui_cover_compat_badges.help": "ProtonDB-Bewertungen und „Steam Deck Verified“-Abzeichen auf Covern nicht installierter Spiele anzeigen."
 }

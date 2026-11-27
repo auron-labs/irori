@@ -2323,5 +2323,7 @@
   "settings.storage.cleanup.replaced_saves.description": "Copii ale salvărilor înlocuite de o descărcare din RomM, câteva pentru fiecare joc.",
   "settings.storage.cleanup.replaced_saves.confirm_title": "Ștergi salvările înlocuite?",
   "settings.storage.cleanup.replaced_saves.confirm_description": "Aceste copii sunt șterse, așa că o salvare înlocuită nu mai poate fi recuperată manual.",
-  "settings.storage.item.replaced_saves_of": "Salvări înlocuite pentru {title}"
+  "settings.storage.item.replaced_saves_of": "Salvări înlocuite pentru {title}",
+  "settings.field.ui_cover_compat_badges.label": "Insigne ProtonDB și Steam Deck pe coperți",
+  "settings.field.ui_cover_compat_badges.help": "Afișează evaluările ProtonDB și insignele Steam Deck Verified pe coperțile jocurilor neinstalate."
 }

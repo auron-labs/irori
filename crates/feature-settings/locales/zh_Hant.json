@@ -2323,5 +2323,7 @@
   "settings.storage.cleanup.replaced_saves.description": "從 RomM 下載時被取代的存檔副本，每個遊戲保留幾份。",
   "settings.storage.cleanup.replaced_saves.confirm_title": "刪除被取代的存檔？",
   "settings.storage.cleanup.replaced_saves.confirm_description": "這些副本會被刪除，之後無法再手動找回被取代的存檔。",
-  "settings.storage.item.replaced_saves_of": "{title} 被取代的存檔"
+  "settings.storage.item.replaced_saves_of": "{title} 被取代的存檔",
+  "settings.field.ui_cover_compat_badges.label": "在封面顯示 ProtonDB 與 Steam Deck 徽章",
+  "settings.field.ui_cover_compat_badges.help": "在未安裝遊戲的封面上顯示 ProtonDB 評級與 Steam Deck 已驗證徽章。"
 }

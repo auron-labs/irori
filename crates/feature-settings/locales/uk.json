@@ -2323,5 +2323,7 @@
   "settings.storage.cleanup.replaced_saves.description": "Копії збережень, замінених завантаженням із RomM, по кілька на гру.",
   "settings.storage.cleanup.replaced_saves.confirm_title": "Видалити замінені збереження?",
   "settings.storage.cleanup.replaced_saves.confirm_description": "Ці копії буде видалено, тож повернути замінене збереження вручну вже не вийде.",
-  "settings.storage.item.replaced_saves_of": "Замінені збереження {title}"
+  "settings.storage.item.replaced_saves_of": "Замінені збереження {title}",
+  "settings.field.ui_cover_compat_badges.label": "Позначки ProtonDB і Steam Deck на обкладинках",
+  "settings.field.ui_cover_compat_badges.help": "Показувати рейтинги ProtonDB та позначки Steam Deck Verified на обкладинках невстановлених ігор."
 }

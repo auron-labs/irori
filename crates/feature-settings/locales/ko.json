@@ -2323,5 +2323,7 @@
   "settings.storage.cleanup.replaced_saves.description": "RomM에서 받은 다운로드가 덮어쓴 세이브의 사본(게임당 몇 개).",
   "settings.storage.cleanup.replaced_saves.confirm_title": "덮어쓴 세이브를 삭제할까요?",
   "settings.storage.cleanup.replaced_saves.confirm_description": "이 사본이 삭제되면 덮어쓴 세이브를 나중에 직접 되돌릴 수 없습니다.",
-  "settings.storage.item.replaced_saves_of": "{title}의 덮어쓴 세이브"
+  "settings.storage.item.replaced_saves_of": "{title}의 덮어쓴 세이브",
+  "settings.field.ui_cover_compat_badges.label": "커버에 ProtonDB 및 Steam Deck 배지 표시",
+  "settings.field.ui_cover_compat_badges.help": "설치되지 않은 게임의 커버에 ProtonDB 등급과 Steam Deck 완벽 호환 배지를 표시합니다."
 }

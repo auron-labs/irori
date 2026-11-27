@@ -2323,5 +2323,7 @@
   "settings.storage.cleanup.replaced_saves.description": "Copies des sauvegardes qu’un téléchargement depuis RomM a remplacées, quelques-unes par jeu.",
   "settings.storage.cleanup.replaced_saves.confirm_title": "Supprimer les sauvegardes remplacées ?",
   "settings.storage.cleanup.replaced_saves.confirm_description": "Ces copies sont supprimées : une sauvegarde remplacée ne pourra plus être récupérée à la main.",
-  "settings.storage.item.replaced_saves_of": "Sauvegardes remplacées de {title}"
+  "settings.storage.item.replaced_saves_of": "Sauvegardes remplacées de {title}",
+  "settings.field.ui_cover_compat_badges.label": "Badges ProtonDB et Steam Deck sur les jaquettes",
+  "settings.field.ui_cover_compat_badges.help": "Affiche les notes ProtonDB et les badges Steam Deck Verified sur les jaquettes des jeux non installés."
 }
