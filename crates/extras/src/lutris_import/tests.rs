@@ -698,7 +698,10 @@ fn maps_emulators_to_systems_and_engines() {
         target("libretro", "a.chd", Some("flycast"), None),
         ok("dreamcast", "retroarch:flycast")
     );
-    assert_eq!(target("yuzu", "a.nsp", None, None), ok("switch", "ryujinx"));
+    assert_eq!(
+        target("ryujinx", "a.nsp", None, None),
+        ok("switch", "ryujinx")
+    );
     assert_eq!(
         target("libretro", "a.nds", Some("desmume"), None),
         ok("nds", "retroarch:desmume")
