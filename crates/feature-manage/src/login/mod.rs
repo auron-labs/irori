@@ -441,8 +441,10 @@ impl LoginDialog {
     /// clipboard and drop a Microsoft sign-in's session.
     pub(crate) fn close(&mut self, cx: &mut Context<Self>) {
         self.close_window();
-        if let FlowState::InApp(view) = &self.flow {
-            view.update(cx, |v, _| v.close_window());
+        if let FlowState::InApp(view) = &self.flow
+            && let Ok(steam) = view.clone().downcast::<steam::SteamSignInView>()
+        {
+            steam.update(cx, |v, _| v.close_window());
         }
         self.stop_watching();
         if matches!(self.flow, FlowState::Microsoft { .. }) {
