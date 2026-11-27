@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{Context as _, Result, bail};
 use irori_core::process::CommandSpec;
@@ -96,6 +96,8 @@ pub fn command(
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     fn installation(engine: &str, origin: Origin, program: &Path) -> Installation {
