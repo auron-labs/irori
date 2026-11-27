@@ -48,6 +48,7 @@ pub const PLATFORMS: &[(&str, &str)] = &[
     ("Sega Game Gear", "gamegear"),
     ("Sega CD", "segacd"),
     ("Sega Dreamcast", "dreamcast"),
+    ("SNK Neo Geo CD", "neogeocd"),
     ("NEC TurboGrafx-16", "pce"),
     ("NEC TurboGrafx-CD", "pce"),
     ("Sony Playstation", "psx"),
