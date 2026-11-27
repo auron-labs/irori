@@ -2325,5 +2325,8 @@
   "settings.storage.cleanup.replaced_saves.confirm_description": "Bu kopyalar silinir, bu yüzden değiştirilen bir kayıt sonradan elle geri getirilemez.",
   "settings.storage.item.replaced_saves_of": "{title} için değiştirilen kayıtlar",
   "settings.field.ui_cover_compat_badges.label": "Kapaklarda ProtonDB ve Steam Deck rozetleri",
-  "settings.field.ui_cover_compat_badges.help": "Yüklü olmayan oyunların kapaklarında ProtonDB derecelendirmelerini ve Steam Deck Verified rozetlerini göster."
+  "settings.field.ui_cover_compat_badges.help": "Yüklü olmayan oyunların kapaklarında ProtonDB derecelendirmelerini ve Steam Deck Verified rozetlerini göster.",
+  "settings.option.cover_caption.hover": "Üzerine gelince",
+  "settings.field.ui_library_greeting.label": "Kütüphane başlığında selamlamayı göster",
+  "settings.field.ui_library_greeting.help": "Kütüphanenin üstünde günün saatine göre selam verir. Düzenlemek veya gizlemek için adına tıkla."
 }
