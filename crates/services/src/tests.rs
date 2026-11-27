@@ -1647,6 +1647,7 @@ fn moves_games_into_a_library_folder_and_says_which_failed() {
         game,
         command: irori_core::process::CommandSpec::new("true"),
         saves_fail: false,
+        synced: None,
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     let card = irori_core::settings::LibraryFolder {
@@ -1908,6 +1909,7 @@ fn missing_game_files_stop_the_launch_with_a_typed_error() {
         game,
         command: irori_core::process::CommandSpec::new("sh").args(["-c", "exit 0"]),
         saves_fail: false,
+        synced: None,
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     let e = b
