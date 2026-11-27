@@ -330,7 +330,7 @@ pub fn build_filter_rows(
         Row {
             kind: RowKind::ContinuePlaying,
             games: user
-                .recent
+                .recent_keys()
                 .iter()
                 .filter_map(|k| by_key.get(k.as_str()).map(|g| (*g).clone()))
                 .take(max_recent.max(1))
@@ -1302,6 +1302,29 @@ mod tests {
         );
         assert_eq!(titles(&rows[0].games), vec!["B"]);
         assert_eq!(titles(&rows[1].games), vec!["A"]);
+    }
+
+    #[test]
+    fn console_recent_uses_imported_playtime_and_respects_dismissals() {
+        let mut lib = LibrarySnapshot::default();
+        lib.games.push(game(Runner::Gog, "a", true));
+        let mut user = UserData::default();
+        user.playtime.insert(
+            "gog:a".into(),
+            irori_core::PlaytimeRecord {
+                last_played: Some("2026-11-20T20:00:00Z".into()),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            build_filter_rows(&lib, &user, 8)[0].kind,
+            RowKind::ContinuePlaying
+        );
+        user.recent_dismissed.insert("gog:a".into());
+        assert_eq!(
+            kinds(&build_filter_rows(&lib, &user, 8)),
+            vec![RowKind::Store(Runner::Gog)]
+        );
     }
 
     #[test]
