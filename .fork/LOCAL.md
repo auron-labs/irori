@@ -50,7 +50,7 @@ cores and launch notices. Both are treated as ROMs, so PC-only Wine, prefixes,
 sandboxing, mods, save backups, compatibility lookups and automatic PC copy
 matching do not apply to them.
 
-- Paths: `crates/core/src/runner.rs`, `crates/core/src/settings.rs`, `crates/engines/src/play.rs`, `crates/store-emulation/src/lib.rs`, `crates/store-romm/src/lib.rs`, `crates/runtime/src/`, `crates/services/src/copies.rs`, `crates/services/src/discord.rs`, `crates/services/src/mods.rs`, `crates/extras/src/`, `crates/feature-game/src/page/`, `crates/ui/src/save_backups.rs`, `crates/irori/src/export.rs`.
+- Paths: `crates/core/src/runner.rs`, `crates/core/src/settings/`, `crates/engines/src/play.rs`, `crates/store-emulation/src/lib.rs`, `crates/store-romm/src/lib.rs`, `crates/runtime/src/`, `crates/services/src/copies.rs`, `crates/services/src/discord.rs`, `crates/services/src/mods.rs`, `crates/extras/src/`, `crates/feature-game/src/page/`, `crates/ui/src/save_backups.rs`, `crates/irori/src/export.rs`.
 - Check: `cargo test --locked -p irori-core -p irori-engines -p irori-emulation -p irori-romm -p irori-runtime -p irori-services -p irori-extras`; `xvfb-run -a cargo test --locked -p irori-ui -p irori-game -p irori` on Linux, leaving ignored tests disabled.
 - Upstream changes: port shared emulator fixes for both stores; retain the `romm` runner identity and ROM-specific treatment when upstream adds or changes runner-dependent behaviour.
 - Local commit: `a9f182d2c610f17664d1228c0c51bc1a31eb6bc1`.
@@ -175,7 +175,7 @@ list, grid and spotlight layouts. Console home offers a horizontal filter strip
 and system artwork. Hidden games stay protected by the library PIN. The Blueline
 concepts keep the design editable.
 
-- Paths: `crates/feature-bigpicture/`, `crates/core/src/settings.rs`, `crates/irori/src/`, `assets/systems/`, `.blueline/`.
+- Paths: `crates/feature-bigpicture/`, `crates/core/src/settings/`, `crates/irori/src/`, `assets/systems/`, `.blueline/`.
 - Check: `xvfb-run -a cargo test --locked -p irori-bigpicture`; render Big Picture with the headless snapshot check above.
 - Upstream changes: port overlay, appearance, navigation and controller improvements while preserving system browsing, the Console home layout and the local controls in those views.
 - Local commits: `a8d23d8a`, `5c56b7de`, `e4a4a868`, `e5692f65`.
@@ -204,7 +204,15 @@ MAKO frame generation. Lutris imports and scripts keep their Wine DLL overrides
 and use the prefix created by the script when none is specified. Xbox games
 receive the WinHTTP dependency in the prefix where Wine loads it.
 
-- Paths: `crates/core/src/settings.rs`, `crates/core/src/dll_override.rs`, `crates/extras/src/lutris_import/`, `crates/runtime/`, `crates/scripts/`, `crates/services/`, `crates/feature-settings/`, `crates/store-xbox/`.
+- Paths: `crates/core/src/settings/`, `crates/core/src/dll_override.rs`, `crates/extras/src/lutris_import/`, `crates/runtime/`, `crates/scripts/`, `crates/services/`, `crates/feature-settings/`, `crates/store-xbox/`.
 - Check: `cargo test --locked -p irori-core -p irori-extras -p irori-runtime -p irori-scripts -p irori-services -p irori-xbox` on Linux.
 - Upstream changes: take equivalent implementations and port differences that preserve saved settings, Wine precedence and Lutris import behaviour.
 - Local commit: `b75b18d8` also contains the fork's earlier port of upstream `73aeba14`.
+
+## Fork review ownership
+
+The fork keeps its existing review ownership when replaying upstream governance.
+
+- Paths: `.github/CODEOWNERS`.
+- Check: `test ! -e .github/CODEOWNERS`.
+- Upstream changes: skip assignments to upstream maintainers. Keep the fork's own review ownership.
