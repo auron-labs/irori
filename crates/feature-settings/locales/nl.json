@@ -2325,5 +2325,8 @@
   "settings.storage.cleanup.replaced_saves.confirm_description": "Deze kopieën worden verwijderd, zodat een vervangen opslagbestand daarna niet meer met de hand terug te halen is.",
   "settings.storage.item.replaced_saves_of": "Vervangen opslagbestanden van {title}",
   "settings.field.ui_cover_compat_badges.label": "ProtonDB- en Steam Deck-badges op hoezen",
-  "settings.field.ui_cover_compat_badges.help": "Toon ProtonDB-beoordelingen en Steam Deck Verified-badges op hoezen van niet-geïnstalleerde games."
+  "settings.field.ui_cover_compat_badges.help": "Toon ProtonDB-beoordelingen en Steam Deck Verified-badges op hoezen van niet-geïnstalleerde games.",
+  "settings.option.cover_caption.hover": "Bij aanwijzen",
+  "settings.field.ui_library_greeting.label": "Begroeting tonen in de bibliotheekkop",
+  "settings.field.ui_library_greeting.help": "Begroet je op tijdstip bovenaan de Bibliotheek. Klik daar op je naam om die aan te passen of te verbergen."
 }

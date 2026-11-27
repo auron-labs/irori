@@ -2325,5 +2325,8 @@
   "settings.storage.cleanup.replaced_saves.confirm_description": "Te kopie zostaną usunięte, więc zastąpionego zapisu nie da się potem przywrócić ręcznie.",
   "settings.storage.item.replaced_saves_of": "Zastąpione zapisy gry {title}",
   "settings.field.ui_cover_compat_badges.label": "Odznaki ProtonDB i Steam Deck na okładkach",
-  "settings.field.ui_cover_compat_badges.help": "Pokazuj oceny ProtonDB i odznaki Steam Deck Verified na okładkach niezainstalowanych gier."
+  "settings.field.ui_cover_compat_badges.help": "Pokazuj oceny ProtonDB i odznaki Steam Deck Verified na okładkach niezainstalowanych gier.",
+  "settings.option.cover_caption.hover": "Po najechaniu",
+  "settings.field.ui_library_greeting.label": "Pokazuj powitanie w nagłówku biblioteki",
+  "settings.field.ui_library_greeting.help": "Wita Cię zależnie od pory dnia u góry Biblioteki. Kliknij tam swoje imię, aby je zmienić lub ukryć."
 }
