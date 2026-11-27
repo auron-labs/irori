@@ -140,7 +140,7 @@ tests. The project skill configuration keeps those tools available to maintainer
 
 - Paths: `.agents/skills/`, `.claude/skills/`, `orqen.yaml`.
 - Check: `bun test ./.agents/skills/maintain-github-fork/scripts/upstream.test.ts`; confirm the skill files and configured skill names remain available for each agent tool.
-- Upstream changes: preserve local skills and their supporting files when taking repository tooling changes; reconcile a replacement skill's behaviour rather than deleting local tooling because upstream lacks it.
+- Upstream changes: preserve local skills and their supporting files when taking repository tooling changes; reconcile a replacement skill's behaviour rather than deleting local tooling because upstream lacks it. The upstream documentation checker validates the bundled upstream skills. Symlinked skills and skills marked `source: local` follow their own documentation conventions.
 - Local commit: `a33a92a122030ae1c6fcb5505d6fe4cc73cc9595`, `cbce387b`.
 
 ## Headless screen snapshots
@@ -216,3 +216,13 @@ The fork keeps its existing review ownership when replaying upstream governance.
 - Paths: `.github/CODEOWNERS`.
 - Check: `test ! -e .github/CODEOWNERS`.
 - Upstream changes: skip assignments to upstream maintainers. Keep the fork's own review ownership.
+
+## Project license
+
+The fork adopts upstream's GPL-3.0-or-later project license. Cargo, the README,
+Nix and release packaging identify the same license. Third-party notices keep
+their own licensing information.
+
+- Paths: `LICENSE`, `Cargo.toml`, `README.md`, `CONTRIBUTING.md`, `flake.nix`, `deny.toml`, `packaging/`, `THIRD-PARTY-NOTICES.md`.
+- Check: `python3 -m unittest discover -s packaging -p 'test_*.py'` and confirm that Cargo uses `GPL-3.0-or-later` and Nix uses `gpl3Plus`.
+- Upstream changes: take fixes that keep project license notices and packaging metadata consistent.
