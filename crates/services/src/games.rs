@@ -137,7 +137,7 @@ pub(crate) fn launch_steam_runtime(
     own_choice: bool,
     runtime: Option<String>,
 ) -> Option<String> {
-    if own_choice || runner != irori_core::Runner::Emulation {
+    if own_choice || !runner.plays_roms() {
         runtime
     } else {
         None
@@ -2276,15 +2276,10 @@ mod tests {
         for runner in [Runner::Gog, Runner::Sideload, Runner::Legendary] {
             assert_eq!(launch_steam_runtime(runner, false, sniper()), sniper());
         }
-        assert_eq!(
-            launch_steam_runtime(Runner::Emulation, false, sniper()),
-            None
-        );
-        // A ROM's own choice is kept as it is.
-        assert_eq!(
-            launch_steam_runtime(Runner::Emulation, true, sniper()),
-            sniper()
-        );
+        for runner in [Runner::Emulation, Runner::Romm] {
+            assert_eq!(launch_steam_runtime(runner, false, sniper()), None);
+            assert_eq!(launch_steam_runtime(runner, true, sniper()), sniper());
+        }
     }
 
     #[test]

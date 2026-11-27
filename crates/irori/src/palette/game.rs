@@ -303,7 +303,7 @@ pub(super) fn level_rows(game: &GameInfo, facts: &GameFacts) -> Vec<(Entry, Pale
             .icon(IconName::Settings2),
         PaletteTarget::DetailRows,
     );
-    if !matches!(game.runner(), Runner::Steam | Runner::Emulation) {
+    if game.runner() != Runner::Steam && !game.runner().plays_roms() {
         push(
             Entry::new()
                 .label(t_args("shell.palette.steam_link", &[("title", title)]))

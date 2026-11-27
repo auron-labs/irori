@@ -7,7 +7,7 @@ use std::path::Path;
 
 use anyhow::{Context as _, Result, ensure};
 use irori_core::process::CancellationToken;
-use irori_core::{GameId, GameInfo, HostPlatform, InstallPlatform, Runner};
+use irori_core::{GameId, GameInfo, HostPlatform, InstallPlatform};
 use irori_runtime::Target;
 
 use crate::Backend;
@@ -27,7 +27,7 @@ fn opens_windows_files_on(host: HostPlatform, game: &GameInfo) -> bool {
         && !game.is_dlc
         && game.browser_url.is_none()
         && runner.manages_installs()
-        && runner != Runner::Emulation
+        && !runner.plays_roms()
         && game.installed_platform() == Some(InstallPlatform::Windows)
         && host.needs_wine(InstallPlatform::Windows)
 }
@@ -152,6 +152,7 @@ mod tests {
         assert!(!opens(&game(Runner::Steam, windows)));
         assert!(!opens(&game(Runner::Launchers, windows)));
         assert!(!opens(&game(Runner::Emulation, windows)));
+        assert!(!opens(&game(Runner::Romm, windows)));
         // Windows runs them itself.
         assert!(!opens_windows_files_on(
             HostPlatform::Windows,
