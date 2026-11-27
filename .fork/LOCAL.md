@@ -141,7 +141,7 @@ tests. The project skill configuration keeps those tools available to maintainer
 - Paths: `.agents/skills/`, `.claude/skills/`, `orqen.yaml`.
 - Check: `bun test ./.agents/skills/maintain-github-fork/scripts/upstream.test.ts`; confirm the skill files and configured skill names remain available for each agent tool.
 - Upstream changes: preserve local skills and their supporting files when taking repository tooling changes; reconcile a replacement skill's behaviour rather than deleting local tooling because upstream lacks it.
-- Local commit: `a33a92a122030ae1c6fcb5505d6fe4cc73cc9595`.
+- Local commit: `a33a92a122030ae1c6fcb5505d6fe4cc73cc9595`, `cbce387b`.
 
 ## Headless screen snapshots
 
@@ -166,3 +166,45 @@ The project MCP configuration lets maintainers open the sources with Blueline.
 - Check: confirm the Blueline library, mockups, artwork, route list, and `blueline-cli` MCP entry are present. Render `irori://bigpicture` through the snapshot check above.
 - Upstream changes: preserve the editable design sources and their assets while taking application UI changes. Keep the snapshot routes working when navigation changes.
 - Local commits: `36b81bd41bc926bed9c094c57bc2f804400ed303`, `eac35eb0a9bb90957831817313047df0354e8e5d`, `a4df10d0d3fcbfecbe72fe2391e5f11e97874fbb`.
+
+## Big Picture Systems and Console home
+
+Players can browse consoles in the Systems tab and open their games with a
+controller, mouse or keyboard. The Systems view keeps the focused game across
+list, grid and spotlight layouts. Console home offers a horizontal filter strip
+and system artwork. Hidden games stay protected by the library PIN. The Blueline
+concepts keep the design editable.
+
+- Paths: `crates/feature-bigpicture/`, `crates/core/src/settings.rs`, `crates/irori/src/`, `assets/systems/`, `.blueline/`.
+- Check: `xvfb-run -a cargo test --locked -p irori-bigpicture`; render Big Picture with the headless snapshot check above.
+- Upstream changes: port overlay, appearance, navigation and controller improvements while preserving system browsing, the Console home layout and the local controls in those views.
+- Local commits: `a8d23d8a`, `5c56b7de`, `e4a4a868`, `e5692f65`.
+
+## RomM save sync
+
+When enabled for a game, Irori fetches newer saves before play and uploads the
+player's saves after exit. The same game supports manual sync and explicit
+conflict resolution. A download keeps up to five previous copies for recovery.
+Single battery saves remain readable by other RomM clients where supported.
+Multi-file saves stay in emulator-specific slots. Irori keeps other games'
+saves intact, can learn per-game paths from an emulator, and offers per-game
+memory cards for PCSX2. Missing save permission leaves the account signed in
+and lets the player continue playing. The game's saves panel shows its status.
+
+- Paths: `crates/romm/`, `crates/store-romm/`, `crates/engines/`, `assets/engines/`, `crates/core/src/paths.rs`, `crates/services/src/`, `crates/feature-game/`, `crates/feature-settings/`, `crates/feature-manage/`, `crates/irori/`, `docs/design/romm-save-sync.md`, `docs/design/romm-save-sync/`, `docs/design/engines.md`.
+- Check: `cargo test --locked -p irori-romm-api -p irori-romm -p irori-engines -p irori-services`; `xvfb-run -a cargo test --locked -p irori-game -p irori-settings` on Linux.
+- Upstream changes: port emulator, launch and cloud-save fixes while keeping per-game sync across the existing engines, conflict resolution, recovery copies and compatibility with existing RomM slots and local records.
+- Local series: `ba2053fa` through `abc8b686`.
+
+## Windows launch and install options
+
+Players can choose per-store install folders, opt out of NTSync, enter Wine DLL
+overrides, run a before-launch script alongside the game, and choose lsfg-vk or
+MAKO frame generation. Lutris imports and scripts keep their Wine DLL overrides
+and use the prefix created by the script when none is specified. Xbox games
+receive the WinHTTP dependency in the prefix where Wine loads it.
+
+- Paths: `crates/core/src/settings.rs`, `crates/core/src/dll_override.rs`, `crates/extras/src/lutris_import/`, `crates/runtime/`, `crates/scripts/`, `crates/services/`, `crates/feature-settings/`, `crates/store-xbox/`.
+- Check: `cargo test --locked -p irori-core -p irori-extras -p irori-runtime -p irori-scripts -p irori-services -p irori-xbox` on Linux.
+- Upstream changes: take equivalent implementations and port differences that preserve saved settings, Wine precedence and Lutris import behaviour.
+- Local commit: `b75b18d8` also contains the fork's earlier port of upstream `73aeba14`.
