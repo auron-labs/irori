@@ -7,13 +7,17 @@
 //! installed on the way, the installed version (a pinned one if the game
 //! pins it), a converting engine's preparation, then the command.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context as _, Result, bail};
+use irori_core::process::CommandSpec;
 use irori_core::{
     AppSettings, Event, EventBus, LaunchPlan, LaunchRequest, Notice, NoticeLevel, OpContext,
 };
+
+use serde_json::Value;
 
 use crate::launch::{GameFile, LaunchInput};
 use crate::{
@@ -64,15 +68,30 @@ pub fn installation_for(manifest: &EngineManifest, pin: &str) -> Result<crate::I
     }
 }
 
-/// The plan that plays `game` with the emulator its settings choose.
-/// Installing a RetroArch core emits [`Event::EnginesChanged`]; first-time
-/// hints go to `bus` as notices.
+/// Builds the emulator's command for a game: the default passes `game` to
+/// `build` unchanged. A store whose games need their own preparation (eXo
+/// collections) may change the file the emulator opens and adjust the
+/// command. Runs blocking.
+pub type Prepare = Box<
+    dyn FnOnce(
+            &EngineManifest,
+            &BTreeMap<String, Value>,
+            GameFile,
+            &dyn Fn(&GameFile) -> Result<CommandSpec>,
+        ) -> Result<CommandSpec>
+        + Send,
+>;
+
+/// The plan that plays `game` with the emulator its settings choose, the
+/// command built through `prepare` when given. Installing a RetroArch core
+/// emits [`Event::EnginesChanged`]; first-time hints go to `bus` as notices.
 pub async fn launch_plan(
     bus: &EventBus,
     app: std::sync::Arc<AppSettings>,
     game: GameFile,
     request: &LaunchRequest,
     ctx: &OpContext,
+    prepare: Option<Prepare>,
 ) -> Result<LaunchPlan> {
     let system = crate::systems::get(&game.system)
         .with_context(|| format!("Irori does not know the system {}", game.system))?;
@@ -168,15 +187,21 @@ pub async fn launch_plan(
     let is_flatpak = installation.origin == crate::Origin::Flatpak;
     let (command, first_time) = tokio::task::spawn_blocking(move || -> Result<_> {
         let values = m.option_values(&values_set);
-        let command = crate::launch::command(&LaunchInput {
-            manifest: &m,
-            installation: &installation,
-            game: &game,
-            core: core.as_deref(),
-            values: &values,
-            bios: &index,
-            own_settings,
-        })?;
+        let build = |game: &GameFile| {
+            crate::launch::command(&LaunchInput {
+                manifest: &m,
+                installation: &installation,
+                game,
+                core: core.as_deref(),
+                values: &values,
+                bios: &index,
+                own_settings,
+            })
+        };
+        let command = match prepare {
+            Some(prepare) => prepare(&m, &values, game, &build)?,
+            None => build(&game)?,
+        };
         let first = crate::state::update(|s| s.hotkey_shown.insert(m.id.clone())).unwrap_or(false);
         Ok((command, first))
     })
