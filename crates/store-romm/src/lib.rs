@@ -796,9 +796,15 @@ impl Store for RommStore {
             self.fetch_firmware(&rom, system, &ctx).await;
         }
         let game = game_file(app_name, &record);
-        let plan =
-            irori_engines::play::launch_plan(&self.bus, (self.settings)(), game, request, &ctx)
-                .await?;
+        let plan = irori_engines::play::launch_plan(
+            &self.bus,
+            (self.settings)(),
+            game,
+            request,
+            &ctx,
+            None,
+        )
+        .await?;
         self.start_session(app_name, &request.settings).await;
         Ok(plan)
     }
