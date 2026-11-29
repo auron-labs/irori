@@ -87,7 +87,11 @@ def extract_prod_domains(root: Path = ROOT) -> dict[str, list[str]]:
                     continue
                 for host in URL_HOST_RE.findall(line):
                     host = host.lower()
-                    if host in NON_NETWORK_HOSTS:
+                    # RFC 2606 reserves every subdomain of the example domains too.
+                    if (
+                        host in NON_NETWORK_HOSTS
+                        or registrable_domain(host) in NON_NETWORK_HOSTS
+                    ):
                         continue
                     found.setdefault(host, set()).add(rel)
     return {host: sorted(paths) for host, paths in sorted(found.items())}

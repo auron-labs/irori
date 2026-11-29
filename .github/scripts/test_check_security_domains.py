@@ -30,6 +30,7 @@ class CheckSecurityDomainsTests(unittest.TestCase):
                         'pub const API: &str = "https://api.documented.dev/v1";',
                         'pub const SECRET: &str = "https://stealth.tracker.invalid/ping";',
                         'pub const NS: &str = "http://schemas.xmlsoap.org/soap/envelope/";',
+                        'pub const HINT: &str = "https://server.example.com";',
                         "#[cfg(test)]",
                         "mod tests {",
                         '    const TEST_URL: &str = "https://only-in-tests.invalid/";',
@@ -43,6 +44,7 @@ class CheckSecurityDomainsTests(unittest.TestCase):
             self.assertIn("stealth.tracker.invalid", prod)
             self.assertNotIn("ignored-comment.example.invalid", prod)
             self.assertNotIn("schemas.xmlsoap.org", prod)
+            self.assertNotIn("server.example.com", prod)
             self.assertNotIn("only-in-tests.invalid", prod)
 
             missing = csd.find_undocumented_domains(
