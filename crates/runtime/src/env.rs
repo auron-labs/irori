@@ -242,6 +242,7 @@ pub fn app_source(runner: Runner) -> &'static str {
         Runner::Emulation => "emulation",
         Runner::Romm => "romm",
         Runner::Launchers => "launchers",
+        Runner::Recomp => "recomp",
     }
 }
 
@@ -258,7 +259,8 @@ pub fn umu_store(runner: Runner) -> Option<&'static str> {
         | Runner::Sideload
         | Runner::Emulation
         | Runner::Romm
-        | Runner::Launchers => None,
+        | Runner::Launchers
+        | Runner::Recomp => None,
     }
 }
 
