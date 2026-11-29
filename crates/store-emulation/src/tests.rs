@@ -441,3 +441,15 @@ async fn test_stores_never_download_launchbox() {
     assert!(s.download_launchbox().await.is_err());
     assert_eq!(s.launchbox_status(), LaunchBoxStatus::Missing);
 }
+
+#[test]
+fn classifies_rom_cover_slots_by_aspect_ratio() {
+    use crate::{CoverSlot, cover_slot_for_dimensions};
+    assert_eq!(cover_slot_for_dimensions(600, 900), CoverSlot::Cover);
+    assert_eq!(cover_slot_for_dimensions(840, 1000), CoverSlot::Cover);
+    assert_eq!(cover_slot_for_dimensions(1000, 1000), CoverSlot::Square);
+    assert_eq!(cover_slot_for_dimensions(1200, 1000), CoverSlot::Square);
+    assert_eq!(cover_slot_for_dimensions(1330, 1000), CoverSlot::Wide);
+    assert_eq!(cover_slot_for_dimensions(2100, 1500), CoverSlot::Wide);
+    assert_eq!(cover_slot_for_dimensions(100, 0), CoverSlot::Cover);
+}
