@@ -471,6 +471,7 @@ fn kind_priority(kind: CleanupKind) -> u8 {
         CleanupKind::OrphanPrefixes => 5,
         CleanupKind::SteamLeftovers => 6,
         CleanupKind::StrayFolders => 7,
+        CleanupKind::ReplacedSaves => 8,
     }
 }
 
@@ -481,7 +482,10 @@ fn kind_safety_badge(kind: CleanupKind) -> (&'static str, PillTone) {
         | CleanupKind::Logs
         | CleanupKind::UnusedWineBuilds => ("settings.storage.cleanup.tag_safe", PillTone::Success),
         CleanupKind::ShaderCaches => ("settings.storage.cleanup.tag_optional", PillTone::Info),
-        CleanupKind::OrphanPrefixes | CleanupKind::SteamLeftovers | CleanupKind::StrayFolders => (
+        CleanupKind::OrphanPrefixes
+        | CleanupKind::SteamLeftovers
+        | CleanupKind::StrayFolders
+        | CleanupKind::ReplacedSaves => (
             "settings.storage.cleanup.tag_check_saves",
             PillTone::Warning,
         ),
