@@ -5992,6 +5992,7 @@ dependencies = [
  "image",
  "irori-core",
  "irori-engines",
+ "irori-extras",
  "irori-runtime",
  "irori-services",
  "libc",
