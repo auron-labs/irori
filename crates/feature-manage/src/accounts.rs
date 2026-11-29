@@ -173,6 +173,7 @@ pub(crate) fn store_icon(runner: Runner) -> Icon {
             Runner::Emulation => IconName::Gamepad,
             Runner::Romm => IconName::HardDrive,
             Runner::Launchers => IconName::Rocket,
+            Runner::Recomp => IconName::Cpu,
         },
     )
 }

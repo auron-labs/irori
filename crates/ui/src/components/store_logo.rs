@@ -53,7 +53,8 @@ impl StoreLogo {
             | Runner::Sideload
             | Runner::Emulation
             | Runner::Romm
-            | Runner::Launchers => return None,
+            | Runner::Launchers
+            | Runner::Recomp => return None,
         })
     }
 

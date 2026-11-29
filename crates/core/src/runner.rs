@@ -35,6 +35,8 @@ pub enum Runner {
     /// Games of official third-party launchers (Battle.net, EA app, Ubisoft
     /// Connect, Rockstar). Read-only: the launcher installs and updates them.
     Launchers,
+    /// Native PC recompilations installed from official GitHub releases.
+    Recomp,
 }
 
 impl Runner {
@@ -50,6 +52,7 @@ impl Runner {
         Runner::Emulation,
         Runner::Romm,
         Runner::Launchers,
+        Runner::Recomp,
     ];
 
     /// Stable identifier used in paths, IDs and config keys.
@@ -66,6 +69,7 @@ impl Runner {
             Runner::Emulation => "emulation",
             Runner::Romm => "romm",
             Runner::Launchers => "launchers",
+            Runner::Recomp => "recomp",
         }
     }
 
@@ -83,6 +87,7 @@ impl Runner {
             Runner::Emulation => "Emulated",
             Runner::Romm => "RomM",
             Runner::Launchers => "Other launchers",
+            Runner::Recomp => "Recomp",
         }
     }
 
@@ -100,6 +105,7 @@ impl Runner {
             Runner::Emulation => "Emulated",
             Runner::Romm => "RomM",
             Runner::Launchers => "Launchers",
+            Runner::Recomp => "Recomp",
         }
     }
 
@@ -116,6 +122,7 @@ impl Runner {
             "emulation" => Runner::Emulation,
             "romm" => Runner::Romm,
             "launchers" => Runner::Launchers,
+            "recomp" | "recomps" => Runner::Recomp,
             _ => return None,
         })
     }
@@ -124,7 +131,11 @@ impl Runner {
     pub fn has_account(self) -> bool {
         !matches!(
             self,
-            Runner::Sideload | Runner::Steam | Runner::Emulation | Runner::Launchers
+            Runner::Sideload
+                | Runner::Steam
+                | Runner::Emulation
+                | Runner::Launchers
+                | Runner::Recomp
         )
     }
 
