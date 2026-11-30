@@ -342,6 +342,7 @@ fn general_subtab(path: &str) -> Option<&'static str> {
         | "iroriAchievementToast.overGame"
         | "panel.achievement-details"
         | "iroriFileAchievements"
+        | "iroriNews"
         | "iroriDeals"
         | "iroriRecomps"
         | "iroriRecompsCatalogUrl"
