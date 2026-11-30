@@ -155,7 +155,7 @@ second application binary.
 - Paths: `crates/irori/src/snapshot.rs`, `crates/irori/src/main.rs`, `crates/irori/Cargo.toml`, `Cargo.lock`, `.agents/skills/irori-screenshots/`, `.gitignore`, `AGENTS.md`.
 - Check: `IRORI_SNAPSHOT_OUT=/tmp/irori-fork-snapshots IRORI_SNAPSHOT_LINKS=irori://library,irori://game/gog/3,irori://bigpicture IRORI_SNAPSHOT_THEMES=dark,light IRORI_SNAPSHOT_LANGS=en,de cargo test --locked -p irori snapshot -- --ignored --nocapture`; inspect the resulting PNGs. This fixture does not exercise RomM, emulator logos or controller filtering.
 - Upstream changes: adapt the harness to shell, routing, GPUI and dependency changes while retaining isolated headless rendering and its environment-variable interface. Keep it test-only and preserve the screenshot skill and instructions.
-- Local commits: `647e5b13a6c51826f6359bdce79e328fe32f46a4`, `36b81bd41bc926bed9c094c57bc2f804400ed303`.
+- Local commits: `647e5b13a6c51826f6359bdce79e328fe32f46a4`, `36b81bd41bc926bed9c094c57bc2f804400ed303`, `09f86f81294ebb7a19e67181b1f40aa4af9c88fd`.
 
 ## Blueline design sources
 
