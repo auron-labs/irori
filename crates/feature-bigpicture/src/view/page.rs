@@ -298,8 +298,8 @@ impl BigPictureView {
         let header_h = cover_w * 1.5;
         let is_dark = c.background.l < 0.5;
         // Store wordmarks are designed for dark backdrops; light themes show the bold title.
-        let logo = Some(game)
-            .filter(|_| is_dark && !m.compact)
+        let logo = (is_dark && !m.compact)
+            .then_some(game)
             .and_then(|g| g.art_logo.as_deref())
             .filter(|url| !url.is_empty())
             .and_then(|url| art_img(url, physical_width(rems(LOGO_MAX_W), window), true, cx));
