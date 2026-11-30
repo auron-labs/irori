@@ -466,6 +466,9 @@ fn snapshot() {
                 let route = route_of(&link);
                 let (window, _) = cx
                     .update(|cx| {
+                        if let Some(tab) = Cli::parse([link.clone()]).stores_tab {
+                            irori_manage::request_stores_tab(&tab, cx);
+                        }
                         nav::navigator(cx).update(cx, |n, cx| n.replace(route.clone(), cx));
                         let prefs = models(cx).settings.read(cx).app.ui.clone();
                         irori_ui::theme::apply(&prefs, None, cx);
