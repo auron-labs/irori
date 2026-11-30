@@ -50,11 +50,11 @@ cores and launch notices. Both are treated as ROMs, so PC-only Wine, prefixes,
 sandboxing, mods, save backups, compatibility lookups and automatic PC copy
 matching do not apply to them.
 
-- Paths: `crates/core/src/runner.rs`, `crates/core/src/settings/`, `crates/engines/src/play.rs`, `crates/store-emulation/src/lib.rs`, `crates/store-romm/src/lib.rs`, `crates/runtime/src/`, `crates/services/src/copies.rs`, `crates/services/src/discord.rs`, `crates/services/src/mods.rs`, `crates/extras/src/`, `crates/feature-game/src/page/`, `crates/ui/src/save_backups.rs`, `crates/irori/src/export.rs`.
+- Paths: `crates/core/src/runner.rs`, `crates/core/src/settings/`, `crates/engines/src/play.rs`, `crates/store-emulation/src/lib.rs`, `crates/store-romm/src/lib.rs`, `crates/runtime/src/`, `crates/services/src/copies.rs`, `crates/services/src/discord.rs`, `crates/services/src/mods.rs`, `crates/services/src/news.rs`, `crates/extras/src/`, `crates/feature-game/src/page/`, `crates/ui/src/save_backups.rs`, `crates/irori/src/export.rs`.
 - Check: `cargo test --locked -p irori-core -p irori-engines -p irori-emulation -p irori-romm -p irori-runtime -p irori-services -p irori-extras`; `xvfb-run -a cargo test --locked -p irori-ui -p irori-game -p irori` on Linux, leaving ignored tests disabled.
 - Upstream changes: port shared emulator fixes for both stores; retain the `romm` runner identity and ROM-specific treatment when upstream adds or changes runner-dependent behaviour.
 - Launch code upstream adds to `crates/store-emulation/src/lib.rs` belongs in `irori_engines::play::launch_plan`; preparation only one store needs (eXo collections) passes a `play::Prepare` hook instead.
-- Local commit: `a9f182d2c610f17664d1228c0c51bc1a31eb6bc1`.
+- Local commits: `a9f182d2c610f17664d1228c0c51bc1a31eb6bc1`, `d62730a3a377c48ddce35a10ea27f90262dfa3a9`.
 
 ## Big Picture system filter
 
