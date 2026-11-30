@@ -33,6 +33,7 @@ pub mod cheevos;
 pub mod content;
 pub mod custom;
 pub mod discovery;
+pub mod flatpak;
 pub mod firmware;
 pub mod folders;
 pub mod host;
