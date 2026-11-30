@@ -227,3 +227,13 @@ their own licensing information.
 - Paths: `LICENSE`, `Cargo.toml`, `README.md`, `CONTRIBUTING.md`, `flake.nix`, `deny.toml`, `packaging/`, `THIRD-PARTY-NOTICES.md`.
 - Check: `python3 -m unittest discover -s packaging -p 'test_*.py'` and confirm that Cargo uses `GPL-3.0-or-later` and Nix uses `gpl3Plus`.
 - Upstream changes: take fixes that keep project license notices and packaging metadata consistent.
+
+## Replay lint compatibility
+
+Small replay follow-ups keep upstream code compiling under the fork's current
+Rust and Clippy versions without changing runtime behaviour.
+
+- Paths: `crates/runtime/src/setup.rs`, `crates/services/src/web_downloads/post_process.rs`, `crates/feature-bigpicture/src/view/page.rs`, `crates/depot/src/segmented_tests.rs`.
+- Check: `cargo clippy --locked --workspace --all-targets --profile ci -- -D warnings` plus the affected crates' tests.
+- Upstream changes: take equivalent upstream lint fixes when present; otherwise preserve behaviour while satisfying current lints.
+- Local commits: `52899998772df068a07a76622069d9b5983416b1`, `bff40e1d5e4e4832b307b6aeb2956821c5a1bb07`.
