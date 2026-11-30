@@ -148,7 +148,10 @@ impl Cli {
             }
             "library" => self.route = Some(Route::Library),
             "downloads" | "updates" => self.route = Some(Route::Downloads),
-            "accounts" => self.route = Some(Route::Accounts),
+            "accounts" => {
+                self.route = Some(Route::Stores);
+                self.stores_tab = Some("stores".into());
+            }
             "stores" => {
                 self.route = Some(Route::Stores);
                 self.stores_tab = url
@@ -179,11 +182,17 @@ impl Cli {
             "settings" => {
                 // `<section>` or `<section>/<tab>`, as the settings page reads them.
                 let section = decode(url.path().trim_matches('/'));
-                self.route = Some(Route::Settings(if section.is_empty() {
-                    "general".into()
+                let first = section.split('/').next().unwrap_or_default();
+                if matches!(first, "accounts" | "account" | "login") {
+                    self.route = Some(Route::Stores);
+                    self.stores_tab = Some("stores".into());
                 } else {
-                    section.into()
-                }));
+                    self.route = Some(Route::Settings(if section.is_empty() {
+                        "general".into()
+                    } else {
+                        section.into()
+                    }));
+                }
             }
             _ => {}
         }

@@ -460,7 +460,10 @@ impl Render for FoundSourcesView {
                             .small()
                             .ghost()
                             .label(t("manage.found.accounts"))
-                            .on_click(|_, _, cx| navigate(Route::Accounts, cx)),
+                            .on_click(|_, _, cx| {
+                                crate::request_stores_tab("stores", cx);
+                                navigate(Route::Stores, cx);
+                            }),
                     ),
             )
     }
@@ -506,6 +509,7 @@ mod tests {
             steam_hidden: None,
             steam_hidden_chip: None,
             steam_waiting: None,
+            xbox_live_connected: false,
         }
     }
 

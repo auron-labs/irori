@@ -92,7 +92,7 @@ pub(crate) fn resolve(
                                 .label(t("ui.library_folder.choose"))
                                 .on_click(|_, window, cx| {
                                     window.close_dialog(cx);
-                                    nav::navigate(Route::Accounts, cx);
+                                    nav::navigate(Route::StoreCards, cx);
                                 }),
                         )
                     })

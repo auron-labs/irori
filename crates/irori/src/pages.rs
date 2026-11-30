@@ -78,12 +78,20 @@ impl Pages {
                 irori_manage::request_rom_folders(cx);
                 self.settings_view("emulators", window, cx)
             }
-            Route::Accounts => self.settings_view("accounts", window, cx),
             Route::Stores => cached(&mut self.stores, || {
                 cx.new(|cx| irori_manage::StoresView::new(window, cx))
                     .into()
             }),
             Route::StoreCards => {
+                irori_manage::request_stores_tab("stores", cx);
+                cached(&mut self.stores, || {
+                    cx.new(|cx| irori_manage::StoresView::new(window, cx))
+                        .into()
+                })
+            }
+            Route::Settings(section)
+                if matches!(section.as_ref(), "accounts" | "account" | "login") =>
+            {
                 irori_manage::request_stores_tab("stores", cx);
                 cached(&mut self.stores, || {
                     cx.new(|cx| irori_manage::StoresView::new(window, cx))

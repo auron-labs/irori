@@ -19,7 +19,7 @@ pub enum Route {
     WineManager,
     /// Emulators, their versions and cores, and each system's default.
     Emulators,
-    Accounts,
+    /// Unified stores, accounts, external launchers, deals, and recompilations.
     Stores,
     /// The Stores page on its store cards, where a source's problem shows.
     StoreCards,
@@ -44,11 +44,9 @@ impl Route {
         match self {
             Route::Library | Route::Game(_) | Route::GameSettings(..) => "library",
             Route::Downloads => "downloads",
-            Route::Settings(_)
-            | Route::WineManager
-            | Route::Emulators
-            | Route::RomFolders
-            | Route::Accounts => "settings",
+            Route::Settings(_) | Route::WineManager | Route::Emulators | Route::RomFolders => {
+                "settings"
+            }
             Route::Stores | Route::StoreCards | Route::Deal(_) => "stores",
             Route::Stats | Route::YearInReview(_) => "stats",
             Route::BigPicture => "big-picture",
@@ -251,9 +249,9 @@ mod tests {
 
     #[test]
     fn management_routes_highlight_settings_section() {
-        assert_eq!(Route::Accounts.section(), "settings");
         assert_eq!(Route::WineManager.section(), "settings");
         assert_eq!(Route::Emulators.section(), "settings");
         assert_eq!(Route::Settings("general".into()).section(), "settings");
+        assert_eq!(Route::Stores.section(), "stores");
     }
 }

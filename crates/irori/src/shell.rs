@@ -686,7 +686,7 @@ impl AppShell {
         // Active download percent, else queue count, else pending updates count.
         let download_count =
             (downloads > 0 || updates > 0).then(|| self.downloads_badge.clone().into_any_element());
-        let settings_dot = accounts_expired.then(|| {
+        let stores_dot = accounts_expired.then(|| {
             div()
                 .flex_none()
                 .size_2()
@@ -736,7 +736,7 @@ impl AppShell {
                 IconName::Store,
                 "stores",
                 Route::Stores,
-                None,
+                stores_dot,
                 cx,
             ))
             .child(item(
@@ -767,7 +767,7 @@ impl AppShell {
                 IconName::Settings,
                 "settings",
                 Route::Settings("general".into()),
-                settings_dot,
+                None,
                 cx,
             ))
             .child(
@@ -923,7 +923,8 @@ impl Render for AppShell {
             }))
             .on_action(cx.listener(|_, _: &GoAccounts, _, cx| {
                 if *navigator(cx).read(cx).current() != Route::Onboarding {
-                    nav::navigate(Route::Accounts, cx);
+                    irori_manage::request_stores_tab("stores", cx);
+                    nav::navigate(Route::Stores, cx);
                 }
             }))
             .on_action(cx.listener(|_, _: &GoSettings, _, cx| {
@@ -1087,7 +1088,6 @@ mod start_tests {
         let key = page_transition_key(&Route::Settings("general".into()));
         assert_eq!(key, "page:settings");
         assert_eq!(page_transition_key(&Route::Settings("storage".into())), key);
-        assert_eq!(page_transition_key(&Route::Accounts), key);
         assert_eq!(page_transition_key(&Route::WineManager), key);
         assert_eq!(page_transition_key(&Route::Emulators), key);
         assert_ne!(page_transition_key(&Route::Library), key);
