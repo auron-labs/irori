@@ -2186,6 +2186,7 @@ fn downloads_view_draws_irori_banner_states_and_clears_restarting_on_failure(
             checking: false,
             checked_at: Some(1_700_000_000),
             install: SelfInstall::Idle,
+            can_run_in_terminal: false,
         },
     );
     assert!(vcx.debug_bounds("irori-self-update-banner").is_some());
@@ -2211,6 +2212,7 @@ fn downloads_view_draws_irori_banner_states_and_clears_restarting_on_failure(
             checking: false,
             checked_at: Some(1_700_000_000),
             install: SelfInstall::Downloading { percent: Some(60) },
+            can_run_in_terminal: false,
         },
     );
     assert!(vcx.debug_bounds("irori-self-update-banner").is_some());
@@ -2238,6 +2240,7 @@ fn downloads_view_draws_irori_banner_states_and_clears_restarting_on_failure(
             install: SelfInstall::Failed {
                 error: "GitHub's rate limit was reached. Try again in about 42 minutes, or download it from the release page.".into(),
             },
+            can_run_in_terminal: false,
         },
     );
     let banner = vcx
@@ -2276,12 +2279,13 @@ fn downloads_view_draws_irori_banner_states_and_clears_restarting_on_failure(
             install: SelfInstall::RolledBack {
                 version: "9.9.9".into(),
             },
+            can_run_in_terminal: false,
         },
     );
     assert!(vcx.debug_bounds("irori-self-update-banner").is_some());
     assert!(vcx.debug_bounds("irori-rollback-warning").is_some());
 
-    // 5. SystemPackage (manual check shows Copy command, never self-install).
+    // 5. SystemPackage (shows Update in terminal + Copy command, never self-install).
     draw_status(
         &mut vcx,
         AppUpdateStatus {
@@ -2290,15 +2294,17 @@ fn downloads_view_draws_irori_banner_states_and_clears_restarting_on_failure(
             self_update_channel: None,
             available: Some(release),
             dismissed: false,
-            announce: false,
+            announce: true,
             updated: false,
             checking: false,
             checked_at: Some(1_700_000_000),
             install: SelfInstall::Unavailable,
+            can_run_in_terminal: true,
         },
     );
     assert!(vcx.debug_bounds("irori-self-update-banner").is_some());
     assert!(vcx.debug_bounds("irori-copy-command").is_some());
+    assert!(vcx.debug_bounds("irori-run-in-terminal").is_some());
     assert!(vcx.debug_bounds("irori-install-update").is_none());
 
     // 6. Ready (prefers staged Ready version even when `available` is cleared).
@@ -2317,6 +2323,7 @@ fn downloads_view_draws_irori_banner_states_and_clears_restarting_on_failure(
             install: SelfInstall::Ready {
                 version: "9.9.9".into(),
             },
+            can_run_in_terminal: false,
         },
     );
     assert!(vcx.debug_bounds("irori-self-update-banner").is_some());
