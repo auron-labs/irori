@@ -154,6 +154,12 @@ fn gamesdb_supported(runner: Runner) -> bool {
     )
 }
 
+/// Steam's news API only knows PC Steam apps. ROM runners never resolve to a
+/// Steam target, whether the ROM is local or downloaded from RomM.
+fn steam_news_supported(runner: Runner) -> bool {
+    !runner.plays_roms()
+}
+
 fn is_gamesdb_miss_fresh(key: &str, now: u64) -> bool {
     GAMESDB_MISSES
         .lock()
@@ -207,7 +213,7 @@ fn scope_games(
     hidden_locked: bool,
 ) -> Vec<Arc<GameInfo>> {
     let visible = |g: &&Arc<GameInfo>| {
-        g.runner() != Runner::Emulation
+        steam_news_supported(g.runner())
             && !(hidden_locked && entry_in_set(library, &user.hidden, g))
             && !entry_in_set(library, &user.news_muted, g)
     };
@@ -310,7 +316,7 @@ impl Backend {
     /// Synchronously resolve a game's Steam app ID from its own runner,
     /// existing SteamLink, or a sibling copy in the library.
     pub fn resolved_steam_app_id(&self, game: &GameInfo) -> Option<(u32, bool)> {
-        if game.runner() == Runner::Emulation {
+        if !steam_news_supported(game.runner()) {
             return None;
         }
         let link = self.steam_link(game);
@@ -733,6 +739,31 @@ mod tests {
         user.hidden.insert(g1.id().key());
         let locked = scope_games(&lib, &user, &cats, &NewsScope::Installed, true);
         assert!(locked.is_empty());
+    }
+
+    #[test]
+    fn romm_games_are_not_steam_news_targets() {
+        assert!(!steam_news_supported(Runner::Emulation));
+        assert!(!steam_news_supported(Runner::Romm));
+        assert!(steam_news_supported(Runner::Gog));
+        assert!(!gamesdb_supported(Runner::Romm));
+
+        let romm = sample_game(Runner::Romm, "super-metroid", "Super Metroid", true);
+        let steam = sample_game(Runner::Steam, "1086940", "Baldur's Gate 3", true);
+        let lib = LibrarySnapshot::new(
+            1,
+            crate::copies::Grouped {
+                entries: vec![romm, steam.clone()],
+                others: Vec::new(),
+                groups: Vec::new(),
+            },
+            HashMap::new(),
+        );
+        let user = UserData::default();
+        let cats = CategoryIndex::default();
+        let installed = scope_games(&lib, &user, &cats, &NewsScope::Installed, false);
+        assert_eq!(installed.len(), 1);
+        assert_eq!(installed[0].id(), steam.id());
     }
 
     #[tokio::test]
