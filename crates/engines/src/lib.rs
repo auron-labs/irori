@@ -36,6 +36,7 @@ pub mod content;
 pub mod custom;
 pub mod discovery;
 pub mod firmware;
+pub mod flatpak;
 pub mod folders;
 pub mod host;
 pub mod install;

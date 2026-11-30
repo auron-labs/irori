@@ -64,6 +64,9 @@ pub struct EngineState {
     /// [`SavesSetup`](crate::manifest::SavesSetup), by engine id; missing
     /// while not asked.
     pub saves_setup: BTreeMap<String, bool>,
+    /// User-scope Flathub app IDs installed by Irori, eligible for 1-click uninstall.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub managed_flatpaks: std::collections::BTreeSet<String>,
 }
 
 fn file() -> PathBuf {
