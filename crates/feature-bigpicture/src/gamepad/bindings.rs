@@ -114,8 +114,8 @@ impl GamepadInput {
             GamepadInput::Confirm => "confirm",
             GamepadInput::Back => "back",
             GamepadInput::Alt => "alt",
-            GamepadInput::Search => "menu",
-            GamepadInput::Menu => "commands",
+            GamepadInput::Search => "search",
+            GamepadInput::Menu => "menu",
             GamepadInput::PrevTrigger => "prev_trigger",
             GamepadInput::NextTrigger => "next_trigger",
             GamepadInput::PrevPage => "prev_page",
@@ -521,6 +521,10 @@ mod tests {
         assert_eq!(
             south.input(PadButton::North, switch),
             Some(GamepadInput::Search)
+        );
+        assert_eq!(
+            south.input(PadButton::Start, switch),
+            Some(GamepadInput::Menu)
         );
 
         let east = ButtonMap::from_prefs(&prefs(ConfirmButton::East, &[]));

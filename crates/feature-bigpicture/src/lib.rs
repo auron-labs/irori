@@ -14,6 +14,7 @@ mod layout;
 mod logos;
 mod model;
 pub mod nav_sound;
+mod osk;
 pub mod overlay;
 mod systems;
 mod text;
@@ -110,6 +111,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-enter", gamepad::Alt, ctx),
         KeyBinding::new("escape", gamepad::Back, ctx),
         KeyBinding::new("backspace", gamepad::Back, ctx),
+        KeyBinding::new("/", gamepad::Search, ctx),
         KeyBinding::new("m", gamepad::Menu, ctx),
         KeyBinding::new("shift-f10", gamepad::Menu, ctx),
         KeyBinding::new("y", gamepad::Search, ctx),

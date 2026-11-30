@@ -22,9 +22,10 @@ pub enum GamepadInput {
     Back,
     /// X on Xbox and Nintendo, Square on PlayStation.
     Alt,
-    /// Y on Xbox and Nintendo, Triangle on PlayStation.
+    /// Y on Xbox and Nintendo, Triangle on PlayStation (Search in Big Picture,
+    /// Space in the on-screen keyboard).
     Search,
-    /// Start or Select: the quick menu or command palette.
+    /// Start / Options / + (or Select), opening the quick menu.
     Menu,
     /// Left trigger (LT / L2 / ZL).
     PrevTrigger,
@@ -728,7 +729,7 @@ impl Chord {
             GamepadInput::NextPage if chords.screenshot => Some(Chord::Screenshot),
             GamepadInput::Up if chords.volume => Some(Chord::VolumeUp),
             GamepadInput::Down if chords.volume => Some(Chord::VolumeDown),
-            GamepadInput::Search if chords.moment => Some(Chord::MarkMoment),
+            GamepadInput::Menu | GamepadInput::Search if chords.moment => Some(Chord::MarkMoment),
             _ => None,
         }
     }
@@ -1284,6 +1285,10 @@ mod tests {
         assert_eq!(
             map_button(PadButton::North, ControllerKind::PlayStation5),
             Some(GamepadInput::Search)
+        );
+        assert_eq!(
+            map_button(PadButton::Start, ControllerKind::PlayStation5),
+            Some(GamepadInput::Menu)
         );
         assert_eq!(
             map_button(PadButton::LeftTrigger, ControllerKind::Xbox),
