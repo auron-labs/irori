@@ -170,6 +170,7 @@ pub struct LibraryView {
     /// offer the one shortcut command that applies.
     shortcuts: HashMap<GameId, (bool, Instant)>,
     shortcut_checks: HashSet<GameId>,
+    language: irori_ui::i18n::LanguageStamp,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -389,6 +390,7 @@ impl LibraryView {
             compat_was_offline: false,
             shortcuts: HashMap::new(),
             shortcut_checks: HashSet::new(),
+            language: irori_ui::i18n::LanguageStamp::new(),
             _subscriptions: subscriptions,
         }
     }
@@ -1389,6 +1391,11 @@ impl LibraryView {
 
 impl Render for LibraryView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.language.changed() {
+            self.search.update(cx, |s, cx| {
+                s.set_placeholder(t("library.search.placeholder"), window, cx);
+            });
+        }
         self.prepare_frame(window, cx);
         self.sync_panel(window, cx);
         let bulk_bar = self.render_bulk_bar(cx);
