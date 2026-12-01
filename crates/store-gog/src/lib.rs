@@ -639,7 +639,11 @@ impl Store for GogStore {
             .map(Some)
     }
 
-    async fn launch_options(&self, app_name: &str) -> Result<Vec<LaunchOption>> {
+    async fn launch_options(
+        &self,
+        app_name: &str,
+        _settings: &irori_core::GameSettings,
+    ) -> Result<Vec<LaunchOption>> {
         self.game_launch_options(app_name).await
     }
 

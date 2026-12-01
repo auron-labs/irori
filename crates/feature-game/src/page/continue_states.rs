@@ -30,6 +30,28 @@ const SHOWN: usize = 4;
 /// Width of a state's tile, in rem.
 const TILE_REM: f32 = 11.;
 
+/// The date and time a state was written, in the user's time zone.
+fn state_when(state: &SaveState) -> String {
+    let local: Option<DateTime<Local>> =
+        DateTime::from_timestamp(state.modified as i64, 0).map(|d| d.with_timezone(&Local));
+    local.map_or_else(String::new, |d| {
+        t_args(
+            "game.continue.when",
+            &[
+                ("date", &calendar_date(d.date_naive(), true)),
+                ("time", &time_label(Some(d.time())).unwrap_or_default()),
+            ],
+        )
+        .to_string()
+    })
+}
+
+/// The Play with... entry that resumes from `state`.
+pub(super) fn continue_label(state: Option<&SaveState>) -> String {
+    let when = state.map(state_when).unwrap_or_default();
+    t_args("game.continue.from", &[("when", &when)]).to_string()
+}
+
 impl GamePage {
     /// Read the game's save states again.
     pub(super) fn load_states(&mut self, cx: &mut Context<Self>) {
@@ -114,18 +136,7 @@ impl GamePage {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let ink = self.ink;
-        let local: Option<DateTime<Local>> =
-            DateTime::from_timestamp(state.modified as i64, 0).map(|d| d.with_timezone(&Local));
-        let when = local.map_or_else(String::new, |d| {
-            t_args(
-                "game.continue.when",
-                &[
-                    ("date", &calendar_date(d.date_naive(), true)),
-                    ("time", &time_label(Some(d.time())).unwrap_or_default()),
-                ],
-            )
-            .to_string()
-        });
+        let when = state_when(&state);
         let picture = state
             .thumbnail
             .as_ref()

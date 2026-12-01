@@ -19,6 +19,35 @@ use crate::model::{
 use crate::text::store_name;
 
 impl BigPictureView {
+    /// Play `game` from the page's n-th save state.
+    pub(super) fn continue_from(
+        &mut self,
+        n: usize,
+        game: Arc<GameInfo>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(state) = self.page.as_ref().and_then(|p| p.extras.states.get(n)) else {
+            return;
+        };
+        let params = LaunchParams {
+            state: Some(state.clone()),
+            ..Default::default()
+        };
+        let id = game.id();
+        if irori_ui::hooks::before_launch(&id, &params, window, cx) {
+            return;
+        }
+        let b = irori_ui::backend(cx);
+        let error = t_args("bigpicture.error.launch", &[("title", game.title.as_str())]);
+        let retry = params.clone();
+        let task = {
+            let id = id.clone();
+            irori_ui::run(cx, async move { b.launch_with(&id, params).await })
+        };
+        self.track(id, task, error, retry, window, cx);
+    }
+
     /// Run `action` for `game`; Install uses `platform` when given, else
     /// the game's default.
     pub(super) fn run_game_action(

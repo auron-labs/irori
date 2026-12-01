@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::launch::SaveState;
 use crate::runner::{GameId, InstallPlatform, Runner};
 
 /// Everything the launcher knows about one library entry. Built by a store and
@@ -505,11 +506,50 @@ pub enum LaunchOption {
         #[serde(rename = "dlcTitle")]
         dlc_title: String,
     },
+    /// Start a ROM game with one of its save states loaded. Never stored as
+    /// the last used option.
+    Continue {
+        path: PathBuf,
+        /// When the state was written, in Unix seconds.
+        modified: u64,
+        slot: u32,
+        core: Option<String>,
+    },
 }
 
 impl LaunchOption {
+    /// The Continue option for `state`.
+    pub fn continue_from(state: &SaveState) -> Self {
+        LaunchOption::Continue {
+            path: state.path.clone(),
+            modified: state.modified,
+            slot: state.slot,
+            core: state.core.clone(),
+        }
+    }
+
+    /// The state a Continue option loads.
+    pub fn save_state(&self) -> Option<SaveState> {
+        match self {
+            LaunchOption::Continue {
+                path,
+                modified,
+                slot,
+                core,
+            } => Some(SaveState {
+                path: path.clone(),
+                modified: *modified,
+                slot: *slot,
+                thumbnail: None,
+                core: core.clone(),
+            }),
+            _ => None,
+        }
+    }
+
     pub fn label(&self) -> String {
         match self {
+            LaunchOption::Continue { path, .. } => path.display().to_string(),
             LaunchOption::Basic { name, .. } => name.clone(),
             LaunchOption::AltExe { executable } => executable.clone(),
             LaunchOption::Dlc { dlc_title, .. } => dlc_title.clone(),

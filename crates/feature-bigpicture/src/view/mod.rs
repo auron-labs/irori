@@ -73,7 +73,7 @@ use crate::layout::{GridStep, HomeLayout, Metrics, grid_step};
 use crate::model::{
     Chip, ChipOptions, GameAction, GameState, LibraryFilter, PagePaneTab, PageRow, Row,
     StatusFilter, build_filter_rows, build_rows, chip_options, cover_action, cycle,
-    disabled_reason, install_platforms, library_games, main_action, page_rows,
+    disabled_reason, install_platforms, library_games, main_action,
 };
 use crate::theme::ShelfKind;
 use irori_services::{LibrarySnapshot, UserData};
@@ -978,7 +978,7 @@ impl BigPictureView {
             return;
         }
         let state = Self::game_state(&game, cx);
-        let rows = page_rows(state, install_platforms(&game).len(), self.show_log);
+        let rows = self.rows_for(&game, state);
         let Some(page) = &mut self.page else {
             return;
         };
@@ -1018,6 +1018,7 @@ impl BigPictureView {
                 .settings
                 .cached_overrides(&id)
                 .map(|o| page::count_effective_overrides(&defaults, &o)),
+            states: Vec::new(),
         };
         let game = models(cx)
             .library
@@ -1073,6 +1074,7 @@ impl BigPictureView {
         let b = irori_ui::backend(cx);
         let defaults = models(cx).settings.read(cx).app.game.clone();
         let (key, read_id) = (id.key(), id.clone());
+        let read_id_states = id.clone();
         let read_task = irori_ui::run(cx, async move {
             let compat = match game.as_ref() {
                 Some(g) => b
@@ -1096,11 +1098,14 @@ impl BigPictureView {
                 .ok()
                 .map(|o| page::count_effective_overrides(&defaults, &o));
             let hltb_main_hours = b.hltb_times().hours.get(&key).copied();
+            let mut states = b.save_states(&read_id_states).await;
+            states.truncate(page::MAX_CONTINUE);
             Ok(page::PageExtras {
                 compat,
                 achievements,
                 hltb_main_hours,
                 overrides_count,
+                states,
             })
         });
         cx.spawn(async move |this, cx| {
@@ -1252,6 +1257,7 @@ impl BigPictureView {
     ) {
         match row {
             PageRow::Action(action) => self.activate_action(action, game, window, cx),
+            PageRow::Continue(ix) => self.continue_from(ix, game, window, cx),
             PageRow::Platform
             | PageRow::Favourite
             | PageRow::Log

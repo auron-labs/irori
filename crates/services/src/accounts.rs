@@ -845,8 +845,14 @@ impl<S: Store> Store for MultiAccountStore<S> {
         self.track(slot, result)
     }
 
-    async fn launch_options(&self, app_name: &str) -> Result<Vec<LaunchOption>> {
-        self.store_for(app_name).launch_options(app_name).await
+    async fn launch_options(
+        &self,
+        app_name: &str,
+        settings: &irori_core::GameSettings,
+    ) -> Result<Vec<LaunchOption>> {
+        self.store_for(app_name)
+            .launch_options(app_name, settings)
+            .await
     }
 
     async fn save_states(
