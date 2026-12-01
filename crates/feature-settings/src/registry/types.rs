@@ -600,6 +600,8 @@ impl FieldSpec {
             }
             "iroriOverlay.screenshotKey" => return host != HostPlatform::Linux,
             "iroriGpu" if host == HostPlatform::Windows => return false,
+            // Irori switches the power mode through power-profiles-daemon.
+            "iroriPowerMode" => return host == HostPlatform::Linux,
             _ => {}
         }
         // Legacy showMangohud toggle is superseded by the native Performance HUD

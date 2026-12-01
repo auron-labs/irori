@@ -1403,6 +1403,8 @@ Big Picture's power mode (Linux, through power-profiles-daemon) is reached
 through `--system-talk-name=org.freedesktop.UPower.PowerProfiles` and the legacy
 `--system-talk-name=net.hadess.PowerProfiles`; it is hidden in Steam's Game
 Mode and where the daemon isn't running.
+A game's own power mode (`iroriPowerMode`) is recorded in `state/power-mode.json` while it
+runs, so a crash restores the previous mode at the next start.
 
 ## Streaming with Sunshine
 

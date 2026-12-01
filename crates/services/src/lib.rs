@@ -828,6 +828,13 @@ impl Backend {
             self.spawn(async move { b.recover_hidden_gpus().await });
         }
 
+        // A power mode a killed session left set is put back
+        // (`power_profiles`).
+        if interactive && !self.isolated {
+            let b = self.clone();
+            self.spawn(async move { b.restore_power_mode().await });
+        }
+
         // Windows' graphics preference follows a changed or cleared setting
         // at once, not only at the game's next launch (`gpu_preference`).
         if interactive && !self.isolated && gpu_preference::system_registry().is_some() {

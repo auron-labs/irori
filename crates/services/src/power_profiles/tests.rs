@@ -8,14 +8,14 @@ use parking_lot::Mutex;
 
 use super::*;
 
-struct FakeProfiles {
-    available: Vec<PowerMode>,
-    active: Mutex<PowerMode>,
-    refuse: bool,
+pub(super) struct FakeProfiles {
+    pub(super) available: Vec<PowerMode>,
+    pub(super) active: Mutex<PowerMode>,
+    pub(super) refuse: bool,
 }
 
 impl FakeProfiles {
-    fn new(available: &[PowerMode], active: PowerMode) -> Arc<Self> {
+    pub(super) fn new(available: &[PowerMode], active: PowerMode) -> Arc<Self> {
         Arc::new(Self {
             available: available.to_vec(),
             active: Mutex::new(active),
@@ -44,12 +44,12 @@ impl PowerProfiles for FakeProfiles {
     }
 }
 
-fn backend() -> Backend {
+pub(super) fn backend() -> Backend {
     crate::tests::isolate_paths();
     Backend::start_headless(|_, _| Vec::new()).unwrap()
 }
 
-fn runtime() -> tokio::runtime::Runtime {
+pub(super) fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap()

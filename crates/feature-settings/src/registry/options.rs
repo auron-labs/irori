@@ -37,6 +37,27 @@ pub(super) const WINDOWS_GPU: &[ChoiceOption] = &[
     ),
 ];
 
+/// `iroriPowerMode`: the system power mode while the game runs, by
+/// power-profiles-daemon's names.
+pub(super) const POWER_MODE: &[ChoiceOption] = &[
+    opt(
+        ChoiceValue::Str(""),
+        Key("settings.option.power_mode.default"),
+    ),
+    opt(
+        ChoiceValue::Str("power-saver"),
+        Key("settings.option.power_mode.power_saver"),
+    ),
+    opt(
+        ChoiceValue::Str("balanced"),
+        Key("settings.option.power_mode.balanced"),
+    ),
+    opt(
+        ChoiceValue::Str("performance"),
+        Key("settings.option.power_mode.performance"),
+    ),
+];
+
 pub(super) const TOP_SECTION: &[ChoiceOption] = &[
     opt(
         ChoiceValue::Str("recently_played"),

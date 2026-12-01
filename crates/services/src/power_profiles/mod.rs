@@ -15,6 +15,8 @@ use futures::future::BoxFuture;
 
 use crate::Backend;
 
+mod session;
+
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
 mod platform;
@@ -144,5 +146,7 @@ impl Backend {
     }
 }
 
+#[cfg(test)]
+mod session_tests;
 #[cfg(test)]
 mod tests;

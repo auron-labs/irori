@@ -197,6 +197,11 @@ fn gpu_options_live_in_the_graphics_section() {
     assert_eq!(windows.section, FieldSection::Gpu);
     assert_eq!(windows.scope, Scope::Shared);
     assert_eq!(windows.supported_on_host(), cfg!(windows));
+    // The power mode is switched through power-profiles-daemon.
+    let power = find("iroriPowerMode").unwrap();
+    assert_eq!(power.section, FieldSection::Performance);
+    assert!(power.matches("battery") && power.matches("power saver"));
+    assert_eq!(power.supported_on_host(), cfg!(target_os = "linux"));
     assert_eq!(
         find("iroriGpu").unwrap().supported_on_host(),
         !cfg!(windows)
