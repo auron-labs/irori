@@ -124,6 +124,7 @@ mod tests {
 
     fn request(wine: Option<WineLaunch>) -> LaunchRequest {
         LaunchRequest {
+            state: None,
             settings: GameSettings {
                 launcher_args: "-windowed".into(),
                 ..Default::default()

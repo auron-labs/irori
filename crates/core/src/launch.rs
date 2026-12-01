@@ -77,6 +77,23 @@ pub struct LaunchRequest {
     /// Skip the store's version check (launch outdated install).
     pub skip_version_check: bool,
     pub log_file: PathBuf,
+    /// Start the emulator with this save state loaded (a ROM game's
+    /// Continue).
+    pub state: Option<SaveState>,
+}
+
+/// A save state an emulator wrote for a ROM game, as listed for Continue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SaveState {
+    pub path: PathBuf,
+    /// When the state was last written, in Unix seconds.
+    pub modified: u64,
+    /// The emulator's slot number (0 is its first, unnumbered slot).
+    pub slot: u32,
+    /// The picture the emulator saved with the state, if it did.
+    pub thumbnail: Option<PathBuf>,
+    /// The libretro core that made the state; the state only loads there.
+    pub core: Option<String>,
 }
 
 /// The command a store wants run for a launch.

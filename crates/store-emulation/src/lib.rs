@@ -967,6 +967,28 @@ impl Store for EmulationStore {
         )
     }
 
+    async fn save_states(
+        &self,
+        app_name: &str,
+        settings: &irori_core::GameSettings,
+    ) -> Result<Vec<irori_core::SaveState>> {
+        let Some(entry) = self.entry(app_name).filter(|e| e.exo.is_none()) else {
+            return Ok(Vec::new());
+        };
+        let game = GameFile {
+            path: entry.path,
+            system: entry.system,
+            content_dir: None,
+            saves_key: None,
+        };
+        let (app, settings) = ((self.settings)(), settings.clone());
+        tokio::task::spawn_blocking(move || {
+            irori_engines::play::save_states(&app, &game, &settings)
+        })
+        .await
+        .context("listing save states stopped")
+    }
+
     async fn launch(
         &self,
         app_name: &str,

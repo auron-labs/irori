@@ -26,7 +26,13 @@ use crate::{GamePage, PrimaryAction};
 
 struct FakeStore {
     game: Arc<GameInfo>,
+    /// What Continue lists for the game.
+    states: Vec<irori_core::SaveState>,
 }
+
+/// The save states the fake store was asked to launch from.
+static LAUNCHED_FROM: std::sync::Mutex<Vec<irori_core::SaveState>> =
+    std::sync::Mutex::new(Vec::new());
 
 #[async_trait]
 impl Store for FakeStore {
@@ -175,7 +181,20 @@ impl Store for FakeStore {
     async fn set_install_path(&self, _: &str, _: &Path) -> anyhow::Result<()> {
         Ok(())
     }
-    async fn launch(&self, _: &str, _: &LaunchRequest, _: OpContext) -> anyhow::Result<LaunchPlan> {
+    async fn save_states(
+        &self,
+        _: &str,
+        _: &irori_core::GameSettings,
+    ) -> anyhow::Result<Vec<irori_core::SaveState>> {
+        Ok(self.states.clone())
+    }
+    async fn launch(
+        &self,
+        _: &str,
+        request: &LaunchRequest,
+        _: OpContext,
+    ) -> anyhow::Result<LaunchPlan> {
+        LAUNCHED_FROM.lock().unwrap().extend(request.state.clone());
         anyhow::bail!("not supported")
     }
 }
@@ -237,6 +256,27 @@ fn installed_game(install_dir: &Path) -> Arc<GameInfo> {
     )
 }
 
+/// An installed ROM game, played with an emulator.
+fn rom_game(dir: &Path) -> Arc<GameInfo> {
+    Arc::new(
+        GameInfo {
+            runner: Some(Runner::Emulation),
+            app_name: "quest-rom".into(),
+            title: "Quest ROM".into(),
+            is_installed: true,
+            is_linux_native: true,
+            platforms: vec![InstallPlatform::Linux],
+            install: Some(irori_core::InstalledInfo {
+                install_path: dir.to_string_lossy().into_owned(),
+                platform: InstallPlatform::Linux,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+        .finalize(),
+    )
+}
+
 fn backend() -> Backend {
     static ROOT: OnceLock<std::path::PathBuf> = OnceLock::new();
     let root = ROOT.get_or_init(|| {
@@ -253,12 +293,33 @@ fn backend() -> Backend {
     });
     let game = test_game();
     let installed = installed_game(root);
+    let rom = rom_game(root);
+    let root = root.clone();
     let id = game.id();
     let b = Backend::start_for_tests(move |_, _| {
         vec![
-            Arc::new(FakeStore { game }) as DynStore,
-            Arc::new(FakeStore { game: steam_game() }) as DynStore,
-            Arc::new(FakeStore { game: installed }) as DynStore,
+            Arc::new(FakeStore {
+                game,
+                states: Vec::new(),
+            }) as DynStore,
+            Arc::new(FakeStore {
+                game: steam_game(),
+                states: Vec::new(),
+            }) as DynStore,
+            Arc::new(FakeStore {
+                game: installed,
+                states: Vec::new(),
+            }) as DynStore,
+            Arc::new(FakeStore {
+                game: rom,
+                states: vec![irori_core::SaveState {
+                    path: root.join("Quest.state2"),
+                    modified: 1_700_000_000,
+                    slot: 2,
+                    thumbnail: None,
+                    core: Some("snes9x".into()),
+                }],
+            }) as DynStore,
         ]
     })
     .expect("backend");
@@ -850,4 +911,45 @@ fn settings_open_where_they_apply() {
         settings_section(&GameId::new(Runner::Launchers, "battlenet:wow")),
         None
     );
+}
+
+#[gpui_kit::test]
+fn continue_lists_states_and_launching_one_carries_it(cx: &mut TestAppContext) {
+    let id = rom_game(Path::new("/")).id();
+    let (_b, handle, _page) = open_page(cx, id);
+    let draw = |cx: &mut TestAppContext| {
+        cx.update_window(handle, |_, window, cx| {
+            window.refresh();
+            let _ = window.draw(cx);
+        })
+        .expect("window");
+    };
+    draw(cx);
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    let tile = vcx
+        .debug_bounds("continue-state")
+        .expect("a Continue tile for the saved state");
+    vcx.simulate_click(tile.center(), gpui_kit::Modifiers::default());
+    for _ in 0..20 {
+        settle();
+        vcx.run_until_parked();
+        if !LAUNCHED_FROM.lock().unwrap().is_empty() {
+            break;
+        }
+    }
+    let launched = LAUNCHED_FROM.lock().unwrap().clone();
+    assert_eq!(launched.len(), 1);
+    assert_eq!(launched[0].slot, 2);
+
+    // A game with no states has no section.
+    let (_b, handle, _page) = open_page(cx, test_game().id());
+    cx.update_window(handle, |_, window, cx| {
+        window.refresh();
+        let _ = window.draw(cx);
+    })
+    .expect("window");
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    assert!(vcx.debug_bounds("continue-state").is_none());
 }

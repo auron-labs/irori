@@ -849,6 +849,16 @@ impl<S: Store> Store for MultiAccountStore<S> {
         self.store_for(app_name).launch_options(app_name).await
     }
 
+    async fn save_states(
+        &self,
+        app_name: &str,
+        settings: &irori_core::GameSettings,
+    ) -> Result<Vec<irori_core::SaveState>> {
+        self.store_for(app_name)
+            .save_states(app_name, settings)
+            .await
+    }
+
     async fn launch(
         &self,
         app_name: &str,

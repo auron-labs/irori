@@ -368,6 +368,7 @@ async fn installs_updates_repairs_launches_and_uninstalls() {
 
     // Launch through Wine.
     let request = LaunchRequest {
+        state: None,
         settings: GameSettings::default(),
         environment: LaunchEnvironment {
             without_wine: false,

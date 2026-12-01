@@ -51,6 +51,7 @@ fn store(dir: &std::path::Path, app: AppSettings) -> Arc<EmulationStore> {
 
 fn request(settings: GameSettings, dir: &std::path::Path) -> LaunchRequest {
     LaunchRequest {
+        state: None,
         settings,
         environment: LaunchEnvironment::default(),
         option: None,
@@ -452,4 +453,75 @@ fn classifies_rom_cover_slots_by_aspect_ratio() {
     assert_eq!(cover_slot_for_dimensions(1330, 1000), CoverSlot::Wide);
     assert_eq!(cover_slot_for_dimensions(2100, 1500), CoverSlot::Wide);
     assert_eq!(cover_slot_for_dimensions(100, 0), CoverSlot::Cover);
+}
+
+#[tokio::test]
+async fn continues_a_retroarch_game_from_its_newest_state() {
+    let dir = test_dir("continue");
+    let roms = dir.join("roms");
+    touch(&roms.join("GB/Kirby (USA).gb"), b"x");
+    let retroarch = dir.join("bin/retroarch");
+    touch(&retroarch, b"#!/bin/sh");
+    irori_engines::install::set_custom("retroarch", Some(&retroarch)).unwrap();
+    let (Some(gambatte), Some(mgba)) = (
+        irori_engines::retroarch::core_file("gambatte"),
+        irori_engines::retroarch::core_file("mgba"),
+    ) else {
+        return;
+    };
+    let cores = irori_engines::retroarch::cores_dir();
+    touch(&cores.join(gambatte), b"core");
+    touch(&cores.join(mgba), b"core");
+    let states = irori_engines::retroarch::states_dir();
+    touch(&states.join("Gambatte/Kirby (USA).state"), b"old");
+    touch(&states.join("mGBA/Kirby (USA).state1"), b"new");
+    std::fs::File::options()
+        .write(true)
+        .open(states.join("mGBA/Kirby (USA).state1"))
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60))
+        .unwrap();
+
+    let app = AppSettings {
+        rom_folders: vec![roms.display().to_string()],
+        ..Default::default()
+    };
+    let s = store(&dir, app);
+    s.init().await.unwrap();
+    s.refresh(false).await.unwrap();
+    let kirby = s.games().into_iter().find(|g| g.title == "Kirby").unwrap();
+    let settings = GameSettings {
+        engine: "retroarch:gambatte".into(),
+        ..Default::default()
+    };
+
+    let listed = s.save_states(&kirby.app_name, &settings).await.unwrap();
+    assert_eq!(listed.len(), 2);
+    assert_eq!(listed[0].slot, 1, "newest first");
+
+    // The state's own core runs, whatever core the game is set to.
+    let mut launch = request(settings.clone(), &dir);
+    launch.state = Some(listed[0].clone());
+    let plan = s
+        .launch(&kirby.app_name, &launch, OpContext::detached())
+        .await
+        .unwrap();
+    let args: Vec<String> = plan
+        .command
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let slot = args.iter().position(|a| a == "--entryslot").unwrap();
+    assert_eq!(args[slot + 1], "1");
+    let core = args.iter().position(|a| a == "-L").unwrap();
+    assert!(args[core + 1].contains("mgba"), "{args:?}");
+
+    // A state deleted since the list was read stops the launch with a plain reason.
+    std::fs::remove_file(&listed[0].path).unwrap();
+    let err = s
+        .launch(&kirby.app_name, &launch, OpContext::detached())
+        .await
+        .unwrap_err();
+    assert!(format!("{err:#}").contains("Kirby"), "{err:#}");
 }

@@ -207,6 +207,7 @@ mod tests {
         let mut env = BTreeMap::new();
         env.insert("WINEPREFIX".to_string(), "/pfx".to_string());
         LaunchRequest {
+            state: None,
             settings: GameSettings {
                 launcher_args: "-fullscreen \"-name x\"".into(),
                 ..Default::default()

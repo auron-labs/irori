@@ -12,6 +12,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
+use irori_core::SaveState;
 use irori_core::process::CommandSpec;
 use serde_json::Value;
 
@@ -211,6 +212,17 @@ pub struct LaunchInput<'a> {
     pub bios: &'a BiosIndex,
     /// Use the engine's own settings instead of the ones Irori manages.
     pub own_settings: bool,
+    /// A save state to start from.
+    pub state: Option<&'a SaveState>,
+}
+
+/// The core a launch runs: the one that made `state` (a state only loads in
+/// its own core), else `chosen`.
+pub(crate) fn core_for<'a>(
+    chosen: Option<&'a str>,
+    state: Option<&'a SaveState>,
+) -> Option<&'a str> {
+    state.and_then(|s| s.core.as_deref()).or(chosen)
 }
 
 /// Build the command. Blocking: links files and writes settings.
@@ -223,7 +235,9 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
         values,
         bios,
         own_settings,
+        state,
     } = *input;
+    let core = core_for(core, state);
     let os = Os::current();
     let rom_dir = if game.path.is_dir() {
         game.path.clone()
@@ -275,9 +289,25 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
                 if let Some(core) = manifest.core(core) {
                     crate::retroarch::write_core_options(core)?;
                 }
-                args.extend(["--config".into(), config.into_os_string()]);
+                args.extend(["--config".into(), config.clone().into_os_string()]);
             }
             args.extend(["-L".into(), core_path.clone().into_os_string()]);
+            if let Some(state) = state {
+                if crate::retroarch::hardcore_enabled(&config) {
+                    bail!(
+                        "Save states are off while RetroAchievements hardcore mode is on, so this game can't continue from one"
+                    );
+                }
+                if !state.path.is_file() {
+                    bail!(
+                        "The save state of {} is gone, so it can't continue from it",
+                        game.path
+                            .file_stem()
+                            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+                    );
+                }
+                args.extend(["--entryslot".into(), state.slot.to_string().into()]);
+            }
             shared.extend([
                 home.clone(),
                 crate::dirs::system(),
@@ -694,6 +724,7 @@ mod tests {
             values: &values,
             bios: &index,
             own_settings: false,
+            state: None,
         })
         .unwrap();
         let user = install.join("user");
@@ -763,6 +794,7 @@ mod tests {
             values: &values,
             bios: &BiosIndex::default(),
             own_settings: false,
+            state: None,
         })
         .unwrap();
         assert_eq!(spec.program, program);
@@ -789,6 +821,7 @@ mod tests {
             values: &off,
             bios: &BiosIndex::default(),
             own_settings: false,
+            state: None,
         })
         .unwrap();
         assert!(!spec.args.iter().any(|a| a == "-fullscreen"));
@@ -817,6 +850,7 @@ mod tests {
             values: &values,
             bios: &BiosIndex::default(),
             own_settings: false,
+            state: None,
         };
         let err = command(&input).unwrap_err();
         let missing = EngineMissing::of(&err).expect("typed");
@@ -850,6 +884,84 @@ mod tests {
     }
 
     #[test]
+    fn retroarch_continues_from_a_state_in_the_core_that_made_it() {
+        let root = crate::test_root("launch-retroarch-state");
+        let rom = root.join("roms/gb/Game.gb");
+        std::fs::create_dir_all(rom.parent().unwrap()).unwrap();
+        std::fs::write(&rom, b"x").unwrap();
+        let (Some(gambatte), Some(mgba)) = (
+            crate::retroarch::core_file("gambatte"),
+            crate::retroarch::core_file("mgba"),
+        ) else {
+            return;
+        };
+        let cores = crate::retroarch::cores_dir();
+        std::fs::create_dir_all(&cores).unwrap();
+        std::fs::write(cores.join(gambatte), b"core").unwrap();
+        std::fs::write(cores.join(&mgba), b"core").unwrap();
+        let file = root.join("Game.state3");
+        std::fs::write(&file, b"state").unwrap();
+        let state = SaveState {
+            path: file.clone(),
+            modified: 1,
+            slot: 3,
+            thumbnail: None,
+            core: Some("mgba".into()),
+        };
+
+        let m = crate::engine("retroarch").unwrap();
+        let inst = installation("retroarch", Origin::System, Path::new("/usr/bin/retroarch"));
+        let values = m.option_values(&BTreeMap::new());
+        let game = GameFile {
+            path: rom,
+            system: "gb".into(),
+            content_dir: None,
+            saves_key: None,
+        };
+        let build = |state: Option<&SaveState>| {
+            command(&LaunchInput {
+                manifest: &m,
+                installation: &inst,
+                game: &game,
+                core: Some("gambatte"),
+                values: &values,
+                bios: &BiosIndex::default(),
+                own_settings: false,
+                state,
+            })
+        };
+        let args = |spec: CommandSpec| -> Vec<String> {
+            spec.args
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect()
+        };
+
+        let plain = args(build(None).unwrap());
+        assert!(!plain.contains(&"--entryslot".to_string()));
+
+        let with_state = args(build(Some(&state)).unwrap());
+        let slot = with_state.iter().position(|a| a == "--entryslot").unwrap();
+        assert_eq!(with_state[slot + 1], "3");
+        let core = with_state.iter().position(|a| a == "-L").unwrap();
+        assert!(with_state[core + 1].ends_with(&mgba), "{with_state:?}");
+
+        // A state deleted since it was listed fails before launch, naming the game.
+        std::fs::remove_file(&file).unwrap();
+        let err = format!("{:#}", build(Some(&state)).unwrap_err());
+        assert!(err.contains("Game") && err.contains("gone"), "{err}");
+
+        // Hardcore forbids states, whatever the page showed.
+        std::fs::write(&file, b"state").unwrap();
+        let cfg = crate::retroarch::home().join("retroarch.cfg");
+        crate::retroarch::write_config(&cfg, &[("cheevos_hardcore_mode_enable", "true".into())])
+            .unwrap();
+        let err = format!("{:#}", build(Some(&state)).unwrap_err());
+        assert!(err.contains("hardcore"), "{err}");
+        assert!(build(None).is_ok());
+    }
+
+    #[test]
     fn dosbox_runs_the_program_and_scummvm_detects_the_folder() {
         let root = crate::test_root("launch-folders");
         let game = root.join("dos/KEEN");
@@ -876,6 +988,7 @@ mod tests {
             values: &values,
             bios: &BiosIndex::default(),
             own_settings: false,
+            state: None,
         })
         .unwrap();
         let args: Vec<String> = spec
@@ -901,6 +1014,7 @@ mod tests {
             values: &values,
             bios: &BiosIndex::default(),
             own_settings: false,
+            state: None,
         })
         .unwrap();
         let args: Vec<String> = spec
@@ -961,6 +1075,7 @@ mod tests {
             values: &values,
             bios: &BiosIndex::default(),
             own_settings: false,
+            state: None,
         })
         .unwrap()
         .args

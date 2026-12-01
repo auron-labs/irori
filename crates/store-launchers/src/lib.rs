@@ -1971,6 +1971,7 @@ fi
 
     fn dummy_request(dir: &Path) -> LaunchRequest {
         LaunchRequest {
+            state: None,
             settings: GameSettings::default(),
             environment: Default::default(),
             option: None,

@@ -12,6 +12,7 @@
 mod achievements;
 mod age_rating;
 pub(crate) mod compat;
+mod continue_states;
 mod copies;
 mod details;
 mod drawer;
@@ -165,6 +166,10 @@ pub struct GamePage {
     /// Hidden achievements the user chose to see.
     achievement_reveal: achievements::Reveal,
     launch_options: Vec<LaunchOption>,
+    /// The save states Continue offers, newest first.
+    states: Vec<irori_core::SaveState>,
+    /// Every state is shown, not just the latest few.
+    states_expanded: bool,
     launch_select: Entity<ChoiceSelect>,
     selected_option: Option<LaunchOption>,
     compat: Load<CompatibilityInfo>,
@@ -352,6 +357,8 @@ impl GamePage {
             achievement_view: achievements::RowsCache::default(),
             achievement_reveal: achievements::Reveal::default(),
             launch_options: Vec::new(),
+            states: Vec::new(),
+            states_expanded: false,
             launch_select,
             selected_option: None,
             compat: Load::Idle,
@@ -452,12 +459,14 @@ impl GamePage {
         }
         if !game.is_installed {
             self.launch_options.clear();
+            self.states.clear();
             self.selected_option = None;
             self.files_available = true;
             self.shortcuts_exist = None;
             self.measured_size = None;
             return;
         }
+        self.load_states(cx);
         let b = backend(cx);
         let id = self.id.clone();
         let browser = game.browser_url.is_some();
@@ -688,6 +697,8 @@ impl GamePage {
         if self.was_playing && !playing {
             // Unlocks happen while playing; refresh after the session.
             self.load_achievements(window, cx);
+            // The session may have written a state.
+            self.load_states(cx);
         }
         self.was_playing = playing;
         cx.notify();
@@ -774,6 +785,8 @@ impl GamePage {
             task.await;
             let _ = this.update(cx, |this, cx| {
                 this.launch_pending = false;
+                // A state that was gone shows no more.
+                this.load_states(cx);
                 cx.notify();
             });
         })

@@ -196,6 +196,7 @@ fn row(slot: &str, name: &str, signed_in: bool) -> (String, String, bool) {
 
 async fn launch_error(store: &MultiAccountStore<FakeStore>, app: &str) -> String {
     let request = LaunchRequest {
+        state: None,
         settings: Default::default(),
         environment: Default::default(),
         option: None,

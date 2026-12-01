@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
-use irori_core::{OpContext, json_store};
+use irori_core::{OpContext, SaveState, json_store};
 use irori_depot::{FileEntry, Finished, Job, Options};
 use serde_json::Value;
 
@@ -42,6 +42,88 @@ pub fn cores_dir() -> PathBuf {
 /// Where Irori keeps RetroArch's settings, saves and states.
 pub fn home() -> PathBuf {
     crate::dirs::home("retroarch")
+}
+
+/// Where RetroArch keeps save states while Irori manages its settings: one
+/// folder per core (`savestate_directory` with `sort_savestates_enable`).
+pub fn states_dir() -> PathBuf {
+    home().join("states")
+}
+
+/// Whether the settings file at `config` has RetroAchievements hardcore on:
+/// RetroArch refuses save states then.
+pub fn hardcore_enabled(config: &Path) -> bool {
+    std::fs::read_to_string(config)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .any(|(k, v)| {
+            k.trim() == "cheevos_hardcore_mode_enable" && v.trim().trim_matches('"') == "true"
+        })
+}
+
+/// The save states under `states_root` of the game at `game`, a `system`
+/// game, newest first. RetroArch writes `<ROM name>.state` (slot 0) and
+/// `<ROM name>.state<N>`, each with an optional `.png` beside it, in a folder
+/// named after the core that made them.
+pub fn list_states(
+    manifest: &crate::manifest::EngineManifest,
+    system: &str,
+    game: &Path,
+    states_root: &Path,
+) -> Vec<SaveState> {
+    let Some(stem) = game.file_stem().and_then(|s| s.to_str()) else {
+        return Vec::new();
+    };
+    let prefix = format!("{stem}.state");
+    let mut found = Vec::new();
+    for core in manifest
+        .cores
+        .iter()
+        .filter(|c| c.systems.iter().any(|s| s == system))
+    {
+        let Some(library) = &core.library_name else {
+            continue;
+        };
+        let dir = states_root.join(library);
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(slot) = name
+                .to_str()
+                .and_then(|n| n.strip_prefix(&prefix))
+                .and_then(|n| {
+                    if n.is_empty() {
+                        Some(0)
+                    } else {
+                        n.parse::<u32>().ok()
+                    }
+                })
+            else {
+                continue;
+            };
+            let Ok(modified) = entry.metadata().and_then(|m| m.modified()) else {
+                continue;
+            };
+            let path = entry.path();
+            let thumbnail = PathBuf::from(format!("{}.png", path.display()))
+                .is_file()
+                .then(|| PathBuf::from(format!("{}.png", path.display())));
+            found.push(SaveState {
+                path,
+                modified: modified
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_secs()),
+                slot,
+                thumbnail,
+                core: Some(core.id.clone()),
+            });
+        }
+    }
+    found.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.slot.cmp(&b.slot)));
+    found
 }
 
 /// The file name of `core` on this host (`mgba_libretro.so`).
@@ -315,10 +397,11 @@ pub fn managed_settings(values: &BTreeMap<String, Value>) -> Vec<(&'static str, 
         ("sort_savefiles_enable", "true".to_string()),
         ("sort_savefiles_by_content_enable", "false".to_string()),
         ("savefiles_in_content_dir", "false".to_string()),
-        (
-            "savestate_directory",
-            home.join("states").display().to_string(),
-        ),
+        ("savestate_directory", states_dir().display().to_string()),
+        // A state lives in its core's folder, which says which core loads it.
+        ("sort_savestates_enable", "true".to_string()),
+        ("sort_savestates_by_content_enable", "false".to_string()),
+        ("savestate_thumbnail_enable", "true".to_string()),
         (
             "screenshot_directory",
             home.join("screenshots").display().to_string(),
@@ -511,5 +594,50 @@ mod tests {
             .await
             .is_err()
         );
+    }
+
+    #[test]
+    fn lists_a_games_states_newest_first_with_thumbnails() {
+        let root = crate::test_root("retroarch-states");
+        let m = crate::engine("retroarch").unwrap();
+        let dir = root.join("states");
+        let snes9x = dir.join("Snes9x");
+        std::fs::create_dir_all(&snes9x).unwrap();
+        let write = |name: &str, age: u64| {
+            let path = snes9x.join(name);
+            std::fs::write(&path, b"state").unwrap();
+            let when = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
+            std::fs::File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_modified(when)
+                .unwrap();
+        };
+        write("Game.state", 300);
+        write("Game.state2", 100);
+        write("Game.state2.png", 100);
+        write("Game.state.auto", 10);
+        write("Other.state", 5);
+        write("Game 2.state", 5);
+
+        let states = list_states(&m, "snes", Path::new("/roms/Game.sfc"), &dir);
+        let slots: Vec<u32> = states.iter().map(|s| s.slot).collect();
+        assert_eq!(slots, [2, 0]);
+        assert_eq!(states[0].core.as_deref(), Some("snes9x"));
+        assert_eq!(states[0].thumbnail, Some(snes9x.join("Game.state2.png")));
+        assert!(states[1].thumbnail.is_none());
+        assert!(list_states(&m, "gba", Path::new("/roms/Game.gba"), &dir).is_empty());
+    }
+
+    #[test]
+    fn hardcore_is_read_from_the_settings_file() {
+        let root = crate::test_root("retroarch-hardcore");
+        let cfg = root.join("retroarch.cfg");
+        assert!(!hardcore_enabled(&cfg));
+        write_config(&cfg, &[("cheevos_hardcore_mode_enable", "true".into())]).unwrap();
+        assert!(hardcore_enabled(&cfg));
+        write_config(&cfg, &[("cheevos_hardcore_mode_enable", "false".into())]).unwrap();
+        assert!(!hardcore_enabled(&cfg));
     }
 }

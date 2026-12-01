@@ -121,6 +121,7 @@ fn fixture() -> Fixture {
 
 fn request(f: &Fixture) -> LaunchRequest {
     LaunchRequest {
+        state: None,
         settings: Default::default(),
         environment: LaunchEnvironment {
             without_wine: false,

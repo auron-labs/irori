@@ -16,9 +16,10 @@ use crate::install::{
     ExtraFile, InstallInfo, InstallRequest, Outcome, ProgressSink, RemoveArgs, SyncDirection,
     UpdateRequest,
 };
-use crate::launch::{LaunchPlan, LaunchRequest};
+use crate::launch::{LaunchPlan, LaunchRequest, SaveState};
 use crate::process::CancellationToken;
 use crate::runner::{InstallPlatform, Runner};
+use crate::settings::GameSettings;
 
 /// A store refused the saved login: the token was revoked or ran out, or the
 /// account needs attention on the store's website. Logging in again fixes
@@ -409,6 +410,16 @@ pub trait Store: Send + Sync + 'static {
     // ---- launching -----------------------------------------------------
 
     async fn launch_options(&self, _app_name: &str) -> Result<Vec<LaunchOption>> {
+        Ok(Vec::new())
+    }
+
+    /// The save states of a ROM game, newest first, that Continue offers.
+    /// Empty for stores and emulators without them.
+    async fn save_states(
+        &self,
+        _app_name: &str,
+        _settings: &GameSettings,
+    ) -> Result<Vec<SaveState>> {
         Ok(Vec::new())
     }
 

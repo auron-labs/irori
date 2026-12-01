@@ -345,6 +345,7 @@ mod tests {
                 values: &values,
                 bios: &bios,
                 own_settings: false,
+                state: None,
             })
             .unwrap()
         };

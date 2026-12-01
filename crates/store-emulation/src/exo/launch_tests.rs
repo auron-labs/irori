@@ -249,6 +249,7 @@ async fn installs_launches_and_uninstalls_exo_games_preserving_archive() {
 
     // Launching before install returns an actionable error.
     let req = LaunchRequest {
+        state: None,
         settings: GameSettings::default(),
         environment: LaunchEnvironment::default(),
         option: None,

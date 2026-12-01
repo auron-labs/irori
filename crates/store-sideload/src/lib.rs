@@ -861,6 +861,7 @@ mod tests {
 
     fn request() -> LaunchRequest {
         LaunchRequest {
+            state: None,
             settings: GameSettings::default(),
             environment: LaunchEnvironment::default(),
             option: None,
