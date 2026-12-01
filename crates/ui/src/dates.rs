@@ -57,6 +57,21 @@ pub fn calendar_date(date: chrono::NaiveDate, with_year: bool) -> String {
     .to_string()
 }
 
+/// The local date ("Oct 11, 2024") and time ("21:40") of a Unix timestamp
+/// in seconds; both empty when it is out of range.
+pub fn local_date_and_time(unix: u64) -> (String, String) {
+    let local = i64::try_from(unix)
+        .ok()
+        .and_then(|s| chrono::DateTime::from_timestamp(s, 0))
+        .map(|d| d.with_timezone(&chrono::Local));
+    local.map_or_else(Default::default, |d| {
+        (
+            calendar_date(d.date_naive(), true),
+            crate::journal::time_label(Some(d.time())).unwrap_or_default().to_string(),
+        )
+    })
+}
+
 /// A date written by a store or a release list, in the interface language
 /// with its year; text that isn't a date stays as it was written.
 pub fn localized_date(text: &str) -> String {

@@ -221,10 +221,16 @@ impl BigPictureView {
                         if irori_ui::save_conflict::resolve_launch_error(
                             &id, retry, &e, window, cx,
                         ) => {}
-                    Err(e) => window.push_notification(
-                        Notification::error(format!("{e:#}")).title(error_title),
-                        cx,
-                    ),
+                    Err(e) => {
+                        window.push_notification(
+                            Notification::error(format!("{e:#}")).title(error_title),
+                            cx,
+                        );
+                        // A state that was gone shows no more.
+                        if this.page.as_ref().is_some_and(|p| p.id == id) {
+                            this.reload_states(cx);
+                        }
+                    }
                 }
                 cx.notify();
             });

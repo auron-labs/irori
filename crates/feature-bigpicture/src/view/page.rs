@@ -63,13 +63,9 @@ pub(super) struct PageExtras {
     pub achievements: Option<GameAchievements>,
     pub hltb_main_hours: Option<u32>,
     pub overrides_count: Option<usize>,
-    /// The save states Continue lists, newest first, at most
-    /// [`MAX_CONTINUE`].
+    /// The save states Continue lists, newest first.
     pub states: Vec<irori_core::SaveState>,
 }
-
-/// Most save states the page lists as rows.
-pub(super) const MAX_CONTINUE: usize = 5;
 
 /// Number of per-game settings keys differing from `defaults`.
 pub(super) fn count_effective_overrides(
@@ -440,18 +436,12 @@ impl BigPictureView {
 
     /// "Continue from Oct 11, 21:40" for the n-th state.
     fn continue_label(&self, n: usize) -> SharedString {
-        let local = self
+        let (date, time) = self
             .page
             .as_ref()
             .and_then(|p| p.extras.states.get(n))
-            .and_then(|s| chrono::DateTime::from_timestamp(s.modified as i64, 0))
-            .map(|d| d.with_timezone(&chrono::Local));
-        let (date, time) = local.map_or_else(Default::default, |d| {
-            (
-                irori_ui::dates::calendar_date(d.date_naive(), true),
-                irori_ui::journal::time_label(Some(d.time())).unwrap_or_default(),
-            )
-        });
+            .map(|s| irori_ui::dates::local_date_and_time(s.modified))
+            .unwrap_or_default();
         t_args(
             "bigpicture.page.continue_from",
             &[("date", &date), ("time", &time)],
