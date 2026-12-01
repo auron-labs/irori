@@ -70,8 +70,8 @@ pub fn installation_for(manifest: &EngineManifest, pin: &str) -> Result<crate::I
 }
 
 /// The save states Continue offers for `game`, newest first: those of the
-/// RetroArch settings Irori manages, none while RetroAchievements hardcore
-/// is on. Blocking.
+/// RetroArch settings Irori manages (none while RetroAchievements hardcore
+/// is on) or those of an engine whose manifest describes its states. Blocking.
 pub fn save_states(app: &AppSettings, game: &GameFile, settings: &GameSettings) -> Vec<SaveState> {
     let Some(choice) = choice_for(app, &game.system, &settings.engine) else {
         return Vec::new();
@@ -79,8 +79,10 @@ pub fn save_states(app: &AppSettings, game: &GameFile, settings: &GameSettings) 
     let Some(manifest) = crate::engine(&choice.engine) else {
         return Vec::new();
     };
-    let managed = manifest.kind == EngineKind::Retroarch
-        && !settings.engine_own_settings
+    if manifest.kind != EngineKind::Retroarch {
+        return standalone_states(&manifest, game, settings);
+    }
+    let managed = !settings.engine_own_settings
         && !crate::retroarch::hardcore_enabled(&crate::retroarch::home().join("retroarch.cfg"));
     if !managed {
         return Vec::new();
@@ -91,6 +93,29 @@ pub fn save_states(app: &AppSettings, game: &GameFile, settings: &GameSettings) 
         &game.path,
         &crate::retroarch::states_dir(),
     )
+}
+
+/// The states of an engine whose manifest describes them, found by the
+/// disc's serial. Blocking.
+fn standalone_states(
+    manifest: &EngineManifest,
+    game: &GameFile,
+    settings: &GameSettings,
+) -> Vec<SaveState> {
+    let Some(spec) = &manifest.states else {
+        return Vec::new();
+    };
+    let (Some(serial), Ok(installation)) = (
+        crate::states::disc_serial(&game.path),
+        installation_for(manifest, &settings.engine_version),
+    ) else {
+        return Vec::new();
+    };
+    let Some(data_dir) = crate::folders::folders(manifest, &installation).data else {
+        return Vec::new();
+    };
+    let vars = crate::launch::Vars::new(manifest, &installation, Some(&data_dir));
+    crate::states::list(spec, Path::new(&vars.expand(&spec.dir)), &serial)
 }
 
 /// Builds the emulator's command for a game: the default passes `game` to

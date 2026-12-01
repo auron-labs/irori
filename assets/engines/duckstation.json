@@ -90,5 +90,10 @@
     "depth": 1,
     "exclude": ["shared_card_*.mcd"]
   },
+  "states": {
+    "dir": "{data_dir}/savestates",
+    "file": "^{serial}_(?P<slot>\\d+)\\.sav$",
+    "load": ["-statefile", "{state}"]
+  },
   "exitHotkey": "Esc"
 }
