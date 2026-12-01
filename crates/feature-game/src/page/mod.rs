@@ -430,13 +430,13 @@ impl GamePage {
         self.game.as_ref().map(|g| g.title.clone().into())
     }
 
-    /// The launch option Play uses.
     /// The "Continue from" entry of Play with..., for the newest save state.
     #[cfg(test)]
     pub(crate) fn continue_option(&self) -> Option<LaunchOption> {
         self.continue_option.clone()
     }
 
+    /// The launch option Play uses.
     pub fn selected_launch_option(&self) -> Option<&LaunchOption> {
         self.selected_option.as_ref()
     }

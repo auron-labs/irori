@@ -5,22 +5,21 @@
 //! and a failed start, never while drawing, and the section is absent while
 //! there is nothing to continue from.
 
-use chrono::{DateTime, Local};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, ElementId, InteractiveElement as _, IntoElement, ObjectFit,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window,
+    ParentElement as _, Role, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window,
     div, rems,
 };
 use irori_core::SaveState;
 use irori_services::LaunchParams;
 use irori_ui::components::{art_img, physical_width};
-use irori_ui::dates::calendar_date;
+use irori_ui::dates::local_date_and_time;
 use irori_ui::i18n::{t, t_args};
-use irori_ui::journal::{shot_url, time_label};
+use irori_ui::journal::shot_url;
 use irori_ui::style::KeyboardFocusable as _;
 
 use super::GamePage;
@@ -32,18 +31,8 @@ const TILE_REM: f32 = 11.;
 
 /// The date and time a state was written, in the user's time zone.
 fn state_when(state: &SaveState) -> String {
-    let local: Option<DateTime<Local>> =
-        DateTime::from_timestamp(state.modified as i64, 0).map(|d| d.with_timezone(&Local));
-    local.map_or_else(String::new, |d| {
-        t_args(
-            "game.continue.when",
-            &[
-                ("date", &calendar_date(d.date_naive(), true)),
-                ("time", &time_label(Some(d.time())).unwrap_or_default()),
-            ],
-        )
-        .to_string()
-    })
+    let (date, time) = local_date_and_time(state.modified);
+    t_args("game.continue.when", &[("date", &date), ("time", &time)]).to_string()
 }
 
 /// The Play with... entry that resumes from `state`.
@@ -59,8 +48,12 @@ impl GamePage {
         let id = self.id.clone();
         let task = irori_ui::run(cx, async move { Ok(b.save_states(&id).await) });
         cx.spawn(async move |this, cx| {
-            let Ok(states) = task.await else {
-                return;
+            let states = match task.await {
+                Ok(states) => states,
+                Err(e) => {
+                    tracing::warn!("reading save states failed: {e:#}");
+                    return;
+                }
             };
             let _ = this.update(cx, |this, cx| {
                 this.states = states;
@@ -86,13 +79,8 @@ impl GamePage {
             SHOWN
         };
         let width = physical_width(rems(TILE_REM), window);
-        let tiles: Vec<AnyElement> = self
-            .states
-            .clone()
-            .into_iter()
-            .take(shown)
-            .enumerate()
-            .map(|(ix, state)| self.render_state_tile(ix, state, width, cx))
+        let tiles: Vec<AnyElement> = (0..shown.min(self.states.len()))
+            .map(|ix| self.render_state_tile(ix, width, cx))
             .collect();
         let more = self.states.len().saturating_sub(SHOWN);
         let toggle = (more > 0).then(|| {
@@ -131,10 +119,10 @@ impl GamePage {
     fn render_state_tile(
         &mut self,
         ix: usize,
-        state: SaveState,
         width: u32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let state = self.states[ix].clone();
         let ink = self.ink;
         let when = state_when(&state);
         let picture = state
@@ -164,10 +152,16 @@ impl GamePage {
             ),
         };
         let slot = t_args("game.continue.slot", &[("slot", &state.slot.to_string())]);
+        let aria = t_args(
+            "game.continue.tile",
+            &[("slot", &state.slot.to_string()), ("when", &when)],
+        );
         v_flex()
             .id(ElementId::Name(
                 format!("continue-state:{}", state.path.display()).into(),
             ))
+            .role(Role::Button)
+            .aria_label(aria)
             .keyboard_focusable(cx)
             .when(ix == 0, |d| d.debug_selector(|| "continue-state".into()))
             .w(rems(TILE_REM))

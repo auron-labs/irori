@@ -906,6 +906,7 @@
   "game.continue.when": "{date}, {time}",
   "game.continue.from": "Continue from {when}",
   "game.continue.slot": "Slot {slot}",
+  "game.continue.tile": "Continue from slot {slot}, {when}",
   "game.continue.show_all": "Show all ({count} more)",
   "game.continue.show_fewer": "Show fewer",
   "game.sandbox.title": "Sandboxed",
