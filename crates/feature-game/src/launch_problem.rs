@@ -55,6 +55,7 @@ fn hint_text(hint: LaunchHint) -> SharedString {
         LaunchHint::ProgramFailed => "game.launch_problem.hint.program_failed",
         LaunchHint::MapCount => "game.launch_problem.hint.map_count_low",
         LaunchHint::PtraceScope => "game.launch_problem.hint.ptrace_scope_low",
+        LaunchHint::Shader => "game.launch_problem.hint.shader",
         LaunchHint::Crash => "game.launch_problem.hint.crash",
     })
 }
@@ -358,6 +359,16 @@ impl LaunchProblem {
                 cx.write_to_clipboard(ClipboardItem::new_string(command.clone()));
                 ops::notify_success(window, cx, t("game.launch_problem.vulkan_copied"));
             }
+            Fix::UseSharpLook => {
+                b.settings.set_game_value(
+                    &id,
+                    "iroriLook",
+                    Some(serde_json::Value::String(
+                        irori_engines::Look::Sharp.as_str().into(),
+                    )),
+                );
+                self.try_again(window, cx);
+            }
             Fix::EnableDxvk | Fix::EnableVkd3d | Fix::UseFsync => {
                 let values: &[(&str, bool)] = match &fix {
                     Fix::EnableDxvk => &[("autoInstallDxvk", true)],
@@ -439,6 +450,7 @@ impl LaunchProblem {
             Fix::EnableDxvk => t("game.launch_problem.fix.dxvk"),
             Fix::EnableVkd3d => t("game.launch_problem.fix.vkd3d"),
             Fix::UseFsync => t("game.launch_problem.fix.fsync"),
+            Fix::UseSharpLook => t("game.launch_problem.fix.sharp_look"),
             Fix::StopWineserver => t("game.launch_problem.fix.wineserver"),
             Fix::VulkanDriver(_) => t("game.launch_problem.fix.vulkan_driver"),
         }

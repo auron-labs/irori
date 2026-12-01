@@ -18,7 +18,10 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result};
-use irori_core::{GameId, GameInfo, HostPlatform, InstallPlatform, Paths, Runner, WineKind};
+use irori_core::{
+    AppSettings, GameId, GameInfo, GameSettings, HostPlatform, InstallPlatform, Paths, Runner,
+    WineKind,
+};
 use irori_extras::anticheat::{self, AntiCheatQuery};
 use parking_lot::Mutex;
 
@@ -203,6 +206,15 @@ impl Backend {
             .await
             .unwrap_or_default()
         };
+        let shader_look = match game.system.clone() {
+            Some(system) if !settings.engine_own_settings => {
+                let (app, settings) = (app.clone(), settings.clone());
+                self.spawn_blocking(move || plays_with_shader_look(&app, &system, &settings))
+                    .await
+                    .unwrap_or(false)
+            }
+            _ => false,
+        };
         let anticheat = if needs_wine && id.runner != Runner::Sideload {
             let steam_app_id = (id.runner == Runner::Steam).then(|| id.app_name.to_string());
             anticheat::lookup(&AntiCheatQuery {
@@ -250,9 +262,19 @@ impl Backend {
                     && id.runner != Runner::Steam,
                 esync_on: settings.enable_esync,
                 fsync_on: settings.enable_fsync,
+                shader_look,
             },
         }
     }
+}
+
+/// Whether a ROM of `system` plays in RetroArch with a Look that loads a
+/// shader preset. Blocking (finds the emulator it plays with).
+fn plays_with_shader_look(app: &AppSettings, system: &str, settings: &GameSettings) -> bool {
+    irori_engines::play::choice_for(app, system, &settings.engine)
+        .is_some_and(|engine| irori_engines::look::applied_by(&engine))
+        && irori_engines::look::look_for(app, system, &settings.look)
+            .is_some_and(irori_engines::Look::uses_shader)
 }
 
 /// The command installing this system's Vulkan driver: the distribution from

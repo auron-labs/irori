@@ -47,13 +47,15 @@ pub enum LaunchHint {
     /// memory, so the Rockstar Games Launcher can't see that Epic started
     /// it and offers to buy the game (Linux).
     PtraceScope,
+    /// RetroArch couldn't build the video shader a game plays with.
+    Shader,
     /// The game crashed and said so (an unhandled exception, a segfault).
     Crash,
 }
 
 impl LaunchHint {
     /// The hints a log line can show, in order.
-    const FROM_LOG: [LaunchHint; 15] = [
+    const FROM_LOG: [LaunchHint; 16] = [
         LaunchHint::MissingExecutable,
         LaunchHint::WrongWineBuild,
         LaunchHint::WineserverMismatch,
@@ -68,6 +70,7 @@ impl LaunchHint {
         LaunchHint::EsyncLimit,
         LaunchHint::PermissionDenied,
         LaunchHint::ProgramFailed,
+        LaunchHint::Shader,
         LaunchHint::Crash,
     ];
 
@@ -127,6 +130,7 @@ impl LaunchHint {
             // Irori's own line when a program alongside fails to start.
             LaunchHint::ProgramFailed => lower.starts_with("could not start "),
             LaunchHint::MapCount | LaunchHint::PtraceScope => false,
+            LaunchHint::Shader => is_shader_failure(lower),
             LaunchHint::Crash => any(&[
                 "unhandled exception",
                 "unhandled page fault",
@@ -146,6 +150,39 @@ fn is_server_clash(lower: &str) -> bool {
         && (lower.contains("wine client error") || lower.contains("wineserver")))
         || lower.contains("wrong wineserver is still running")
         || lower.contains("wineserver binary was not upgraded")
+}
+
+/// A RetroArch line saying a video shader couldn't be built or loaded, from
+/// its shader drivers (`[Vulkan] Failed to compile shader: "<preset>"`,
+/// `[GLCore] Failed to link program`, `[GLSL] Failed to compile fragment
+/// shader #1`, `[Slang] Failed to compile …`, `[Shaders] Deferred shader load
+/// failed`). Older builds write `[Tag]: `. Only RetroArch's own tags count,
+/// so a core's or a game's lines about its own shaders don't.
+fn is_shader_failure(lower: &str) -> bool {
+    const TAGS: [&str; 7] = [
+        "[shaders]",
+        "[slang]",
+        "[glsl]",
+        "[glcore]",
+        "[gl]",
+        "[vulkan]",
+        "[d3d11]",
+    ];
+    const FAILURES: [&str; 12] = [
+        "failed to compile",
+        "failed to link program",
+        "failed to cross compile",
+        "failed to create preset",
+        "failed to apply shader",
+        "failed to parse glsl shader",
+        "failed to load glsl shader",
+        "failed to initialize shader",
+        "shader initialization failed",
+        "shader driver initialization failed",
+        "deferred shader load failed",
+        "couldn't parse shader source",
+    ];
+    TAGS.iter().any(|t| lower.contains(t)) && FAILURES.iter().any(|f| lower.contains(f))
 }
 
 /// A line where Wine's loader says a DLL, or a function of one, is missing.
@@ -389,6 +426,9 @@ pub enum Fix {
     UseFsync,
     /// Stop the wineserver still running for the prefix, then try again.
     StopWineserver,
+    /// Play the game with the Sharp Look, which uses no shader, then try
+    /// again.
+    UseSharpLook,
     /// Copy the command that installs the Vulkan driver. Irori never runs
     /// `sudo`; the user runs it.
     VulkanDriver(String),
@@ -410,6 +450,7 @@ impl Fix {
             Fix::EnableVkd3d => "vkd3d".into(),
             Fix::UseFsync => "fsync".into(),
             Fix::StopWineserver => "wineserver".into(),
+            Fix::UseSharpLook => "sharp-look".into(),
             Fix::VulkanDriver(_) => "vulkan-driver".into(),
         }
     }
@@ -482,6 +523,9 @@ pub struct FixContext {
     pub sync_switchable: bool,
     pub esync_on: bool,
     pub fsync_on: bool,
+    /// RetroArch applies a shader preset to the game: its Look is CRT or
+    /// Handheld LCD and Irori writes RetroArch's settings.
+    pub shader_look: bool,
 }
 
 /// Everything the diagnosis reads.
@@ -679,6 +723,7 @@ pub fn diagnose(facts: &Facts, tried: &HashSet<String>) -> Diagnosis {
             LaunchHint::WineserverMismatch if ctx.needs_wine => {
                 f.fixes.push(Fix::StopWineserver);
             }
+            LaunchHint::Shader if ctx.shader_look => f.fixes.push(Fix::UseSharpLook),
             LaunchHint::Vulkan => {
                 f.detail = Some(Detail::VulkanDriver {
                     command: facts.vulkan_command.clone(),

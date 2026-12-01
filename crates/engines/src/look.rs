@@ -34,6 +34,11 @@ impl Look {
         }
     }
 
+    /// Whether RetroArch plays this Look with a shader preset.
+    pub fn uses_shader(self) -> bool {
+        matches!(self, Look::Crt | Look::HandheldLcd)
+    }
+
     pub fn parse(s: &str) -> Option<Self> {
         [Look::Sharp, Look::Smooth, Look::Crt, Look::HandheldLcd]
             .into_iter()
