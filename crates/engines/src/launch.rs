@@ -293,7 +293,15 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
             }
             args.extend(["-L".into(), core_path.clone().into_os_string()]);
             if let Some(state) = state {
-                if crate::retroarch::hardcore_enabled(&config) {
+                let settings_file = if own_settings {
+                    crate::retroarch::user_config()
+                } else {
+                    Some(config.clone())
+                };
+                if settings_file
+                    .as_deref()
+                    .is_some_and(crate::retroarch::hardcore_enabled)
+                {
                     bail!(
                         "Save states are off while RetroAchievements hardcore mode is on, so this game can't continue from one"
                     );

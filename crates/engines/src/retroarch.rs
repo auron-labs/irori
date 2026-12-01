@@ -50,80 +50,149 @@ pub fn states_dir() -> PathBuf {
     home().join("states")
 }
 
-/// Whether the settings file at `config` has RetroAchievements hardcore on:
-/// RetroArch refuses save states then.
-pub fn hardcore_enabled(config: &Path) -> bool {
+/// The value of `key` in a RetroArch settings file, unquoted.
+fn setting(config: &Path, key: &str) -> Option<String> {
     std::fs::read_to_string(config)
         .unwrap_or_default()
         .lines()
         .filter_map(|l| l.split_once('='))
-        .any(|(k, v)| {
-            k.trim() == "cheevos_hardcore_mode_enable" && v.trim().trim_matches('"') == "true"
-        })
+        .find(|(k, _)| k.trim() == key)
+        .map(|(_, v)| v.trim().trim_matches('"').to_string())
+}
+
+/// Whether the settings file at `config` has RetroAchievements hardcore on:
+/// RetroArch refuses save states then.
+pub fn hardcore_enabled(config: &Path) -> bool {
+    setting(config, "cheevos_hardcore_mode_enable").is_some_and(|v| v == "true")
+}
+
+/// Where a RetroArch the user set up themselves keeps its settings. Only read.
+pub fn user_config() -> Option<PathBuf> {
+    let home = dirs::home_dir()?;
+    let mut candidates =
+        vec![home.join(".var/app/org.libretro.RetroArch/config/retroarch/retroarch.cfg")];
+    if let Some(config) = dirs::config_dir() {
+        candidates.extend([
+            config.join("retroarch/retroarch.cfg"),
+            config.join("RetroArch/config/retroarch.cfg"),
+            config.join("RetroArch/retroarch.cfg"),
+        ]);
+    }
+    candidates.into_iter().find(|c| c.is_file())
+}
+
+/// Where the user's RetroArch keeps save states, and whether it sorts them
+/// into one folder per core: read from its settings file `config`, else
+/// RetroArch's default folder beside it.
+pub fn user_states_dir(config: Option<&Path>) -> (PathBuf, bool) {
+    let config_dir = config
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .or_else(|| dirs::config_dir().map(|d| d.join("retroarch")))
+        .unwrap_or_default();
+    let default = config_dir.join("states");
+    let Some(config) = config else {
+        return (default, false);
+    };
+    let sorted = setting(config, "sort_savestates_enable").is_some_and(|v| v == "true");
+    let dir = match setting(config, "savestate_directory").as_deref() {
+        None | Some("" | "default") => default,
+        // `:` stands for RetroArch's own folder, `~` for the home folder.
+        Some(v) if v.starts_with(':') => config_dir.join(v[1..].trim_start_matches(['/', '\\'])),
+        Some(v) => match v.strip_prefix('~') {
+            Some(rest) => dirs::home_dir()
+                .unwrap_or_default()
+                .join(rest.trim_start_matches(['/', '\\'])),
+            None => PathBuf::from(v),
+        },
+    };
+    (dir, sorted)
+}
+
+/// The save states of `game` in the folder of the user's own RetroArch.
+pub fn list_user_states(
+    manifest: &crate::manifest::EngineManifest,
+    system: &str,
+    game: &Path,
+    config: Option<&Path>,
+) -> Vec<SaveState> {
+    let (dir, sorted) = user_states_dir(config);
+    list_states(manifest, system, game, &dir, sorted)
 }
 
 /// The save states under `states_root` of the game at `game`, a `system`
 /// game, newest first. RetroArch writes `<ROM name>.state` (slot 0) and
-/// `<ROM name>.state<N>`, each with an optional `.png` beside it, in a folder
-/// named after the core that made them.
+/// `<ROM name>.state<N>`, each with an optional `.png` beside it. `sorted`
+/// states sit in a folder named after the core that made them; otherwise
+/// they sit in `states_root` itself and the core is unknown.
 pub fn list_states(
     manifest: &crate::manifest::EngineManifest,
     system: &str,
     game: &Path,
     states_root: &Path,
+    sorted: bool,
 ) -> Vec<SaveState> {
     let Some(stem) = game.file_stem().and_then(|s| s.to_str()) else {
         return Vec::new();
     };
     let prefix = format!("{stem}.state");
     let mut found = Vec::new();
-    for core in manifest
-        .cores
-        .iter()
-        .filter(|c| c.systems.iter().any(|s| s == system))
-    {
-        let Some(library) = &core.library_name else {
-            continue;
-        };
-        let dir = states_root.join(library);
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let Some(slot) = name
-                .to_str()
-                .and_then(|n| n.strip_prefix(&prefix))
-                .and_then(|n| {
-                    if n.is_empty() {
-                        Some(0)
-                    } else {
-                        n.parse::<u32>().ok()
-                    }
-                })
-            else {
-                continue;
-            };
-            let Ok(modified) = entry.metadata().and_then(|m| m.modified()) else {
-                continue;
-            };
-            let path = entry.path();
-            let thumbnail = PathBuf::from(format!("{}.png", path.display()))
-                .is_file()
-                .then(|| PathBuf::from(format!("{}.png", path.display())));
-            found.push(SaveState {
-                path,
-                modified: modified
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |d| d.as_secs()),
-                slot,
-                thumbnail,
-                core: Some(core.id.clone()),
-            });
+    if sorted {
+        for core in manifest
+            .cores
+            .iter()
+            .filter(|c| c.systems.iter().any(|s| s == system))
+        {
+            if let Some(library) = &core.library_name {
+                scan_states(
+                    &states_root.join(library),
+                    &prefix,
+                    Some(&core.id),
+                    &mut found,
+                );
+            }
         }
+    } else {
+        scan_states(states_root, &prefix, None, &mut found);
     }
     found.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.slot.cmp(&b.slot)));
     found
+}
+
+fn scan_states(dir: &Path, prefix: &str, core: Option<&str>, found: &mut Vec<SaveState>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(slot) = name
+            .to_str()
+            .and_then(|n| n.strip_prefix(prefix))
+            .and_then(|n| {
+                if n.is_empty() {
+                    Some(0)
+                } else {
+                    n.parse::<u32>().ok()
+                }
+            })
+        else {
+            continue;
+        };
+        let Ok(modified) = entry.metadata().and_then(|m| m.modified()) else {
+            continue;
+        };
+        let path = entry.path();
+        let png = PathBuf::from(format!("{}.png", path.display()));
+        found.push(SaveState {
+            thumbnail: png.is_file().then_some(png),
+            path,
+            modified: modified
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs()),
+            slot,
+            core: core.map(str::to_string),
+        });
+    }
 }
 
 /// The file name of `core` on this host (`mgba_libretro.so`).
@@ -621,13 +690,13 @@ mod tests {
         write("Other.state", 5);
         write("Game 2.state", 5);
 
-        let states = list_states(&m, "snes", Path::new("/roms/Game.sfc"), &dir);
+        let states = list_states(&m, "snes", Path::new("/roms/Game.sfc"), &dir, true);
         let slots: Vec<u32> = states.iter().map(|s| s.slot).collect();
         assert_eq!(slots, [2, 0]);
         assert_eq!(states[0].core.as_deref(), Some("snes9x"));
         assert_eq!(states[0].thumbnail, Some(snes9x.join("Game.state2.png")));
         assert!(states[1].thumbnail.is_none());
-        assert!(list_states(&m, "gba", Path::new("/roms/Game.gba"), &dir).is_empty());
+        assert!(list_states(&m, "gba", Path::new("/roms/Game.gba"), &dir, true).is_empty());
     }
 
     #[test]
@@ -639,5 +708,42 @@ mod tests {
         assert!(hardcore_enabled(&cfg));
         write_config(&cfg, &[("cheevos_hardcore_mode_enable", "false".into())]).unwrap();
         assert!(!hardcore_enabled(&cfg));
+    }
+
+    #[test]
+    fn own_settings_states_come_from_the_folder_the_user_configured() {
+        let root = crate::test_root("retroarch-own-states");
+        let m = crate::engine("retroarch").unwrap();
+        let custom = root.join("my states");
+        std::fs::create_dir_all(&custom).unwrap();
+        std::fs::write(custom.join("Game.state3"), b"state").unwrap();
+        let cfg = root.join("retroarch.cfg");
+        std::fs::write(
+            &cfg,
+            format!("savestate_directory = \"{}\"\n", custom.display()),
+        )
+        .unwrap();
+        let game = Path::new("/roms/Game.sfc");
+
+        let states = list_user_states(&m, "snes", game, Some(&cfg));
+        assert_eq!(states.len(), 1);
+        assert_eq!(states[0].slot, 3);
+        assert_eq!(states[0].core, None);
+
+        // Unset: RetroArch's default folder beside the settings file.
+        let default = root.join("states");
+        std::fs::create_dir_all(&default).unwrap();
+        std::fs::write(default.join("Game.state"), b"state").unwrap();
+        std::fs::write(&cfg, "sort_savestates_enable = \"false\"\n").unwrap();
+        let states = list_user_states(&m, "snes", game, Some(&cfg));
+        assert_eq!(states[0].path, default.join("Game.state"));
+
+        // Sorted by core: the core's folder is searched.
+        let sorted = default.join("Snes9x");
+        std::fs::create_dir_all(&sorted).unwrap();
+        std::fs::write(sorted.join("Game.state2"), b"state").unwrap();
+        std::fs::write(&cfg, "sort_savestates_enable = \"true\"\n").unwrap();
+        let states = list_user_states(&m, "snes", game, Some(&cfg));
+        assert_eq!(states[0].core.as_deref(), Some("snes9x"));
     }
 }

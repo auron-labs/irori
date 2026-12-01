@@ -83,6 +83,10 @@ Earlier saves, including the cloud copy Irori keeps before a forced upload repla
 - `consent` enumerates all downloads, executables, verbatim shell commands, registry edits, and writes outside the game directory so the user reviews and approves them explicitly via `Approvals` before execution.
 - File operations are confined to the game directory, cache, prefix, and approved paths. Failed or cancelled installations roll back changes made to the game directory.
 
+### Reading the user's own RetroArch settings
+
+With "own settings" on for a RetroArch game, Irori reads the user's `retroarch.cfg` (native, Flatpak, or macOS/Windows application-data locations, outside `Paths`) and lists save states from the folder it names. Both are read-only: Irori never writes to the user's RetroArch settings or states folder, and never deletes files there.
+
 ## Network and Privacy Policy
 
 Irori collects zero telemetry, embeds no analytics SDKs, and does not upload crash dumps automatically.

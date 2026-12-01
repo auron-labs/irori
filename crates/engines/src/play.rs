@@ -70,8 +70,9 @@ pub fn installation_for(manifest: &EngineManifest, pin: &str) -> Result<crate::I
 }
 
 /// The save states Continue offers for `game`, newest first: those of the
-/// RetroArch settings Irori manages, none while RetroAchievements hardcore
-/// is on. Blocking.
+/// RetroArch settings Irori manages, or of the user's own RetroArch (read
+/// only) with "own settings" on. None while RetroAchievements hardcore is
+/// on. Blocking.
 pub fn save_states(app: &AppSettings, game: &GameFile, settings: &GameSettings) -> Vec<SaveState> {
     let Some(choice) = choice_for(app, &game.system, &settings.engine) else {
         return Vec::new();
@@ -79,10 +80,25 @@ pub fn save_states(app: &AppSettings, game: &GameFile, settings: &GameSettings) 
     let Some(manifest) = crate::engine(&choice.engine) else {
         return Vec::new();
     };
-    let managed = manifest.kind == EngineKind::Retroarch
-        && !settings.engine_own_settings
-        && !crate::retroarch::hardcore_enabled(&crate::retroarch::home().join("retroarch.cfg"));
-    if !managed {
+    if manifest.kind != EngineKind::Retroarch {
+        return Vec::new();
+    }
+    if settings.engine_own_settings {
+        let config = crate::retroarch::user_config();
+        if config
+            .as_deref()
+            .is_some_and(crate::retroarch::hardcore_enabled)
+        {
+            return Vec::new();
+        }
+        return crate::retroarch::list_user_states(
+            &manifest,
+            &game.system,
+            &game.path,
+            config.as_deref(),
+        );
+    }
+    if crate::retroarch::hardcore_enabled(&crate::retroarch::home().join("retroarch.cfg")) {
         return Vec::new();
     }
     crate::retroarch::list_states(
@@ -90,6 +106,7 @@ pub fn save_states(app: &AppSettings, game: &GameFile, settings: &GameSettings) 
         &game.system,
         &game.path,
         &crate::retroarch::states_dir(),
+        true,
     )
 }
 
