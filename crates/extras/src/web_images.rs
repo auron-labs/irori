@@ -119,6 +119,23 @@ pub fn browser_search_url(query: &str) -> String {
     )
 }
 
+/// Web search for how to unlock an achievement. The trailing words stay
+/// English whatever the UI language, for the widest pool of guides; `system`
+/// names the console of a ROM game.
+pub fn achievement_guide_url(title: &str, achievement: &str, system: Option<&str>) -> String {
+    let query = [
+        title,
+        system.unwrap_or_default(),
+        achievement,
+        "achievement guide",
+    ]
+    .join(" ");
+    format!(
+        "{DEFAULT_DDG}/?q={}",
+        util::encode_component(&normalize_query(&query))
+    )
+}
+
 fn normalize_query(query: &str) -> String {
     RE_WHITESPACE.replace_all(query, " ").trim().to_owned()
 }
@@ -607,6 +624,23 @@ mod tests {
         assert_eq!(
             browser_search_url("  Hades II   cover "),
             "https://duckduckgo.com/?ia=images&iax=images&q=Hades%20II%20cover"
+        );
+    }
+
+    #[test]
+    fn achievement_guide_url_searches_game_and_achievement() {
+        assert_eq!(
+            achievement_guide_url("Hades II", "Cerberus' Bane", None),
+            "https://duckduckgo.com/?q=Hades%20II%20Cerberus'%20Bane%20achievement%20guide"
+        );
+        assert_eq!(
+            achievement_guide_url("Sonic & Knuckles", "Chaos", Some("Mega Drive")),
+            "https://duckduckgo.com/?q=Sonic%20%26%20Knuckles%20Mega%20Drive%20Chaos%20achievement%20guide"
+        );
+        let url = achievement_guide_url("ゼルダ \"é\"", "100%", None);
+        assert!(
+            url.is_ascii() && !url.contains('"') && url.contains("100%25"),
+            "{url}"
         );
     }
 

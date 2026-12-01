@@ -424,6 +424,12 @@ impl Reveal {
     fn shows(&self, a: &Achievement) -> bool {
         a.visible || a.is_unlocked() || self.all || self.ids.contains(&a.id)
     }
+
+    /// Whether to offer a web search for how to unlock `a`: only a locked
+    /// achievement the user may already see, so the search never spoils one.
+    fn offers_guide(&self, a: &Achievement) -> bool {
+        !a.is_unlocked() && self.shows(a)
+    }
 }
 
 impl GamePage {
@@ -856,7 +862,9 @@ impl GamePage {
         range
             .filter_map(|row| match *rows.get(row)? {
                 Row::Set(set) => Some(render_set_heading(row, sets.get(set)?, now, cx)),
-                Row::Item(ix) => Some(self.render_row(row, list.get(ix)?, icon_px, now, cx)),
+                Row::Item(ix) => {
+                    Some(self.render_row(row, list.get(ix)?, icon_px, now, window, cx))
+                }
             })
             .collect()
     }
@@ -867,9 +875,11 @@ impl GamePage {
         a: &Achievement,
         icon_px: u32,
         now: i64,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let unlocked = a.is_unlocked();
+        let guide = self.render_guide_link(row, a, window, cx);
         let covered = !self.achievement_reveal.shows(a);
         let icon_slot = self.render_icon(a, unlocked, icon_px, 3.0, cx);
         let theme = cx.theme();
@@ -905,6 +915,7 @@ impl GamePage {
         let id = a.id.clone();
         h_flex()
             .id(("achievement", row))
+            .group(format!("achievement-{row}"))
             .w_full()
             .h(rems(ROW_REMS))
             .gap_3()
@@ -984,7 +995,63 @@ impl GamePage {
                     .children(rarity_text(a).map(|r| div().truncate().child(r)))
                     .children(when.map(|w| div().truncate().child(w))),
             )
+            .children(guide)
             .into_any_element()
+    }
+
+    /// The "Find a guide" action of a locked achievement: a web search in the
+    /// browser, shown while the row is hovered or the action is focused.
+    fn render_guide_link(
+        &self,
+        row: usize,
+        a: &Achievement,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !self.achievement_reveal.offers_guide(a) {
+            return None;
+        }
+        let game = self.game.as_ref()?;
+        let system = game
+            .system
+            .as_deref()
+            .and_then(irori_engines::systems::get)
+            .map(|s| s.name.as_str());
+        let url = irori_ui::web_url(&irori_extras::web_images::achievement_guide_url(
+            &game.title,
+            &a.name,
+            system,
+        ))?;
+        let id = gpui_kit::ElementId::from(("achievement-guide", row));
+        // The button keeps its own focus handle under its id; follow it so the
+        // action also appears when reached with the keyboard.
+        let focus = window
+            .use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone();
+        Some(
+            div()
+                .debug_selector(move || format!("achievement-guide-{row}"))
+                .flex_shrink_0()
+                .opacity(0.)
+                .group_hover(format!("achievement-{row}"), |s| s.opacity(1.))
+                .track_focus(&focus)
+                .in_focus(|s| s.opacity(1.))
+                .child(
+                    Button::new(id)
+                        .xsmall()
+                        .ghost()
+                        .icon(IconName::ExternalLink)
+                        .label(t("game.achievements.find_guide"))
+                        .accessibility_label(t_args(
+                            "game.achievements.find_guide_aria",
+                            &[("achievement", a.name.as_str())],
+                        ))
+                        .tooltip(t("game.achievements.find_guide_tooltip"))
+                        .on_click(move |_, _, cx| cx.open_url(&url)),
+                )
+                .into_any_element(),
+        )
     }
 }
 
@@ -1145,6 +1212,32 @@ mod tests {
         );
         assert_eq!(ids(AchievementFilter::Unlocked), ["new", "old"]);
         assert_eq!(ids(AchievementFilter::Locked), ["close", "common", "rare"]);
+    }
+
+    #[test]
+    fn guide_is_offered_only_for_locked_achievements_the_user_may_see() {
+        let mut hidden = a("hidden", 1.0, None);
+        hidden.visible = false;
+        let visible = a("visible", 1.0, None);
+        let done = a("done", 1.0, Some("2024-01-01T00:00:00Z"));
+        let mut hidden_done = a("hidden-done", 1.0, Some("2024-01-01T00:00:00Z"));
+        hidden_done.visible = false;
+        let covered = Reveal::default();
+        assert!(covered.offers_guide(&visible));
+        assert!(!covered.offers_guide(&hidden));
+        assert!(!covered.offers_guide(&done));
+        assert!(!covered.offers_guide(&hidden_done));
+        let one = Reveal {
+            all: false,
+            ids: HashSet::from(["hidden".to_string()]),
+        };
+        assert!(one.offers_guide(&hidden));
+        let all = Reveal {
+            all: true,
+            ..Reveal::default()
+        };
+        assert!(all.offers_guide(&hidden));
+        assert!(!all.offers_guide(&done));
     }
 
     #[test]

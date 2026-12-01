@@ -116,7 +116,9 @@ impl Store for FakeStore {
             ..Default::default()
         };
         let a = mk("a1", "First Portal", Some("2026-01-01T00:00:00Z"));
-        Ok(vec![a, mk("a2", "Still Alive", None)])
+        let mut secret = mk("a3", "Cake Is A Lie", None);
+        secret.visible = false;
+        Ok(vec![a, mk("a2", "Still Alive", None), secret])
     }
     async fn install_info(
         &self,
@@ -686,6 +688,26 @@ fn a_page_without_trailers_has_no_stage(cx: &mut TestAppContext) {
         assert!(!page.read(cx).has_trailer(cx));
         assert!(!irori_ui::trailer::has_trailer(&gog, cx));
     });
+}
+
+#[gpui_kit::test]
+fn achievements_offer_a_guide_only_for_locked_visible_rows(cx: &mut TestAppContext) {
+    let (_b, handle, _page) = open_page(cx, steam_game().id());
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    let b = vcx.debug_bounds("kpi-achievements").expect("kpi");
+    vcx.simulate_click(b.center(), gpui_kit::Modifiers::default());
+    vcx.run_until_parked();
+    // Rows: one unlocked, one locked, one hidden and still covered.
+    let guides = [
+        "achievement-guide-0",
+        "achievement-guide-1",
+        "achievement-guide-2",
+    ]
+    .into_iter()
+    .filter(|sel| vcx.debug_bounds(sel).is_some())
+    .count();
+    assert_eq!(guides, 1);
 }
 
 #[gpui_kit::test]

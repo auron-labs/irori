@@ -1,5 +1,8 @@
 {
   "game.achievements.empty": "Nothing here yet.",
+  "game.achievements.find_guide": "Find a guide",
+  "game.achievements.find_guide_aria": "Find a guide for {achievement}, opens a web search in your browser",
+  "game.achievements.find_guide_tooltip": "Search the web for how to unlock this in your browser",
   "game.achievements.filter_all": "All",
   "game.achievements.filter_locked": "Locked",
   "game.achievements.filter_unlocked": "Unlocked",
