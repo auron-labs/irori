@@ -270,6 +270,10 @@ pub struct GameSettings {
     /// Irori manages. Irori-only.
     #[serde(rename = "iroriEngineOwnSettings", alias = "emberEngineOwnSettings")]
     pub engine_own_settings: bool,
+    /// The game's own Look (`sharp`, `smooth`, `crt`, `handheldLcd`); empty
+    /// for the system's. Irori-only.
+    #[serde(rename = "iroriLook")]
+    pub look: String,
     /// Run the eXo collection's own native launch script (`.command`/`.bsh`/`.bat`)
     /// instead of launching directly with Irori's managed emulator. Off by default;
     /// opt-in per game for titles whose eXo wrapper provides custom setup menus.
@@ -651,6 +655,7 @@ impl Default for GameSettings {
             engine_version: String::new(),
             engine_options: BTreeMap::new(),
             engine_own_settings: false,
+            look: String::new(),
             exo_use_native_script: false,
             lutris_script: None,
             sandbox: SandboxSettings::default(),

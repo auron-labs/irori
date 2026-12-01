@@ -116,6 +116,10 @@ impl SettingsForm {
             {
                 return false;
             }
+            // Only a game whose emulator applies Looks has one to choose.
+            if f.path == "iroriLook" && self.game_looks.is_none() {
+                return false;
+            }
             // A ROM's store finds the emulator's saves itself.
             if matches!(&self.target, FormTarget::Game(id) if id.runner.plays_roms())
                 && matches!(f.path, "savesPath" | "gogSaves")
@@ -624,6 +628,22 @@ impl SettingsForm {
                 self.choices.insert(spec.path, state);
                 self.sync_hide_gpu_select(window, cx);
             }
+            CustomKind::GameLook => {
+                let state =
+                    cx.new(|cx| SelectState::new(Vec::<ChoiceItem>::new(), None, window, cx));
+                let path = spec.path;
+                self._subscriptions.push(cx.subscribe_in(
+                    &state,
+                    window,
+                    move |this, _, event: &SelectEvent<Vec<ChoiceItem>>, window, cx| {
+                        if let SelectEvent::Confirm(Some(look)) = event {
+                            this.write(path, Value::String(look.to_string()), window, cx);
+                        }
+                    },
+                ));
+                self.choices.insert(spec.path, state);
+                self.sync_look_select(window, cx);
+            }
             CustomKind::ThemeName => {
                 let view = cx.new(ThemeGallery::new);
                 self.panels.insert(spec.path, view.into());
@@ -743,6 +763,7 @@ impl SettingsForm {
         self.sync_wine_select(window, cx);
         self.sync_gpu_select(window, cx);
         self.sync_hide_gpu_select(window, cx);
+        self.sync_look_select(window, cx);
         cx.notify();
     }
 
@@ -777,6 +798,7 @@ impl SettingsForm {
         self.sync_wine_select(window, cx);
         self.sync_gpu_select(window, cx);
         self.sync_hide_gpu_select(window, cx);
+        self.sync_look_select(window, cx);
         cx.notify();
     }
 }

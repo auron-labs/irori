@@ -4,7 +4,7 @@
 use irori_core::AppSettings;
 use serde::{Deserialize, Serialize};
 
-use crate::systems;
+use crate::{EngineKind, EngineRef, systems};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,18 +41,20 @@ impl Look {
     }
 }
 
-/// The Look games of `system` play with: the user's choice for the system
-/// while it parses and the system offers it, else the system's default (the
-/// first Look it offers). `None` when the system has no Look.
-///
-/// A game's own Look, once games can set one, takes precedence over the
-/// system's stored choice: resolve it before the lookup below.
-pub fn look_for(app: &AppSettings, system: &str) -> Option<Look> {
+/// Whether the emulator `choice` applies Looks (RetroArch so far).
+pub fn applied_by(choice: &EngineRef) -> bool {
+    crate::engine(&choice.engine).is_some_and(|m| matches!(m.kind, EngineKind::Retroarch))
+}
+
+/// The Look a game of `system` plays with: the game's own Look (`game_look`,
+/// empty when unset) or else the user's choice for the system, each while it
+/// parses and the system offers it, else the system's default (the first Look
+/// it offers). `None` when the system has no Look.
+pub fn look_for(app: &AppSettings, system: &str, game_look: &str) -> Option<Look> {
     let offered = &systems::get(system)?.looks;
-    app.system_looks
-        .get(system)
-        .and_then(|s| Look::parse(s))
-        .filter(|l| offered.contains(l))
+    let chosen = |s: &str| Look::parse(s).filter(|l| offered.contains(l));
+    chosen(game_look)
+        .or_else(|| app.system_looks.get(system).and_then(|s| chosen(s)))
         .or_else(|| offered.first().copied())
 }
 
@@ -81,34 +83,59 @@ mod tests {
     #[test]
     fn a_stored_look_wins() {
         assert_eq!(
-            look_for(&app_with("nes", "smooth"), "nes"),
+            look_for(&app_with("nes", "smooth"), "nes", ""),
             Some(Look::Smooth)
         );
     }
 
     #[test]
+    fn a_games_look_beats_the_systems() {
+        let app = app_with("nes", "smooth");
+        assert_eq!(look_for(&app, "nes", "sharp"), Some(Look::Sharp));
+        // Unset inherits the system's choice, then its default.
+        assert_eq!(look_for(&app, "nes", ""), Some(Look::Smooth));
+        assert_eq!(
+            look_for(&AppSettings::default(), "nes", ""),
+            Some(Look::Crt)
+        );
+    }
+
+    #[test]
+    fn a_games_invalid_or_unoffered_look_falls_back_to_the_systems() {
+        let app = app_with("nes", "smooth");
+        assert_eq!(look_for(&app, "nes", "scanlines"), Some(Look::Smooth));
+        // 3D systems offer only Sharp and Smooth.
+        let app = app_with("psx", "smooth");
+        assert_eq!(look_for(&app, "psx", "crt"), Some(Look::Smooth));
+        assert_eq!(look_for(&app, "dos", "crt"), None);
+    }
+
+    #[test]
     fn an_unset_look_is_the_systems_default() {
         let app = AppSettings::default();
-        assert_eq!(look_for(&app, "nes"), Some(Look::Crt));
-        assert_eq!(look_for(&app, "gb"), Some(Look::HandheldLcd));
-        assert_eq!(look_for(&app, "psx"), Some(Look::Sharp));
+        assert_eq!(look_for(&app, "nes", ""), Some(Look::Crt));
+        assert_eq!(look_for(&app, "gb", ""), Some(Look::HandheldLcd));
+        assert_eq!(look_for(&app, "psx", ""), Some(Look::Sharp));
     }
 
     #[test]
     fn an_invalid_or_unoffered_look_falls_back_to_the_default() {
         assert_eq!(
-            look_for(&app_with("nes", "scanlines"), "nes"),
+            look_for(&app_with("nes", "scanlines"), "nes", ""),
             Some(Look::Crt)
         );
         // 3D systems offer only Sharp and Smooth.
-        assert_eq!(look_for(&app_with("psx", "crt"), "psx"), Some(Look::Sharp));
+        assert_eq!(
+            look_for(&app_with("psx", "crt"), "psx", ""),
+            Some(Look::Sharp)
+        );
     }
 
     #[test]
     fn a_system_without_looks_has_none() {
         let app = app_with("dos", "crt");
-        assert_eq!(look_for(&app, "dos"), None);
-        assert_eq!(look_for(&app, "no-such-system"), None);
+        assert_eq!(look_for(&app, "dos", ""), None);
+        assert_eq!(look_for(&app, "no-such-system", ""), None);
     }
 
     #[test]
