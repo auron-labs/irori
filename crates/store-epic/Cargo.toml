@@ -30,6 +30,8 @@ tempfile = "3"
 irori-depot = { workspace = true, features = ["test-server"] }
 sha1.workspace = true
 hex.workspace = true
+# The forced-upload backup is a services rule; its test drives `Backend`.
+irori-services.workspace = true
 
 [lints]
 workspace = true

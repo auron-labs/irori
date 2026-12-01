@@ -17,6 +17,10 @@ use crate::registry;
 const MANIFEST_TIME: &[time::format_description::FormatItem<'static>] =
     time::macros::format_description!("[year].[month].[day]-[hour].[minute].[second]");
 
+/// The most a save download takes: of one file, and of a whole game's cloud
+/// save. Larger is not a save game.
+pub const MAX_DOWNLOAD_BYTES: u64 = 1024 * 1024 * 1024;
+
 /// Unix time of a save manifest name (`2024.01.31-12.00.00.manifest`).
 pub fn manifest_time(name: &str) -> Option<u64> {
     let stem = name.strip_suffix(".manifest").unwrap_or(name);
@@ -323,7 +327,8 @@ pub struct Filters {
 }
 
 /// Download a cloud save into `dir`, first deleting the local files the
-/// filters cover (games keeping saves in their install folder).
+/// filters cover (games keeping saves in their install folder). Refuses a
+/// save larger than [`MAX_DOWNLOAD_BYTES`].
 pub async fn download(
     client: &Client,
     session: &Session,
@@ -335,11 +340,19 @@ pub async fn download(
         .read_link
         .as_deref()
         .context("The cloud save has no download address")?;
-    let raw = client.fetch_link(link).await?;
+    let raw = client.fetch_link_capped(link, MAX_DOWNLOAD_BYTES).await?;
     if raw.is_empty() {
         bail!("The cloud save {} is empty", save.name);
     }
     let manifest = Manifest::parse(&raw, &Secrets::new())?;
+    let files = (manifest.files.iter()).fold(0u64, |t, f| t.saturating_add(f.size));
+    let chunks = (manifest.chunks.iter()).fold(0u64, |t, c| t.saturating_add(c.file_size));
+    if files.max(chunks) > MAX_DOWNLOAD_BYTES {
+        bail!(
+            "The cloud save {} is larger than a save download takes",
+            save.name
+        );
+    }
     let paths: Vec<String> = manifest
         .chunks
         .iter()
@@ -370,7 +383,7 @@ async fn write_save(
             .read_link
             .as_deref()
             .context("a chunk has no download address")?;
-        let raw = client.fetch_link(link).await?;
+        let raw = client.fetch_link_capped(link, MAX_DOWNLOAD_BYTES).await?;
         tokio::task::spawn_blocking(move || chunk::decode(&raw, &HashMap::new())).await?
     }))
     .await?;
@@ -640,6 +653,21 @@ mod tests {
             ..install
         };
         assert!(resolve_save_path(&bad).is_err());
+    }
+
+    #[tokio::test]
+    async fn a_download_over_the_cap_is_refused() {
+        let server = TestServer::start(|_| Resp {
+            status: 200,
+            body: vec![7; 10],
+            ..Default::default()
+        });
+        let client =
+            crate::Client::with_endpoints(crate::Identity::default(), endpoints(&server)).unwrap();
+        let url = server.url("/blob");
+        assert_eq!(client.fetch_link_capped(&url, 10).await.unwrap().len(), 10);
+        let e = client.fetch_link_capped(&url, 9).await.unwrap_err();
+        assert!(format!("{e:#}").contains("larger than"), "{e:#}");
     }
 
     #[tokio::test]

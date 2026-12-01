@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
-use irori_core::{OpContext, SaveConflict, Store as _, SyncDirection};
+use irori_core::{CloudSaveLocation, OpContext, SaveConflict, Store as _, SyncDirection};
 use irori_epic_api::saves::{self, Filters, SaveLocation, SaveStatus};
 
 use crate::EpicStore;
@@ -92,6 +92,36 @@ impl EpicStore {
         })
         .await?;
         Ok(path)
+    }
+
+    /// Download the newest cloud save into `dest/0`, whatever the local
+    /// folder holds. No locations when there is no cloud save.
+    pub(crate) async fn download_cloud_save_copy(
+        &self,
+        app: &str,
+        save_path: &str,
+        dest: &Path,
+        ctx: &OpContext,
+    ) -> Result<Vec<CloudSaveLocation>> {
+        let session = self.session().await?;
+        let client = self.client().await?;
+        (ctx.step)("Copying cloud saves");
+        let remote = saves::remote_saves(&client, &session, app).await?;
+        let Some(latest) = remote.last() else {
+            return Ok(Vec::new());
+        };
+        let folder = dest.join("0");
+        tokio::fs::create_dir_all(&folder).await?;
+        // Nothing local is deleted: `folder` is the copy's own.
+        let filters = Filters::default();
+        tokio::select! {
+            r = saves::download(&client, &session, latest, &folder, &filters) => r?,
+            _ = ctx.cancel.cancelled() => bail!("aborted"),
+        }
+        Ok(vec![CloudSaveLocation {
+            name: String::new(),
+            location: save_path.to_string(),
+        }])
     }
 
     pub(crate) async fn sync_cloud_saves(

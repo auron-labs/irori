@@ -615,6 +615,26 @@ async fn a_forced_upload_waits_for_a_cloud_copy_it_cannot_make() {
 }
 
 #[tokio::test]
+async fn a_forced_upload_can_skip_keeping_the_cloud_copy() {
+    let f = fixture();
+    let (_turn, b, id, _) = forced_upload_setup(&f).await;
+    f.cloud
+        .lock()
+        .insert("saves/broken.sav".into(), b"x".to_vec());
+
+    b.sync_saves_with(&id, SyncDirection::ForceUpload, true)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        f.cloud.lock().keys().collect::<Vec<_>>(),
+        ["saves/slot1.sav"],
+        "the upload went ahead and replaced the cloud copy"
+    );
+    assert!(cloud_copies(&b, &id).await.is_empty());
+}
+
+#[tokio::test]
 async fn a_forced_upload_keeps_one_cloud_copy_with_earlier_saves_off() {
     let f = fixture();
     let (_turn, b, id, saves) = forced_upload_setup(&f).await;

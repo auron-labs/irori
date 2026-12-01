@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use irori_core::{AppSettings, GameSettings, LaunchEnvironment, WineKind};
 use irori_depot::test_server::{Resp, TestServer};
@@ -105,6 +105,8 @@ struct Fixture {
     root: PathBuf,
     server: TestServer,
     version: Arc<AtomicU8>,
+    /// Whether the stand-in refuses to serve the cloud save.
+    cloud_down: Arc<AtomicBool>,
     store: Arc<EpicStore>,
 }
 
@@ -114,6 +116,9 @@ async fn fixture() -> Fixture {
     let version = Arc::new(AtomicU8::new(1));
     let builds: Builds = [1, 2].into_iter().map(|v| (v, build(v))).collect();
     let current = version.clone();
+    let cloud_down = Arc::new(AtomicBool::new(false));
+    let cloud_refused = cloud_down.clone();
+    let cloud = cloud_save();
     let base = Arc::new(Mutex::new(String::new()));
     let server_base = base.clone();
     let server = TestServer::start(move |req| {
@@ -145,7 +150,8 @@ async fn fixture() -> Fixture {
             return Resp::json(
                 json!({"cat": {"id": "cat", "namespace": "ns", "title": "Sugar Game",
                 "releaseInfo": [{"appId": APP, "platform": ["Windows"]}],
-                "customAttributes": {"FolderName": {"value": "SugarDir"}},
+                "customAttributes": {"FolderName": {"value": "SugarDir"},
+                    "CloudSaveFolder": {"value": "{AppData}/Sugar"}},
                 "dlcItemList": [{"title": "Sugar DLC", "releaseInfo": [{"appId": "SugarDlc"}]}]}}),
             );
         }
@@ -187,6 +193,27 @@ async fn fixture() -> Fixture {
                 None => Resp::status(404),
             };
         }
+        if let Some(name) = p.strip_prefix("/cloud/") {
+            return match cloud.get(name) {
+                Some(body) if !cloud_refused.load(Ordering::SeqCst) => Resp {
+                    status: 200,
+                    body: body.clone(),
+                    ..Default::default()
+                },
+                Some(_) => Resp::status(500),
+                None => Resp::status(404),
+            };
+        }
+        // Read links for the cloud save's files.
+        if req.method == "POST" && p == format!("/api/v1/access/egstore/savesync/acc/{APP}/") {
+            let names: Vec<String> = serde_json::from_slice::<serde_json::Value>(&req.body)
+                .ok()
+                .and_then(|v| serde_json::from_value(v["files"].clone()).ok())
+                .unwrap_or_default();
+            return Resp::json(json!({"files": names.iter().map(|n| {
+                (n.clone(), json!({"readLink": format!("{base}/cloud/{n}")}))
+            }).collect::<serde_json::Map<_, _>>()}));
+        }
         // One cloud save; DELETE takes it (the listing doesn't change).
         if p == format!("/api/v1/access/egstore/savesync/acc/{APP}/manifests/") {
             return Resp::json(json!({"files": {
@@ -205,9 +232,37 @@ async fn fixture() -> Fixture {
         root,
         server,
         version,
+        cloud_down,
         store,
     }
 }
+
+/// The files of the stand-in's cloud save, by name under `/cloud/`: its
+/// manifest and chunks. It holds `slot1.sav` and `slot2.sav`.
+fn cloud_save() -> HashMap<String, Vec<u8>> {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(CLOUD_SLOTS[0].0), CLOUD_SLOTS[0].1).unwrap();
+    std::fs::write(dir.path().join(CLOUD_SLOTS[1].0), CLOUD_SLOTS[1].1).unwrap();
+    let time = irori_epic_api::saves::manifest_time(CLOUD_SAVE).unwrap();
+    let package = irori_epic_api::saves::package(
+        dir.path(),
+        APP,
+        "acc",
+        ("{AppData}/Sugar", None),
+        &irori_epic_api::saves::Filters::default(),
+        time,
+    )
+    .unwrap()
+    .unwrap();
+    package
+        .files
+        .into_iter()
+        .map(|(name, body)| (name.trim_start_matches("manifests/").to_string(), body))
+        .collect()
+}
+
+/// What the stand-in's cloud save holds.
+const CLOUD_SLOTS: [(&str, &[u8]); 2] = [("slot1.sav", b"cloud one"), ("slot2.sav", b"cloud two")];
 
 /// Install folder of the fixtures. Non-Latin on purpose: install, update,
 /// repair and launch must work under such names on every platform
@@ -670,4 +725,103 @@ async fn forced_upload_of_no_saves_deletes_cloud_saves() {
             "/api/v1/data/egstore/x/acc/{APP}/manifests/{CLOUD_SAVE}"
         )]
     );
+}
+
+/// The Backend over the fixture's signed-in store, with the game installed
+/// and its save folder (empty, and kept in one place per process) set.
+///
+/// The Backend keeps its data under one folder per process, so tests using
+/// it take turns and start from none of the earlier saves of the last.
+async fn forced_upload_setup(
+    f: &Fixture,
+) -> (
+    tokio::sync::MutexGuard<'static, ()>,
+    irori_services::Backend,
+    irori_core::GameId,
+    PathBuf,
+) {
+    static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    static PATHS: std::sync::Once = std::sync::Once::new();
+    let turn = TURN.lock().await;
+    PATHS.call_once(|| {
+        let root = Box::leak(Box::new(tempfile::tempdir().unwrap()))
+            .path()
+            .to_path_buf();
+        irori_core::Paths::init(irori_core::Paths::under(&root));
+    });
+    f.store.init().await.unwrap();
+    f.store
+        .login(&format!(r#"{{"authorizationCode":"{CODE}"}}"#))
+        .await
+        .unwrap();
+    f.store.refresh(false).await.unwrap();
+    f.store
+        .install(APP, &InstallRequest::default(), OpContext::detached())
+        .await
+        .unwrap();
+    let store = f.store.clone();
+    let backend = irori_services::Backend::start_headless(move |_, _| vec![store]).unwrap();
+    let id = irori_core::GameId::new(irori_core::Runner::Legendary, APP);
+    let _ = std::fs::remove_dir_all(irori_services::save_snapshots::folder(&id));
+    backend
+        .settings
+        .update_app(|s| s.save_snapshots = AppSettings::default().save_snapshots);
+    let saves = f.root.join("saves");
+    backend.settings.set_game_value(
+        &id,
+        "savesPath",
+        Some(serde_json::Value::String(saves.display().to_string())),
+    );
+    (turn, backend, id, saves)
+}
+
+fn deletes(f: &Fixture) -> usize {
+    f.server
+        .requests()
+        .iter()
+        .filter(|r| r.method == "DELETE")
+        .count()
+}
+
+/// A forced upload from an empty save folder deletes every cloud save: the
+/// cloud copy is kept as an earlier save first.
+#[tokio::test]
+async fn a_forced_upload_of_no_saves_keeps_the_cloud_saves_it_deletes() {
+    let f = fixture().await;
+    let (_turn, b, id, saves) = forced_upload_setup(&f).await;
+
+    b.sync_saves(&id, SyncDirection::ForceUpload).await.unwrap();
+
+    assert_eq!(deletes(&f), 1, "the upload deleted the cloud save");
+    let kept = b.save_snapshots(&id).await;
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(
+        kept[0].origin,
+        irori_services::save_snapshots::SnapshotOrigin::Cloud
+    );
+    assert_eq!(kept[0].reason, "before-forced-upload");
+    assert_eq!(kept[0].files, 2);
+
+    // Restoring it brings back what the cloud held.
+    b.restore_save_snapshot(&id, &kept[0].id).await.unwrap();
+    for (name, bytes) in CLOUD_SLOTS {
+        assert_eq!(std::fs::read(saves.join(name)).unwrap(), bytes, "{name}");
+    }
+}
+
+/// A cloud copy that can't be made stops the upload: the cloud keeps its saves.
+#[tokio::test]
+async fn a_forced_upload_waits_for_a_cloud_copy_it_cannot_make() {
+    let f = fixture().await;
+    let (_turn, b, id, _) = forced_upload_setup(&f).await;
+    f.cloud_down.store(true, Ordering::SeqCst);
+
+    let e = b
+        .sync_saves(&id, SyncDirection::ForceUpload)
+        .await
+        .unwrap_err();
+
+    assert!(irori_core::SaveBackupFailed::of(&e).is_some(), "{e:#}");
+    assert_eq!(deletes(&f), 0, "nothing was deleted");
+    assert!(b.save_snapshots(&id).await.is_empty());
 }

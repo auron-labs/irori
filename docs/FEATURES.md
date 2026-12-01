@@ -47,6 +47,7 @@ This document holds the full feature reference alongside the concise overview in
 - Cloud saves for Epic Games and GOG, GOG Galaxy achievements, bidirectional playtime sync for Epic Games, GOG, and itch.io, EOS overlay toggle, ProtonDB, Steam Deck, anticheat, and HowLongToBeat lookups.
 - Locked achievements on the game page offer a "Find a guide" link that opens a web search for how to unlock them in your browser.
 - Automatic and manual save backups via Ludusavi looking directly inside each game's Wine or Proton prefix, with restore into active prefixes, pre-sync snapshots, scheduled backups, and cross-machine sync over a folder, WebDAV, or rclone.
+- Automatic and manual save backups via Ludusavi looking directly inside each game's Wine or Proton prefix, with restore into active prefixes, pre-sync snapshots (including a copy of the Epic Games or GOG cloud saves kept before a forced upload replaces them), scheduled backups, and cross-machine sync over a folder, WebDAV, or rclone.
 - Linux `bubblewrap` sandbox to run untrusted games with network access blocked, the home folder hidden, or both.
 - Discord Rich Presence, sleep inhibition while playing, hide-to-tray while playing, live filterable game logs, and automatic desktop screenshot and `gpu-screen-recorder` replay clip indexing.
 
