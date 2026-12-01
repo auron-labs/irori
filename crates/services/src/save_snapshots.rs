@@ -212,7 +212,7 @@ fn take_in(dir: &Path, saves: &str, reason: &str, keep: u32) -> Result<Option<Sa
     let created = irori_core::util::now_rfc3339();
     let id = new_id(dir);
     let partial = dir.join(format!(".{id}.partial"));
-    let _ = std::fs::remove_dir_all(&partial);
+    remove_leftover(&partial);
     let snapshot = SaveSnapshot {
         id: id.clone(),
         created,
@@ -264,7 +264,7 @@ fn new_id(dir: &Path) -> String {
 /// copy ever becomes a snapshot.
 pub fn cloud_staging(id: &GameId) -> Result<PathBuf> {
     let staging = folder(id).join(CLOUD_STAGING);
-    let _ = std::fs::remove_dir_all(&staging);
+    remove_leftover(&staging);
     std::fs::create_dir_all(&staging)
         .with_context(|| format!("Cannot create {}", staging.display()))?;
     Ok(staging)
@@ -272,7 +272,17 @@ pub fn cloud_staging(id: &GameId) -> Result<PathBuf> {
 
 /// Remove what [`cloud_staging`] made and no snapshot took.
 pub fn discard_cloud_staging(id: &GameId) {
-    let _ = std::fs::remove_dir_all(folder(id).join(CLOUD_STAGING));
+    remove_leftover(&folder(id).join(CLOUD_STAGING));
+}
+
+/// Remove a half-made snapshot or cloud copy; a leftover is only wasted disk.
+fn remove_leftover(dir: &Path) {
+    match std::fs::remove_dir_all(dir) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            tracing::warn!("cannot remove {}: {e}", dir.display());
+        }
+        _ => {}
+    }
 }
 
 /// Keep the cloud saves downloaded into [`cloud_staging`] (one folder per
@@ -296,6 +306,11 @@ fn keep_cloud_copy_in(
     locations: &[CloudSaveLocation],
     keep: u32,
 ) -> Result<Option<SaveSnapshot>> {
+    // Where this device keeps them, as a device snapshot records.
+    let local: Vec<(String, PathBuf)> = locations
+        .iter()
+        .map(|l| (l.name.clone(), irori_core::paths::expand_home(&l.location)))
+        .collect();
     let folders: Vec<(String, PathBuf)> = locations
         .iter()
         .enumerate()
@@ -312,10 +327,6 @@ fn keep_cloud_copy_in(
     let keep = if keep > 0 {
         keep
     } else {
-        let local: Vec<(String, PathBuf)> = locations
-            .iter()
-            .map(|l| (l.name.clone(), irori_core::paths::expand_home(&l.location)))
-            .collect();
         let local: std::collections::HashSet<_> = files(&local)
             .into_iter()
             .map(|(ix, rel, _)| (ix, rel))
@@ -337,12 +348,12 @@ fn keep_cloud_copy_in(
         bytes,
         files: cloud.len() as u64,
         hash,
-        locations: locations
+        locations: local
             .iter()
             .enumerate()
-            .map(|(ix, l)| SnapshotLocation {
-                name: l.name.clone(),
-                path: l.location.clone(),
+            .map(|(ix, (name, path))| SnapshotLocation {
+                name: name.clone(),
+                path: path.to_string_lossy().into_owned(),
                 folder: ix.to_string(),
             })
             .collect(),
@@ -479,6 +490,27 @@ mod tests {
 
         assert!(restore_in(&store, "../x", 2).is_err());
         assert!(restore_in(&store, "missing", 2).is_err());
+    }
+
+    #[test]
+    fn a_cloud_copy_records_the_folder_it_restores_to_like_a_device_snapshot() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = tmp.path().join("snapshots");
+        let staging = store.join(CLOUD_STAGING);
+        std::fs::create_dir_all(staging.join("0")).unwrap();
+        std::fs::write(staging.join("0/slot.sav"), b"cloud").unwrap();
+        let location = CloudSaveLocation {
+            name: String::new(),
+            location: "~/Games/saves".into(),
+        };
+
+        let kept = keep_cloud_copy_in(&store, &staging, &[location], 3)
+            .unwrap()
+            .unwrap();
+
+        let path = Path::new(&kept.locations[0].path);
+        assert!(path.is_absolute(), "{}", path.display());
+        assert!(path.ends_with("Games/saves"), "{}", path.display());
     }
 
     #[test]

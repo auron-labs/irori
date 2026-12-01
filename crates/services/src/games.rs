@@ -1515,9 +1515,12 @@ impl Backend {
         let result: Result<()> = copy.await;
         // What the copy left behind (nothing once it became a snapshot).
         let leftover = id.clone();
-        let _ = self
+        if let Err(e) = self
             .spawn_blocking(move || crate::save_snapshots::discard_cloud_staging(&leftover))
-            .await;
+            .await
+        {
+            tracing::warn!("cleaning up the cloud copy of {id}: {e}");
+        }
         if let Err(e) = result {
             tracing::warn!("keeping the cloud saves of {id} before a forced upload: {e:#}");
             return Err(irori_core::SaveBackupFailed {

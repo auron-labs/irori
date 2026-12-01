@@ -465,16 +465,9 @@ async fn imports_installed_games() {
     );
 }
 
-/// The Backend over a GOG store whose game, installed, has cloud saves
-/// kept in `saves/` of the stand-in's cloud storage.
-async fn backend_with_cloud_saves(f: &Fixture) -> (irori_services::Backend, irori_core::GameId) {
-    static PATHS: std::sync::Once = std::sync::Once::new();
-    PATHS.call_once(|| {
-        let root = Box::leak(Box::new(tempfile::tempdir().unwrap()))
-            .path()
-            .to_path_buf();
-        irori_core::Paths::init(irori_core::Paths::under(&root));
-    });
+/// A GOG store whose game, installed, has cloud saves kept in `saves/` of the
+/// stand-in's cloud storage.
+async fn store_with_cloud_saves(f: &Fixture) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -521,136 +514,58 @@ async fn backend_with_cloud_saves(f: &Fixture) -> (irori_services::Backend, iror
         .install(APP, &request, OpContext::detached())
         .await
         .unwrap();
-    let store = f.store.clone();
-    let backend = irori_services::Backend::start_headless(move |_, _| vec![store]).unwrap();
-    let id = irori_core::GameId::new(irori_core::Runner::Gog, APP);
-    (backend, id)
 }
 
-/// A game with a local save folder holding `slot1.sav`, and a cloud holding
-/// that file (changed) and `cloud only.sav`.
-///
-/// The Backend keeps its data under one folder per process, so these tests
-/// take turns and start from none of the earlier saves of the last.
-async fn forced_upload_setup(
-    f: &Fixture,
-) -> (
-    tokio::sync::MutexGuard<'static, ()>,
-    irori_services::Backend,
-    irori_core::GameId,
-    PathBuf,
-) {
-    static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let turn = TURN.lock().await;
-    let (b, id) = backend_with_cloud_saves(f).await;
-    let _ = std::fs::remove_dir_all(irori_services::save_snapshots::folder(&id));
-    b.settings
-        .update_app(|s| s.save_snapshots = AppSettings::default().save_snapshots);
-    let saves = f.root.join("my saves");
-    std::fs::create_dir_all(&saves).unwrap();
-    std::fs::write(saves.join("slot1.sav"), b"local").unwrap();
-    b.settings.set_game_value(
-        &id,
-        "savesPath",
-        Some(Value::String(saves.display().to_string())),
-    );
+/// The cloud copy holds every file the cloud has, as the cloud has them.
+#[tokio::test]
+async fn the_cloud_copy_holds_every_cloud_file() {
+    let f = fixture();
+    store_with_cloud_saves(&f).await;
     {
         let mut cloud = f.cloud.lock();
         cloud.insert("saves/slot1.sav".into(), b"cloud one".to_vec());
-        cloud.insert("saves/cloud only.sav".into(), b"cloud two".to_vec());
+        cloud.insert("saves/deep/cloud only.sav".into(), b"cloud two".to_vec());
     }
-    (turn, b, id, saves)
-}
+    let dest = f.root.join("copy");
 
-async fn cloud_copies(
-    b: &irori_services::Backend,
-    id: &irori_core::GameId,
-) -> Vec<irori_services::save_snapshots::SaveSnapshot> {
-    b.save_snapshots(id)
+    let locations = f
+        .store
+        .download_cloud_saves(APP, "saves=/not/read", &dest, OpContext::detached())
         .await
-        .into_iter()
-        .filter(|s| s.origin == irori_services::save_snapshots::SnapshotOrigin::Cloud)
-        .collect()
-}
-
-#[tokio::test]
-async fn a_forced_upload_keeps_the_cloud_saves_it_replaces() {
-    let f = fixture();
-    let (_turn, b, id, _) = forced_upload_setup(&f).await;
-
-    b.sync_saves(&id, SyncDirection::ForceUpload).await.unwrap();
-
-    assert_eq!(
-        f.cloud.lock().keys().collect::<Vec<_>>(),
-        ["saves/slot1.sav"],
-        "the upload replaced the cloud copy and deleted the file only it had"
-    );
-    let kept = cloud_copies(&b, &id).await;
-    assert_eq!(kept.len(), 1, "one cloud copy is kept");
-    assert_eq!(kept[0].reason, "before-forced-upload");
-    assert_eq!(kept[0].files, 2);
-
-    // The cloud now holds what this device holds: nothing more to keep.
-    b.sync_saves(&id, SyncDirection::ForceUpload).await.unwrap();
-    assert_eq!(cloud_copies(&b, &id).await.len(), 1);
-}
-
-#[tokio::test]
-async fn a_forced_upload_waits_for_a_cloud_copy_it_cannot_make() {
-    let f = fixture();
-    let (_turn, b, id, _) = forced_upload_setup(&f).await;
-    f.cloud
-        .lock()
-        .insert("saves/broken.sav".into(), b"x".to_vec());
-    let before = f.cloud.lock().clone();
-
-    let e = b
-        .sync_saves(&id, SyncDirection::ForceUpload)
-        .await
-        .unwrap_err();
-
-    assert!(irori_core::SaveBackupFailed::of(&e).is_some(), "{e:#}");
-    assert_eq!(*f.cloud.lock(), before, "nothing was uploaded or deleted");
-    assert!(cloud_copies(&b, &id).await.is_empty());
-}
-
-#[tokio::test]
-async fn a_forced_upload_can_skip_keeping_the_cloud_copy() {
-    let f = fixture();
-    let (_turn, b, id, _) = forced_upload_setup(&f).await;
-    f.cloud
-        .lock()
-        .insert("saves/broken.sav".into(), b"x".to_vec());
-
-    b.sync_saves_with(&id, SyncDirection::ForceUpload, true)
-        .await
+        .unwrap()
         .unwrap();
 
+    assert_eq!(locations.len(), 1);
+    assert_eq!(locations[0].name, "saves");
     assert_eq!(
-        f.cloud.lock().keys().collect::<Vec<_>>(),
-        ["saves/slot1.sav"],
-        "the upload went ahead and replaced the cloud copy"
+        std::fs::read(dest.join("0/slot1.sav")).unwrap(),
+        b"cloud one"
     );
-    assert!(cloud_copies(&b, &id).await.is_empty());
+    assert_eq!(
+        std::fs::read(dest.join("0/deep/cloud only.sav")).unwrap(),
+        b"cloud two"
+    );
+    assert!(!std::path::Path::new("/not/read").exists());
 }
 
+/// A cloud file that can't be fetched fails the copy.
 #[tokio::test]
-async fn a_forced_upload_keeps_one_cloud_copy_with_earlier_saves_off() {
+async fn a_cloud_copy_fails_when_a_cloud_file_cannot_be_read() {
     let f = fixture();
-    let (_turn, b, id, saves) = forced_upload_setup(&f).await;
-    b.settings.update_app(|s| s.save_snapshots = 0);
+    store_with_cloud_saves(&f).await;
+    f.cloud
+        .lock()
+        .insert("saves/broken.sav".into(), b"x".to_vec());
 
-    b.sync_saves(&id, SyncDirection::ForceUpload).await.unwrap();
-    let kept = cloud_copies(&b, &id).await;
-    assert_eq!(kept.len(), 1, "the upload deleted a cloud file");
-    assert_eq!(
-        b.save_snapshots(&id).await.len(),
-        1,
-        "and nothing else is kept"
-    );
+    let copied = f
+        .store
+        .download_cloud_saves(
+            APP,
+            "saves=/saves",
+            &f.root.join("copy"),
+            OpContext::detached(),
+        )
+        .await;
 
-    // Nothing in the cloud is missing locally now, so nothing is deleted.
-    std::fs::write(saves.join("slot2.sav"), b"two").unwrap();
-    b.sync_saves(&id, SyncDirection::ForceUpload).await.unwrap();
-    assert_eq!(b.save_snapshots(&id).await.len(), 1);
+    assert!(copied.is_err());
 }

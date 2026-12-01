@@ -39,8 +39,6 @@ windows-registry = "0.6"
 md-5.workspace = true
 tempfile = "3"
 irori-depot = { workspace = true, features = ["test-server"] }
-# The forced-upload backup is a services rule; its test drives `Backend`.
-irori-services.workspace = true
 
 [lints]
 workspace = true
