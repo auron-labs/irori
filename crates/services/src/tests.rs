@@ -2584,7 +2584,9 @@ fn a_systems_look_is_kept_until_reset_to_its_default() {
 
     b.set_system_look("nes", None);
     assert_eq!(b.system_look("nes"), Some(Look::Crt));
-    assert!(b.settings.app().system_looks.is_empty());
+    // Other tests share this run's settings file and may have saved Looks
+    // for their own systems; only "nes" is this test's.
+    assert!(!b.settings.app().system_looks.contains_key("nes"));
 }
 
 #[test]
