@@ -31,11 +31,11 @@ use anyhow::{Context as _, Result, bail};
 use async_trait::async_trait;
 use irori_core::process::{self, CommandSpec, ExecResult, RunOptions, split_windows_args};
 use irori_core::{
-    Achievement, Event, EventBus, ExtraInfo, GameInfo, InstallInfo, InstallInfoQuery,
-    InstallPlatform, InstallProgress, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest,
-    LoginFlow, Notice, NoticeLevel, OpContext, Outcome, Paths, RemoveArgs, Runner, SdlOption,
-    SessionExpired, SettingsFn, Store, SyncDirection, UpdateRequest, UserInfo, WineLaunch, http,
-    util,
+    Achievement, CloudSaveLocation, Event, EventBus, ExtraInfo, GameInfo, InstallInfo,
+    InstallInfoQuery, InstallPlatform, InstallProgress, InstallRequest, LaunchOption, LaunchPlan,
+    LaunchRequest, LoginFlow, Notice, NoticeLevel, OpContext, Outcome, Paths, RemoveArgs, Runner,
+    SdlOption, SessionExpired, SettingsFn, Store, SyncDirection, UpdateRequest, UserInfo,
+    WineLaunch, http, util,
 };
 use irori_epic_api::library::GameRecord;
 use irori_epic_api::{Client, Endpoints, Identity, Manifest, ManifestInfo, Session, auth};
@@ -1371,6 +1371,18 @@ impl Store for EpicStore {
     ) -> Result<String> {
         self.sync_cloud_saves(app_name, direction, save_path, &ctx)
             .await
+    }
+
+    async fn download_cloud_saves(
+        &self,
+        app_name: &str,
+        save_path: &str,
+        dest: &Path,
+        ctx: OpContext,
+    ) -> Result<Option<Vec<CloudSaveLocation>>> {
+        self.download_cloud_save_copy(app_name, save_path, dest, &ctx)
+            .await
+            .map(Some)
     }
 
     async fn launch_options(&self, app_name: &str) -> Result<Vec<LaunchOption>> {

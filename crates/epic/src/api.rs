@@ -901,14 +901,26 @@ impl Client {
 
     /// GET a pre-signed link.
     pub async fn fetch_link(&self, url: &str) -> Result<Vec<u8>> {
-        let resp = self
+        self.fetch_link_capped(url, u64::MAX).await
+    }
+
+    /// GET a pre-signed link, refusing a body larger than `max` bytes.
+    pub async fn fetch_link_capped(&self, url: &str, max: u64) -> Result<Vec<u8>> {
+        let mut resp = self
             .http
             .get(url)
             .send()
             .await
             .and_then(reqwest::Response::error_for_status)
             .map_err(reqwest::Error::without_url)?;
-        Ok(resp.bytes().await?.to_vec())
+        let mut body = Vec::new();
+        while let Some(chunk) = resp.chunk().await.map_err(reqwest::Error::without_url)? {
+            if (body.len() + chunk.len()) as u64 > max {
+                bail!("A cloud save file is larger than a save download takes");
+            }
+            body.extend_from_slice(&chunk);
+        }
+        Ok(body)
     }
 
     /// PUT to a pre-signed link.
