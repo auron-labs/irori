@@ -551,6 +551,23 @@ fn engine_options_merge_option_by_option() {
 }
 
 #[test]
+fn a_game_look_overrides_the_default_and_unset_inherits() {
+    let mut defaults = GameSettings::default();
+    assert_eq!(defaults.look, "");
+    let mut game = GameSettingsOverrides::default();
+    assert_eq!(game.apply(&defaults).look, "");
+    game.set("iroriLook", serde_json::json!("crt"));
+    assert_eq!(game.apply(&defaults).look, "crt");
+    // A game that sets nothing keeps the defaults' Look.
+    defaults.look = "smooth".into();
+    assert_eq!(
+        GameSettingsOverrides::default().apply(&defaults).look,
+        "smooth"
+    );
+    assert_eq!(game.apply(&defaults).look, "crt");
+}
+
+#[test]
 fn heroic_global_config_parses() {
     let json = r#"{
         "autoInstallDxvk": true, "enviromentOptions": [{"key":"A","value":"1"}],

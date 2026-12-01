@@ -185,11 +185,15 @@ pub async fn launch_plan(
     .await
     .context("checking BIOS files stopped")??;
 
-    let (sys, chosen) = (game.system.clone(), settings.engine.clone());
+    let (sys, chosen, game_look) = (
+        game.system.clone(),
+        settings.engine.clone(),
+        settings.look.clone(),
+    );
     let (choice, look) = tokio::task::spawn_blocking(move || {
         (
             choice_for(&app, &sys, &chosen),
-            crate::look::look_for(&app, &sys),
+            crate::look::look_for(&app, &sys, &game_look),
         )
     })
     .await

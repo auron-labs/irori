@@ -308,10 +308,10 @@ impl Backend {
         self.bus.emit(Event::EnginesChanged);
     }
 
-    /// The Look games of `system` play with: the user's choice, else the
-    /// system's default. `None` when the system has no Look.
+    /// The Look games of `system` play with unless they set their own: the
+    /// user's choice, else the system's default. `None` when the system has no Look.
     pub fn system_look(&self, system: &str) -> Option<Look> {
-        irori_engines::look::look_for(&self.settings.app(), system)
+        irori_engines::look::look_for(&self.settings.app(), system, "")
     }
 
     /// Make `look` the Look of `system` (`None`: the system's default).
