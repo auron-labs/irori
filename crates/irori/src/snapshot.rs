@@ -17,13 +17,23 @@
 //! id such as `sms` for its games, in the layout `IRORI_SNAPSHOT_BP_LAYOUT`
 //! names (`list`, `grid` or `spotlight`); `home` opens Home in the layout
 //! `IRORI_SNAPSHOT_BP_HOME` names (`console`, …). The emulated games come with
-//! favourites, playtime, last played dates and achievement totals.
+//! favourites, playtime, last played dates and achievement totals. Whenever
+//! Big Picture is shown, the computer has a fake battery (18%, charging) and
+//! all three power modes, Balanced in use, so the real ones are never read.
+//!
+//! `IRORI_SNAPSHOT_BP_OPEN` opens something over Big Picture before the
+//! screenshot, and is part of the file name: `menu` for the quick menu,
+//! `power_mode` for its power mode chooser, `ingame` for the in-game overlay
+//! over a running game, showing its Home tab.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Once};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
+use futures::future::BoxFuture;
+use futures::stream::{self, BoxStream};
+use futures::{FutureExt as _, StreamExt as _};
 use gpui_kit::component::TitleBar;
 use gpui_kit::{
     AnyWindowHandle, AppContext as _, Bounds, HeadlessAppContext, WindowBounds, WindowDecorations,
@@ -31,11 +41,13 @@ use gpui_kit::{
 };
 use irori_core::settings::ThemePreference;
 use irori_core::{
-    DynStore, ExtraInfo, GameInfo, InstallInfo, InstallInfoQuery, InstallPlatform, InstallRequest,
-    LaunchPlan, LaunchRequest, LoginFlow, OpContext, Outcome, Paths, RemoveArgs, Runner, Store,
-    UpdateRequest, UserInfo, async_trait,
+    DynStore, ExtraInfo, GameId, GameInfo, InstallInfo, InstallInfoQuery, InstallPlatform,
+    InstallRequest, LaunchPlan, LaunchRequest, LoginFlow, OpContext, Outcome, Paths, RemoveArgs,
+    Runner, StatusKind, Store, UpdateRequest, UserInfo, async_trait,
 };
-use irori_services::Backend;
+use irori_services::{
+    Backend, BatterySource, BatteryState, PowerMode, PowerProfiles, SystemBattery,
+};
 use irori_ui::{Route, models::models, nav};
 
 use crate::cli::Cli;
@@ -305,6 +317,116 @@ impl Store for MemoryStore {
     }
 }
 
+/// A computer offering every power mode, Balanced in use.
+struct FakePowerProfiles;
+
+impl PowerProfiles for FakePowerProfiles {
+    fn available(&self) -> BoxFuture<'_, Vec<PowerMode>> {
+        async { PowerMode::ALL.to_vec() }.boxed()
+    }
+    fn active(&self) -> BoxFuture<'_, Result<PowerMode>> {
+        async { Ok(PowerMode::Balanced) }.boxed()
+    }
+    fn set(&self, _: PowerMode) -> BoxFuture<'_, Result<()>> {
+        async { Ok(()) }.boxed()
+    }
+}
+
+/// A computer at 18% on the charger.
+struct FakeBattery;
+
+impl BatterySource for FakeBattery {
+    fn watch(&self) -> BoxStream<'static, Option<SystemBattery>> {
+        // The stream stays open, as the real one does.
+        stream::iter([Some(SystemBattery {
+            percent: 18,
+            state: BatteryState::Charging,
+        })])
+        .chain(stream::pending())
+        .boxed()
+    }
+}
+
+/// What `IRORI_SNAPSHOT_BP_OPEN` opens over Big Picture.
+#[derive(Clone, Copy, PartialEq)]
+enum BpOpen {
+    Menu,
+    PowerMode,
+    InGame,
+}
+
+impl BpOpen {
+    fn from_env() -> Option<Self> {
+        let value = std::env::var("IRORI_SNAPSHOT_BP_OPEN").ok()?;
+        Some(match value.as_str() {
+            "menu" => Self::Menu,
+            "power_mode" => Self::PowerMode,
+            "ingame" => Self::InGame,
+            other => {
+                panic!("IRORI_SNAPSHOT_BP_OPEN takes menu, power_mode or ingame, not {other:?}")
+            }
+        })
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Menu => "menu",
+            Self::PowerMode => "power_mode",
+            Self::InGame => "ingame",
+        }
+    }
+}
+
+/// Dispatch `action` in `window` as a key or controller press would.
+fn press(cx: &mut HeadlessAppContext, window: AnyWindowHandle, action: impl gpui_kit::Action) {
+    cx.update_window(window, |_, window, cx| {
+        window.dispatch_action(Box::new(action), cx)
+    })
+    .expect("window is open");
+    settle(cx, window);
+}
+
+/// Open what `open` names over Big Picture in `window`. Returns the window to
+/// photograph: the in-game overlay has one of its own.
+fn open_over_big_picture(
+    cx: &mut HeadlessAppContext,
+    backend: &Backend,
+    window: AnyWindowHandle,
+    open: BpOpen,
+) -> AnyWindowHandle {
+    use irori_bigpicture::gamepad::{Commands, Confirm, Down};
+    match open {
+        BpOpen::Menu => press(cx, window, Commands),
+        BpOpen::PowerMode => {
+            press(cx, window, Commands);
+            // The quick menu's items before Power mode: size, layout, systems
+            // layout, themes, sounds, fullscreen and sound output.
+            for _ in 0..7 {
+                press(cx, window, Down);
+            }
+            press(cx, window, Confirm);
+        }
+        BpOpen::InGame => {
+            // The overlay is for the game Irori started last that runs.
+            backend
+                .statuses
+                .set(&GameId::new(Runner::Gog, "2"), StatusKind::Playing);
+            settle(cx, window);
+            let before = cx.update(|cx| cx.windows());
+            cx.update(irori_bigpicture::overlay::open);
+            cx.run_until_parked();
+            let overlay = cx
+                .update(|cx| cx.windows())
+                .into_iter()
+                .find(|w| !before.contains(w))
+                .expect("the in-game overlay opened");
+            settle(cx, overlay);
+            return overlay;
+        }
+    }
+    window
+}
+
 /// `IRORI_SNAPSHOT_<name>` as a comma-separated list, or `default`.
 fn list(name: &str, default: &str) -> Vec<String> {
     std::env::var(format!("IRORI_SNAPSHOT_{name}"))
@@ -334,13 +456,16 @@ fn route_of(link: &str) -> Route {
     }
 }
 
-fn file_stem(link: &str, theme: &str, language: &str) -> String {
+fn file_stem(link: &str, open: Option<BpOpen>, theme: &str, language: &str) -> String {
     let name: String = link
         .trim_start_matches("irori://")
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .collect();
-    format!("{name}-{theme}-{language}")
+    match open {
+        Some(open) => format!("{name}-{}-{theme}-{language}", open.name()),
+        None => format!("{name}-{theme}-{language}"),
+    }
 }
 
 fn isolate_paths() {
@@ -401,9 +526,16 @@ fn snapshot() {
         gpui_platform::current_headless_renderer,
     );
     cx.allow_parking();
+    let open = BpOpen::from_env();
     let systems = std::env::var("IRORI_SNAPSHOT_BP_SYSTEMS").ok();
     if systems.is_some() {
         write_achievements();
+    }
+    if open.is_some() {
+        // The first-run welcome would take the inputs.
+        let marker = Paths::get().state_dir().join("bigpicture-welcome-done");
+        std::fs::create_dir_all(marker.parent().expect("state folder")).expect("state folder");
+        std::fs::write(marker, "done\n").expect("welcome marker written");
     }
     let store: DynStore = MemoryStore::new(systems.is_some());
     let expected = 12
@@ -413,6 +545,12 @@ fn snapshot() {
             0
         };
     let backend = Backend::start_for_tests(move |_, _| vec![store]).expect("backend starts");
+    let links = list("LINKS", "irori://library");
+    if systems.is_some() || open.is_some() || links.iter().any(|l| route_of(l) == Route::BigPicture)
+    {
+        backend.set_power_profiles(Arc::new(FakePowerProfiles));
+        backend.set_battery_source(Arc::new(FakeBattery));
+    }
     if systems.is_some() {
         rom_user_data(&backend);
     }
@@ -424,7 +562,7 @@ fn snapshot() {
         std::thread::sleep(Duration::from_millis(10));
     }
 
-    for link in list("LINKS", "irori://library") {
+    for link in links {
         for theme in list("THEMES", "dark") {
             let preference = match theme.as_str() {
                 "dark" => ThemePreference::Dark,
@@ -488,10 +626,20 @@ fn snapshot() {
                     })
                     .expect("window opens");
                 settle(&mut cx, window);
-                let image = cx.capture_screenshot(window).expect("screenshot");
-                let path = out.join(format!("{}.png", file_stem(&link, &theme, &language)));
+                let shown = match open {
+                    Some(open) => open_over_big_picture(&mut cx, &backend, window, open),
+                    None => window,
+                };
+                let image = cx.capture_screenshot(shown).expect("screenshot");
+                let stem = file_stem(&link, open, &theme, &language);
+                let path = out.join(format!("{stem}.png"));
                 image.save(&path).expect("png written");
                 println!("{}", path.display());
+                if open == Some(BpOpen::InGame) {
+                    cx.update(irori_bigpicture::overlay::close);
+                    backend.statuses.clear(&GameId::new(Runner::Gog, "2"));
+                    cx.run_until_parked();
+                }
                 cx.update_window(window, |_, window, _| window.remove_window())
                     .expect("window closes");
                 cx.run_until_parked();

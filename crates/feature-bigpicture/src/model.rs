@@ -14,7 +14,8 @@ use irori_core::{
     StatusKind,
 };
 use irori_services::{
-    CategoryIndex, CategoryRef, LibrarySnapshot, PlayStatus, PowerAction, UserData,
+    CategoryIndex, CategoryRef, LibrarySnapshot, PlayStatus, PowerAction, PowerMode, PowerModes,
+    UserData,
 };
 use irori_ui::i18n::{t, t_args};
 
@@ -1023,6 +1024,8 @@ pub enum MenuItem {
     QuitIrori,
     /// Powers off, restarts, sleeps or logs out, after asking.
     Power(PowerAction),
+    /// Opens the power mode chooser; carries the mode in use, when known.
+    PowerMode(Option<PowerMode>),
 }
 
 impl MenuItem {
@@ -1052,6 +1055,12 @@ impl MenuItem {
                 &[("layout", layout.label().as_str())],
             );
         }
+        if let MenuItem::PowerMode(Some(mode)) = self {
+            return t_args(
+                "bigpicture.menu.power_mode",
+                &[("mode", power_mode_label(mode).as_str())],
+            );
+        }
         t(match self {
             MenuItem::InterfaceSize(_)
             | MenuItem::Layout(_)
@@ -1060,6 +1069,7 @@ impl MenuItem {
                 unreachable!("handled above")
             }
             MenuItem::Themes => "bigpicture.menu.themes",
+            MenuItem::PowerMode(_) => "bigpicture.menu.power_mode_choose",
             MenuItem::SoundOutput => "bigpicture.overlay.output",
             MenuItem::PauseDownloads => "bigpicture.menu.pause_downloads",
             MenuItem::ResumeDownloads => "bigpicture.menu.resume_downloads",
@@ -1076,6 +1086,7 @@ impl MenuItem {
             MenuItem::PauseDownloads => IconName::CircleStop,
             MenuItem::ResumeDownloads => IconName::Play,
             MenuItem::SoundOutput => IconName::Volume2,
+            MenuItem::PowerMode(_) => IconName::Gauge,
             MenuItem::InterfaceSize(_) => IconName::ZoomIn,
             MenuItem::Layout(_) => IconName::LayoutDashboard,
             MenuItem::SystemLayout(layout) => layout.icon(),
@@ -1097,6 +1108,7 @@ impl MenuItem {
             MenuItem::PauseDownloads => "bp-menu-pause",
             MenuItem::ResumeDownloads => "bp-menu-resume",
             MenuItem::SoundOutput => "bp-menu-sound-output",
+            MenuItem::PowerMode(_) => "bp-menu-power-mode",
             MenuItem::InterfaceSize(_) => "bp-menu-size",
             MenuItem::Layout(_) => "bp-menu-layout",
             MenuItem::SystemLayout(_) => "bp-menu-system-layout",
@@ -1125,6 +1137,15 @@ pub fn power_label(action: PowerAction) -> &'static str {
     }
 }
 
+/// The name of a power mode, in the quick menu and its chooser.
+pub fn power_mode_label(mode: PowerMode) -> SharedString {
+    t(match mode {
+        PowerMode::PowerSaver => "bigpicture.power_mode.power_saver",
+        PowerMode::Balanced => "bigpicture.power_mode.balanced",
+        PowerMode::Performance => "bigpicture.power_mode.performance",
+    })
+}
+
 /// The name of a navigation sounds choice.
 pub fn sounds_label(sounds: NavSounds) -> SharedString {
     t(match sounds {
@@ -1144,8 +1165,12 @@ pub fn next_sounds(current: NavSounds) -> NavSounds {
 }
 
 /// Quick menu entries given the download queue state, the interface size
-/// in percent, Home and Systems layouts, navigation sounds and the power
-/// actions the system allows (last, after leaving Big Picture and quitting Irori).
+/// in percent, Home and Systems layouts and navigation sounds.
+///
+/// The last argument pairs `(power modes, power actions)` to stay within
+/// clippy's argument limit. The power mode entry appears only when the
+/// system offers modes, after Sound output; the power actions the system
+/// allows come last, after leaving Big Picture and quitting Irori.
 pub fn menu_items(
     has_downloads: bool,
     paused: bool,
@@ -1153,9 +1178,9 @@ pub fn menu_items(
     layout: HomeLayout,
     system_layout: SystemListLayout,
     sounds: NavSounds,
-    power: &[PowerAction],
+    (power_modes, power): (Option<&PowerModes>, &[PowerAction]),
 ) -> Vec<MenuItem> {
-    let mut out = Vec::with_capacity(10 + power.len());
+    let mut out = Vec::with_capacity(11 + power.len());
     if has_downloads {
         out.push(if paused {
             MenuItem::ResumeDownloads
@@ -1171,6 +1196,9 @@ pub fn menu_items(
         MenuItem::Sounds(sounds),
         MenuItem::ToggleFullscreen,
         MenuItem::SoundOutput,
+    ]);
+    out.extend(power_modes.map(|modes| MenuItem::PowerMode(modes.active)));
+    out.extend([
         MenuItem::SetUpEmulation,
         MenuItem::ExitBigPicture,
         MenuItem::QuitIrori,
@@ -1929,7 +1957,7 @@ mod tests {
                 HomeLayout::Shelves,
                 SystemListLayout::List,
                 NavSounds::Off,
-                &[]
+                (None, &[]),
             )[0],
             MenuItem::InterfaceSize(100)
         );
@@ -1941,7 +1969,7 @@ mod tests {
                 HomeLayout::Shelves,
                 SystemListLayout::List,
                 NavSounds::Off,
-                &[]
+                (None, &[]),
             )[0],
             MenuItem::PauseDownloads
         );
@@ -1953,7 +1981,7 @@ mod tests {
                 HomeLayout::Shelves,
                 SystemListLayout::List,
                 NavSounds::Off,
-                &[]
+                (None, &[]),
             )[0],
             MenuItem::ResumeDownloads
         );
@@ -1964,7 +1992,7 @@ mod tests {
             HomeLayout::Wall,
             SystemListLayout::List,
             NavSounds::Off,
-            &[],
+            (None, &[]),
         );
         assert_eq!(items[1], MenuItem::InterfaceSize(150));
         assert_eq!(items[2], MenuItem::Layout(HomeLayout::Wall));
@@ -1978,6 +2006,36 @@ mod tests {
     }
 
     #[test]
+    fn menu_offers_power_modes_only_when_the_system_has_them() {
+        let items = |modes: Option<&PowerModes>| {
+            menu_items(
+                false,
+                false,
+                100,
+                HomeLayout::Shelves,
+                SystemListLayout::List,
+                NavSounds::Off,
+                (modes, &[]),
+            )
+        };
+        assert!(
+            !items(None)
+                .iter()
+                .any(|i| matches!(i, MenuItem::PowerMode(_)))
+        );
+        let items = items(Some(&PowerModes {
+            available: PowerMode::ALL.to_vec(),
+            active: Some(PowerMode::Balanced),
+        }));
+        let at = items
+            .iter()
+            .position(|i| *i == MenuItem::PowerMode(Some(PowerMode::Balanced)))
+            .expect("offered");
+        assert_eq!(items[at - 1], MenuItem::SoundOutput);
+        assert_eq!(items[at + 1], MenuItem::SetUpEmulation);
+    }
+
+    #[test]
     fn menu_offers_the_power_actions_the_system_allows_last() {
         let items = menu_items(
             false,
@@ -1986,7 +2044,7 @@ mod tests {
             HomeLayout::Shelves,
             SystemListLayout::List,
             NavSounds::Off,
-            &[PowerAction::PowerOff, PowerAction::Sleep],
+            (None, &[PowerAction::PowerOff, PowerAction::Sleep]),
         );
         let quit = items
             .iter()
@@ -2006,7 +2064,7 @@ mod tests {
             HomeLayout::Shelves,
             SystemListLayout::List,
             NavSounds::Off,
-            &[],
+            (None, &[]),
         );
         assert!(!none.iter().any(|i| matches!(i, MenuItem::Power(_))));
         let ids: std::collections::HashSet<_> = PowerAction::ALL

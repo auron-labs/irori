@@ -817,6 +817,13 @@ impl Backend {
             }
             hidden_gpu = hidden.held;
         }
+        // The game's power mode, put back when the session ends or this
+        // launch fails or is cancelled.
+        let power_hold = if plan.watch.is_none() && target.platform != InstallPlatform::Browser {
+            self.hold_power_mode(id, &settings.power_mode).await
+        } else {
+            None
+        };
 
         // Programs started before the game; the game waits for each. A
         // launch that fails from here drops them, which stops them.
@@ -1001,6 +1008,9 @@ impl Backend {
                     tracing::warn!("hidden graphics card: {e:#}");
                     append_log(&log_file, &format!("\n{e:#}; Irori tries again at its next start.\n"));
                 }
+            }
+            if let Some(hold) = power_hold {
+                hold.end().await;
             }
             if let Some(bound) = bound {
                 bound.abort();

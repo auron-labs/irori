@@ -216,6 +216,9 @@ fn gpu_and_frame_generation_keys() {
     let gs: GameSettings =
         serde_json::from_str(r#"{"iroriHideGpu": "PCI\\VEN_10DE&DEV_2484\\4&1"}"#).unwrap();
     assert_eq!(gs.hide_gpu, r"PCI\VEN_10DE&DEV_2484\4&1");
+    assert_eq!(json["iroriPowerMode"], "");
+    let gs: GameSettings = serde_json::from_str(r#"{"iroriPowerMode": "performance"}"#).unwrap();
+    assert_eq!(gs.power_mode, "performance");
     assert_eq!(json["iroriLsfg"]["multiplier"], 2);
     assert_eq!(json["iroriLsfg"]["performanceMode"], false);
 }

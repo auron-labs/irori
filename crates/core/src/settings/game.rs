@@ -324,6 +324,12 @@ pub struct GameSettings {
     /// one driving a display. Empty hides nothing. Windows only; Irori-only.
     #[serde(rename = "iroriHideGpu")]
     pub hide_gpu: String,
+    /// The system power mode while the game runs: `power-saver`, `balanced`
+    /// or `performance` (power-profiles-daemon's names); empty (or a value
+    /// this Irori doesn't know) leaves the system's mode alone. The previous
+    /// mode comes back when the game exits. Linux only; Irori-only.
+    #[serde(rename = "iroriPowerMode")]
+    pub power_mode: String,
     /// NVIDIA Smooth Motion frame generation
     /// (`NVPRESENT_ENABLE_SMOOTH_MOTION`). Linux only; Irori-only.
     #[serde(rename = "iroriSmoothMotion")]
@@ -633,6 +639,7 @@ impl Default for GameSettings {
             gpu: String::new(),
             windows_gpu: String::new(),
             hide_gpu: String::new(),
+            power_mode: String::new(),
             smooth_motion: false,
             nvidia_reflex: false,
             lsfg: LsfgSettings::default(),

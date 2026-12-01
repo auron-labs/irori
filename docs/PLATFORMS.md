@@ -1399,6 +1399,18 @@ in full (recorded, saves uploaded, mods restored) before the system is asked;
 a game that hasn't finished closing after five minutes leaves the computer on
 with a notice. In Steam's Game Mode, Log out ends the gamescope session.
 
+Big Picture's power mode (Linux, through power-profiles-daemon) is reached
+through `--system-talk-name=org.freedesktop.UPower.PowerProfiles` and the legacy
+`--system-talk-name=net.hadess.PowerProfiles`; it is hidden in Steam's Game
+Mode and where the daemon isn't running.
+A game's own power mode (`iroriPowerMode`) is recorded in `state/power-mode.json` while it
+runs, so a crash restores the previous mode at the next start.
+
+Big Picture's header battery (Linux) is UPower's display device on the system
+bus (`--system-talk-name=org.freedesktop.UPower`), read again whenever UPower
+signals a change rather than polled. It is hidden on a computer with no
+battery and in Steam's Game Mode.
+
 ## Streaming with Sunshine
 
 Irori finds Sunshine by its configuration folder: `~/.config/sunshine` on Linux and

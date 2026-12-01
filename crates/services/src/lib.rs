@@ -56,6 +56,7 @@ pub mod optiscaler;
 mod other_launchers;
 pub mod play_status;
 pub mod power;
+pub mod power_profiles;
 pub mod prefixes;
 mod program_icons;
 mod programs;
@@ -85,6 +86,7 @@ pub mod storage;
 mod store_facts;
 pub mod sunshine;
 pub mod sync;
+pub mod system_battery;
 pub mod trash;
 pub mod troubleshoot;
 pub mod updates;
@@ -141,6 +143,7 @@ pub use mods::{FomodPrompt, InstallOutcome, ModProgress, ModsView, ScriptExtende
 pub use optiscaler::{OptiscalerInstallParams, OptiscalerStatus};
 pub use play_status::{EffectiveStatus, PlayStatus, PlayStatusRecord, StatusChange, StatusHistory};
 pub use power::{Permission, PowerAction, PowerSystem};
+pub use power_profiles::{PowerMode, PowerModes, PowerProfiles};
 pub use renodx::{RenodxChoice, RenodxStatus};
 pub use replay::{QuickLaunchShortcut, Recorder, RecorderInfo, ReplayInfo, ShortcutState};
 pub use reshade::{ReshadeStatus, reshade_needs_steam_overrides, supports_reshade};
@@ -161,6 +164,7 @@ pub use sunshine::{
     StreamClient, StreamHost, SunshineInstall, SunshineLogin, SunshineReport, SunshineStatus,
 };
 pub use sync::{RcloneInfo, SyncConflict, SyncDevice, SyncReport, SyncStatus, WebDavLogin};
+pub use system_battery::{BatterySource, BatteryState, SystemBattery};
 pub use updates::{
     AutoUpdateHold, COMPONENT_ROLLBACK_ARG, ComponentKind, ComponentReport, ComponentUpdate,
     PreviousBuild,
@@ -239,6 +243,10 @@ pub struct Inner {
     open_sessions: tokio::sync::watch::Sender<usize>,
     /// What powers the computer off ([`power`]).
     power_system: RwLock<Arc<dyn power::PowerSystem>>,
+    /// What switches the power mode ([`power_profiles`]).
+    power_profiles: RwLock<Arc<dyn power_profiles::PowerProfiles>>,
+    /// What reads the computer's battery ([`system_battery`]).
+    battery_source: RwLock<Arc<dyn system_battery::BatterySource>>,
     updates: RwLock<Arc<std::collections::HashSet<irori_core::GameId>>>,
     /// Stores whose last update check failed; their earlier answer stands.
     update_check_failed: RwLock<Vec<Runner>>,
@@ -391,6 +399,8 @@ impl Backend {
             running: Mutex::new(BTreeMap::new()),
             open_sessions: tokio::sync::watch::Sender::new(0),
             power_system: RwLock::new(Arc::new(power::ThisSystem)),
+            power_profiles: RwLock::new(Arc::new(power_profiles::ThisSystem)),
+            battery_source: RwLock::new(Arc::new(system_battery::ThisSystem)),
             updates: RwLock::new(Arc::default()),
             update_check_failed: RwLock::new(Vec::new()),
             components: updates::ComponentUpdates::load(),
@@ -821,6 +831,13 @@ impl Backend {
         if interactive && !self.isolated && gpu_hide::system_devices().is_some() {
             let b = self.clone();
             self.spawn(async move { b.recover_hidden_gpus().await });
+        }
+
+        // A power mode a killed session left set is put back
+        // (`power_profiles`).
+        if interactive && !self.isolated {
+            let b = self.clone();
+            self.spawn(async move { b.restore_power_mode().await });
         }
 
         // Windows' graphics preference follows a changed or cleared setting

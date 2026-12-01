@@ -15,8 +15,9 @@
 //! page), `log` (its log panel) and `settings` (its settings), `overlay`
 //! (quick menu and confirmations), `editor` (the theme editor), `tile`
 //! (covers), `commands` (what the backend runs), `system` (the computer's
-//! power actions) and `sound` (the sound output). `look` holds the theme
-//! and layout in use and the colours they give.
+//! power actions), `power_mode` (its power mode), `system_battery` (its
+//! battery in the header) and `sound` (the sound output). `look` holds the
+//! theme and layout in use and the colours they give.
 
 mod backdrop;
 mod carousel;
@@ -33,10 +34,12 @@ mod log;
 mod look;
 mod overlay;
 mod page;
+mod power_mode;
 mod settings;
 mod sound;
 mod spotlight;
 mod system;
+mod system_battery;
 mod systems;
 mod tile;
 mod wall;
@@ -155,6 +158,11 @@ enum Overlay {
         action: irori_services::PowerAction,
         choice: usize,
     },
+    /// The power modes to pick from, `choice` being the focused one's place
+    /// among those the system offers.
+    PowerMode {
+        choice: usize,
+    },
 }
 
 /// Where the Library tab's focus is.
@@ -214,6 +222,12 @@ pub struct BigPictureView {
     power: Vec<irori_services::PowerAction>,
     /// The power action under way (games stopping first).
     power_pending: Option<irori_services::PowerAction>,
+    /// The power modes the system offers, asked when the menu opens; `None`
+    /// when there are none to switch between.
+    power_modes: Option<irori_services::PowerModes>,
+    /// The computer's battery, followed from the backend; `None` without one.
+    system_battery: Option<irori_services::SystemBattery>,
+    _battery_task: Task<()>,
     /// The sound outputs, read when the menu opens.
     outputs: sound::Outputs,
     /// A switch of the sound output is under way.
@@ -410,6 +424,9 @@ impl BigPictureView {
             pending: HashSet::new(),
             power: Vec::new(),
             power_pending: None,
+            power_modes: None,
+            system_battery: None,
+            _battery_task: Self::follow_system_battery(cx),
             outputs: Default::default(),
             switching_output: false,
             image_cache: LruImageCache::new(IMAGE_CACHE, cx),
@@ -1220,6 +1237,7 @@ impl BigPictureView {
                 }
                 _ => {}
             },
+            Overlay::PowerMode { choice } => self.power_mode_input(choice, input, window, cx),
             Overlay::DeleteTheme { id, choice } => match input {
                 GamepadInput::Up
                 | GamepadInput::Down

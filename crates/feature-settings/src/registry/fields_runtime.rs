@@ -1,9 +1,9 @@
 use super::options::{
     FPS_LIMIT_HELP, FPS_LIMITER, LSFG_FLOW_SCALE, LSFG_LAYER, LSFG_MULTIPLIER, NEEDS_DXVK,
     NEEDS_FPS_LIMIT, NEEDS_FSR, NEEDS_GAMESCOPE, NEEDS_LIMITER, NEEDS_LSFG, NEEDS_MANGOHUD,
-    NEEDS_NVAPI, NEEDS_REPLAY, NEEDS_UPSCALING, NEEDS_VKD3D, NEEDS_WAYLAND, REPLAY_AUDIO,
-    REPLAY_CAPTURE, REPLAY_CODEC, REPLAY_FPS, REPLAY_QUALITY, REPLAY_RESOLUTION, REPLAY_SECONDS,
-    SHARPNESS, UPSCALE_METHOD, WINDOW_TYPE, WINDOWS_GPU,
+    NEEDS_NVAPI, NEEDS_REPLAY, NEEDS_UPSCALING, NEEDS_VKD3D, NEEDS_WAYLAND, POWER_MODE,
+    REPLAY_AUDIO, REPLAY_CAPTURE, REPLAY_CODEC, REPLAY_FPS, REPLAY_QUALITY, REPLAY_RESOLUTION,
+    REPLAY_SECONDS, SHARPNESS, UPSCALE_METHOD, WINDOW_TYPE, WINDOWS_GPU,
 };
 use super::types::{
     CustomKind,
@@ -357,6 +357,26 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     .help("settings.field.use_game_mode.help")
     .tooltip("settings.field.use_game_mode.tip")
     .keywords(&["gamemode", "feral", "performance", "cpu governor"]),
+    game(
+        "iroriPowerMode",
+        "settings.field.power_mode.label",
+        Performance,
+        "settings.group.system",
+        Choice(POWER_MODE),
+    )
+    .help("settings.field.power_mode.help")
+    .tooltip("settings.field.power_mode.tip")
+    .keywords(&[
+        "power",
+        "power mode",
+        "power profile",
+        "power saver",
+        "balanced",
+        "performance",
+        "battery",
+        "handheld",
+        "power-profiles-daemon",
+    ]),
     game(
         "showMangohud",
         "settings.field.show_mangohud.label",

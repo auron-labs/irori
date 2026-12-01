@@ -85,6 +85,8 @@
   "shell.notice.logins_locked_message": "Unlock your system keyring and restart Irori, or log in to your stores again.",
   "shell.notice.gpu_still_hidden": "A graphics card is still turned off",
   "shell.notice.gpu_still_hidden_message": "Irori hid {cards} from a game and couldn’t turn it back on. Turn it on in Device Manager, or restart Windows.",
+  "shell.notice.power_mode_failed": "The power mode wasn’t changed for this game",
+  "shell.notice.power_mode_restore_failed": "The power mode wasn’t put back",
   "shell.link_launch.title": "Start {title}?",
   "shell.link_launch.body": "A link from a website or another program wants to start this game.",
   "shell.link_launch.confirm": "Play",

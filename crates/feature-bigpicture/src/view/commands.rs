@@ -276,7 +276,7 @@ impl BigPictureView {
             self.look.layout(),
             self.system_layout(),
             app.big_picture.sounds,
-            &self.power,
+            (self.power_modes.as_ref(), &self.power),
         )
     }
 
@@ -342,6 +342,7 @@ impl BigPictureView {
             }
             MenuItem::SoundOutput => self.switch_output(1, window, cx),
             MenuItem::QuitIrori => cx.quit(),
+            MenuItem::PowerMode(_) => self.open_power_mode_chooser(),
             MenuItem::Power(action) => self.overlay = Some(Overlay::Power { action, choice: 0 }),
         }
         cx.notify();

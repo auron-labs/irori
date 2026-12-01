@@ -4,7 +4,8 @@
 use super::*;
 use irori_services::mangohud::MangoState;
 
-use super::super::model::next_limit;
+use super::super::model::{next_limit, next_power_mode};
+use crate::model::power_mode_label;
 
 /// What a device row shows: the device in use, between the arrows that
 /// switch it when there are several.
@@ -155,6 +156,30 @@ impl OverlayView {
                             Some(trailing),
                         )
                     }
+                    HomeRow::PowerMode => {
+                        let text = self
+                            .power_modes
+                            .as_ref()
+                            .and_then(|m| m.active)
+                            .map_or_else(
+                                || t("bigpicture.overlay.power_mode_unknown"),
+                                power_mode_label,
+                            );
+                        let trailing = h_flex()
+                            .flex_shrink_0()
+                            .gap_2()
+                            .items_center()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(Icon::new(IconName::ChevronLeft))
+                            .child(div().min_w(rems(4.)).text_center().child(text))
+                            .child(Icon::new(IconName::ChevronRight))
+                            .into_any_element();
+                        (
+                            IconName::Gauge,
+                            t("bigpicture.overlay.power_mode"),
+                            Some(trailing),
+                        )
+                    }
                     HomeRow::Screenshot => {
                         (IconName::Camera, t("bigpicture.overlay.screenshot"), None)
                     }
@@ -228,6 +253,9 @@ impl OverlayView {
             .when_some(self.mangohud_error.clone(), |d, e| {
                 d.child(div().text_sm().text_color(theme.danger).child(e))
             })
+            .when_some(self.power_mode_error.clone(), |d, e| {
+                d.child(div().text_sm().text_color(theme.danger).child(e))
+            })
             .into_any_element()
     }
 
@@ -277,6 +305,57 @@ impl OverlayView {
                         ));
                     }
                 }
+                this.refresh_home();
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Ask the system which power modes it offers and which is in use.
+    pub(super) fn read_power_modes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let b = irori_ui::backend(cx);
+        let task = irori_ui::state::run_infallible(cx, async move { b.power_modes().await });
+        self._tasks.push(cx.spawn_in(window, async move |this, cx| {
+            let modes = task.await.flatten();
+            let _ = this.update(cx, |this, cx| {
+                this.power_modes = modes;
+                this.refresh_home();
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Switch the computer to the mode `step` places from the one in use
+    /// among those it offers, then read the mode in use again.
+    pub(super) fn step_power_mode(
+        &mut self,
+        step: i32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(modes) = &self.power_modes else {
+            return;
+        };
+        let Some(mode) = next_power_mode(&modes.available, modes.active, step) else {
+            return;
+        };
+        let backend = irori_ui::backend(cx);
+        let task = irori_ui::run(cx, async move {
+            let switched = backend.set_power_mode(mode).await;
+            Ok((switched, backend.power_modes().await))
+        });
+        self._tasks.push(cx.spawn_in(window, async move |this, cx| {
+            let Ok((switched, modes)) = task.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.power_modes = modes;
+                this.power_mode_error = switched.err().map(|e| {
+                    t_args(
+                        "bigpicture.overlay.power_mode_failed",
+                        &[("error", format!("{e:#}").as_str())],
+                    )
+                });
                 this.refresh_home();
                 cx.notify();
             });

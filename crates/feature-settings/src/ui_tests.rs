@@ -546,6 +546,45 @@ fn windows_graphics_preference_is_stored_per_game(cx: &mut TestAppContext) {
     });
 }
 
+#[gpui_kit::test]
+fn power_mode_is_stored_per_game_and_resets(cx: &mut TestAppContext) {
+    use crate::registry::FieldSection;
+
+    let id = GameId::new(Runner::Sideload, "ui-test-power-mode");
+    let target = FormTarget::Game(id.clone());
+    let (handle, form) = open(cx, move |window, cx| SettingsForm::new(target, window, cx));
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    cx.update_window(handle, |_, window, cx| {
+        form.update(cx, |f, cx| {
+            f.set_sections(vec![FieldSection::Performance], cx);
+            f.write_for_test("iroriPowerMode", Value::from("performance"), window, cx)
+        });
+        window.refresh();
+        let _ = window.draw(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(backend.settings.game(&id).power_mode, "performance");
+    assert!(
+        backend
+            .settings
+            .overrides(&id)
+            .is_overridden("iroriPowerMode")
+    );
+    cx.update_window(handle, |_, window, cx| {
+        form.update(cx, |f, cx| f.reset_for_test("iroriPowerMode", window, cx));
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(backend.settings.game(&id).power_mode, "");
+    assert!(
+        !backend
+            .settings
+            .overrides(&id)
+            .is_overridden("iroriPowerMode")
+    );
+}
+
 fn sample_displays() -> irori_services::displays::DisplayReport {
     use irori_services::displays::{Display, DisplayMode, DisplayReport};
     let main = Display {
