@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Result, bail};
 use irori_core::{
@@ -24,7 +23,8 @@ use crate::{Backend, MultiAccountStore, SlotDirs};
 struct CloudStore {
     game: Arc<GameInfo>,
     cloud: Mutex<BTreeMap<String, Vec<u8>>>,
-    unreachable: AtomicBool,
+    /// Why the copy fails, when it does.
+    failure: Mutex<Option<fn() -> anyhow::Error>>,
     syncs: Mutex<Vec<SyncDirection>>,
 }
 
@@ -119,8 +119,8 @@ impl Store for CloudStore {
         dest: &Path,
         _: OpContext,
     ) -> Result<Option<Vec<CloudSaveLocation>>> {
-        if self.unreachable.load(Ordering::SeqCst) {
-            bail!("the cloud can't be reached");
+        if let Some(failure) = *self.failure.lock() {
+            return Err(failure());
         }
         std::fs::create_dir_all(dest.join("0"))?;
         for (name, bytes) in &*self.cloud.lock() {
@@ -173,7 +173,7 @@ fn game(app: &str) -> Game {
             ("slot1.sav".to_string(), b"cloud one".to_vec()),
             ("cloud only.sav".to_string(), b"cloud two".to_vec()),
         ])),
-        unreachable: AtomicBool::new(false),
+        failure: Mutex::default(),
         syncs: Mutex::default(),
     });
     let accounts: irori_core::DynStore = MultiAccountStore::with_roots(
@@ -243,7 +243,7 @@ fn a_forced_upload_keeps_the_cloud_saves_it_replaces() {
 #[test]
 fn a_forced_upload_waits_for_a_cloud_copy_it_cannot_make() {
     let g = game("waits-for-the-cloud-copy");
-    g.store.unreachable.store(true, Ordering::SeqCst);
+    *g.store.failure.lock() = Some(|| anyhow::anyhow!("the cloud can't be reached"));
     let before = g.store.cloud.lock().clone();
 
     let e = g.sync(SyncDirection::ForceUpload).unwrap_err();
@@ -257,7 +257,7 @@ fn a_forced_upload_waits_for_a_cloud_copy_it_cannot_make() {
 #[test]
 fn a_forced_upload_can_skip_keeping_the_cloud_copy() {
     let g = game("skips-the-cloud-copy");
-    g.store.unreachable.store(true, Ordering::SeqCst);
+    *g.store.failure.lock() = Some(|| anyhow::anyhow!("the cloud can't be reached"));
 
     g.b.runtime()
         .block_on(g.b.sync_saves_with(&g.id, SyncDirection::ForceUpload, true))
@@ -310,4 +310,27 @@ fn restoring_a_cloud_copy_keeps_the_saves_it_replaces() {
         b"played since",
         "what was there is kept first"
     );
+}
+
+#[test]
+fn a_cloud_copy_that_fails_says_why() {
+    use irori_core::SaveBackupCause::{Other, TooLarge, Unreachable};
+    let cause = |name: &str, failure: fn() -> anyhow::Error| {
+        let g = game(name);
+        *g.store.failure.lock() = Some(failure);
+        let e = g.sync(SyncDirection::ForceUpload).unwrap_err();
+        SaveBackupFailed::of(&e).expect("a failed copy").cause
+    };
+
+    assert_eq!(
+        cause("cause-too-large", || {
+            anyhow::Error::new(irori_depot::TooLarge).context("slot1.sav")
+        }),
+        TooLarge
+    );
+    assert_eq!(
+        cause("cause-offline", || irori_core::net::WorkingOffline.into()),
+        Unreachable
+    );
+    assert_eq!(cause("cause-other", || anyhow::anyhow!("500")), Other);
 }

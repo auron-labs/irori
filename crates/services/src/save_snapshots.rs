@@ -180,7 +180,7 @@ fn fingerprint(files: &[(usize, PathBuf, PathBuf)]) -> Result<(String, u64)> {
             }
             bytes += n as u64;
             if bytes > MAX_BYTES {
-                bail!("The saves are larger than a snapshot takes");
+                return Err(irori_depot::TooLarge.into());
             }
             hash.update(&buf[..n]);
         }

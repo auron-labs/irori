@@ -1524,6 +1524,7 @@ impl Backend {
         if let Err(e) = result {
             tracing::warn!("keeping the cloud saves of {id} before a forced upload: {e:#}");
             return Err(irori_core::SaveBackupFailed {
+                cause: backup_cause(&e),
                 reason: format!("{e:#}"),
             }
             .into());
@@ -1972,6 +1973,23 @@ impl Backend {
     /// Path of the last session log of a game.
     pub fn game_log(&self, id: &GameId) -> PathBuf {
         Paths::get().game_log_file(id)
+    }
+}
+
+/// What stopped a cloud copy, for the explanation the user sees.
+fn backup_cause(error: &anyhow::Error) -> irori_core::SaveBackupCause {
+    use irori_core::SaveBackupCause as Cause;
+    if error.chain().any(|e| e.is::<irori_depot::TooLarge>()) {
+        Cause::TooLarge
+    } else if irori_core::net::WorkingOffline::of(error)
+        || error.chain().any(|e| {
+            e.downcast_ref::<reqwest::Error>()
+                .is_some_and(|r| r.is_connect() || r.is_timeout())
+        })
+    {
+        Cause::Unreachable
+    } else {
+        Cause::Other
     }
 }
 

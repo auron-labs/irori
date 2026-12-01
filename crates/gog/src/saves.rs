@@ -338,11 +338,12 @@ impl Storage {
             .headers()
             .get(reqwest::header::CONTENT_ENCODING)
             .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"gzip"));
-        let too_large = format!("{path} is larger than a save download takes");
+        let name = path.to_string();
+        let too_large = move || anyhow::Error::new(irori_depot::TooLarge).context(name.clone());
         let mut bytes = Vec::new();
         while let Some(chunk) = resp.chunk().await? {
             if (bytes.len() + chunk.len()) as u64 > max {
-                bail!(too_large);
+                return Err(too_large());
             }
             bytes.extend_from_slice(&chunk);
         }
@@ -364,7 +365,7 @@ impl Storage {
                 bytes
             };
             if data.len() as u64 > max {
-                bail!(too_large);
+                return Err(too_large());
             }
             if let Some(parent) = dest.parent() {
                 std::fs::create_dir_all(parent)?;
@@ -569,6 +570,6 @@ mod tests {
         assert_eq!(s.download_all(dir.path(), 20).await.unwrap(), 20);
         assert_eq!(std::fs::read(dir.path().join("b/c.sav")).unwrap(), [7; 10]);
         let e = s.download_all(dir.path(), 19).await.unwrap_err();
-        assert!(format!("{e:#}").contains("larger than"), "{e:#}");
+        assert!(e.chain().any(|c| c.is::<irori_depot::TooLarge>()), "{e:#}");
     }
 }

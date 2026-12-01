@@ -62,6 +62,8 @@ Store protocol parsers, cryptography wrappers, archive handlers, script interpre
 
 ## Filesystem and Install Script Guardrails
 
+Earlier saves, including the cloud copy Irori keeps before a forced upload replaces the cloud saves, are kept in the `save-snapshots` folder of Irori's data directory.
+
 ### Recursive Deletion Guard
 
 [`crates/core/src/fs_guard.rs`](crates/core/src/fs_guard.rs) (`check_deletable` and `ensure_deletable`) checks every recursive deletion target before removing a game, Wine prefix, or download directory. Deletions are refused for:

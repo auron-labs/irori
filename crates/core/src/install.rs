@@ -295,12 +295,23 @@ impl SaveDownloadFailed {
     }
 }
 
+/// Why the cloud saves couldn't be copied before a forced upload.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveBackupCause {
+    /// The cloud couldn't be reached (offline, timed out).
+    Unreachable,
+    /// The cloud saves are larger than a copy takes.
+    TooLarge,
+    Other,
+}
+
 /// The cloud saves a forced upload would replace couldn't be copied first
 /// (offline, the store refused, too large), so nothing was uploaded.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("The cloud saves couldn't be kept before replacing them: {reason}")]
 pub struct SaveBackupFailed {
-    /// Why, as the store said it (not translated).
+    pub cause: SaveBackupCause,
+    /// The error behind it, as the store said it (not translated; for logs).
     pub reason: String,
 }
 

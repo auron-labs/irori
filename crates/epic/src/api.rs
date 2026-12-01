@@ -911,7 +911,7 @@ impl Client {
         let mut body = Vec::new();
         while let Some(chunk) = resp.chunk().await.map_err(reqwest::Error::without_url)? {
             if (body.len() + chunk.len()) as u64 > max {
-                bail!("A cloud save file is larger than a save download takes");
+                return Err(irori_depot::TooLarge.into());
             }
             body.extend_from_slice(&chunk);
         }

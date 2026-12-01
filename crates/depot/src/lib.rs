@@ -31,6 +31,19 @@ pub use progress::{Progress, ProgressFn, ignore as ignore_progress};
 pub use tokio_util::sync::CancellationToken;
 pub use verify::{Problem, Verified, verify};
 
+/// A download refused for being larger than its byte cap. Callers tell it
+/// from other failures with `err.chain().any(|e| e.is::<TooLarge>())`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TooLarge;
+
+impl std::fmt::Display for TooLarge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("larger than the download takes")
+    }
+}
+
+impl std::error::Error for TooLarge {}
+
 #[cfg(test)]
 mod resume_tests;
 #[cfg(test)]
