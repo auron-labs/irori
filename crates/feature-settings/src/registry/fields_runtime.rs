@@ -405,7 +405,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         Toggle,
     )
     .tooltip("settings.field.show_fps.tip")
-    .keywords(&["fps", "hud", "dxvk", "counter"]),
+    .keywords(&["fps", "hud", "dxvk", "counter"])
+    .wine_only(),
     game(
         "iroriReplay.enabled",
         "settings.field.replay_enabled.label",

@@ -125,11 +125,6 @@ impl SettingsForm {
                 if f.wine_only || f.section == FieldSection::Wine {
                     return false;
                 }
-                // Off macOS this only sets DXVK's HUD; the Metal HUD it
-                // switches on there reaches emulators too.
-                if f.path == "showFps" && !cfg!(target_os = "macos") {
-                    return false;
-                }
                 // A ROM's store finds the emulator's saves itself.
                 if matches!(f.path, "savesPath" | "gogSaves") {
                     return false;
