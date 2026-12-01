@@ -125,23 +125,21 @@ impl SettingsForm {
                 if f.wine_only || f.section == FieldSection::Wine {
                     return false;
                 }
+                // Off macOS this only sets DXVK's HUD; the Metal HUD it
+                // switches on there reaches emulators too.
+                if f.path == "showFps" && !cfg!(target_os = "macos") {
+                    return false;
+                }
                 // A ROM's store finds the emulator's saves itself.
                 if matches!(f.path, "savesPath" | "gogSaves") {
                     return false;
                 }
                 // The emulator's command comes from its own template, not
-                // from a game program, arguments or language; it never runs
-                // sandboxed or checks ownership; and the command shown for
-                // "How it starts" is a program's.
+                // from a game program, arguments or language, and it never
+                // checks ownership; "How it starts" shows a program's.
                 if matches!(
                     f.path,
-                    "targetExe"
-                        | "launcherArgs"
-                        | "language"
-                        | "offlineMode"
-                        | "iroriSandbox.noNetwork"
-                        | "iroriSandbox.noHome"
-                        | "panel.howItStarts"
+                    "targetExe" | "launcherArgs" | "language" | "offlineMode" | "panel.howItStarts"
                 ) {
                     return false;
                 }

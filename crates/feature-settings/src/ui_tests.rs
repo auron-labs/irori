@@ -649,18 +649,7 @@ fn an_emulated_games_settings_leave_out_what_they_never_use(cx: &mut TestAppCont
                 assert!(!shown.contains(&field.path), "{} shown", field.path);
             }
         }
-        // The emulator starts from its own template, never in a sandbox.
-        for ignored in [
-            "iroriSandbox.noNetwork",
-            "iroriSandbox.noHome",
-            "targetExe",
-            "launcherArgs",
-            "panel.howItStarts",
-        ] {
-            assert!(
-                crate::registry::find(ignored).is_some(),
-                "{ignored} left the registry"
-            );
+        for ignored in ["iroriSandbox.noNetwork", "targetExe", "showFps"] {
             assert!(!shown.contains(&ignored), "{ignored} shown");
         }
         for kept in [

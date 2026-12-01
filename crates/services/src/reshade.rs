@@ -54,11 +54,10 @@ fn version_key(v: &str) -> Vec<u32> {
 
 /// Whether Irori can put ReShade, RenoDX or OptiScaler into the game: an
 /// installed Windows build whose files Irori manages (never a ROM, which an
-/// emulator plays), or a Steam game's
-/// Windows build, natively on Windows and through Proton on Linux (Steam's
-/// entry says so by not being Linux-native). Steam on
-/// macOS runs only Mac builds. Steam starts its games itself, so under
-/// Proton the DLL overrides go into Steam's launch options rather than
+/// emulator plays), or a Steam game's Windows build, natively on Windows and
+/// through Proton on Linux (Steam's entry says so by not being Linux-native).
+/// Steam on macOS runs only Mac builds. Steam starts its games itself, so
+/// under Proton the DLL overrides go into Steam's launch options rather than
 /// Irori's launch.
 pub fn supports_reshade(game: &GameInfo) -> bool {
     let windows_build = match game.runner() {
