@@ -4,7 +4,7 @@
 use irori_core::AppSettings;
 use serde::{Deserialize, Serialize};
 
-use crate::systems;
+use crate::{EngineKind, EngineRef, systems};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,6 +39,11 @@ impl Look {
             .into_iter()
             .find(|l| l.as_str() == s)
     }
+}
+
+/// Whether the emulator `choice` applies Looks (RetroArch so far).
+pub fn applied_by(choice: &EngineRef) -> bool {
+    crate::engine(&choice.engine).is_some_and(|m| matches!(m.kind, EngineKind::Retroarch))
 }
 
 /// The Look a game of `system` plays with: the game's own Look (`game_look`,

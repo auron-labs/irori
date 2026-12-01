@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
-use irori_core::{Event, OpContext};
+use irori_core::{Event, GameId, OpContext};
 use irori_engines::bios::{self, BiosIndex, SystemBios};
 use irori_engines::custom::CustomEngine;
 use irori_engines::releases::{self, Release};
@@ -21,6 +21,15 @@ use crate::Backend;
 /// How long an emulator opened on its own has to fail at start for the
 /// failure to reach the user (a missing library, a bad program).
 const OPEN_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// The Looks one ROM game can choose from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameLooks {
+    /// What the game's system offers, its default first.
+    pub offered: Vec<Look>,
+    /// The Look the game plays with unless it chooses: its system's.
+    pub system: Look,
+}
 
 /// One engine with what this computer has of it.
 #[derive(Debug, Clone)]
@@ -312,6 +321,22 @@ impl Backend {
     /// user's choice, else the system's default. `None` when the system has no Look.
     pub fn system_look(&self, system: &str) -> Option<Look> {
         irori_engines::look::look_for(&self.settings.app(), system, "")
+    }
+
+    /// The Looks the game can choose from: `None` unless it is a ROM whose
+    /// emulator applies Looks. Blocking (finds the emulator it plays with).
+    pub fn game_looks(&self, id: &GameId) -> Option<GameLooks> {
+        let game = self.game(id)?;
+        let system = game.system.as_deref()?;
+        let offered = irori_engines::systems::get(system)?.looks.clone();
+        let app = self.settings.app();
+        let chosen = self.settings.game(id).engine;
+        let engine = irori_engines::play::choice_for(&app, system, &chosen)?;
+        if !irori_engines::look::applied_by(&engine) {
+            return None;
+        }
+        let system = irori_engines::look::look_for(&app, system, "")?;
+        Some(GameLooks { offered, system })
     }
 
     /// Make `look` the Look of `system` (`None`: the system's default).
