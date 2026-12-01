@@ -162,7 +162,7 @@ impl OverlayView {
                             .as_ref()
                             .and_then(|m| m.active)
                             .map_or_else(
-                                || t("bigpicture.overlay.output_unavailable"),
+                                || t("bigpicture.overlay.power_mode_unknown"),
                                 power_mode_label,
                             );
                         let trailing = h_flex()

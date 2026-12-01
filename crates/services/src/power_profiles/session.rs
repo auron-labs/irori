@@ -86,9 +86,12 @@ impl Backend {
             Err(e) => {
                 tracing::warn!("power mode {} for {game}: {e:#}", wanted.profile());
                 self.bus.notice(
-                    Notice::new(NoticeLevel::Warning, "The power mode wasn’t changed")
-                        .keys("shell.notice.power_mode_failed", None, &[])
-                        .message(format!("{e:#}")),
+                    Notice::new(
+                        NoticeLevel::Warning,
+                        "The power mode wasn’t changed for this game",
+                    )
+                    .keys("shell.notice.power_mode_failed", None, &[])
+                    .message(format!("{e:#}")),
                 );
                 None
             }
@@ -105,10 +108,9 @@ impl Backend {
             .active()
             .await
             .context("Could not read the current power mode")?;
-        let running = json_store::read::<Record>(&path)
-            .unwrap_or_default()
-            .filter(|r| r.holds > 0);
-        let mut record = match running {
+        // A record with no holds is a failed restore: its previous mode is
+        // still the one to put back.
+        let mut record = match json_store::read::<Record>(&path).unwrap_or_default() {
             Some(record) => record,
             None if active == wanted => return Ok(false),
             None => Record {

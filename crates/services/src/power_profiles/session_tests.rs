@@ -171,7 +171,7 @@ fn a_refusal_warns_and_does_not_block_the_launch() {
     let refusing = Arc::new(FakeProfiles {
         available: PowerMode::ALL.to_vec(),
         active: Mutex::new(PowerMode::Balanced),
-        refuse: true,
+        refuse: std::sync::atomic::AtomicBool::new(true),
     });
     b.set_power_profiles(refusing.clone());
     let mut rx = b.subscribe();
@@ -183,6 +183,28 @@ fn a_refusal_warns_and_does_not_block_the_launch() {
     assert_eq!(*refusing.active.lock(), PowerMode::Balanced);
     assert!(!record_path().exists(), "nothing to restore");
     assert_eq!(notices(&mut rx), ["shell.notice.power_mode_failed"]);
+}
+
+#[test]
+fn a_failed_restore_keeps_the_original_mode_for_the_next_session() {
+    let (_turn, b, fake) = start(&PowerMode::ALL, PowerMode::Balanced);
+    let rt = runtime();
+    let first = rt
+        .block_on(b.hold_power_mode(&game("a"), "performance"))
+        .unwrap();
+    fake.refuse.store(true, std::sync::atomic::Ordering::SeqCst);
+    rt.block_on(first.end());
+    assert_eq!(*fake.active.lock(), PowerMode::Performance);
+    assert!(record_path().exists(), "kept for the next start");
+
+    fake.refuse
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    let second = rt
+        .block_on(b.hold_power_mode(&game("b"), "performance"))
+        .expect("a hold for the second session");
+    rt.block_on(second.end());
+    assert_eq!(*fake.active.lock(), PowerMode::Balanced);
+    assert!(!record_path().exists());
 }
 
 #[test]

@@ -2,6 +2,7 @@
 //! the real power mode is never touched.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::bail;
 use parking_lot::Mutex;
@@ -11,7 +12,7 @@ use super::*;
 pub(super) struct FakeProfiles {
     pub(super) available: Vec<PowerMode>,
     pub(super) active: Mutex<PowerMode>,
-    pub(super) refuse: bool,
+    pub(super) refuse: AtomicBool,
 }
 
 impl FakeProfiles {
@@ -19,7 +20,7 @@ impl FakeProfiles {
         Arc::new(Self {
             available: available.to_vec(),
             active: Mutex::new(active),
-            refuse: false,
+            refuse: AtomicBool::new(false),
         })
     }
 }
@@ -35,7 +36,7 @@ impl PowerProfiles for FakeProfiles {
 
     fn set(&self, mode: PowerMode) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
-            if self.refuse {
+            if self.refuse.load(Ordering::SeqCst) {
                 bail!("Permission denied");
             }
             *self.active.lock() = mode;
@@ -109,7 +110,7 @@ fn passes_on_a_refusal() {
     let fake = Arc::new(FakeProfiles {
         available: PowerMode::ALL.to_vec(),
         active: Mutex::new(PowerMode::Balanced),
-        refuse: true,
+        refuse: AtomicBool::new(true),
     });
     b.set_power_profiles(fake.clone());
     let e = runtime()

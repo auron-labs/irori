@@ -47,4 +47,10 @@ Run these checks on each physically tested platform:
    - **Windows ARM64 (Prism):** confirm x64 `aria2c.exe` auto-install and execution work smoothly under Prism emulation on Windows 11 ARM64.
    - **macOS quarantine:** verify extracted apps/binaries downloaded via web links have `com.apple.quarantine` handled cleanly and launch as expected under Gatekeeper rules.
    - **Linux Flatpak host `aria2c`:** verify `aria2c` discovery and loopback JSON-RPC execution via `flatpak-spawn --host` when installed on the host, and confirm clean fallback instructions when absent.
-7. Uninstall cleanly (including verifying registry/handler/data expectations for the package format).
+7. Linux handheld (laptop or handheld with a battery and power-profiles-daemon, native and Flatpak builds):
+   - **Header battery:** in Big Picture the header shows the battery level, and shows charging when the charger is plugged in and unplugged.
+   - **Power mode:** switching Power saver, Balanced, and Performance from the quick menu and from the in-game overlay changes the system's mode.
+   - **Per-game mode:** a game with a power mode set switches to it at launch and puts the previous mode back on exit; after killing Irori mid-game, the next start puts it back.
+   - **Flatpak:** the build reaches power-profiles-daemon and UPower (battery and power mode both work).
+   - **Steam Game Mode:** the header battery and the power mode controls are hidden.
+8. Uninstall cleanly (including verifying registry/handler/data expectations for the package format).
