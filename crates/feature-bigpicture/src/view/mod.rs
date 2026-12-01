@@ -1497,7 +1497,11 @@ impl Render for BigPictureView {
             // The page under them closed (its game went away).
             self.settings = None;
         }
-        let content = if let Some(welcome) = self.render_welcome(c, metrics, cx) {
+        let content = if self.settings.is_some() {
+            // The settings panel stops short of the window's bottom edge, so
+            // anything drawn under it would show below it.
+            div().into_any_element()
+        } else if let Some(welcome) = self.render_welcome(c, metrics, cx) {
             welcome
         } else if empty {
             self.render_empty_screen(c, metrics, cx)

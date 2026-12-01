@@ -253,6 +253,7 @@ impl BigPictureView {
             .child(
                 div()
                     .id("bp-page-actions")
+                    .debug_selector(|| "bp-page-actions".into())
                     .role(Role::Menu)
                     .w(rems(if details.is_some() {
                         (m.width * 0.32).clamp(21.0, 26.0)

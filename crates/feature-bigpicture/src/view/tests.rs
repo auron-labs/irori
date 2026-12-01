@@ -999,6 +999,14 @@ fn game_settings_open_inside_big_picture(cx: &mut TestAppContext) {
     });
     assert_eq!(route(cx), before, "Big Picture stays");
     assert!(!matches!(route(cx), Route::GameSettings(..)));
+    // The panel stops short of the window's bottom edge: the page must not be
+    // drawn beneath it, or its last rows show below the panel.
+    let page_drawn = |cx: &mut TestAppContext| {
+        gpui_kit::VisualTestContext::from_window(handle, cx)
+            .debug_bounds("bp-page-actions")
+            .is_some()
+    };
+    assert!(!page_drawn(cx), "the page is not drawn behind the settings");
 
     // A controller's directions move into the settings, not along the page.
     let route_input = |input: gamepad::GamepadInput, cx: &mut TestAppContext| {
@@ -1026,6 +1034,7 @@ fn game_settings_open_inside_big_picture(cx: &mut TestAppContext) {
         assert!(!v.is_settings_open());
         assert!(v.is_page_open(), "Back closes only the settings");
     });
+    assert!(page_drawn(cx), "the page is drawn again once they close");
     cx.dispatch_action(handle, gamepad::Down);
     assert_eq!(page_ix(cx), 4);
 
