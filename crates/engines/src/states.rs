@@ -16,6 +16,14 @@ const SYSTEM_CNF_MAX: u64 = 4096;
 /// `BOOT2` (PlayStation 2) entry of `SYSTEM.CNF` (`cdrom:\SLUS_006.94;1`).
 /// Only plain ISO images are read. Blocking.
 pub fn disc_serial(path: &Path) -> Option<String> {
+    let serial = read_disc_serial(path);
+    if serial.is_none() {
+        tracing::debug!("no PlayStation disc serial in {}", path.display());
+    }
+    serial
+}
+
+fn read_disc_serial(path: &Path) -> Option<String> {
     let mut image = iso9660::Image::open(path)?;
     let entry = image.find("SYSTEM.CNF")?;
     let text = String::from_utf8_lossy(&image.read(&entry, SYSTEM_CNF_MAX)?).into_owned();
@@ -30,6 +38,40 @@ pub fn disc_serial(path: &Path) -> Option<String> {
     (!prefix.is_empty() && !digits.is_empty()).then(|| format!("{prefix}-{digits}"))
 }
 
+/// The entries of a states folder. A folder that doesn't exist yet is
+/// normal (nothing was saved), anything else is logged.
+pub(crate) fn read_states_dir(dir: &Path) -> Option<std::fs::ReadDir> {
+    match std::fs::read_dir(dir) {
+        Ok(entries) => Some(entries),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => {
+            tracing::warn!("reading save states in {}: {e}", dir.display());
+            None
+        }
+    }
+}
+
+/// When the state file `entry` was written, in Unix seconds.
+pub(crate) fn modified_secs(entry: &std::fs::DirEntry) -> Option<u64> {
+    let modified = match entry.metadata().and_then(|m| m.modified()) {
+        Ok(modified) => modified,
+        Err(e) => {
+            tracing::warn!("reading the age of {}: {e}", entry.path().display());
+            return None;
+        }
+    };
+    Some(
+        modified
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+    )
+}
+
+/// Newest first, then by slot.
+pub(crate) fn sort_newest_first(states: &mut [SaveState]) {
+    states.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.slot.cmp(&b.slot)));
+}
+
 /// The states in `dir` that `spec` names for the game with `serial`, newest
 /// first. Neither emulator saves a picture file beside its states.
 pub fn list(spec: &StatesSpec, dir: &Path, serial: &str) -> Vec<SaveState> {
@@ -38,7 +80,7 @@ pub fn list(spec: &StatesSpec, dir: &Path, serial: &str) -> Vec<SaveState> {
         tracing::warn!("save state pattern {pattern:?} is not a regex");
         return Vec::new();
     };
-    let Ok(entries) = std::fs::read_dir(dir) else {
+    let Some(entries) = read_states_dir(dir) else {
         return Vec::new();
     };
     let mut found: Vec<SaveState> = entries
@@ -51,19 +93,16 @@ pub fn list(spec: &StatesSpec, dir: &Path, serial: &str) -> Vec<SaveState> {
                 .as_str()
                 .parse()
                 .ok()?;
-            let modified = entry.metadata().and_then(|m| m.modified()).ok()?;
             Some(SaveState {
                 path: entry.path(),
-                modified: modified
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |d| d.as_secs()),
+                modified: modified_secs(&entry)?,
                 slot,
                 thumbnail: None,
                 core: None,
             })
         })
         .collect();
-    found.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.slot.cmp(&b.slot)));
+    sort_newest_first(&mut found);
     found
 }
 

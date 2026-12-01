@@ -155,12 +155,12 @@ pub fn list_states(
     } else {
         scan_states(states_root, &prefix, None, &mut found);
     }
-    found.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.slot.cmp(&b.slot)));
+    crate::states::sort_newest_first(&mut found);
     found
 }
 
 fn scan_states(dir: &Path, prefix: &str, core: Option<&str>, found: &mut Vec<SaveState>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
+    let Some(entries) = crate::states::read_states_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -178,7 +178,7 @@ fn scan_states(dir: &Path, prefix: &str, core: Option<&str>, found: &mut Vec<Sav
         else {
             continue;
         };
-        let Ok(modified) = entry.metadata().and_then(|m| m.modified()) else {
+        let Some(modified) = crate::states::modified_secs(&entry) else {
             continue;
         };
         let path = entry.path();
@@ -186,9 +186,7 @@ fn scan_states(dir: &Path, prefix: &str, core: Option<&str>, found: &mut Vec<Sav
         found.push(SaveState {
             thumbnail: png.is_file().then_some(png),
             path,
-            modified: modified
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs()),
+            modified,
             slot,
             core: core.map(str::to_string),
         });
