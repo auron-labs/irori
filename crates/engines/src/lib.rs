@@ -49,6 +49,7 @@ pub mod rom_sources;
 pub mod saves;
 pub mod sfo;
 pub mod state;
+pub mod states;
 pub mod systems;
 
 use std::path::PathBuf;

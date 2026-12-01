@@ -261,6 +261,20 @@ pub struct SavesSetup {
     pub set: BTreeMap<String, String>,
 }
 
+/// How an engine keeps save states and loads one from its command line, for
+/// a ROM game's Continue. An engine without it offers none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatesSpec {
+    /// The folder holding the engine's states (template).
+    pub dir: String,
+    /// Regex of a state's file name for a game: `{serial}` stands for the
+    /// game's serial (`SLUS-00001`) and the group `slot` for the slot number.
+    pub file: String,
+    /// Arguments that load a state, before the game's own; `{state}` is the
+    /// state file's path.
+    pub load: Vec<String>,
+}
+
 /// A folder of a Flatpak's sandbox (`~/.var/app/<id>/<folder>`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -368,6 +382,9 @@ pub struct EngineManifest {
     /// needs, made only once the user agreed ([`crate::saves::decide_setup`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saves_setup: Option<SavesSetup>,
+    /// Where the engine keeps save states and how it loads one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub states: Option<StatesSpec>,
     /// The key or buttons that leave a game, shown once per engine.
     #[serde(default)]
     pub exit_hotkey: String,

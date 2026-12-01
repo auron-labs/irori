@@ -225,6 +225,19 @@ pub(crate) fn core_for<'a>(
     state.and_then(|s| s.core.as_deref()).or(chosen)
 }
 
+/// A state deleted since it was listed fails before launch, naming the game.
+fn ensure_state_exists(game: &GameFile, state: &SaveState) -> Result<()> {
+    if !state.path.is_file() {
+        bail!(
+            "The save state of {} is gone, so it can't continue from it",
+            game.path
+                .file_stem()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+        );
+    }
+    Ok(())
+}
+
 /// Build the command. Blocking: links files and writes settings.
 pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
     let LaunchInput {
@@ -306,14 +319,7 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
                         "Save states are off while RetroAchievements hardcore mode is on, so this game can't continue from one"
                     );
                 }
-                if !state.path.is_file() {
-                    bail!(
-                        "The save state of {} is gone, so it can't continue from it",
-                        game.path
-                            .file_stem()
-                            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-                    );
-                }
+                ensure_state_exists(game, state)?;
                 args.extend(["--entryslot".into(), state.slot.to_string().into()]);
             }
             shared.extend([
@@ -391,6 +397,15 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
             args.push(arg.into());
         }
         shared.push(dir);
+    }
+    if let (Some(spec), Some(state)) = (&manifest.states, state) {
+        ensure_state_exists(game, state)?;
+        let path = state.path.display().to_string();
+        args.extend(
+            spec.load
+                .iter()
+                .map(|a| vars.expand(a).replace("{state}", &path).into()),
+        );
     }
     expand_args(&manifest.launch.args, &applicable, &vars, &mut args);
     // Vita3K opens installed games by title ID. RomM can also supply a Vita archive.
@@ -967,6 +982,69 @@ mod tests {
         let err = format!("{:#}", build(Some(&state)).unwrap_err());
         assert!(err.contains("hardcore"), "{err}");
         assert!(build(None).is_ok());
+    }
+
+    #[test]
+    fn duckstation_and_pcsx2_load_the_chosen_state() {
+        let root = crate::test_root("launch-standalone-state");
+        let state_file = root.join("SLUS-00001_2.sav");
+        std::fs::write(&state_file, b"state").unwrap();
+        let state = SaveState {
+            path: state_file.clone(),
+            modified: 1,
+            slot: 2,
+            thumbnail: None,
+            core: None,
+        };
+        for (engine, system, ext) in [("duckstation", "psx", "cue"), ("pcsx2", "ps2", "iso")] {
+            let m = crate::engine(engine).unwrap();
+            let inst = installation(engine, Origin::System, Path::new("/usr/bin/emu"));
+            let values = m.option_values(&BTreeMap::new());
+            let rom = root.join(format!("{engine}/Game.{ext}"));
+            let game = GameFile {
+                path: rom.clone(),
+                system: system.into(),
+                content_dir: None,
+                saves_key: None,
+            };
+            let build = |state: Option<&SaveState>| {
+                command(&LaunchInput {
+                    manifest: &m,
+                    installation: &inst,
+                    game: &game,
+                    core: None,
+                    values: &values,
+                    bios: &BiosIndex::default(),
+                    own_settings: false,
+                    state,
+                })
+                .map(|c| {
+                    c.args
+                        .iter()
+                        .map(|a| a.to_string_lossy().into_owned())
+                        .collect::<Vec<_>>()
+                })
+            };
+
+            let plain = build(None).unwrap();
+            assert!(!plain.contains(&"-statefile".to_string()), "{engine}");
+
+            let with = build(Some(&state)).unwrap();
+            let at = with.iter().position(|a| a == "-statefile").unwrap();
+            assert_eq!(with[at + 1], state_file.to_str().unwrap(), "{engine}");
+            // Options come before `--`, which ends them.
+            let end = with.iter().position(|a| a == "--").unwrap();
+            assert!(at < end, "{engine}: {with:?}");
+            assert_eq!(with[end + 1], rom.to_str().unwrap());
+
+            std::fs::remove_file(&state_file).unwrap();
+            let err = format!("{:#}", build(Some(&state)).unwrap_err());
+            assert!(
+                err.contains("Game") && err.contains("gone"),
+                "{engine}: {err}"
+            );
+            std::fs::write(&state_file, b"state").unwrap();
+        }
     }
 
     #[test]
