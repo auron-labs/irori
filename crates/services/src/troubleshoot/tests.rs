@@ -112,6 +112,48 @@ fn finds_missing_programs_wrong_builds_and_crashes_with_their_lines() {
 }
 
 #[test]
+fn offers_sharp_after_a_retroarch_shader_failure() {
+    // Lines RetroArch logs when a preset can't be built, in the formats of
+    // its recent builds and of older ones (`[Tag]: `).
+    let failures = [
+        "[ERROR] [Vulkan] Failed to compile shader: \"/usr/share/libretro/shaders/shaders_slang/crt/zfast_crt.slang\".",
+        "[ERROR] [GLCore]: Failed to link program: 0:12(1): error: syntax error",
+        "[ERROR] [GLSL] Failed to compile fragment shader #1.",
+        "[ERROR] [Slang] Failed to compile fragment shader stage.",
+        "[ERROR] [Vulkan] Failed to create preset: \"/shaders/lcd-grid-v2.slangp\".",
+        "[ERROR] [Shaders] Deferred shader load failed.",
+        "[ERROR] [GL] Shader initialization failed.",
+    ];
+    for line in failures {
+        let mut f = facts(&["[INFO] Loading content", line]);
+        f.context.shader_look = true;
+        let d = diagnose(&f, &HashSet::new());
+        assert_eq!(hints(&d), [LaunchHint::Shader], "{line}");
+        assert_eq!(d.findings[0].line(), Some(line));
+        assert_eq!(offered(&d), [Fix::UseSharpLook], "{line}");
+    }
+
+    // A game that doesn't play with a shader Look (Sharp or Smooth, or the
+    // user's own RetroArch settings) didn't fail on one Irori chose: nothing
+    // is said about shaders and nothing else in the log explains the exit.
+    let mut f = facts(&[failures[0]]);
+    f.context.shader_look = false;
+    let d = diagnose(&f, &HashSet::new());
+    assert!(d.findings.is_empty());
+    assert!(d.fixes.is_empty());
+
+    // Ordinary RetroArch and core lines don't count.
+    let mut f = facts(&[
+        "[INFO] [Shaders] Loading preset \"crt/zfast-crt.slangp\".",
+        "[WARN] [Shaders] No preset located at \"/x/auto.slangp\".",
+        "[libretro ERROR] Failed to compile shader: widget.frag",
+        "[ERROR] [Vulkan] Failed to create swapchain.",
+    ]);
+    f.context.shader_look = true;
+    assert!(diagnose(&f, &HashSet::new()).findings.is_empty());
+}
+
+#[test]
 fn maps_missing_windows_libraries_to_winetricks_verbs() {
     let log = [
         "0024:err:module:import_dll Library VCRUNTIME140.dll (which is needed by L\"C:\\\\game\\\\msvcp120.dll\") not found",
