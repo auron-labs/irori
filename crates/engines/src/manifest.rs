@@ -16,6 +16,7 @@ use anyhow::{Context as _, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::Look;
 use crate::host::{Host, Os};
 
 /// How an engine is driven beyond its launch template.
@@ -261,6 +262,18 @@ pub struct SavesSetup {
     pub set: BTreeMap<String, String>,
 }
 
+/// How a standalone engine plays a [`Look`]: the keys of its INI file that
+/// make each preset it supports. A preset it lacks isn't offered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LookSpec {
+    /// The engine's INI file (template) whose `sections` each get a preset's
+    /// keys (the sections its versions read them from).
+    pub ini: String,
+    pub sections: Vec<String>,
+    /// The keys to set for each preset; every other line of the file stays.
+    pub presets: BTreeMap<Look, BTreeMap<String, String>>,
+}
+
 /// How an engine keeps save states and loads one from its command line, for
 /// a ROM game's Continue. An engine without it offers none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -382,6 +395,10 @@ pub struct EngineManifest {
     /// needs, made only once the user agreed ([`crate::saves::decide_setup`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saves_setup: Option<SavesSetup>,
+    /// How the engine plays the Looks of the systems it plays. Without it
+    /// (and unless it is RetroArch) the engine offers no Look.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<LookSpec>,
     /// Where the engine keeps save states and how it loads one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub states: Option<StatesSpec>,
@@ -452,6 +469,16 @@ impl EngineManifest {
             saves
                 .validate()
                 .with_context(|| format!("{}: bad saves block", self.id))?;
+        }
+        if let Some(look) = &self.look
+            && (look.sections.is_empty()
+                || look.presets.is_empty()
+                || look.presets.values().any(BTreeMap::is_empty))
+        {
+            bail!(
+                "{}: look needs sections and presets that each set a key",
+                self.id
+            );
         }
         let ids: Vec<&str> = self.options.iter().map(|o| o.id.as_str()).collect();
         for option in &self.options {
@@ -599,6 +626,32 @@ mod tests {
         });
         let e = EngineManifest::parse(&json.to_string()).unwrap_err();
         assert!(format!("{e:#}").contains("unknown option nope"));
+    }
+
+    #[test]
+    fn a_look_mapping_needs_sections_and_presets_that_set_keys() {
+        let manifest = |look: serde_json::Value| {
+            json!({
+                "id": "x", "name": "X", "license": "MIT", "systems": ["nes"], "sources": [],
+                "look": look
+            })
+            .to_string()
+        };
+        let sharp = json!({"sharp": {"Filter": "0"}});
+        let ok = json!({"ini": "x.ini", "sections": ["S"], "presets": sharp});
+        assert!(EngineManifest::parse(&manifest(ok)).is_ok());
+        for (sections, presets) in [
+            (json!(["S"]), json!({})),
+            (json!(["S"]), json!({"sharp": {}})),
+            (json!([]), sharp),
+        ] {
+            let look = json!({"ini": "x.ini", "sections": sections, "presets": presets});
+            let e = EngineManifest::parse(&manifest(look)).unwrap_err();
+            assert!(
+                format!("{e:#}").contains("look needs"),
+                "{sections} {presets}"
+            );
+        }
     }
 
     #[test]

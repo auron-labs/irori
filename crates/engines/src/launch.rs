@@ -273,8 +273,9 @@ fn command_in(input: &LaunchInput, roots: &crate::cheevos::Roots) -> Result<Comm
         data: data_dir,
         config: config_dir,
     } = crate::folders::folders(manifest, installation);
-    let vars =
-        Vars::new(manifest, installation, data_dir.as_deref()).with_game(&game.path, &rom_dir);
+    let vars = Vars::new(manifest, installation, data_dir.as_deref())
+        .with_config_dir(config_dir.as_deref())
+        .with_game(&game.path, &rom_dir);
 
     // Folders the Flatpak sandbox must see.
     let mut shared: Vec<PathBuf> = vec![rom_dir.clone()];
@@ -306,13 +307,9 @@ fn command_in(input: &LaunchInput, roots: &crate::cheevos::Roots) -> Result<Comm
                 args.extend(["--appendconfig".into(), append.into_os_string()]);
             } else {
                 let mut settings = settings;
-                let look = values
-                    .get(crate::look::OPTION)
-                    .and_then(Value::as_str)
-                    .and_then(crate::Look::parse)
-                    .map(|look| {
-                        crate::retroarch::look::for_launch(look, installation, values, &config)
-                    });
+                let look = crate::look::chosen(values).map(|look| {
+                    crate::retroarch::look::for_launch(look, installation, values, &config)
+                });
                 if let Some(look) = &look {
                     settings.extend(look.settings.iter().cloned());
                 }
@@ -380,6 +377,21 @@ fn command_in(input: &LaunchInput, roots: &crate::cheevos::Roots) -> Result<Comm
                 // The game may still start (the emulator has its own
                 // firmware install); the log says why Irori's didn't.
                 tracing::warn!("{} firmware: {e:#}", manifest.name);
+            }
+            if !own_settings
+                && let (Some(spec), Some(look)) = (&manifest.look, crate::look::chosen(values))
+                && let Some(keys) = spec.presets.get(&look)
+            {
+                let pairs: Vec<(&str, String)> =
+                    keys.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+                // The engine's folder may not be writable (Program Files);
+                // the game still starts, just not with the Look.
+                let ini = vars.expand(&spec.ini);
+                for section in &spec.sections {
+                    if let Err(e) = crate::cheevos::update_ini(Path::new(&ini), section, &pairs) {
+                        tracing::warn!("{} look: {e:#}", manifest.name);
+                    }
+                }
             }
             sync_portable_marker(manifest, installation, &engine_dir, own_settings)?;
         }
@@ -563,8 +575,8 @@ fn flag(values: &BTreeMap<String, Value>, id: &str) -> bool {
 }
 
 /// The placeholders manifest templates expand: `{rom}`, `{rom_dir}`, `{rom_dir_name}`, `{home}`,
-/// `{engine_home}`, `{engine_dir}`, `{data_dir}`, `{app_data}`, `{xdg_data}`
-/// and `{xdg_config}`.
+/// `{engine_home}`, `{engine_dir}`, `{data_dir}`, `{config_dir}`, `{app_data}`,
+/// `{xdg_data}` and `{xdg_config}`.
 pub struct Vars {
     rom: String,
     rom_dir: String,
@@ -573,6 +585,7 @@ pub struct Vars {
     engine_home: String,
     engine_dir: String,
     data_dir: String,
+    config_dir: String,
     app_data: String,
     xdg_data: String,
     xdg_config: String,
@@ -607,10 +620,20 @@ impl Vars {
             data_dir: data_dir
                 .map(|d| d.display().to_string())
                 .unwrap_or_default(),
+            config_dir: String::new(),
             app_data: dirs::data_dir().unwrap_or_default().display().to_string(),
             xdg_config: xdg("XDG_CONFIG_HOME", ".config"),
             xdg_data: xdg("XDG_DATA_HOME", ".local/share"),
         }
+    }
+
+    /// These placeholders with `{config_dir}` the installation's config
+    /// folder (see [`crate::folders::folders`]).
+    pub fn with_config_dir(mut self, config_dir: Option<&Path>) -> Self {
+        self.config_dir = config_dir
+            .map(|d| d.display().to_string())
+            .unwrap_or_default();
+        self
     }
 
     /// These placeholders for the game at `rom`, whose folder is `rom_dir`.
@@ -633,6 +656,7 @@ impl Vars {
             .replace("{engine_home}", &self.engine_home)
             .replace("{engine_dir}", &self.engine_dir)
             .replace("{data_dir}", &self.data_dir)
+            .replace("{config_dir}", &self.config_dir)
             .replace("{app_data}", &self.app_data)
             .replace("{xdg_data}", &self.xdg_data)
             .replace("{xdg_config}", &self.xdg_config)
@@ -870,6 +894,112 @@ mod tests {
         })
         .unwrap();
         assert!(!spec.args.iter().any(|a| a == "-fullscreen"));
+    }
+
+    #[test]
+    fn a_standalone_engine_gets_only_the_keys_of_the_looks_preset() {
+        let root = crate::test_root("launch-standalone-look");
+        let rom = root.join("psx/Game.cue");
+        std::fs::create_dir_all(rom.parent().unwrap()).unwrap();
+        std::fs::write(&rom, b"FILE").unwrap();
+        let mut m = (*crate::engine("duckstation").unwrap()).clone();
+        // The file lives in the engine's config folder.
+        let cfg = || Some("{engine_home}/cfg".to_string());
+        m.config_dir = crate::manifest::PerOs {
+            linux: cfg(),
+            macos: cfg(),
+            windows: cfg(),
+        };
+        let ini = crate::dirs::home(&m.id).join("cfg/look.ini");
+        std::fs::create_dir_all(ini.parent().unwrap()).unwrap();
+        m.look = Some(crate::manifest::LookSpec {
+            ini: "{config_dir}/look.ini".into(),
+            sections: vec!["GPU".into(), "Display".into()],
+            presets: BTreeMap::from([
+                (
+                    crate::Look::Sharp,
+                    BTreeMap::from([("Filter".into(), "Nearest".into())]),
+                ),
+                (
+                    crate::Look::Smooth,
+                    BTreeMap::from([("Filter".into(), "Bilinear".into())]),
+                ),
+            ]),
+        });
+        let inst = installation("duckstation", Origin::System, Path::new("/usr/bin/duck"));
+        let launch = |look: Option<&str>, own_settings: bool| {
+            let mut values = m.option_values(&BTreeMap::new());
+            if let Some(look) = look {
+                values.insert(crate::look::OPTION.into(), Value::from(look));
+            }
+            command(&LaunchInput {
+                manifest: &m,
+                installation: &inst,
+                game: &GameFile {
+                    path: rom.clone(),
+                    system: "psx".into(),
+                    content_dir: None,
+                    saves_key: None,
+                },
+                core: None,
+                values: &values,
+                bios: &BiosIndex::default(),
+                own_settings,
+                state: None,
+            })
+            .unwrap();
+            std::fs::read_to_string(&ini).unwrap_or_default()
+        };
+
+        std::fs::write(&ini, "[Main]\nTheme = dark\n[GPU]\nResolution = 2\n").unwrap();
+        // Every section the engine's versions read gets the keys.
+        let text = launch(Some("smooth"), false);
+        assert_eq!(text.matches("Filter = Bilinear").count(), 2, "{text}");
+        assert!(text.contains("[Display]\nFilter = Bilinear"), "{text}");
+        assert!(text.contains("Theme = dark"), "{text}");
+        assert!(text.contains("Resolution = 2"), "{text}");
+        let text = launch(Some("sharp"), false);
+        assert_eq!(text.matches("Filter = Nearest").count(), 2, "{text}");
+        assert!(!text.contains("Bilinear"), "{text}");
+
+        // Neither the user's own settings, a Look the engine doesn't map, nor
+        // no Look at all touch the file.
+        for (look, own_settings) in [(Some("smooth"), true), (Some("crt"), false), (None, false)] {
+            std::fs::write(&ini, "[GPU]\nFilter = Custom\n").unwrap();
+            assert_eq!(
+                launch(look, own_settings),
+                "[GPU]\nFilter = Custom\n",
+                "{look:?} {own_settings}"
+            );
+        }
+
+        // A settings file that can't be written doesn't stop the game.
+        let blocker = root.join("blocker");
+        std::fs::write(&blocker, b"file").unwrap();
+        let mut unwritable = m.clone();
+        if let Some(spec) = unwritable.look.as_mut() {
+            spec.ini = blocker.join("look.ini").display().to_string();
+        }
+        let mut values = unwritable.option_values(&BTreeMap::new());
+        values.insert(crate::look::OPTION.into(), Value::from("smooth"));
+        let spec = command(&LaunchInput {
+            manifest: &unwritable,
+            installation: &inst,
+            game: &GameFile {
+                path: rom.clone(),
+                system: "psx".into(),
+                content_dir: None,
+                saves_key: None,
+            },
+            core: None,
+            values: &values,
+            bios: &BiosIndex::default(),
+            own_settings: false,
+            state: None,
+        })
+        .unwrap();
+        assert!(spec.args.iter().any(|a| a == &rom.as_os_str().to_owned()));
+        assert!(!blocker.join("look.ini").exists());
     }
 
     #[test]
@@ -1478,6 +1608,7 @@ mod tests {
             engine_home: String::new(),
             engine_dir: String::new(),
             data_dir: String::new(),
+            config_dir: String::new(),
             app_data: String::new(),
             xdg_data: String::new(),
             xdg_config: String::new(),

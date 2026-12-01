@@ -93,6 +93,14 @@
     "section": "MemoryCards",
     "set": { "Slot1_Enable": "true", "Slot1_Filename": "Irori.ps2" }
   },
+  "look": {
+    "ini": "{data_dir}/inis/PCSX2.ini",
+    "sections": ["EmuCore/GS"],
+    "presets": {
+      "sharp": { "IntegerScaling": "true", "linear_present_mode": "0" },
+      "smooth": { "IntegerScaling": "false", "linear_present_mode": "1" }
+    }
+  },
   "saves": {
     "layout": "learned",
     "roots": ["{data_dir}/memcards/Irori.ps2"],

@@ -2576,14 +2576,14 @@ fn a_systems_look_is_kept_until_reset_to_its_default() {
     use irori_engines::Look;
     isolate_paths();
     let b = Backend::start_headless(|_, _| vec![]).unwrap();
-    assert_eq!(b.system_look("nes"), Some(Look::Crt));
+    assert_eq!(b.system_look("nes", &[]), Some(Look::Crt));
 
     b.set_system_look("nes", Some(Look::Smooth));
-    assert_eq!(b.system_look("nes"), Some(Look::Smooth));
+    assert_eq!(b.system_look("nes", &[]), Some(Look::Smooth));
     assert_eq!(b.settings.app().system_looks["nes"], "smooth");
 
     b.set_system_look("nes", None);
-    assert_eq!(b.system_look("nes"), Some(Look::Crt));
+    assert_eq!(b.system_look("nes", &[]), Some(Look::Crt));
     // Other tests share this run's settings file and may have saved Looks
     // for their own systems; only "nes" is this test's.
     assert!(!b.settings.app().system_looks.contains_key("nes"));
@@ -2611,6 +2611,7 @@ fn a_game_can_choose_a_look_only_where_its_emulator_applies_one() {
             runner: Runner::Emulation,
             games: vec![
                 rom("look-psx", "psx"),
+                rom("look-psx-epsxe", "psx"),
                 rom("look-psx-retroarch", "psx"),
                 rom("look-dos", "scummvm"),
             ],
@@ -2625,10 +2626,16 @@ fn a_game_can_choose_a_look_only_where_its_emulator_applies_one() {
         "iroriEngine",
         Some("retroarch:swanstation".into()),
     );
+    b.settings
+        .set_game_value(&id("look-psx-epsxe"), "iroriEngine", Some("epsxe".into()));
     b.rebuild_library();
 
+    // A standalone emulator offers the Looks it can apply.
+    let looks = b.game_looks(&id("look-psx")).unwrap();
+    assert_eq!(looks.offered, [Look::Sharp, Look::Smooth]);
+
     // A standalone emulator that can't apply Looks, and a system without any.
-    assert_eq!(b.game_looks(&id("look-psx")), None);
+    assert_eq!(b.game_looks(&id("look-psx-epsxe")), None);
     assert_eq!(b.game_looks(&id("look-dos")), None);
     assert_eq!(b.game_looks(&GameId::new(Runner::Gog, "not-a-rom")), None);
 

@@ -322,7 +322,8 @@ pub async fn launch_plan(
 
 /// The option values a launch of `manifest` reads: the options the user set
 /// (`set`) over the defaults, plus the Look the game plays with (see
-/// [`crate::look::look_for`]; `game_look` is empty when unset).
+/// [`crate::look::look_for`] among those `manifest` offers; `game_look` is
+/// empty when unset).
 fn launch_values(
     manifest: &EngineManifest,
     set: &BTreeMap<String, Value>,
@@ -331,7 +332,8 @@ fn launch_values(
     game_look: &str,
 ) -> BTreeMap<String, Value> {
     let mut values = manifest.option_values(set);
-    if let Some(look) = crate::look::look_for(app, system, game_look) {
+    let offered = crate::look::offered(manifest, system);
+    if let Some(look) = crate::look::look_for(app, system, &offered, game_look) {
         values.insert(crate::look::OPTION.into(), Value::from(look.as_str()));
     }
     values
@@ -584,5 +586,31 @@ mod look_tests {
         assert_eq!(values[crate::look::OPTION], "smooth");
         assert!(!shaded);
         assert!(text.contains("video_smooth = \"true\""), "{text}");
+    }
+
+    #[test]
+    fn only_an_engine_that_maps_the_look_gets_one() {
+        let _root = crate::test_root("play-look-values");
+        let app = AppSettings::default();
+        let mut m = (*crate::engine("epsxe").unwrap()).clone();
+        let look = |m: &EngineManifest, game_look: &str| {
+            launch_values(m, &BTreeMap::new(), &app, "psx", game_look)
+                .get(crate::look::OPTION)
+                .cloned()
+        };
+        assert_eq!(m.look, None);
+        assert_eq!(look(&m, "smooth"), None);
+
+        m.look = Some(crate::manifest::LookSpec {
+            ini: "duckstation.ini".into(),
+            sections: vec!["GPU".into()],
+            presets: BTreeMap::from([(
+                crate::Look::Smooth,
+                BTreeMap::from([("Filter".into(), "Bilinear".into())]),
+            )]),
+        });
+        // PlayStation offers Sharp first, but the engine maps only Smooth.
+        assert_eq!(look(&m, ""), Some(Value::from("smooth")));
+        assert_eq!(look(&m, "sharp"), Some(Value::from("smooth")));
     }
 }

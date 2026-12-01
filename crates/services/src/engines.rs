@@ -25,7 +25,7 @@ const OPEN_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
 /// The Looks one ROM game can choose from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameLooks {
-    /// What the game's system offers, its default first.
+    /// What the game's emulator offers for its system, the default first.
     pub offered: Vec<Look>,
     /// The Look the game plays with unless it chooses: its system's.
     pub system: Look,
@@ -318,24 +318,25 @@ impl Backend {
     }
 
     /// The Look games of `system` play with unless they set their own: the
-    /// user's choice, else the system's default. `None` when the system has no Look.
-    pub fn system_look(&self, system: &str) -> Option<Look> {
-        irori_engines::look::look_for(&self.settings.app(), system, "")
+    /// user's choice, else the default of what the system's emulator offers.
+    /// `None` when that emulator ([`Backend::system_engine`]) offers no Look.
+    pub fn system_look(&self, system: &str, statuses: &[EngineStatus]) -> Option<Look> {
+        let engine = self.system_engine(system, statuses)?;
+        let offered = irori_engines::look::offered_by(&engine, system);
+        irori_engines::look::look_for(&self.settings.app(), system, &offered, "")
     }
 
     /// The Looks the game can choose from: `None` unless it is a ROM whose
-    /// emulator applies Looks. Blocking (finds the emulator it plays with).
+    /// emulator offers Looks for its system. Blocking (finds the emulator it
+    /// plays with).
     pub fn game_looks(&self, id: &GameId) -> Option<GameLooks> {
         let game = self.game(id)?;
         let system = game.system.as_deref()?;
-        let offered = irori_engines::systems::get(system)?.looks.clone();
         let app = self.settings.app();
         let chosen = self.settings.game(id).engine;
         let engine = irori_engines::play::choice_for(&app, system, &chosen)?;
-        if !irori_engines::look::applied_by(&engine) {
-            return None;
-        }
-        let system = irori_engines::look::look_for(&app, system, "")?;
+        let offered = irori_engines::look::offered_by(&engine, system);
+        let system = irori_engines::look::look_for(&app, system, &offered, "")?;
         Some(GameLooks { offered, system })
     }
 

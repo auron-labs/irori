@@ -80,6 +80,14 @@
     "windows": "{engine_dir}/memstick"
   },
   "flatpakDataIn": "config",
+  "look": {
+    "ini": "{data_dir}/PSP/SYSTEM/ppsspp.ini",
+    "sections": ["DisplayLayout.Landscape", "Graphics"],
+    "presets": {
+      "sharp": { "BufferFiltering": "2", "DisplayIntegerScale": "True" },
+      "smooth": { "BufferFiltering": "1", "DisplayIntegerScale": "False" }
+    }
+  },
   "saves": {
     "layout": "learned",
     "roots": ["{data_dir}/PSP/SAVEDATA"],

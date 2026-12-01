@@ -1,6 +1,6 @@
 //! A system's Look on the Emulators page: one choice per system, under
 //! "More options" on the system's card, offered only while the system's
-//! emulator applies Looks (RetroArch so far).
+//! emulator offers Looks for it.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::IndexPath;
@@ -57,9 +57,14 @@ fn look_text(look: Look) -> (SharedString, SharedString) {
     }
 }
 
-/// The system offers Looks and its emulator applies them.
+/// The Looks the system's emulator `choice` offers for it, the default first.
+fn offered(system: &str, choice: Option<&EngineRef>) -> Vec<Look> {
+    choice.map_or_else(Vec::new, |c| irori_engines::look::offered_by(c, system))
+}
+
+/// The system's emulator offers Looks for it.
 fn applies(system: &System, choice: Option<&EngineRef>) -> bool {
-    !system.looks.is_empty() && choice.is_some_and(irori_engines::look::applied_by)
+    !offered(&system.id, choice).is_empty()
 }
 
 /// Every word of the lower-case `query` starts a word of `keywords`, so
@@ -80,12 +85,16 @@ impl EmulatorsView {
     /// selected and its default marked.
     pub(super) fn sync_look_selects(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let b = backend(cx);
+        let statuses = self.statuses.clone().unwrap_or_default();
         for system in irori_engines::systems::all()
             .iter()
             .filter(|s| !s.looks.is_empty())
         {
-            let items: Vec<LookChoice> = system
-                .looks
+            let looks = offered(&system.id, b.system_engine(&system.id, &statuses).as_ref());
+            if looks.is_empty() {
+                continue;
+            }
+            let items: Vec<LookChoice> = looks
                 .iter()
                 .enumerate()
                 .map(|(i, look)| {
@@ -104,8 +113,8 @@ impl EmulatorsView {
                 })
                 .collect();
             let ix = b
-                .system_look(&system.id)
-                .and_then(|l| system.looks.iter().position(|x| *x == l))
+                .system_look(&system.id, &statuses)
+                .and_then(|l| looks.iter().position(|x| *x == l))
                 .map(|row| IndexPath::default().row(row));
             match self.look_selects.get(&system.id) {
                 Some(select) => select.update(cx, |s, cx| {
@@ -114,16 +123,20 @@ impl EmulatorsView {
                 }),
                 None => {
                     let select = cx.new(|cx| SelectState::new(items, ix, window, cx));
-                    let (id, default) = (system.id.clone(), system.looks.first().copied());
+                    let id = system.id.clone();
                     self._subscriptions.push(cx.subscribe_in(
                         &select,
                         window,
-                        move |_, _, e: &SelectEvent<Vec<LookChoice>>, _, cx| {
+                        move |this, _, e: &SelectEvent<Vec<LookChoice>>, _, cx| {
                             let SelectEvent::Confirm(Some(value)) = e else {
                                 return;
                             };
-                            // The default is stored as no choice, so it follows
-                            // the built-in default should that change.
+                            // The default (the first Look the system's emulator
+                            // offers) is stored as no choice, so it follows the
+                            // built-in default should that change.
+                            let statuses = this.statuses.clone().unwrap_or_default();
+                            let engine = backend(cx).system_engine(&id, &statuses);
+                            let default = offered(&id, engine.as_ref()).first().copied();
                             let look = Look::parse(value).filter(|l| Some(*l) != default);
                             let (b, id) = (backend(cx), id.clone());
                             drop(
@@ -216,10 +229,11 @@ mod tests {
     }
 
     #[test]
-    fn only_retroarch_systems_with_looks_show_the_row() {
+    fn the_row_shows_where_the_emulator_applies_a_look_to_the_system() {
         assert!(applies_to("psx", "retroarch:swanstation"));
-        assert!(!applies_to("psx", "duckstation"));
-        assert!(!applies_to("ps2", "pcsx2"));
+        assert!(applies_to("psx", "duckstation"));
+        assert!(applies_to("ps2", "pcsx2"));
+        assert!(!applies_to("psx", "epsxe"));
         assert!(!applies_to("scummvm", "retroarch:scummvm"));
     }
 }

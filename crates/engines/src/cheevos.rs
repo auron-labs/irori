@@ -237,7 +237,12 @@ pub fn hardcore_enabled(engine: &str, install: &Installation, roots: &Roots) -> 
 }
 
 pub(crate) fn update_ini(path: &Path, section: &str, pairs: &[(&str, String)]) -> Result<()> {
-    let text = std::fs::read_to_string(path).unwrap_or_default();
+    // A file that exists but can't be read must not be replaced by a new one.
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
     let text = set_ini(&text, section, pairs);
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
@@ -415,6 +420,31 @@ mod tests {
         assert_eq!(
             set_ini("", "Cheevos", &[("Enabled", "true".into())]),
             "[Cheevos]\nEnabled = true\n"
+        );
+    }
+
+    #[test]
+    fn a_failed_ini_update_leaves_no_file_and_keeps_an_unreadable_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pairs = [("Enabled", "true".to_string())];
+
+        // The parent is a file: nothing is created.
+        let blocker = tmp.path().join("blocker");
+        std::fs::write(&blocker, "file").unwrap();
+        assert!(update_ini(&blocker.join("a.ini"), "S", &pairs).is_err());
+        assert!(!blocker.join("a.ini").exists());
+
+        // A settings file that isn't text is left as it was.
+        let binary = tmp.path().join("b.ini");
+        std::fs::write(&binary, [0xff, 0xfe, 0x00]).unwrap();
+        assert!(update_ini(&binary, "S", &pairs).is_err());
+        assert_eq!(std::fs::read(&binary).unwrap(), [0xff, 0xfe, 0x00]);
+        assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 2);
+
+        update_ini(&tmp.path().join("new/c.ini"), "S", &pairs).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(tmp.path().join("new/c.ini")).unwrap(),
+            "[S]\nEnabled = true\n"
         );
     }
 

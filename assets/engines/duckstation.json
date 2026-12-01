@@ -84,6 +84,14 @@
     "windows": "{engine_dir}"
   },
   "flatpakDataIn": "config",
+  "look": {
+    "ini": "{data_dir}/settings.ini",
+    "sections": ["Display"],
+    "presets": {
+      "sharp": { "Scaling": "NearestInteger", "Scaling24Bit": "NearestInteger" },
+      "smooth": { "Scaling": "BilinearSmooth", "Scaling24Bit": "BilinearSmooth" }
+    }
+  },
   "saves": {
     "layout": "learned",
     "roots": ["{data_dir}/memcards"],

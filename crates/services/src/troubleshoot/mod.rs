@@ -271,10 +271,18 @@ impl Backend {
 /// Whether a ROM of `system` plays in RetroArch with a Look that loads a
 /// shader preset. Blocking (finds the emulator it plays with).
 fn plays_with_shader_look(app: &AppSettings, system: &str, settings: &GameSettings) -> bool {
-    irori_engines::play::choice_for(app, system, &settings.engine)
-        .is_some_and(|engine| irori_engines::look::applied_by(&engine))
-        && irori_engines::look::look_for(app, system, &settings.look)
-            .is_some_and(irori_engines::Look::uses_shader)
+    let Some(engine) = irori_engines::play::choice_for(app, system, &settings.engine) else {
+        return false;
+    };
+    irori_engines::engine(&engine.engine)
+        .is_some_and(|m| m.kind == irori_engines::EngineKind::Retroarch)
+        && irori_engines::look::look_for(
+            app,
+            system,
+            &irori_engines::look::offered_by(&engine, system),
+            &settings.look,
+        )
+        .is_some_and(irori_engines::Look::uses_shader)
 }
 
 /// The command installing this system's Vulkan driver: the distribution from
