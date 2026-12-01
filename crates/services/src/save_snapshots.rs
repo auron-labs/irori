@@ -15,7 +15,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
-use irori_core::{GameId, Paths, json_store};
+use irori_core::{CloudSaveLocation, GameId, Paths, json_store};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
@@ -24,6 +24,9 @@ use sha2::{Digest as _, Sha256};
 const MAX_BYTES: u64 = 1024 * 1024 * 1024;
 
 const MANIFEST: &str = "snapshot.json";
+
+/// Where a cloud copy is downloaded to before it becomes a snapshot.
+const CLOUD_STAGING: &str = ".cloud.partial";
 
 /// One save location in a snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +39,18 @@ pub struct SnapshotLocation {
     pub folder: String,
 }
 
+/// Where a snapshot's saves were copied from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SnapshotOrigin {
+    /// This computer's save folders. Snapshots taken before origins existed
+    /// have none and read as this.
+    #[default]
+    Device,
+    /// The store's cloud saves, kept before a forced upload replaced them.
+    Cloud,
+}
+
 /// A snapshot of a game's saves.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveSnapshot {
@@ -45,8 +60,10 @@ pub struct SaveSnapshot {
     /// RFC 3339.
     pub created: String,
     /// What it was taken before: `download`, `auto`, `force-download`,
-    /// `force-upload` or `restore`.
+    /// `force-upload`, `restore` or, for a cloud copy, `before-forced-upload`.
     pub reason: String,
+    #[serde(default)]
+    pub origin: SnapshotOrigin,
     pub bytes: u64,
     pub files: u64,
     /// SHA-256 of the locations' contents (paths and bytes).
@@ -193,21 +210,14 @@ fn take_in(dir: &Path, saves: &str, reason: &str, keep: u32) -> Result<Option<Sa
         return Ok(None);
     }
     let created = irori_core::util::now_rfc3339();
-    // Sortable as text and unique: the time to the microsecond (fixed
-    // width), then a number in the unlikely case of two at once.
-    let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S%.6fZ").to_string();
-    let mut id = stamp.clone();
-    let mut n = 1;
-    while dir.join(&id).exists() {
-        n += 1;
-        id = format!("{stamp}-{n}");
-    }
+    let id = new_id(dir);
     let partial = dir.join(format!(".{id}.partial"));
     let _ = std::fs::remove_dir_all(&partial);
     let snapshot = SaveSnapshot {
         id: id.clone(),
         created,
         reason: reason.to_string(),
+        origin: SnapshotOrigin::Device,
         bytes,
         files: files.len() as u64,
         hash,
@@ -231,6 +241,114 @@ fn take_in(dir: &Path, saves: &str, reason: &str, keep: u32) -> Result<Option<Sa
     }
     json_store::write(&partial.join(MANIFEST), &snapshot)?;
     std::fs::rename(&partial, dir.join(&id)).context("Cannot keep the snapshot")?;
+    prune(dir, keep);
+    Ok(Some(snapshot))
+}
+
+/// A snapshot folder name, sortable as text and unique: the time to the
+/// microsecond (fixed width), then a number in the unlikely case of two at
+/// once.
+fn new_id(dir: &Path) -> String {
+    let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S%.6fZ").to_string();
+    let mut id = stamp.clone();
+    let mut n = 1;
+    while dir.join(&id).exists() {
+        n += 1;
+        id = format!("{stamp}-{n}");
+    }
+    id
+}
+
+/// An empty folder to download a game's cloud saves into, beside the
+/// snapshots so [`keep_cloud_copy`] can move it into place. Only a finished
+/// copy ever becomes a snapshot.
+pub fn cloud_staging(id: &GameId) -> Result<PathBuf> {
+    let staging = folder(id).join(CLOUD_STAGING);
+    let _ = std::fs::remove_dir_all(&staging);
+    std::fs::create_dir_all(&staging)
+        .with_context(|| format!("Cannot create {}", staging.display()))?;
+    Ok(staging)
+}
+
+/// Remove what [`cloud_staging`] made and no snapshot took.
+pub fn discard_cloud_staging(id: &GameId) {
+    let _ = std::fs::remove_dir_all(folder(id).join(CLOUD_STAGING));
+}
+
+/// Keep the cloud saves downloaded into [`cloud_staging`] (one folder per
+/// location, in the order of `locations`) as a snapshot taken before a
+/// forced upload replaces them, unless the newest snapshot holds the same
+/// files or there are none. Then keep the newest `keep`; with `keep` 0 the
+/// copy is still kept (alone) when the upload would delete a cloud file the
+/// local folders lack. Returns the snapshot kept.
+pub fn keep_cloud_copy(
+    id: &GameId,
+    locations: &[CloudSaveLocation],
+    keep: u32,
+) -> Result<Option<SaveSnapshot>> {
+    let dir = folder(id);
+    keep_cloud_copy_in(&dir, &dir.join(CLOUD_STAGING), locations, keep)
+}
+
+fn keep_cloud_copy_in(
+    dir: &Path,
+    staging: &Path,
+    locations: &[CloudSaveLocation],
+    keep: u32,
+) -> Result<Option<SaveSnapshot>> {
+    let folders: Vec<(String, PathBuf)> = locations
+        .iter()
+        .enumerate()
+        .map(|(ix, l)| (l.name.clone(), staging.join(ix.to_string())))
+        .collect();
+    let cloud = files(&folders);
+    if cloud.is_empty() {
+        return Ok(None);
+    }
+    let (hash, bytes) = fingerprint(&cloud)?;
+    if list_in(dir).first().is_some_and(|s| s.hash == hash) {
+        return Ok(None);
+    }
+    let keep = if keep > 0 {
+        keep
+    } else {
+        let local: Vec<(String, PathBuf)> = locations
+            .iter()
+            .map(|l| (l.name.clone(), irori_core::paths::expand_home(&l.location)))
+            .collect();
+        let local: std::collections::HashSet<_> = files(&local)
+            .into_iter()
+            .map(|(ix, rel, _)| (ix, rel))
+            .collect();
+        if cloud
+            .iter()
+            .all(|(ix, rel, _)| local.contains(&(*ix, rel.clone())))
+        {
+            return Ok(None);
+        }
+        1
+    };
+    let id = new_id(dir);
+    let snapshot = SaveSnapshot {
+        id: id.clone(),
+        created: irori_core::util::now_rfc3339(),
+        reason: "before-forced-upload".to_string(),
+        origin: SnapshotOrigin::Cloud,
+        bytes,
+        files: cloud.len() as u64,
+        hash,
+        locations: locations
+            .iter()
+            .enumerate()
+            .map(|(ix, l)| SnapshotLocation {
+                name: l.name.clone(),
+                path: l.location.clone(),
+                folder: ix.to_string(),
+            })
+            .collect(),
+    };
+    json_store::write(&staging.join(MANIFEST), &snapshot)?;
+    std::fs::rename(staging, dir.join(&id)).context("Cannot keep the cloud saves")?;
     prune(dir, keep);
     Ok(Some(snapshot))
 }

@@ -12,7 +12,7 @@ use gpui_kit::{
 };
 use irori_core::GameId;
 use irori_core::util::format_bytes;
-use irori_services::save_snapshots::SaveSnapshot;
+use irori_services::save_snapshots::{SaveSnapshot, SnapshotOrigin};
 use irori_ui::backend;
 use irori_ui::i18n::{t, t_args};
 
@@ -150,7 +150,7 @@ fn reason(snapshot: &SaveSnapshot) -> SharedString {
     t(match snapshot.reason.as_str() {
         "download" => "game.saves.snapshot_reason.download",
         "force-download" => "game.saves.snapshot_reason.force_download",
-        "force-upload" => "game.saves.snapshot_reason.force_upload",
+        "force-upload" | "before-forced-upload" => "game.saves.snapshot_reason.force_upload",
         "restore" => "game.saves.snapshot_reason.restore",
         _ => "game.saves.snapshot_reason.auto",
     })
@@ -184,7 +184,12 @@ impl Render for SaveSnapshotsSection {
                                 .min_w_0()
                                 .child(div().text_sm().truncate().child(when(s)))
                                 .child(div().text_xs().truncate().text_color(muted).child(t_args(
-                                    "game.saves.snapshot_details",
+                                    match s.origin {
+                                        SnapshotOrigin::Device => "game.saves.snapshot_details",
+                                        SnapshotOrigin::Cloud => {
+                                            "game.saves.snapshot_details_cloud"
+                                        }
+                                    },
                                     &[("reason", &reason(s)), ("size", &format_bytes(s.bytes))],
                                 ))),
                         )

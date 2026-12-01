@@ -10,6 +10,9 @@ use md5::{Digest as _, Md5};
 use serde::Deserialize;
 
 const USER_AGENT: &str = "GOGGalaxyCommunicationService/2.0.13.27 (Windows_32bit) dont_sync_marker/true installation_source/gog";
+/// The most a save download takes: of one file, and of a whole game's cloud
+/// saves. Larger is not a save game.
+pub const MAX_DOWNLOAD_BYTES: u64 = 1024 * 1024 * 1024;
 /// Hash GOG reports for deleted files (they are skipped).
 const DELETED_MD5: &str = "aadd86936a80ee8a369579c3926f1b3c";
 
@@ -301,7 +304,24 @@ impl Storage {
     }
 
     pub async fn download(&self, path: &str, dir: &Path) -> Result<()> {
-        let resp = self
+        self.download_capped(path, dir, MAX_DOWNLOAD_BYTES).await?;
+        Ok(())
+    }
+
+    /// Download every file of this location into `dir`, up to `max` bytes in
+    /// all; the bytes written.
+    pub async fn download_all(&self, dir: &Path, max: u64) -> Result<u64> {
+        let mut used = 0;
+        for f in self.list().await?.iter().filter(|f| f.md5 != DELETED_MD5) {
+            used += self.download_capped(&f.path, dir, max - used).await?;
+        }
+        Ok(used)
+    }
+
+    /// Download a file into `dir`, refusing one larger than `max` bytes (as
+    /// sent, and unpacked); the bytes written.
+    async fn download_capped(&self, path: &str, dir: &Path, max: u64) -> Result<u64> {
+        let mut resp = self
             .http
             .get(self.file_url(path))
             .bearer_auth(&self.token)
@@ -318,30 +338,43 @@ impl Storage {
             .headers()
             .get(reqwest::header::CONTENT_ENCODING)
             .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"gzip"));
-        let bytes = resp.bytes().await?.to_vec();
+        let too_large = format!("{path} is larger than a save download takes");
+        let mut bytes = Vec::new();
+        while let Some(chunk) = resp.chunk().await? {
+            if (bytes.len() + chunk.len()) as u64 > max {
+                bail!(too_large);
+            }
+            bytes.extend_from_slice(&chunk);
+        }
         let rel = irori_depot::path::normalize(path)?;
         let dest = irori_depot::path::join(dir, &rel);
-        tokio::task::spawn_blocking(move || -> Result<()> {
+        tokio::task::spawn_blocking(move || -> Result<u64> {
             use std::io::Read as _;
             // The body is gzip unless the transport already inflated it.
             let data = if gzipped || bytes.starts_with(&[0x1f, 0x8b]) {
                 let mut out = Vec::new();
-                match flate2::read::GzDecoder::new(bytes.as_slice()).read_to_end(&mut out) {
+                match flate2::read::GzDecoder::new(bytes.as_slice())
+                    .take(max + 1)
+                    .read_to_end(&mut out)
+                {
                     Ok(_) => out,
                     Err(_) => bytes,
                 }
             } else {
                 bytes
             };
+            if data.len() as u64 > max {
+                bail!(too_large);
+            }
             if let Some(parent) = dest.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            std::fs::write(&dest, data)?;
+            std::fs::write(&dest, &data)?;
             if let Some(t) = modified {
                 let f = std::fs::File::options().write(true).open(&dest)?;
                 let _ = f.set_modified(UNIX_EPOCH + Duration::from_secs(t));
             }
-            Ok(())
+            Ok(data.len() as u64)
         })
         .await?
     }
@@ -517,5 +550,25 @@ mod tests {
             .unwrap();
         assert_eq!((r.action, r.uploaded), (Action::Upload, 1));
         assert!(stored.lock().iter().any(|p| p == "/v1/u/c/saves/new.sav"));
+    }
+
+    #[tokio::test]
+    async fn downloads_every_file_within_the_cap() {
+        let server = TestServer::start(|req| match req.path.as_str() {
+            "/v1/u/c" => Resp::json(json!([
+                {"name": "saves/a.sav", "hash": "h", "last_modified": "2030-01-01T00:00:00+00:00"},
+                {"name": "saves/b/c.sav", "hash": "h", "last_modified": "2030-01-01T00:00:00+00:00"}])),
+            _ => Resp {
+                status: 200,
+                body: vec![7; 10],
+                ..Default::default()
+            },
+        });
+        let s = Storage::new(&server.base(), "tok", "u", "c", "saves").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(s.download_all(dir.path(), 20).await.unwrap(), 20);
+        assert_eq!(std::fs::read(dir.path().join("b/c.sav")).unwrap(), [7; 10]);
+        let e = s.download_all(dir.path(), 19).await.unwrap_err();
+        assert!(format!("{e:#}").contains("larger than"), "{e:#}");
     }
 }
