@@ -12,7 +12,7 @@ use gpui_kit::{
     AnyElement, AppContext as _, Context, IntoElement as _, ParentElement as _, SharedString,
     Styled as _, Window,
 };
-use irori_engines::{EngineKind, EngineRef, Look, System};
+use irori_engines::{EngineRef, Look, System};
 use irori_ui::backend;
 use irori_ui::i18n::{t, t_args};
 
@@ -59,10 +59,7 @@ fn look_text(look: Look) -> (SharedString, SharedString) {
 
 /// The system offers Looks and its emulator applies them.
 fn applies(system: &System, choice: Option<&EngineRef>) -> bool {
-    !system.looks.is_empty()
-        && choice
-            .and_then(|c| irori_engines::engine(&c.engine))
-            .is_some_and(|m| matches!(m.kind, EngineKind::Retroarch))
+    !system.looks.is_empty() && choice.is_some_and(irori_engines::look::applied_by)
 }
 
 /// Every word of the lower-case `query` starts a word of `keywords`, so

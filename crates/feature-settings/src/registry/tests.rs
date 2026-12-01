@@ -603,3 +603,13 @@ fn generic_tray_icon_option_is_linux_only_and_searchable() {
         cfg!(target_os = "linux")
     );
 }
+
+#[test]
+fn a_games_look_is_found_by_what_it_does() {
+    let look = find("iroriLook").unwrap();
+    assert_eq!(look.scope, Scope::GameOnly);
+    assert_eq!(look.section, FieldSection::Gpu);
+    for query in ["shader", "scanlines", "crt", "look"] {
+        assert!(look.matches(query), "{query}");
+    }
+}

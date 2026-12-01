@@ -2586,3 +2586,60 @@ fn a_systems_look_is_kept_until_reset_to_its_default() {
     assert_eq!(b.system_look("nes"), Some(Look::Crt));
     assert!(b.settings.app().system_looks.is_empty());
 }
+
+#[test]
+fn a_game_can_choose_a_look_only_where_its_emulator_applies_one() {
+    use irori_core::GameId;
+    use irori_engines::Look;
+    isolate_paths();
+    let rom = |app: &str, system: &str| {
+        Arc::new(
+            GameInfo {
+                runner: Some(Runner::Emulation),
+                app_name: app.into(),
+                title: app.into(),
+                system: Some(system.into()),
+                ..Default::default()
+            }
+            .finalize(),
+        )
+    };
+    let b = Backend::start_headless(|_, _| {
+        vec![Arc::new(ListStore {
+            runner: Runner::Emulation,
+            games: vec![
+                rom("look-psx", "psx"),
+                rom("look-psx-retroarch", "psx"),
+                rom("look-dos", "scummvm"),
+            ],
+        })]
+    })
+    .unwrap();
+    let id = |app: &str| GameId::new(Runner::Emulation, app);
+    b.settings
+        .update_app(|s| _ = s.system_engines.insert("psx".into(), "duckstation".into()));
+    b.settings.set_game_value(
+        &id("look-psx-retroarch"),
+        "iroriEngine",
+        Some("retroarch:swanstation".into()),
+    );
+    b.rebuild_library();
+
+    // A standalone emulator that can't apply Looks, and a system without any.
+    assert_eq!(b.game_looks(&id("look-psx")), None);
+    assert_eq!(b.game_looks(&id("look-dos")), None);
+    assert_eq!(b.game_looks(&GameId::new(Runner::Gog, "not-a-rom")), None);
+
+    let looks = b.game_looks(&id("look-psx-retroarch")).unwrap();
+    assert!(looks.offered.len() > 1);
+    assert_eq!(Some(&looks.system), looks.offered.first());
+
+    // The game's own Look never changes what it inherits.
+    b.set_system_look("psx", Some(Look::Smooth));
+    b.settings
+        .set_game_value(&id("look-psx-retroarch"), "iroriLook", Some("crt".into()));
+    assert_eq!(
+        b.game_looks(&id("look-psx-retroarch")).unwrap().system,
+        Look::Smooth
+    );
+}

@@ -732,6 +732,27 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     .keywords(&["gamescope", "options", "arguments"])
     .requires(NEEDS_GAMESCOPE),
     // ---- GPU ----
+    game_only(
+        "iroriLook",
+        "settings.field.look.label",
+        Gpu,
+        "settings.group.display",
+        Custom(CustomKind::GameLook),
+    )
+    .keywords(&[
+        "look",
+        "shader",
+        "shaders",
+        "scanlines",
+        "crt",
+        "filter",
+        "scaling",
+        "pixels",
+        "lcd",
+        "smooth",
+        "sharp",
+        "emulator",
+    ]),
     game(
         "enableWineWayland",
         "settings.field.enable_wine_wayland.label",

@@ -88,6 +88,62 @@ impl SettingsForm {
         .detach();
     }
 
+    /// Find the Looks a ROM game can choose from.
+    pub(super) fn load_game_looks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let FormTarget::Game(id) = &self.target else {
+            return;
+        };
+        let (b, id) = (backend(cx), id.clone());
+        let job = b.spawn_blocking({
+            let b = b.clone();
+            move || b.game_looks(&id)
+        });
+        let task = irori_ui::run(cx, async move { Ok(job.await?) });
+        cx.spawn_in(window, async move |this, cx| {
+            let looks = task.await.unwrap_or_else(|e| {
+                tracing::warn!("looks of the game: {e:#}");
+                None
+            });
+            this.update_in(cx, |this, window, cx| {
+                this.game_looks = looks;
+                this.sync_look_select(window, cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The game's Look choice: its system's Look, then each Look the system
+    /// offers.
+    pub(super) fn sync_look_select(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(state), Some(looks)) = (
+            self.choices.get("iroriLook").cloned(),
+            self.game_looks.clone(),
+        ) else {
+            return;
+        };
+        let system = look_text(looks.system).0;
+        let mut items = vec![ChoiceItem::new(
+            "",
+            t_args("settings.look.system_default", &[("look", system.as_ref())]),
+        )];
+        items.extend(
+            looks
+                .offered
+                .iter()
+                .map(|l| ChoiceItem::new(l.as_str(), look_text(*l).0)),
+        );
+        let current: SharedString = value_to_text(self.value("iroriLook"))
+            .trim()
+            .to_string()
+            .into();
+        state.update(cx, |s, cx| {
+            s.set_items(items, window, cx);
+            s.set_selected_value(&current, window, cx);
+        });
+    }
+
     /// Look for the prefixes a game could share (its prefix menu).
     pub(super) fn load_prefix_choices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let FormTarget::Game(id) = &self.target else {
@@ -322,4 +378,19 @@ impl SettingsForm {
             s.set_selected_value(&key, window, cx);
         });
     }
+}
+
+/// The Look's name and plain description in the interface language.
+pub(super) fn look_text(look: irori_services::Look) -> (SharedString, SharedString) {
+    use irori_services::Look;
+    let (name, description) = match look {
+        Look::Sharp => ("settings.look.sharp", "settings.look.sharp_description"),
+        Look::Smooth => ("settings.look.smooth", "settings.look.smooth_description"),
+        Look::Crt => ("settings.look.crt", "settings.look.crt_description"),
+        Look::HandheldLcd => (
+            "settings.look.handheld_lcd",
+            "settings.look.handheld_lcd_description",
+        ),
+    };
+    (t(name), t(description))
 }

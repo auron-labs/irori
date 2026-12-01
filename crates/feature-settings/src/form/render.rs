@@ -573,6 +573,23 @@ impl SettingsForm {
                     .into_any_element(),
                 None => div().into_any_element(),
             },
+            CustomKind::GameLook => match (self.choices.get(path), &self.game_looks) {
+                (Some(state), Some(looks)) => {
+                    let current = self
+                        .value(path)
+                        .and_then(Value::as_str)
+                        .and_then(irori_services::Look::parse)
+                        .filter(|l| looks.offered.contains(l))
+                        .unwrap_or(looks.system);
+                    row.help = super::loaders::look_text(current).1;
+                    Select::new(state)
+                        .id("field-iroriLook")
+                        .accessibility_label(spec.label_text())
+                        .w_64()
+                        .into_any_element()
+                }
+                _ => div().into_any_element(),
+            },
             CustomKind::ThemeName | CustomKind::AccentColor | CustomKind::FontFamily => {
                 match self.panels.get(path) {
                     Some(view) => view.clone().into_any_element(),

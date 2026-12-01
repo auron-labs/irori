@@ -204,6 +204,9 @@ pub enum CustomKind {
     /// The graphics card Windows hides from a game, fed by
     /// `Backend::hideable_gpus`.
     HiddenGpu,
+    /// A ROM game's Look: its system's, or one the game chooses from those
+    /// the system offers (`Backend::game_looks`).
+    GameLook,
     /// Release picker of a tool installed into Wine prefixes.
     ToolVersion(DxTool),
     /// Base font size slider (interface zoom).

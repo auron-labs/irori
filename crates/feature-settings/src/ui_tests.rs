@@ -585,6 +585,39 @@ fn power_mode_is_stored_per_game_and_resets(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn a_games_look_is_stored_per_game_and_resets(cx: &mut TestAppContext) {
+    use crate::registry::FieldSection;
+
+    let id = GameId::new(Runner::Sideload, "ui-test-look");
+    let target = FormTarget::Game(id.clone());
+    let (handle, form) = open(cx, move |window, cx| SettingsForm::new(target, window, cx));
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    cx.update_window(handle, |_, window, cx| {
+        form.update(cx, |f, cx| {
+            f.set_sections(vec![FieldSection::Gpu], cx);
+            f.write_for_test("iroriLook", Value::from("crt"), window, cx)
+        });
+        window.refresh();
+        let _ = window.draw(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(backend.settings.game(&id).look, "crt");
+    assert!(backend.settings.overrides(&id).is_overridden("iroriLook"));
+    // A game that isn't an emulated ROM has no Look to choose.
+    cx.update(|cx| {
+        assert!(!form.read(cx).visible_paths().contains(&"iroriLook"));
+    });
+    cx.update_window(handle, |_, window, cx| {
+        form.update(cx, |f, cx| f.reset_for_test("iroriLook", window, cx));
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(backend.settings.game(&id).look, "");
+    assert!(!backend.settings.overrides(&id).is_overridden("iroriLook"));
+}
+
 fn sample_displays() -> irori_services::displays::DisplayReport {
     use irori_services::displays::{Display, DisplayMode, DisplayReport};
     let main = Display {

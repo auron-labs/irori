@@ -186,14 +186,10 @@ pub async fn launch_plan(
     .context("checking BIOS files stopped")??;
 
     let (sys, chosen) = (game.system.clone(), settings.engine.clone());
-    let (choice, look) = tokio::task::spawn_blocking(move || {
-        (
-            choice_for(&app, &sys, &chosen),
-            crate::look::look_for(&app, &sys),
-        )
-    })
-    .await
-    .context("choosing the emulator stopped")?;
+    let choose_app = app.clone();
+    let choice = tokio::task::spawn_blocking(move || choice_for(&choose_app, &sys, &chosen))
+        .await
+        .context("choosing the emulator stopped")?;
     let choice = choice.with_context(|| format!("No emulator plays {} games", system.name))?;
     let manifest = crate::engine(&choice.engine)
         .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
@@ -230,6 +226,7 @@ pub async fn launch_plan(
             .map(|o| o.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
             .unwrap_or_default(),
     );
+    let (system_id, game_look) = (game.system.clone(), settings.look.clone());
     let (pin, own_settings, core) = (
         settings.engine_version.clone(),
         settings.engine_own_settings,
@@ -268,10 +265,7 @@ pub async fn launch_plan(
 
     let is_flatpak = installation.origin == crate::Origin::Flatpak;
     let (command, first_time) = tokio::task::spawn_blocking(move || -> Result<_> {
-        let mut values = m.option_values(&values_set);
-        if let Some(look) = look {
-            values.insert(crate::look::OPTION.into(), Value::from(look.as_str()));
-        }
+        let values = launch_values(&m, &values_set, &app, &system_id, &game_look);
         let build = |game: &GameFile| {
             crate::launch::command(&LaunchInput {
                 manifest: &m,
@@ -324,6 +318,23 @@ pub async fn launch_plan(
         track_wineserver: false,
         watch: None,
     })
+}
+
+/// The option values a launch of `manifest` reads: the options the user set
+/// (`set`) over the defaults, plus the Look the game plays with (see
+/// [`crate::look::look_for`]; `game_look` is empty when unset).
+fn launch_values(
+    manifest: &EngineManifest,
+    set: &BTreeMap<String, Value>,
+    app: &AppSettings,
+    system: &str,
+    game_look: &str,
+) -> BTreeMap<String, Value> {
+    let mut values = manifest.option_values(set);
+    if let Some(look) = crate::look::look_for(app, system, game_look) {
+        values.insert(crate::look::OPTION.into(), Value::from(look.as_str()));
+    }
+    values
 }
 
 fn is_flatpak_hud_var(key: &str) -> bool {
@@ -495,5 +506,83 @@ mod flatpak_hud_tests {
         assert!(run_idx < cfg_idx && cfg_idx < app_idx);
         assert!(run_idx < presets_idx && presets_idx < app_idx);
         assert!(run_idx < unset_idx && unset_idx < app_idx);
+    }
+}
+
+#[cfg(test)]
+mod look_tests {
+    use super::*;
+    use crate::Installation;
+    use crate::bios::BiosIndex;
+    use crate::discovery::Origin;
+
+    #[test]
+    fn a_games_look_reaches_the_retroarch_config() {
+        let _home = crate::retroarch_home_lock();
+        let root = crate::test_root("play-look");
+        let rom = root.join("roms/nes/Game.nes");
+        std::fs::create_dir_all(rom.parent().unwrap()).unwrap();
+        std::fs::write(&rom, b"x").unwrap();
+        let Some(file) = crate::retroarch::core_file("nestopia") else {
+            return;
+        };
+        let cores = crate::retroarch::cores_dir();
+        std::fs::create_dir_all(&cores).unwrap();
+        std::fs::write(cores.join(file), b"core").unwrap();
+        let home = crate::retroarch::home();
+        std::fs::create_dir_all(&home).unwrap();
+        let cfg = home.join("retroarch.cfg");
+
+        let m = crate::engine("retroarch").unwrap();
+        let inst = Installation {
+            engine: "retroarch".into(),
+            origin: Origin::Flatpak,
+            version: None,
+            program: "flatpak".into(),
+            flatpak: Some("org.example.retroarch".into()),
+            dir: None,
+            size: 0,
+        };
+        let mut app = AppSettings::default();
+        let set = BTreeMap::new();
+        // What RetroArch is told to load for a launch of `game_look`.
+        let launch = |app: &AppSettings, game_look: &str| {
+            let values = launch_values(&m, &set, app, "nes", game_look);
+            let spec = crate::launch::command(&LaunchInput {
+                manifest: &m,
+                installation: &inst,
+                game: &GameFile {
+                    path: rom.clone(),
+                    system: "nes".into(),
+                    content_dir: None,
+                    saves_key: None,
+                },
+                core: Some("nestopia"),
+                values: &values,
+                bios: &BiosIndex::default(),
+                own_settings: false,
+                state: None,
+            })
+            .unwrap();
+            let shaded = spec.args.iter().any(|a| a == "--set-shader");
+            let text = std::fs::read_to_string(&cfg).unwrap();
+            (values, shaded, text)
+        };
+
+        // NES defaults to CRT: scanlines, no smoothing.
+        let (values, shaded, text) = launch(&app, "");
+        assert_eq!(values[crate::look::OPTION], "crt");
+        assert!(shaded);
+        assert!(text.contains("video_smooth = \"false\""), "{text}");
+
+        // The system's own choice applies when the game has none.
+        app.system_looks.insert("nes".into(), "sharp".into());
+        assert_eq!(launch(&app, "").0[crate::look::OPTION], "sharp");
+
+        // The game's Look beats both.
+        let (values, shaded, text) = launch(&app, "smooth");
+        assert_eq!(values[crate::look::OPTION], "smooth");
+        assert!(!shaded);
+        assert!(text.contains("video_smooth = \"true\""), "{text}");
     }
 }

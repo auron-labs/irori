@@ -171,6 +171,9 @@ pub struct SettingsForm {
     graphics: Option<Arc<HostGraphics>>,
     /// Windows' display adapters, for `iroriHideGpu`, once looked for.
     hideable_gpus: Option<Arc<Vec<irori_services::gpu_hide::Adapter>>>,
+    /// Game target: the Looks a ROM game can choose from, once looked for;
+    /// `None` while looking and for a game that has no Look to choose.
+    game_looks: Option<irori_services::GameLooks>,
     /// The displays, for the HDR and gamescope hints (Linux, where those
     /// settings exist).
     displays: Option<Arc<irori_services::displays::DisplayReport>>,
@@ -259,6 +262,7 @@ impl SettingsForm {
             wine: None,
             graphics: None,
             hideable_gpus: None,
+            game_looks: None,
             displays: None,
             prefix_choices: None,
             tool_versions: HashMap::new(),
@@ -299,6 +303,9 @@ impl SettingsForm {
         }
         if this.fields.iter().any(|f| f.path == "iroriHideGpu") {
             this.load_hideable_gpus(window, cx);
+        }
+        if this.fields.iter().any(|f| f.path == "iroriLook") {
+            this.load_game_looks(window, cx);
         }
         let settings_model = models(cx).settings.clone();
         this._subscriptions.push(
