@@ -207,6 +207,32 @@ pub fn set_ini(text: &str, section: &str, pairs: &[(&str, String)]) -> String {
     out
 }
 
+/// The value of `key` in `[section]` of an INI text.
+fn ini_value<'a>(text: &'a str, section: &str, key: &str) -> Option<&'a str> {
+    let header = format!("[{section}]");
+    text.lines()
+        .skip_while(|l| l.trim() != header)
+        .skip(1)
+        .take_while(|l| !l.trim_start().starts_with('['))
+        .find_map(|l| {
+            let (k, v) = l.split_once('=')?;
+            k.trim().eq_ignore_ascii_case(key).then(|| v.trim())
+        })
+}
+
+/// Whether the standalone emulator `engine` has RetroAchievements hardcore
+/// on in its own settings, which forbids loading save states.
+pub fn hardcore_enabled(engine: &str, install: &Installation, roots: &Roots) -> bool {
+    let (file, section) = match engine {
+        "pcsx2" => (pcsx2_root(install, roots).join("inis/PCSX2.ini"), "Achievements"),
+        "duckstation" => (duckstation_settings(install, roots), "Cheevos"),
+        _ => return false,
+    };
+    std::fs::read_to_string(file).is_ok_and(|text| {
+        ini_value(&text, section, "ChallengeMode").is_some_and(|v| v.eq_ignore_ascii_case("true"))
+    })
+}
+
 pub(crate) fn update_ini(path: &Path, section: &str, pairs: &[(&str, String)]) -> Result<()> {
     let text = std::fs::read_to_string(path).unwrap_or_default();
     let text = set_ini(&text, section, pairs);
@@ -387,6 +413,22 @@ mod tests {
             set_ini("", "Cheevos", &[("Enabled", "true".into())]),
             "[Cheevos]\nEnabled = true\n"
         );
+    }
+
+    #[test]
+    fn standalone_hardcore_is_read_back_from_the_engines_settings() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = roots(tmp.path(), Os::Linux);
+        let sys = install(Origin::System, None);
+        for engine in ["pcsx2", "duckstation"] {
+            assert!(!hardcore_enabled(engine, &sys, &r), "{engine}");
+            let mut on = login();
+            sign_in(engine, &sys, &on, &r).unwrap();
+            assert!(hardcore_enabled(engine, &sys, &r), "{engine}");
+            on.hardcore = false;
+            sign_in(engine, &sys, &on, &r).unwrap();
+            assert!(!hardcore_enabled(engine, &sys, &r), "{engine}");
+        }
     }
 
     #[test]

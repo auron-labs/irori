@@ -72,7 +72,7 @@ pub fn installation_for(manifest: &EngineManifest, pin: &str) -> Result<crate::I
 /// The save states Continue offers for `game`, newest first: those of the
 /// RetroArch settings Irori manages, of the user's own RetroArch (read only)
 /// with "own settings" on, or of an engine whose manifest describes its
-/// states. RetroArch states are hidden while RetroAchievements hardcore is on.
+/// states. States are hidden while RetroAchievements hardcore is on.
 /// Blocking.
 pub fn save_states(app: &AppSettings, game: &GameFile, settings: &GameSettings) -> Vec<SaveState> {
     let Some(choice) = choice_for(app, &game.system, &settings.engine) else {
@@ -127,6 +127,13 @@ fn standalone_states(
     ) else {
         return Vec::new();
     };
+    if crate::cheevos::hardcore_enabled(
+        &manifest.id,
+        &installation,
+        &crate::cheevos::Roots::current(),
+    ) {
+        return Vec::new();
+    }
     let Some(data_dir) = crate::folders::folders(manifest, &installation).data else {
         return Vec::new();
     };

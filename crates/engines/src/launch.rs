@@ -225,6 +225,8 @@ pub(crate) fn core_for<'a>(
     state.and_then(|s| s.core.as_deref()).or(chosen)
 }
 
+const HARDCORE_NO_STATES: &str = "Save states are off while RetroAchievements hardcore mode is on, so this game can't continue from one";
+
 /// A state deleted since it was listed fails before launch, naming the game.
 fn ensure_state_exists(game: &GameFile, state: &SaveState) -> Result<()> {
     if !state.path.is_file() {
@@ -240,6 +242,11 @@ fn ensure_state_exists(game: &GameFile, state: &SaveState) -> Result<()> {
 
 /// Build the command. Blocking: links files and writes settings.
 pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
+    command_in(input, &crate::cheevos::Roots::current())
+}
+
+/// [`command`] with the folders emulators keep their settings in.
+fn command_in(input: &LaunchInput, roots: &crate::cheevos::Roots) -> Result<CommandSpec> {
     let LaunchInput {
         manifest,
         installation,
@@ -315,9 +322,7 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
                     .as_deref()
                     .is_some_and(crate::retroarch::hardcore_enabled)
                 {
-                    bail!(
-                        "Save states are off while RetroAchievements hardcore mode is on, so this game can't continue from one"
-                    );
+                    bail!(HARDCORE_NO_STATES);
                 }
                 ensure_state_exists(game, state)?;
                 args.extend(["--entryslot".into(), state.slot.to_string().into()]);
@@ -399,6 +404,9 @@ pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
         shared.push(dir);
     }
     if let (Some(spec), Some(state)) = (&manifest.states, state) {
+        if crate::cheevos::hardcore_enabled(&manifest.id, installation, roots) {
+            bail!(HARDCORE_NO_STATES);
+        }
         ensure_state_exists(game, state)?;
         let path = state.path.display().to_string();
         args.extend(
@@ -996,6 +1004,13 @@ mod tests {
             thumbnail: None,
             core: None,
         };
+        let roots = crate::cheevos::Roots {
+            os: Os::Linux,
+            home: root.join("home"),
+            xdg_config: root.join("home/.config"),
+            documents: root.join("home/Documents"),
+            retroarch_home: root.join("retroarch"),
+        };
         for (engine, system, ext) in [("duckstation", "psx", "cue"), ("pcsx2", "ps2", "iso")] {
             let m = crate::engine(engine).unwrap();
             let inst = installation(engine, Origin::System, Path::new("/usr/bin/emu"));
@@ -1008,7 +1023,8 @@ mod tests {
                 saves_key: None,
             };
             let build = |state: Option<&SaveState>| {
-                command(&LaunchInput {
+                command_in(
+                    &LaunchInput {
                     manifest: &m,
                     installation: &inst,
                     game: &game,
@@ -1017,7 +1033,9 @@ mod tests {
                     bios: &BiosIndex::default(),
                     own_settings: false,
                     state,
-                })
+                    },
+                    &roots,
+                )
                 .map(|c| {
                     c.args
                         .iter()
@@ -1044,6 +1062,17 @@ mod tests {
                 "{engine}: {err}"
             );
             std::fs::write(&state_file, b"state").unwrap();
+
+            // Hardcore in the engine's own settings forbids states.
+            let login = crate::cheevos::Login {
+                username: "player".into(),
+                token: "T".into(),
+                hardcore: true,
+            };
+            crate::cheevos::sign_in(engine, &inst, &login, &roots).unwrap();
+            let err = format!("{:#}", build(Some(&state)).unwrap_err());
+            assert!(err.contains("hardcore"), "{engine}: {err}");
+            assert!(build(None).is_ok(), "{engine}");
         }
     }
 
