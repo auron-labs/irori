@@ -571,3 +571,38 @@ async fn offers_the_newest_state_as_a_launch_option() {
         "no states, no option"
     );
 }
+
+#[tokio::test]
+async fn lists_a_multi_disc_games_states_by_the_playlist_it_launches() {
+    let dir = test_dir("continue-multidisc");
+    let roms = dir.join("roms");
+    touch(&roms.join("segacd/Lunar (USA) (Disc 1).chd"), b"x");
+    touch(&roms.join("segacd/Lunar (USA) (Disc 2).chd"), b"x");
+    let retroarch = dir.join("bin/retroarch");
+    touch(&retroarch, b"#!/bin/sh");
+    irori_engines::install::set_custom("retroarch", Some(&retroarch)).unwrap();
+    let Some(core) = irori_engines::retroarch::core_file("genesis_plus_gx") else {
+        return;
+    };
+    touch(&irori_engines::retroarch::cores_dir().join(core), b"core");
+    let app = AppSettings {
+        rom_folders: vec![roms.display().to_string()],
+        ..Default::default()
+    };
+    let s = store(&dir, app);
+    s.init().await.unwrap();
+    s.refresh(false).await.unwrap();
+    let game = s.games().into_iter().find(|g| g.title == "Lunar").unwrap();
+
+    // RetroArch names states after the playlist it was given, not a disc.
+    let states = irori_engines::retroarch::states_dir().join("Genesis Plus GX");
+    touch(&states.join(format!("{}.state1", game.app_name)), b"s");
+    touch(&states.join("Lunar (USA) (Disc 1).state2"), b"other");
+    let settings = GameSettings {
+        engine: "retroarch:genesis_plus_gx".into(),
+        ..Default::default()
+    };
+    let listed = s.save_states(&game.app_name, &settings).await.unwrap();
+    let slots: Vec<u32> = listed.iter().map(|st| st.slot).collect();
+    assert_eq!(slots, [1]);
+}
