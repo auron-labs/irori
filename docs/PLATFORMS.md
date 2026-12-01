@@ -1406,6 +1406,11 @@ Mode and where the daemon isn't running.
 A game's own power mode (`iroriPowerMode`) is recorded in `state/power-mode.json` while it
 runs, so a crash restores the previous mode at the next start.
 
+Big Picture's header battery (Linux) is UPower's display device on the system
+bus (`--system-talk-name=org.freedesktop.UPower`), read again whenever UPower
+signals a change rather than polled. It is hidden on a computer with no
+battery and in Steam's Game Mode.
+
 ## Streaming with Sunshine
 
 Irori finds Sunshine by its configuration folder: `~/.config/sunshine` on Linux and

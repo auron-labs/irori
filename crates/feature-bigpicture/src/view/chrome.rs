@@ -239,14 +239,25 @@ impl BigPictureView {
                     .when_some(self.render_output_control(c, cx), |d, control| {
                         d.child(control)
                     })
+                    .when_some(self.system_battery_status(), |d, status| {
+                        d.child(
+                            h_flex()
+                                .id("bp-system-battery")
+                                .role(Role::Status)
+                                .aria_label(status.aria)
+                                .flex_shrink_0()
+                                .gap_2()
+                                .text_color(if status.low {
+                                    c.danger
+                                } else {
+                                    c.muted_foreground
+                                })
+                                .child(Icon::new(status.icon))
+                                .child(status.label),
+                        )
+                    })
                     .when_some(controller, |d, info| {
-                        let battery_icon = match info.battery {
-                            gamepad::Battery::Charging(_) => Some(IconName::BatteryCharging),
-                            gamepad::Battery::Full => Some(IconName::BatteryFull),
-                            b if b.is_low() => Some(IconName::BatteryLow),
-                            gamepad::Battery::Discharging(_) => Some(IconName::BatteryMedium),
-                            _ => None,
-                        };
+                        let battery_icon = super::system_battery::battery_icon(info.battery);
                         let name = info.kind.label();
                         let aria = match info.battery.label() {
                             Some(battery) => t_args(

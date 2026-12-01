@@ -86,6 +86,7 @@ pub mod storage;
 mod store_facts;
 pub mod sunshine;
 pub mod sync;
+pub mod system_battery;
 pub mod trash;
 pub mod troubleshoot;
 pub mod updates;
@@ -163,6 +164,7 @@ pub use sunshine::{
     StreamClient, StreamHost, SunshineInstall, SunshineLogin, SunshineReport, SunshineStatus,
 };
 pub use sync::{RcloneInfo, SyncConflict, SyncDevice, SyncReport, SyncStatus, WebDavLogin};
+pub use system_battery::{BatterySource, BatteryState, SystemBattery};
 pub use updates::{
     AutoUpdateHold, COMPONENT_ROLLBACK_ARG, ComponentKind, ComponentReport, ComponentUpdate,
     PreviousBuild,
@@ -243,6 +245,8 @@ pub struct Inner {
     power_system: RwLock<Arc<dyn power::PowerSystem>>,
     /// What switches the power mode ([`power_profiles`]).
     power_profiles: RwLock<Arc<dyn power_profiles::PowerProfiles>>,
+    /// What reads the computer's battery ([`system_battery`]).
+    battery_source: RwLock<Arc<dyn system_battery::BatterySource>>,
     updates: RwLock<Arc<std::collections::HashSet<irori_core::GameId>>>,
     /// Stores whose last update check failed; their earlier answer stands.
     update_check_failed: RwLock<Vec<Runner>>,
@@ -396,6 +400,7 @@ impl Backend {
             open_sessions: tokio::sync::watch::Sender::new(0),
             power_system: RwLock::new(Arc::new(power::ThisSystem)),
             power_profiles: RwLock::new(Arc::new(power_profiles::ThisSystem)),
+            battery_source: RwLock::new(Arc::new(system_battery::ThisSystem)),
             updates: RwLock::new(Arc::default()),
             update_check_failed: RwLock::new(Vec::new()),
             components: updates::ComponentUpdates::load(),
