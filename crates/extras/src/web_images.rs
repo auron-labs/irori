@@ -638,10 +638,14 @@ mod tests {
             "https://duckduckgo.com/?q=Sonic%20%26%20Knuckles%20Mega%20Drive%20Chaos%20achievement%20guide"
         );
         let url = achievement_guide_url("ゼルダ \"é\"", "100%", None);
-        assert!(
-            url.is_ascii() && !url.contains('"') && url.contains("100%25"),
-            "{url}"
+        assert_eq!(
+            url,
+            "https://duckduckgo.com/?q=%E3%82%BC%E3%83%AB%E3%83%80%20%22%C3%A9%22%20100%25%20achievement%20guide"
         );
+        // The UI opens only http(s) links.
+        let parsed = url::Url::parse(&url).expect("valid url");
+        assert_eq!(parsed.scheme(), "https");
+        assert_eq!(parsed.host_str(), Some("duckduckgo.com"));
     }
 
     fn text_resp(body: &str) -> Resp {

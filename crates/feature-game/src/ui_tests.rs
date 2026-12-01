@@ -711,6 +711,29 @@ fn achievements_offer_a_guide_only_for_locked_visible_rows(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn tabbing_to_the_guide_link_reveals_it(cx: &mut TestAppContext) {
+    let (_b, handle, _page) = open_page(cx, steam_game().id());
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    let b = vcx.debug_bounds("kpi-achievements").expect("kpi");
+    vcx.simulate_click(b.center(), gpui_kit::Modifiers::default());
+    vcx.run_until_parked();
+    assert!(vcx.debug_bounds("achievement-guide-shown-1").is_none());
+
+    // The guide is not hidden from the keyboard: Tab reaches it, and it shows.
+    let mut revealed = false;
+    for _ in 0..100 {
+        vcx.update(|window, cx| window.focus_next(cx));
+        vcx.run_until_parked();
+        if vcx.debug_bounds("achievement-guide-shown-1").is_some() {
+            revealed = true;
+            break;
+        }
+    }
+    assert!(revealed, "Tab never reveals the guide link");
+}
+
+#[gpui_kit::test]
 fn hero_kpi_badges_tabs_and_cinema_media(cx: &mut TestAppContext) {
     let hltb = crate::HowLongToBeat {
         main: Some(11.),

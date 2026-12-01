@@ -1023,12 +1023,12 @@ impl GamePage {
             system,
         ))?;
         let id = gpui_kit::ElementId::from(("achievement-guide", row));
-        // The button keeps its own focus handle under its id; follow it so the
-        // action also appears when reached with the keyboard.
         let focus = window
             .use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle())
             .read(cx)
             .clone();
+        // The button's own focus handle is a descendant of this one.
+        let shown = focus.contains_focused(window, cx);
         Some(
             div()
                 .debug_selector(move || format!("achievement-guide-{row}"))
@@ -1036,7 +1036,12 @@ impl GamePage {
                 .opacity(0.)
                 .group_hover(format!("achievement-{row}"), |s| s.opacity(1.))
                 .track_focus(&focus)
-                .in_focus(|s| s.opacity(1.))
+                .tab_stop(false)
+                .when(shown, |d| {
+                    d.opacity(1.).child(
+                        div().debug_selector(move || format!("achievement-guide-shown-{row}")),
+                    )
+                })
                 .child(
                     Button::new(id)
                         .xsmall()
