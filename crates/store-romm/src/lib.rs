@@ -781,6 +781,36 @@ impl Store for RommStore {
         self.sync_rom_saves(app_name, direction, &ctx).await
     }
 
+    async fn launch_options(
+        &self,
+        app_name: &str,
+        settings: &irori_core::GameSettings,
+    ) -> Result<Vec<irori_core::LaunchOption>> {
+        let states = self.save_states(app_name, settings).await?;
+        Ok(states
+            .first()
+            .map(irori_core::LaunchOption::continue_from)
+            .into_iter()
+            .collect())
+    }
+
+    async fn save_states(
+        &self,
+        app_name: &str,
+        settings: &irori_core::GameSettings,
+    ) -> Result<Vec<irori_core::SaveState>> {
+        let Some(record) = self.record(app_name) else {
+            return Ok(Vec::new());
+        };
+        let game = game_file(app_name, &record);
+        let (app, settings) = ((self.settings)(), settings.clone());
+        tokio::task::spawn_blocking(move || {
+            irori_engines::play::save_states(&app, &game, &settings)
+        })
+        .await
+        .context("listing save states stopped")
+    }
+
     async fn launch(
         &self,
         app_name: &str,

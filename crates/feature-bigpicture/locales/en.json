@@ -126,6 +126,8 @@
   "bigpicture.details.last_played": "Last played",
   "bigpicture.details.playtime": "Playtime",
   "bigpicture.page.playtime": "Playtime",
+  "bigpicture.page.continue_from": "Continue from {date}, {time}",
+  "bigpicture.page.continue_slot": "Slot {slot}",
   "bigpicture.page.settings": "Game settings",
   "bigpicture.page.log": "Show log",
   "bigpicture.show.all": "All games",

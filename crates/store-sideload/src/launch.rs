@@ -411,6 +411,7 @@ mod tests {
 
     fn request(env: LaunchEnvironment) -> LaunchRequest {
         LaunchRequest {
+            state: None,
             settings: GameSettings {
                 launcher_args: "--setting \"two words\"".into(),
                 ..Default::default()

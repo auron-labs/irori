@@ -73,7 +73,7 @@ use crate::layout::{GridStep, HomeLayout, Metrics, grid_step};
 use crate::model::{
     Chip, ChipOptions, GameAction, GameState, LibraryFilter, PagePaneTab, PageRow, Row,
     StatusFilter, build_filter_rows, build_rows, chip_options, cover_action, cycle,
-    disabled_reason, install_platforms, library_games, main_action, page_rows,
+    disabled_reason, install_platforms, library_games, main_action,
 };
 use crate::theme::ShelfKind;
 use irori_services::{LibrarySnapshot, UserData};
@@ -127,6 +127,11 @@ struct GamePage {
     extras: page::PageExtras,
     /// Background loader cancelled automatically when the page closes or switches.
     _load_task: Option<Task<()>>,
+    /// Whether the game was running when last seen; its save states are read
+    /// again when that ends.
+    was_playing: bool,
+    /// The re-read of the save states, cancelled with the page.
+    _states_task: Option<Task<()>>,
 }
 
 /// What covers the screen above the tabs and pages.
@@ -303,7 +308,10 @@ impl BigPictureView {
                 this.schedule_idle(cx);
                 cx.notify();
             }),
-            cx.observe(&m.statuses, |_, _, cx| cx.notify()),
+            cx.observe(&m.statuses, |this, _, cx| {
+                this.reload_states_after_session(cx);
+                cx.notify();
+            }),
             cx.observe(&m.downloads, |_, _, cx| cx.notify()),
             cx.observe(&art_store(cx), |_, _, cx| cx.notify()),
             cx.observe_global::<crate::ShowGame>(|this, cx| this.show_requested_game(cx)),
@@ -978,7 +986,7 @@ impl BigPictureView {
             return;
         }
         let state = Self::game_state(&game, cx);
-        let rows = page_rows(state, install_platforms(&game).len(), self.show_log);
+        let rows = self.rows_for(&game, state);
         let Some(page) = &mut self.page else {
             return;
         };
@@ -1018,6 +1026,7 @@ impl BigPictureView {
                 .settings
                 .cached_overrides(&id)
                 .map(|o| page::count_effective_overrides(&defaults, &o)),
+            states: Vec::new(),
         };
         let game = models(cx)
             .library
@@ -1027,6 +1036,7 @@ impl BigPictureView {
             .cloned()
             .or_else(|| self.find_game(&id).cloned());
         let load_task = Self::load_page_extras(id.clone(), game.clone(), cx);
+        let page_id = id.clone();
         self.page = Some(GamePage {
             id,
             ix: 0,
@@ -1034,6 +1044,8 @@ impl BigPictureView {
             pane_tab: PagePaneTab::Overview,
             extras: initial_extras,
             _load_task: Some(load_task),
+            was_playing: models(cx).statuses.read(cx).is_playing(&page_id),
+            _states_task: None,
         });
         if let Some(game) = game
             && self.hero.as_ref().map(|h| h.id()) != Some(game.id())
@@ -1052,6 +1064,46 @@ impl BigPictureView {
         }
         self.focus.focus(window, cx);
         cx.notify();
+    }
+
+    /// The session may have written a state: read the open page's again
+    /// once its game stops.
+    fn reload_states_after_session(&mut self, cx: &mut Context<Self>) {
+        let Some(page) = &self.page else { return };
+        let playing = models(cx).statuses.read(cx).is_playing(&page.id);
+        let ended = page.was_playing && !playing;
+        if let Some(page) = &mut self.page {
+            page.was_playing = playing;
+        }
+        if ended {
+            self.reload_states(cx);
+        }
+    }
+
+    /// Read the open page's save states again, off the UI thread.
+    pub(super) fn reload_states(&mut self, cx: &mut Context<Self>) {
+        let Some(page) = &mut self.page else { return };
+        let id = page.id.clone();
+        let b = irori_ui::backend(cx);
+        let read_id = id.clone();
+        let task = irori_ui::run(cx, async move { Ok(b.save_states(&read_id).await) });
+        page._states_task = Some(cx.spawn(async move |this, cx| {
+            let states = match task.await {
+                Ok(states) => states,
+                Err(e) => {
+                    tracing::warn!("reading save states of {id:?} failed: {e:#}");
+                    return;
+                }
+            };
+            let _ = this.update(cx, |this, cx| {
+                if let Some(page) = &mut this.page
+                    && page.id == id
+                {
+                    page.extras.states = states;
+                    cx.notify();
+                }
+            });
+        }));
     }
 
     fn refresh_page_overrides(&mut self, cx: &mut Context<Self>) {
@@ -1073,6 +1125,7 @@ impl BigPictureView {
         let b = irori_ui::backend(cx);
         let defaults = models(cx).settings.read(cx).app.game.clone();
         let (key, read_id) = (id.key(), id.clone());
+        let read_id_states = id.clone();
         let read_task = irori_ui::run(cx, async move {
             let compat = match game.as_ref() {
                 Some(g) => b
@@ -1096,11 +1149,13 @@ impl BigPictureView {
                 .ok()
                 .map(|o| page::count_effective_overrides(&defaults, &o));
             let hltb_main_hours = b.hltb_times().hours.get(&key).copied();
+            let states = b.save_states(&read_id_states).await;
             Ok(page::PageExtras {
                 compat,
                 achievements,
                 hltb_main_hours,
                 overrides_count,
+                states,
             })
         });
         cx.spawn(async move |this, cx| {
@@ -1252,6 +1307,7 @@ impl BigPictureView {
     ) {
         match row {
             PageRow::Action(action) => self.activate_action(action, game, window, cx),
+            PageRow::Continue(ix) => self.continue_from(ix, game, window, cx),
             PageRow::Platform
             | PageRow::Favourite
             | PageRow::Log

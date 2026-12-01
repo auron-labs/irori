@@ -51,6 +51,7 @@ fn store(dir: &std::path::Path, app: AppSettings) -> Arc<EmulationStore> {
 
 fn request(settings: GameSettings, dir: &std::path::Path) -> LaunchRequest {
     LaunchRequest {
+        state: None,
         settings,
         environment: LaunchEnvironment::default(),
         option: None,
@@ -452,4 +453,156 @@ fn classifies_rom_cover_slots_by_aspect_ratio() {
     assert_eq!(cover_slot_for_dimensions(1330, 1000), CoverSlot::Wide);
     assert_eq!(cover_slot_for_dimensions(2100, 1500), CoverSlot::Wide);
     assert_eq!(cover_slot_for_dimensions(100, 0), CoverSlot::Cover);
+}
+
+#[tokio::test]
+async fn continues_a_retroarch_game_from_its_newest_state() {
+    let dir = test_dir("continue");
+    let roms = dir.join("roms");
+    touch(&roms.join("GB/Kirby (USA).gb"), b"x");
+    let retroarch = dir.join("bin/retroarch");
+    touch(&retroarch, b"#!/bin/sh");
+    irori_engines::install::set_custom("retroarch", Some(&retroarch)).unwrap();
+    let (Some(gambatte), Some(mgba)) = (
+        irori_engines::retroarch::core_file("gambatte"),
+        irori_engines::retroarch::core_file("mgba"),
+    ) else {
+        return;
+    };
+    let cores = irori_engines::retroarch::cores_dir();
+    touch(&cores.join(gambatte), b"core");
+    touch(&cores.join(mgba), b"core");
+    let states = irori_engines::retroarch::states_dir();
+    touch(&states.join("Gambatte/Kirby (USA).state"), b"old");
+    touch(&states.join("mGBA/Kirby (USA).state1"), b"new");
+    std::fs::File::options()
+        .write(true)
+        .open(states.join("mGBA/Kirby (USA).state1"))
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60))
+        .unwrap();
+
+    let app = AppSettings {
+        rom_folders: vec![roms.display().to_string()],
+        ..Default::default()
+    };
+    let s = store(&dir, app);
+    s.init().await.unwrap();
+    s.refresh(false).await.unwrap();
+    let kirby = s.games().into_iter().find(|g| g.title == "Kirby").unwrap();
+    let settings = GameSettings {
+        engine: "retroarch:gambatte".into(),
+        ..Default::default()
+    };
+
+    let listed = s.save_states(&kirby.app_name, &settings).await.unwrap();
+    assert_eq!(listed.len(), 2);
+    assert_eq!(listed[0].slot, 1, "newest first");
+
+    // The state's own core runs, whatever core the game is set to.
+    let mut launch = request(settings.clone(), &dir);
+    launch.state = Some(listed[0].clone());
+    let plan = s
+        .launch(&kirby.app_name, &launch, OpContext::detached())
+        .await
+        .unwrap();
+    let args: Vec<String> = plan
+        .command
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let slot = args.iter().position(|a| a == "--entryslot").unwrap();
+    assert_eq!(args[slot + 1], "1");
+    let core = args.iter().position(|a| a == "-L").unwrap();
+    assert!(args[core + 1].contains("mgba"), "{args:?}");
+
+    // A state deleted since the list was read stops the launch with a plain reason.
+    std::fs::remove_file(&listed[0].path).unwrap();
+    let err = s
+        .launch(&kirby.app_name, &launch, OpContext::detached())
+        .await
+        .unwrap_err();
+    assert!(format!("{err:#}").contains("Kirby"), "{err:#}");
+}
+
+#[tokio::test]
+async fn offers_the_newest_state_as_a_launch_option() {
+    let dir = test_dir("continue-option");
+    let roms = dir.join("roms");
+    touch(&roms.join("GB/Tetris (World).gb"), b"x");
+    let states = irori_engines::retroarch::states_dir();
+    touch(&states.join("Gambatte/Tetris (World).state"), b"old");
+    touch(&states.join("Gambatte/Tetris (World).state2"), b"new");
+    std::fs::File::options()
+        .write(true)
+        .open(states.join("Gambatte/Tetris (World).state2"))
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60))
+        .unwrap();
+    let app = AppSettings {
+        rom_folders: vec![roms.display().to_string()],
+        ..Default::default()
+    };
+    let s = store(&dir, app);
+    s.init().await.unwrap();
+    s.refresh(false).await.unwrap();
+    let tetris = s.games().into_iter().find(|g| g.title == "Tetris").unwrap();
+    let settings = GameSettings {
+        engine: "retroarch:gambatte".into(),
+        ..Default::default()
+    };
+
+    let options = s.launch_options(&tetris.app_name, &settings).await.unwrap();
+    let [irori_core::LaunchOption::Continue { slot, core, .. }] = options.as_slice() else {
+        panic!("expected one Continue option, got {options:?}");
+    };
+    assert_eq!(*slot, 2, "the newest state");
+    assert_eq!(core.as_deref(), Some("gambatte"));
+
+    for file in ["Tetris (World).state", "Tetris (World).state2"] {
+        std::fs::remove_file(states.join("Gambatte").join(file)).unwrap();
+    }
+    assert!(
+        s.launch_options(&tetris.app_name, &settings)
+            .await
+            .unwrap()
+            .is_empty(),
+        "no states, no option"
+    );
+}
+
+#[tokio::test]
+async fn lists_a_multi_disc_games_states_by_the_playlist_it_launches() {
+    let dir = test_dir("continue-multidisc");
+    let roms = dir.join("roms");
+    touch(&roms.join("segacd/Lunar (USA) (Disc 1).chd"), b"x");
+    touch(&roms.join("segacd/Lunar (USA) (Disc 2).chd"), b"x");
+    let retroarch = dir.join("bin/retroarch");
+    touch(&retroarch, b"#!/bin/sh");
+    irori_engines::install::set_custom("retroarch", Some(&retroarch)).unwrap();
+    let Some(core) = irori_engines::retroarch::core_file("genesis_plus_gx") else {
+        return;
+    };
+    touch(&irori_engines::retroarch::cores_dir().join(core), b"core");
+    let app = AppSettings {
+        rom_folders: vec![roms.display().to_string()],
+        ..Default::default()
+    };
+    let s = store(&dir, app);
+    s.init().await.unwrap();
+    s.refresh(false).await.unwrap();
+    let game = s.games().into_iter().find(|g| g.title == "Lunar").unwrap();
+
+    // RetroArch names states after the playlist it was given, not a disc.
+    let states = irori_engines::retroarch::states_dir().join("Genesis Plus GX");
+    touch(&states.join(format!("{}.state1", game.app_name)), b"s");
+    touch(&states.join("Lunar (USA) (Disc 1).state2"), b"other");
+    let settings = GameSettings {
+        engine: "retroarch:genesis_plus_gx".into(),
+        ..Default::default()
+    };
+    let listed = s.save_states(&game.app_name, &settings).await.unwrap();
+    let slots: Vec<u32> = listed.iter().map(|st| st.slot).collect();
+    assert_eq!(slots, [1]);
 }

@@ -63,6 +63,8 @@ pub(super) struct PageExtras {
     pub achievements: Option<GameAchievements>,
     pub hltb_main_hours: Option<u32>,
     pub overrides_count: Option<usize>,
+    /// The save states Continue lists, newest first.
+    pub states: Vec<irori_core::SaveState>,
 }
 
 /// Number of per-game settings keys differing from `defaults`.
@@ -172,6 +174,12 @@ pub(super) fn compat_pill(
 }
 
 impl BigPictureView {
+    /// The open page's rows for `game`.
+    pub(super) fn rows_for(&self, game: &GameInfo, state: GameState) -> Vec<PageRow> {
+        let states = self.page.as_ref().map_or(0, |p| p.extras.states.len());
+        page_rows(state, install_platforms(game).len(), states, self.show_log)
+    }
+
     pub(super) fn render_page(
         &mut self,
         c: Colors,
@@ -183,8 +191,7 @@ impl BigPictureView {
             return div().into_any_element();
         };
         let state = Self::game_state(&game, cx);
-        let platforms = install_platforms(&game);
-        let rows = page_rows(state, platforms.len(), self.show_log);
+        let rows = self.rows_for(&game, state);
         let show_log = self.show_log && rows.contains(&PageRow::Log);
         self.sync_log(show_log.then(|| game.id()).as_ref(), cx);
         let focused = self
@@ -427,6 +434,20 @@ impl BigPictureView {
             .into_any_element()
     }
 
+    /// "Continue from Oct 11, 21:40" for the n-th state.
+    fn continue_label(&self, n: usize) -> SharedString {
+        let (date, time) = self
+            .page
+            .as_ref()
+            .and_then(|p| p.extras.states.get(n))
+            .map(|s| irori_ui::dates::local_date_and_time(s.modified))
+            .unwrap_or_default();
+        t_args(
+            "bigpicture.page.continue_from",
+            &[("date", &date), ("time", &time)],
+        )
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn render_row(
         &self,
@@ -442,6 +463,7 @@ impl BigPictureView {
         let focused = focused && self.overlay.is_none();
         let (icon, label) = match row {
             PageRow::Action(action) => (action.icon(), action.label()),
+            PageRow::Continue(n) => (IconName::Play, self.continue_label(n)),
             PageRow::Platform => (IconName::Monitor, t("bigpicture.page.platform")),
             PageRow::Favourite => (
                 if state.favourite {
@@ -533,6 +555,23 @@ impl BigPictureView {
                 )
             }
             PageRow::Action(_) => None,
+            PageRow::Continue(n) => {
+                self.page
+                    .as_ref()
+                    .and_then(|p| p.extras.states.get(n))
+                    .map(|state| {
+                        div()
+                            .flex_shrink_0()
+                            .text_sm()
+                            .font_semibold()
+                            .text_color(ink.opacity(0.75))
+                            .child(t_args(
+                                "bigpicture.page.continue_slot",
+                                &[("slot", &state.slot.to_string())],
+                            ))
+                            .into_any_element()
+                    })
+            }
             PageRow::Platform => {
                 let current = self
                     .page
@@ -590,7 +629,10 @@ impl BigPictureView {
         };
 
         let element = h_flex()
-            .id(row.id())
+            .id(match row {
+                PageRow::Continue(n) => SharedString::from(format!("{}-{n}", row.id())),
+                _ => SharedString::from(row.id()),
+            })
             .role(Role::MenuItem)
             .aria_label(label.clone())
             .aria_selected(focused)

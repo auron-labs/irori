@@ -1242,6 +1242,7 @@ fn ppsspp_settings() -> irori_core::GameSettings {
 async fn play(s: &RommStore, apps: &[&str], play: impl FnOnce()) {
     for app in apps {
         let request = irori_core::LaunchRequest {
+            state: None,
             settings: ppsspp_settings(),
             environment: Default::default(),
             option: None,

@@ -237,6 +237,7 @@ async fn installs_updates_repairs_launches_and_uninstalls() {
     // Launch through Wine (offline: no SDK download).
     let prefix = f.root.join("prefix");
     let request = LaunchRequest {
+        state: None,
         settings: GameSettings::default(),
         environment: LaunchEnvironment {
             without_wine: false,

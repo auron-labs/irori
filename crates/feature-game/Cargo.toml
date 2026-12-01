@@ -26,6 +26,7 @@ irori-recomp-api.workspace = true
 irori-romm.workspace = true
 gpui-kit.workspace = true
 anyhow.workspace = true
+tracing.workspace = true
 tokio.workspace = true
 futures.workspace = true
 serde_json.workspace = true

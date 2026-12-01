@@ -939,7 +939,12 @@ impl GamePage {
             Vec::new()
         };
         let has_actions = !irori_ui::user_actions::list(&self.id, cx).is_empty();
-        if options.is_empty() && !has_actions && !self.id.runner.manages_installs() {
+        let resume = self.continue_option.clone();
+        if options.is_empty()
+            && resume.is_none()
+            && !has_actions
+            && !self.id.runner.manages_installs()
+        {
             return play;
         }
         let current = self.selected_option.clone();
@@ -968,6 +973,21 @@ impl GamePage {
                 }
                 if !options.is_empty() {
                     menu = menu.separator();
+                }
+                if let Some(resume) = &resume {
+                    let (page, resume) = (page.clone(), resume.clone());
+                    menu = menu
+                        .item(
+                            PopupMenuItem::new(super::continue_states::continue_label(
+                                resume.save_state().as_ref(),
+                            ))
+                            .icon(IconName::Play)
+                            .on_click(move |_, window, cx| {
+                                let resume = resume.clone();
+                                page.update(cx, |p, cx| p.play(Some(resume), window, cx));
+                            }),
+                        )
+                        .separator();
                 }
                 if emulated {
                     let id = id.clone();

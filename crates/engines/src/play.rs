@@ -14,7 +14,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use anyhow::{Context as _, Result, bail};
 use irori_core::process::CommandSpec;
 use irori_core::{
-    AppSettings, Event, EventBus, LaunchPlan, LaunchRequest, Notice, NoticeLevel, OpContext,
+    AppSettings, Event, EventBus, GameSettings, LaunchPlan, LaunchRequest, Notice, NoticeLevel,
+    OpContext, SaveState,
 };
 
 use serde_json::Value;
@@ -66,6 +67,78 @@ pub fn installation_for(manifest: &EngineManifest, pin: &str) -> Result<crate::I
         ),
         Err(missing) => Err(missing.into()),
     }
+}
+
+/// The save states Continue offers for `game`, newest first: those of the
+/// RetroArch settings Irori manages, of the user's own RetroArch (read only)
+/// with "own settings" on, or of an engine whose manifest describes its
+/// states. States are hidden while RetroAchievements hardcore is on.
+/// Blocking.
+pub fn save_states(app: &AppSettings, game: &GameFile, settings: &GameSettings) -> Vec<SaveState> {
+    let Some(choice) = choice_for(app, &game.system, &settings.engine) else {
+        return Vec::new();
+    };
+    let Some(manifest) = crate::engine(&choice.engine) else {
+        return Vec::new();
+    };
+    if manifest.kind != EngineKind::Retroarch {
+        return standalone_states(&manifest, game, settings);
+    }
+    if settings.engine_own_settings {
+        let config = crate::retroarch::user_config();
+        if config
+            .as_deref()
+            .is_some_and(crate::retroarch::hardcore_enabled)
+        {
+            return Vec::new();
+        }
+        return crate::retroarch::list_user_states(
+            &manifest,
+            &game.system,
+            &game.path,
+            config.as_deref(),
+        );
+    }
+    if crate::retroarch::hardcore_enabled(&crate::retroarch::home().join("retroarch.cfg")) {
+        return Vec::new();
+    }
+    crate::retroarch::list_states(
+        &manifest,
+        &game.system,
+        &game.path,
+        &crate::retroarch::states_dir(),
+        true,
+    )
+}
+
+/// The states of an engine whose manifest describes them, found by the
+/// disc's serial. Blocking.
+fn standalone_states(
+    manifest: &EngineManifest,
+    game: &GameFile,
+    settings: &GameSettings,
+) -> Vec<SaveState> {
+    let Some(spec) = &manifest.states else {
+        return Vec::new();
+    };
+    let (Some(serial), Ok(installation)) = (
+        crate::states::disc_serial(&game.path),
+        installation_for(manifest, &settings.engine_version),
+    ) else {
+        return Vec::new();
+    };
+    if crate::cheevos::hardcore_enabled(
+        &manifest.id,
+        &installation,
+        &crate::cheevos::Roots::current(),
+    ) {
+        return Vec::new();
+    }
+    let Some(data_dir) = crate::folders::folders(manifest, &installation).data else {
+        return Vec::new();
+    };
+    let vars = crate::launch::Vars::new(manifest, &installation, Some(&data_dir));
+    crate::states::list(spec, Path::new(&vars.expand(&spec.dir)), &serial)
 }
 
 /// Builds the emulator's command for a game: the default passes `game` to
@@ -120,8 +193,11 @@ pub async fn launch_plan(
     let manifest = crate::engine(&choice.engine)
         .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
 
-    // RetroArch cores are small: fetch a missing one on the way.
-    if let Some(core) = &choice.core
+    // RetroArch cores are small: fetch a missing one on the way. A state
+    // only loads in the core that made it.
+    let core_choice =
+        crate::launch::core_for(choice.core.as_deref(), request.state.as_ref()).map(str::to_string);
+    if let Some(core) = &core_choice
         && crate::retroarch::installed_core(core).is_none()
     {
         (ctx.step)("Installing the emulator core");
@@ -152,8 +228,9 @@ pub async fn launch_plan(
     let (pin, own_settings, core) = (
         settings.engine_version.clone(),
         settings.engine_own_settings,
-        choice.core.clone(),
+        core_choice,
     );
+    let state = request.state.clone();
     let m2 = m.clone();
     let installation = tokio::task::spawn_blocking(move || installation_for(&m2, &pin))
         .await
@@ -196,6 +273,7 @@ pub async fn launch_plan(
                 values: &values,
                 bios: &index,
                 own_settings,
+                state: state.as_ref(),
             })
         };
         let command = match prepare {

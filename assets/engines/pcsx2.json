@@ -99,5 +99,10 @@
     "depth": 1,
     "exclude": ["_pcsx2_*"]
   },
+  "states": {
+    "dir": "{data_dir}/sstates",
+    "file": "^{serial} \\([0-9A-F]{8}\\)\\.(?P<slot>\\d+)\\.p2s$",
+    "load": ["-statefile", "{state}"]
+  },
   "exitHotkey": "Esc"
 }

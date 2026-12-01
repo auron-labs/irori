@@ -12,6 +12,7 @@ use irori_core::{
 
 fn test_launch_request() -> LaunchRequest {
     LaunchRequest {
+        state: None,
         settings: GameSettings::default(),
         environment: LaunchEnvironment::default(),
         option: None,

@@ -248,6 +248,7 @@ async fn login_refresh_install_update_uninstall() {
 
     // Launch plan for the native build.
     let req = LaunchRequest {
+        state: None,
         settings: Default::default(),
         environment: LaunchEnvironment::default(),
         option: None,

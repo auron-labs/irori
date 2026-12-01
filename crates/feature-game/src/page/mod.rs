@@ -12,6 +12,7 @@
 mod achievements;
 mod age_rating;
 pub(crate) mod compat;
+mod continue_states;
 mod copies;
 mod details;
 mod drawer;
@@ -165,6 +166,13 @@ pub struct GamePage {
     /// Hidden achievements the user chose to see.
     achievement_reveal: achievements::Reveal,
     launch_options: Vec<LaunchOption>,
+    /// Play with...'s "Continue from" entry for the newest save state: kept
+    /// out of `launch_options`, which Play remembers and picks from.
+    continue_option: Option<LaunchOption>,
+    /// The save states Continue offers, newest first.
+    states: Vec<irori_core::SaveState>,
+    /// Every state is shown, not just the latest few.
+    states_expanded: bool,
     launch_select: Entity<ChoiceSelect>,
     selected_option: Option<LaunchOption>,
     compat: Load<CompatibilityInfo>,
@@ -352,6 +360,9 @@ impl GamePage {
             achievement_view: achievements::RowsCache::default(),
             achievement_reveal: achievements::Reveal::default(),
             launch_options: Vec::new(),
+            continue_option: None,
+            states: Vec::new(),
+            states_expanded: false,
             launch_select,
             selected_option: None,
             compat: Load::Idle,
@@ -419,6 +430,17 @@ impl GamePage {
         self.game.as_ref().map(|g| g.title.clone().into())
     }
 
+    /// The "Continue from" entry of Play with..., for the newest save state.
+    #[cfg(test)]
+    pub(crate) fn continue_states(&self) -> &[irori_core::SaveState] {
+        &self.states
+    }
+
+    #[cfg(test)]
+    pub(crate) fn continue_option(&self) -> Option<LaunchOption> {
+        self.continue_option.clone()
+    }
+
     /// The launch option Play uses.
     pub fn selected_launch_option(&self) -> Option<&LaunchOption> {
         self.selected_option.as_ref()
@@ -452,12 +474,15 @@ impl GamePage {
         }
         if !game.is_installed {
             self.launch_options.clear();
+            self.continue_option = None;
+            self.states.clear();
             self.selected_option = None;
             self.files_available = true;
             self.shortcuts_exist = None;
             self.measured_size = None;
             return;
         }
+        self.load_states(cx);
         let b = backend(cx);
         let id = self.id.clone();
         let browser = game.browser_url.is_some();
@@ -471,7 +496,10 @@ impl GamePage {
                 let store = b
                     .store(id.runner)
                     .ok_or_else(|| crate::i18n::store_unavailable(id.runner))?;
-                let options = store.launch_options(&id.app_name).await.unwrap_or_default();
+                let options = store
+                    .launch_options(&id.app_name, &b.settings.game(&id))
+                    .await
+                    .unwrap_or_default();
                 let available = browser || store.is_available(&id.app_name).await;
                 let shortcuts = irori_extras::shortcuts::exists(&game).await;
                 let size = match measure {
@@ -498,10 +526,14 @@ impl GamePage {
 
     fn set_launch_options(
         &mut self,
-        options: Vec<LaunchOption>,
+        mut options: Vec<LaunchOption>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.continue_option = options
+            .iter()
+            .position(|o| matches!(o, LaunchOption::Continue { .. }))
+            .map(|ix| options.remove(ix));
         let last = backend(cx).settings.game(&self.id).last_used_launch_option;
         self.selected_option = last
             .filter(|l| options.contains(l))
@@ -688,6 +720,8 @@ impl GamePage {
         if self.was_playing && !playing {
             // Unlocks happen while playing; refresh after the session.
             self.load_achievements(window, cx);
+            // The session may have written a state.
+            self.load_states(cx);
         }
         self.was_playing = playing;
         cx.notify();
@@ -737,9 +771,13 @@ impl GamePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Continue loads a state; it is not an option the game remembers.
+        let state = option.as_ref().and_then(LaunchOption::save_state);
+        let option = option.filter(|_| state.is_none());
         self.play_with(
             LaunchParams {
                 option,
+                state,
                 ..Default::default()
             },
             window,
@@ -774,6 +812,8 @@ impl GamePage {
             task.await;
             let _ = this.update(cx, |this, cx| {
                 this.launch_pending = false;
+                // A state that was gone shows no more.
+                this.load_states(cx);
                 cx.notify();
             });
         })

@@ -1189,6 +1189,7 @@ mod tests {
             s.launch(
                 "70",
                 &LaunchRequest {
+                    state: None,
                     settings: Default::default(),
                     environment: Default::default(),
                     option: None,
@@ -1259,6 +1260,7 @@ mod tests {
         let s = store(&steam, AppSettings::default());
         s.init().await.unwrap();
         let request = LaunchRequest {
+            state: None,
             settings: irori_core::GameSettings {
                 launcher_args: r#"-savedir C:\Users\me\saves "+connect 10.0.0.2:27015""#.into(),
                 ..Default::default()
@@ -1659,6 +1661,7 @@ mod tests {
         assert!(events.try_recv().is_err());
 
         let request = LaunchRequest {
+            state: None,
             settings: Default::default(),
             environment: Default::default(),
             option: None,
@@ -1693,6 +1696,7 @@ mod tests {
         );
         assert!(plan.watch.is_some(), "the session follows the game");
         let plain = LaunchRequest {
+            state: None,
             extra_args: Vec::new(),
             ..request.clone()
         };

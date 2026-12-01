@@ -44,6 +44,8 @@ pub struct LaunchParams {
     /// Play without the cloud-save download first: the user chose to play
     /// on this device's saves after it failed ([`SaveDownloadFailed`]).
     pub skip_save_download: bool,
+    /// Start a ROM game from this save state (Continue).
+    pub state: Option<irori_core::SaveState>,
 }
 
 /// How long the cloud-save sync before a launch, or after a session, may
@@ -488,6 +490,24 @@ impl Backend {
         }
     }
 
+    /// The save states Continue offers for a ROM game, newest first. Empty
+    /// when the game has none or its store can't list them.
+    pub async fn save_states(&self, id: &GameId) -> Vec<irori_core::SaveState> {
+        let Some(store) = self.store(id.runner) else {
+            return Vec::new();
+        };
+        match store
+            .save_states(&id.app_name, &self.settings.game(id))
+            .await
+        {
+            Ok(states) => states,
+            Err(e) => {
+                tracing::warn!("listing the save states of {id}: {e:#}");
+                Vec::new()
+            }
+        }
+    }
+
     /// Launch a game and track it until it exits.
     pub async fn launch(
         &self,
@@ -517,6 +537,7 @@ impl Backend {
             stream,
             steam,
             skip_save_download,
+            state,
         } = params;
         if self.is_running(id) {
             bail!("already running");
@@ -706,6 +727,7 @@ impl Backend {
                 .or_insert_with(|| "1".into());
         }
         let request = LaunchRequest {
+            state,
             option,
             extra_args,
             offline: settings.offline_mode || !self.is_online(),

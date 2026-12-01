@@ -159,6 +159,7 @@ impl GamePage {
             InfoTab::Mods => self.render_mods(game, window, cx),
         };
         let left_off = self.render_left_off_callout(game, cx);
+        let continue_states = self.render_continue(window, cx);
         let media = self.render_media_card(window, cx);
         let install_setup = self.render_install_setup_card(game, cx);
         let hltb = self.render_hltb_card(cx);
@@ -176,6 +177,7 @@ impl GamePage {
             .w_full()
             .gap_5()
             .children(left_off)
+            .children(continue_states)
             .children(media)
             .child(v_flex().w_full().gap_4().child(bar).child(content))
             .child(timeline)

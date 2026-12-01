@@ -44,6 +44,9 @@ pub enum LaunchChoice {
 
 /// Decide between starting directly and asking.
 pub fn decide(mut options: Vec<LaunchOption>, last: Option<&LaunchOption>) -> LaunchChoice {
+    // Continue lives in the game page's Play with... menu; a card's Play
+    // starts the game normally.
+    options.retain(|o| !matches!(o, LaunchOption::Continue { .. }));
     match options.len() {
         0 => LaunchChoice::Direct(None),
         1 => LaunchChoice::Direct(options.pop()),
@@ -82,6 +85,7 @@ pub fn option_text(option: &LaunchOption) -> (String, Option<String>) {
         LaunchOption::Dlc { dlc_title, .. } => {
             (dlc_title.clone(), Some(t("library.launch.dlc").to_string()))
         }
+        LaunchOption::Continue { .. } => (option.label(), None),
     }
 }
 
@@ -254,6 +258,21 @@ mod tests {
         assert_eq!(
             decide(vec![only.clone()], Some(&basic("Gone", ""))),
             LaunchChoice::Direct(Some(only))
+        );
+    }
+
+    #[test]
+    fn a_save_state_never_makes_a_card_ask() {
+        let state = irori_core::SaveState {
+            path: "/states/a.state".into(),
+            modified: 1,
+            slot: 0,
+            thumbnail: None,
+            core: None,
+        };
+        assert_eq!(
+            decide(vec![LaunchOption::continue_from(&state)], None),
+            LaunchChoice::Direct(None)
         );
     }
 
