@@ -1404,6 +1404,11 @@ through `--system-talk-name=org.freedesktop.UPower.PowerProfiles` and the legacy
 `--system-talk-name=net.hadess.PowerProfiles`; it is hidden in Steam's Game
 Mode and where the daemon isn't running.
 
+Big Picture's header battery (Linux) is UPower's display device on the system
+bus (`--system-talk-name=org.freedesktop.UPower`), read again whenever UPower
+signals a change rather than polled. It is hidden on a computer with no
+battery and in Steam's Game Mode.
+
 ## Streaming with Sunshine
 
 Irori finds Sunshine by its configuration folder: `~/.config/sunshine` on Linux and

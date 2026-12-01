@@ -15,9 +15,9 @@
 //! page), `log` (its log panel) and `settings` (its settings), `overlay`
 //! (quick menu and confirmations), `editor` (the theme editor), `tile`
 //! (covers), `commands` (what the backend runs), `system` (the computer's
-//! power actions), `power_mode` (its power mode) and `sound` (the sound
-//! output). `look` holds the theme
-//! and layout in use and the colours they give.
+//! power actions), `power_mode` (its power mode), `system_battery` (its
+//! battery in the header) and `sound` (the sound output). `look` holds the
+//! theme and layout in use and the colours they give.
 
 mod backdrop;
 mod carousel;
@@ -39,6 +39,7 @@ mod settings;
 mod sound;
 mod spotlight;
 mod system;
+mod system_battery;
 mod systems;
 mod tile;
 mod wall;
@@ -224,6 +225,9 @@ pub struct BigPictureView {
     /// The power modes the system offers, asked when the menu opens; `None`
     /// when there are none to switch between.
     power_modes: Option<irori_services::PowerModes>,
+    /// The computer's battery, followed from the backend; `None` without one.
+    system_battery: Option<irori_services::SystemBattery>,
+    _battery_task: Task<()>,
     /// The sound outputs, read when the menu opens.
     outputs: sound::Outputs,
     /// A switch of the sound output is under way.
@@ -421,6 +425,8 @@ impl BigPictureView {
             power: Vec::new(),
             power_pending: None,
             power_modes: None,
+            system_battery: None,
+            _battery_task: Self::follow_system_battery(cx),
             outputs: Default::default(),
             switching_output: false,
             image_cache: LruImageCache::new(IMAGE_CACHE, cx),

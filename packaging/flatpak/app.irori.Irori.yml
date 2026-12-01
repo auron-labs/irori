@@ -45,6 +45,8 @@ finish-args:
   # legacy bus names).
   - --system-talk-name=org.freedesktop.UPower.PowerProfiles
   - --system-talk-name=net.hadess.PowerProfiles
+  # Big Picture's header battery, through UPower.
+  - --system-talk-name=org.freedesktop.UPower
   # Big Picture's Log out, through the desktop's session manager (GNOME,
   # MATE and Cinnamon answer as org.gnome.SessionManager; Plasma; Xfce).
   - --talk-name=org.gnome.SessionManager

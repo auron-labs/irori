@@ -19,7 +19,10 @@ use irori_core::{
     InstallRequest, LaunchPlan, LaunchRequest, LoginFlow, OpContext, Outcome, Paths, RemoveArgs,
     Runner, Store, UpdateRequest, UserInfo, async_trait,
 };
-use irori_services::{Backend, Permission, PowerAction, PowerMode, PowerProfiles, PowerSystem};
+use irori_services::{
+    Backend, BatterySource, BatteryState, Permission, PowerAction, PowerMode, PowerProfiles,
+    PowerSystem, SystemBattery,
+};
 use irori_ui::models;
 
 use super::tile::CoverSlot;
@@ -147,6 +150,30 @@ impl PowerProfiles for FakeProfiles {
     }
 }
 
+/// A computer whose battery the test sets, by default none.
+struct FakeBattery(tokio::sync::watch::Sender<Option<SystemBattery>>);
+
+impl Default for FakeBattery {
+    fn default() -> Self {
+        Self(tokio::sync::watch::channel(None).0)
+    }
+}
+
+impl BatterySource for FakeBattery {
+    fn watch(&self) -> futures::stream::BoxStream<'static, Option<SystemBattery>> {
+        use futures::StreamExt as _;
+        let rx = self.0.subscribe();
+        futures::stream::unfold((rx, true), |(mut rx, first)| async move {
+            if !first {
+                rx.changed().await.ok()?;
+            }
+            let reading = *rx.borrow_and_update();
+            Some((reading, (rx, false)))
+        })
+        .boxed()
+    }
+}
+
 fn game(runner: Runner, app: &str, title: &str, installed: bool) -> Arc<GameInfo> {
     Arc::new(
         GameInfo {
@@ -225,6 +252,7 @@ pub(crate) fn start_backend() -> Backend {
     // Never ask the real computer what it allows, let alone power it off.
     backend.set_power_system(Arc::new(FakePower::default()));
     backend.set_power_profiles(Arc::new(FakeProfiles::default()));
+    backend.set_battery_source(Arc::new(FakeBattery::default()));
     let deadline = Instant::now() + Duration::from_secs(15);
     while backend.library().len() != 3 + roms().len() {
         assert!(Instant::now() < deadline, "test library did not load");
@@ -256,9 +284,18 @@ pub(crate) fn wait_for(cx: &mut TestAppContext, done: impl Fn(&gpui_kit::App) ->
 }
 
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<BigPictureView>) {
+    open_on(cx, |_| {})
+}
+
+/// Like [`open`], after `prepare` has set up the backend's fake computer.
+fn open_on(
+    cx: &mut TestAppContext,
+    prepare: impl FnOnce(&Backend),
+) -> (AnyWindowHandle, Entity<BigPictureView>) {
     // This integration test receives events from the real Tokio backend.
     cx.executor().allow_parking();
     let backend = start_backend();
+    prepare(&backend);
     cx.update(|cx| {
         gpui_kit::init(cx);
         irori_ui::init(backend, cx);
@@ -1119,6 +1156,45 @@ fn power_mode_is_chosen_from_the_quick_menu(cx: &mut TestAppContext) {
     });
     assert_eq!(*profiles.active.lock(), PowerMode::Performance);
     cx.read(|cx| assert!(!view.read(cx).is_overlay_open()));
+}
+
+#[gpui_kit::test]
+fn header_shows_the_system_battery_when_there_is_one(cx: &mut TestAppContext) {
+    let computer = Arc::new(FakeBattery::default());
+    let (_handle, view) = open_on(cx, |b| b.set_battery_source(computer.clone()));
+    let shown = |cx: &gpui_kit::App| view.read(cx).system_battery_status();
+    // A desktop has no battery: nothing to show.
+    cx.read(|cx| assert_eq!(shown(cx), None));
+
+    let reading = |percent, state| Some(SystemBattery { percent, state });
+    computer
+        .0
+        .send(reading(80, BatteryState::Discharging))
+        .unwrap();
+    wait_for(cx, |cx| shown(cx).is_some());
+    cx.read(|cx| {
+        let status = shown(cx).unwrap();
+        assert_eq!(status.label, "80%");
+        assert!(!status.low);
+    });
+
+    computer
+        .0
+        .send(reading(15, BatteryState::Discharging))
+        .unwrap();
+    wait_for(cx, |cx| shown(cx).is_some_and(|s| s.low));
+
+    computer
+        .0
+        .send(reading(15, BatteryState::Charging))
+        .unwrap();
+    wait_for(cx, |cx| {
+        shown(cx).is_some_and(|s| !s.low && s.label == "Charging 15%")
+    });
+    cx.read(|cx| assert_eq!(shown(cx).unwrap().aria, "Battery Charging 15%"));
+
+    computer.0.send(None).unwrap();
+    wait_for(cx, |cx| shown(cx).is_none());
 }
 
 #[gpui_kit::test]
