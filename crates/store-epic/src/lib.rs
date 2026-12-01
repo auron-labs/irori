@@ -1385,7 +1385,11 @@ impl Store for EpicStore {
             .map(Some)
     }
 
-    async fn launch_options(&self, app_name: &str) -> Result<Vec<LaunchOption>> {
+    async fn launch_options(
+        &self,
+        app_name: &str,
+        _settings: &irori_core::GameSettings,
+    ) -> Result<Vec<LaunchOption>> {
         let (game, installed) = self.require_installed(app_name)?;
         if game.third_party_managed_app.is_some() || installed.platform.is_empty() {
             return Ok(Vec::new());

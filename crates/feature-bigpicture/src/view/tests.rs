@@ -416,7 +416,7 @@ fn page_rows_and_quick_actions(cx: &mut TestAppContext) {
         let v = view.read(cx);
         let game = v.page_game(cx).expect("page game");
         let state = BigPictureView::game_state(&game, cx);
-        let rows = crate::model::page_rows(state, 1, false);
+        let rows = crate::model::page_rows(state, 1, 0, false);
         assert_eq!(rows[0], PageRow::Action(GameAction::Install));
         assert!(!rows.contains(&PageRow::Action(GameAction::Uninstall)));
         assert!(!v.hints(cx).is_empty());
@@ -452,7 +452,7 @@ fn show_log_puts_the_game_log_beside_the_rows(cx: &mut TestAppContext) {
     cx.read(|cx| {
         let v = view.read(cx);
         let game = v.page_game(cx).expect("page game");
-        let rows = crate::model::page_rows(BigPictureView::game_state(&game, cx), 1, false);
+        let rows = crate::model::page_rows(BigPictureView::game_state(&game, cx), 1, 0, false);
         assert_eq!(rows[1], PageRow::Action(GameAction::PlayWithLog));
         assert_eq!(rows[v.page.as_ref().unwrap().ix], PageRow::Log);
         assert!(v.log.is_none());
@@ -533,7 +533,7 @@ fn the_log_pages_with_the_shoulders_and_filters_from_the_page(cx: &mut TestAppCo
     cx.read(|cx| {
         let v = view.read(cx);
         let game = v.page_game(cx).expect("page game");
-        let rows = crate::model::page_rows(BigPictureView::game_state(&game, cx), 1, true);
+        let rows = crate::model::page_rows(BigPictureView::game_state(&game, cx), 1, 0, true);
         assert_eq!(rows[5], PageRow::LogErrors);
         assert_eq!(rows[6], PageRow::LogFilter);
         assert!(
@@ -1405,6 +1405,7 @@ fn page_pane_tabs_cycle_and_render_in_dark_and_light_themes(cx: &mut TestAppCont
                 }),
                 hltb_main_hours: Some(11),
                 overrides_count: Some(2),
+                states: Vec::new(),
             };
         }
         cx.notify();
@@ -1463,4 +1464,46 @@ fn page_pane_tabs_cycle_and_render_in_dark_and_light_themes(cx: &mut TestAppCont
             draw(cx);
         }
     }
+}
+
+#[gpui_kit::test]
+fn the_page_lists_save_states_as_rows_a_controller_reaches(cx: &mut TestAppContext) {
+    let (handle, view) = open(cx);
+    view.update(cx, |v, cx| v.open_page(GameId::new(Runner::Gog, "a"), cx));
+    let state = |slot: u32| irori_core::SaveState {
+        path: format!("/states/a.state{slot}").into(),
+        modified: 1_700_000_000 + u64::from(slot),
+        slot,
+        thumbnail: None,
+        core: None,
+    };
+    view.update(cx, |v, cx| {
+        if let Some(page) = &mut v.page {
+            page.extras.states = vec![state(2), state(1)];
+        }
+        cx.notify();
+    });
+    cx.update_window(handle, |_, w, cx| {
+        w.refresh();
+        let _ = w.draw(cx);
+    })
+    .unwrap();
+    let rows = cx.read(|cx| {
+        let v = view.read(cx);
+        let game = v.page_game(cx).expect("page game");
+        v.rows_for(&game, BigPictureView::game_state(&game, cx))
+    });
+    assert_eq!(
+        rows[..4],
+        [
+            PageRow::Action(GameAction::Play),
+            PageRow::Action(GameAction::PlayWithLog),
+            PageRow::Continue(0),
+            PageRow::Continue(1),
+        ]
+    );
+    // The D-pad walks down onto the newest state.
+    cx.dispatch_action(handle, gamepad::Down);
+    cx.dispatch_action(handle, gamepad::Down);
+    cx.read(|cx| assert_eq!(view.read(cx).page.as_ref().map(|p| p.ix), Some(2)));
 }

@@ -296,7 +296,7 @@ impl LibraryView {
         let task = irori_ui::run(cx, async move {
             let options = match b.store(lookup.runner) {
                 Some(store) => store
-                    .launch_options(&lookup.app_name)
+                    .launch_options(&lookup.app_name, &b.settings.game(&lookup))
                     .await
                     .unwrap_or_default(),
                 None => Vec::new(),

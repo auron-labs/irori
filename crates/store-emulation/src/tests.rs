@@ -525,3 +525,49 @@ async fn continues_a_retroarch_game_from_its_newest_state() {
         .unwrap_err();
     assert!(format!("{err:#}").contains("Kirby"), "{err:#}");
 }
+
+#[tokio::test]
+async fn offers_the_newest_state_as_a_launch_option() {
+    let dir = test_dir("continue-option");
+    let roms = dir.join("roms");
+    touch(&roms.join("GB/Tetris (World).gb"), b"x");
+    let states = irori_engines::retroarch::states_dir();
+    touch(&states.join("Gambatte/Tetris (World).state"), b"old");
+    touch(&states.join("Gambatte/Tetris (World).state2"), b"new");
+    std::fs::File::options()
+        .write(true)
+        .open(states.join("Gambatte/Tetris (World).state2"))
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60))
+        .unwrap();
+    let app = AppSettings {
+        rom_folders: vec![roms.display().to_string()],
+        ..Default::default()
+    };
+    let s = store(&dir, app);
+    s.init().await.unwrap();
+    s.refresh(false).await.unwrap();
+    let tetris = s.games().into_iter().find(|g| g.title == "Tetris").unwrap();
+    let settings = GameSettings {
+        engine: "retroarch:gambatte".into(),
+        ..Default::default()
+    };
+
+    let options = s.launch_options(&tetris.app_name, &settings).await.unwrap();
+    let [irori_core::LaunchOption::Continue { slot, core, .. }] = options.as_slice() else {
+        panic!("expected one Continue option, got {options:?}");
+    };
+    assert_eq!(*slot, 2, "the newest state");
+    assert_eq!(core.as_deref(), Some("gambatte"));
+
+    for file in ["Tetris (World).state", "Tetris (World).state2"] {
+        std::fs::remove_file(states.join("Gambatte").join(file)).unwrap();
+    }
+    assert!(
+        s.launch_options(&tetris.app_name, &settings)
+            .await
+            .unwrap()
+            .is_empty(),
+        "no states, no option"
+    );
+}

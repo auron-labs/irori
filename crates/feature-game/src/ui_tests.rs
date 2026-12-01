@@ -188,6 +188,18 @@ impl Store for FakeStore {
     ) -> anyhow::Result<Vec<irori_core::SaveState>> {
         Ok(self.states.clone())
     }
+    async fn launch_options(
+        &self,
+        _: &str,
+        _: &irori_core::GameSettings,
+    ) -> anyhow::Result<Vec<irori_core::LaunchOption>> {
+        Ok(self
+            .states
+            .first()
+            .map(irori_core::LaunchOption::continue_from)
+            .into_iter()
+            .collect())
+    }
     async fn launch(
         &self,
         _: &str,
@@ -916,7 +928,7 @@ fn settings_open_where_they_apply() {
 #[gpui_kit::test]
 fn continue_lists_states_and_launching_one_carries_it(cx: &mut TestAppContext) {
     let id = rom_game(Path::new("/")).id();
-    let (_b, handle, _page) = open_page(cx, id);
+    let (_b, handle, page) = open_page(cx, id);
     let draw = |cx: &mut TestAppContext| {
         cx.update_window(handle, |_, window, cx| {
             window.refresh();
@@ -941,6 +953,22 @@ fn continue_lists_states_and_launching_one_carries_it(cx: &mut TestAppContext) {
     let launched = LAUNCHED_FROM.lock().unwrap().clone();
     assert_eq!(launched.len(), 1);
     assert_eq!(launched[0].slot, 2);
+
+    // Play with... offers the newest state as Continue, apart from the
+    // launch options the Play button remembers.
+    vcx.read(|cx| assert_eq!(page.read(cx).selected_launch_option(), None));
+    let offered = vcx
+        .read(|cx| page.read(cx).continue_option())
+        .expect("Continue in Play with");
+    vcx.update(|window, cx| page.update(cx, |p, cx| p.play(Some(offered), window, cx)));
+    for _ in 0..20 {
+        settle();
+        vcx.run_until_parked();
+        if LAUNCHED_FROM.lock().unwrap().len() > 1 {
+            break;
+        }
+    }
+    assert_eq!(LAUNCHED_FROM.lock().unwrap().len(), 2);
 
     // A game with no states has no section.
     let (_b, handle, _page) = open_page(cx, test_game().id());

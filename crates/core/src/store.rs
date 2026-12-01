@@ -409,7 +409,13 @@ pub trait Store: Send + Sync + 'static {
 
     // ---- launching -----------------------------------------------------
 
-    async fn launch_options(&self, _app_name: &str) -> Result<Vec<LaunchOption>> {
+    /// The ways to start the game: alternatives the store offers, then (for
+    /// a ROM game) Continue from its newest save state.
+    async fn launch_options(
+        &self,
+        _app_name: &str,
+        _settings: &GameSettings,
+    ) -> Result<Vec<LaunchOption>> {
         Ok(Vec::new())
     }
 

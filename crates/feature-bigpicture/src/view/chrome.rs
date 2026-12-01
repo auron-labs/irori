@@ -21,7 +21,7 @@ use irori_ui::style::{ICON_CONTRAST, TEXT_CONTRAST, legible};
 use super::{BigPictureView, Colors, LibraryFocus, Overlay, Tab, clock_text};
 use crate::gamepad::{self, ControllerKind, GamepadInput};
 use crate::layout::Metrics;
-use crate::model::{Chip, GameAction, main_action, page_rows};
+use crate::model::{Chip, GameAction, main_action};
 
 /// A hint: the buttons (one, or a pair such as LB RB) and what they do.
 pub(super) type Hint = (Vec<GamepadInput>, SharedString);
@@ -411,11 +411,7 @@ impl BigPictureView {
             out.push(one(Confirm, "bigpicture.hint.select"));
             if let Some(game) = self.page_game(cx) {
                 let state = Self::game_state(&game, cx);
-                let rows = page_rows(
-                    state,
-                    crate::model::install_platforms(&game).len(),
-                    self.show_log,
-                );
+                let rows = self.rows_for(&game, state);
                 let row = rows.get(page.ix.min(rows.len().saturating_sub(1)));
                 if row.is_some_and(|r| r.has_value()) {
                     out.push((vec![Left, Right], t("bigpicture.hint.change")));
