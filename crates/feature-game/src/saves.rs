@@ -766,7 +766,7 @@ impl CloudSavesPanel {
             _ => None,
         };
         match warning {
-            None => self.sync(window, cx),
+            None => self.sync(false, window, cx),
             Some((title, description, ok)) => {
                 let this = cx.entity();
                 window.open_alert_dialog(cx, move |alert, _, _| {
@@ -778,7 +778,7 @@ impl CloudSavesPanel {
                         .ok_text(ok.clone())
                         .ok_variant(ButtonVariant::Danger)
                         .on_ok(move |_, window, cx| {
-                            this.update(cx, |p, cx| p.sync(window, cx));
+                            this.update(cx, |p, cx| p.sync(false, window, cx));
                             true
                         })
                 });
@@ -786,7 +786,9 @@ impl CloudSavesPanel {
         }
     }
 
-    fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Sync in the chosen direction. `skip_cloud_backup` replaces the cloud
+    /// saves without keeping a copy first.
+    fn sync(&mut self, skip_cloud_backup: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.persist_path(cx);
         self.syncing = true;
         self.output = None;
@@ -798,7 +800,7 @@ impl CloudSavesPanel {
             if !b.is_online() {
                 anyhow::bail!(t("game.saves.offline"));
             }
-            b.sync_saves(&id, direction).await
+            b.sync_saves_with(&id, direction, skip_cloud_backup).await
         });
         cx.spawn_in(window, async move |this, cx| {
             let result = task.await;
@@ -815,7 +817,21 @@ impl CloudSavesPanel {
                             out.to_string().into()
                         });
                     }
-                    Err(e) => notify_error(window, cx, t("game.saves.sync_failed"), &e),
+                    Err(e) => match irori_core::SaveBackupFailed::of(&e).map(|f| f.cause) {
+                        Some(cause) => {
+                            let page = cx.entity();
+                            irori_ui::save_conflict::open_backup_failed(
+                                &this.id,
+                                cause,
+                                move |skip, window, cx| {
+                                    page.update(cx, |p, cx| p.sync(skip, window, cx));
+                                },
+                                window,
+                                cx,
+                            );
+                        }
+                        None => notify_error(window, cx, t("game.saves.sync_failed"), &e),
+                    },
                 }
                 if this.romm.is_some() {
                     this.load_romm_status(window, cx);

@@ -554,6 +554,31 @@ fn play_twice_with_a_missing_emulator_opens_one_dialog(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn a_forced_upload_without_a_cloud_copy_asks_what_to_do(cx: &mut TestAppContext) {
+    use irori_core::SaveBackupCause;
+    let id = test_game().id();
+    let (_b, handle, _page) = open_page(cx, id.clone());
+    for cause in [
+        SaveBackupCause::Unreachable,
+        SaveBackupCause::TooLarge,
+        SaveBackupCause::Other,
+    ] {
+        cx.update_window(handle, |_, window, cx| {
+            irori_ui::save_conflict::open_backup_failed(&id, cause, |_, _, _| {}, window, cx);
+        })
+        .expect("window");
+        cx.run_until_parked();
+        let open = cx
+            .update_window(handle, |_, window, cx| window.has_active_dialog(cx))
+            .expect("window");
+        assert!(open, "{cause:?}");
+        cx.update_window(handle, |_, window, cx| window.close_dialog(cx))
+            .expect("window");
+        cx.run_until_parked();
+    }
+}
+
+#[gpui_kit::test]
 fn an_emulator_without_a_build_here_is_explained(cx: &mut TestAppContext) {
     let id = test_game().id();
     let (_b, handle, _page) = open_page(cx, id.clone());

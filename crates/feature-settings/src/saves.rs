@@ -198,7 +198,7 @@ impl SaveSyncPanel {
                 "settings.saves.force_upload.description",
                 "settings.saves.force_upload.confirm",
             ),
-            _ => return self.sync(direction, window, cx),
+            _ => return self.sync(direction, false, window, cx),
         };
         let name = backend(cx)
             .game(&self.id)
@@ -225,14 +225,22 @@ impl SaveSyncPanel {
                 .ok_text(ok.clone())
                 .ok_variant(ButtonVariant::Danger)
                 .on_ok(move |_, window, cx| {
-                    weak.update(cx, |this, cx| this.sync(direction, window, cx))
+                    weak.update(cx, |this, cx| this.sync(direction, false, window, cx))
                         .ok();
                     true
                 })
         });
     }
 
-    fn sync(&mut self, direction: SyncDirection, window: &mut Window, cx: &mut Context<Self>) {
+    /// Sync in `direction`. `skip_cloud_backup` replaces the cloud saves
+    /// without keeping a copy first.
+    fn sync(
+        &mut self,
+        direction: SyncDirection,
+        skip_cloud_backup: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.busy(cx) {
             return;
         }
@@ -240,7 +248,9 @@ impl SaveSyncPanel {
         self.result = None;
         let b = backend(cx);
         let id = self.id.clone();
-        let task = irori_ui::run(cx, async move { b.sync_saves(&id, direction).await });
+        let task = irori_ui::run(cx, async move {
+            b.sync_saves_with(&id, direction, skip_cloud_backup).await
+        });
         cx.spawn_in(window, async move |this, cx| {
             let result = task.await;
             this.update_in(cx, |this, window, cx| {
@@ -256,14 +266,28 @@ impl SaveSyncPanel {
                         );
                         this.result = Some((true, summary));
                     }
-                    Err(e) => {
-                        let msg = format!("{e:#}");
-                        window.push_notification(
-                            Notification::error(msg.clone()).title(t("settings.saves.failed")),
-                            cx,
-                        );
-                        this.result = Some((false, msg.into()));
-                    }
+                    Err(e) => match irori_core::SaveBackupFailed::of(&e).map(|f| f.cause) {
+                        Some(cause) => {
+                            let panel = cx.entity();
+                            irori_ui::save_conflict::open_backup_failed(
+                                &this.id,
+                                cause,
+                                move |skip, window, cx| {
+                                    panel.update(cx, |p, cx| p.sync(direction, skip, window, cx));
+                                },
+                                window,
+                                cx,
+                            );
+                        }
+                        None => {
+                            let msg = format!("{e:#}");
+                            window.push_notification(
+                                Notification::error(msg.clone()).title(t("settings.saves.failed")),
+                                cx,
+                            );
+                            this.result = Some((false, msg.into()));
+                        }
+                    },
                 }
                 cx.notify();
             })

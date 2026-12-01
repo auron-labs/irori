@@ -1475,4 +1475,6 @@ pub(crate) fn split_bandwidth_budget(
 }
 
 #[cfg(test)]
+mod cloud_backup_tests;
+#[cfg(test)]
 mod tests;

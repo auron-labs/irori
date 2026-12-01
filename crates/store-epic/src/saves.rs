@@ -94,8 +94,10 @@ impl EpicStore {
         Ok(path)
     }
 
-    /// Download the newest cloud save into `dest/0`, whatever the local
-    /// folder holds. No locations when there is no cloud save.
+    /// Download every cloud save, oldest first, into `dest/0` whatever the
+    /// local folder holds: a forced upload may delete or replace them all, and
+    /// the newest version of a file wins. No locations when there is no cloud
+    /// save.
     pub(crate) async fn download_cloud_save_copy(
         &self,
         app: &str,
@@ -107,16 +109,22 @@ impl EpicStore {
         let client = self.client().await?;
         (ctx.step)("Copying cloud saves");
         let remote = saves::remote_saves(&client, &session, app).await?;
-        let Some(latest) = remote.last() else {
+        if remote.is_empty() {
             return Ok(Vec::new());
-        };
+        }
         let folder = dest.join("0");
         tokio::fs::create_dir_all(&folder).await?;
-        // Nothing local is deleted: `folder` is the copy's own.
-        let filters = Filters::default();
-        tokio::select! {
-            r = saves::download(&client, &session, latest, &folder, &filters) => r?,
-            _ = ctx.cancel.cancelled() => bail!("aborted"),
+        // Downloading deletes the files the filters cover first; excluding
+        // everything keeps each save on top of the last.
+        let filters = Filters {
+            include: None,
+            exclude: Some(vec!["*".into()]),
+        };
+        for save in &remote {
+            tokio::select! {
+                r = saves::download(&client, &session, save, &folder, &filters) => r?,
+                _ = ctx.cancel.cancelled() => bail!("aborted"),
+            }
         }
         Ok(vec![CloudSaveLocation {
             name: String::new(),

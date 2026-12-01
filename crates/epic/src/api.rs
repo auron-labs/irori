@@ -899,11 +899,6 @@ impl Client {
         Ok(())
     }
 
-    /// GET a pre-signed link.
-    pub async fn fetch_link(&self, url: &str) -> Result<Vec<u8>> {
-        self.fetch_link_capped(url, u64::MAX).await
-    }
-
     /// GET a pre-signed link, refusing a body larger than `max` bytes.
     pub async fn fetch_link_capped(&self, url: &str, max: u64) -> Result<Vec<u8>> {
         let mut resp = self
@@ -916,7 +911,7 @@ impl Client {
         let mut body = Vec::new();
         while let Some(chunk) = resp.chunk().await.map_err(reqwest::Error::without_url)? {
             if (body.len() + chunk.len()) as u64 > max {
-                bail!("A cloud save file is larger than a save download takes");
+                return Err(irori_depot::TooLarge.into());
             }
             body.extend_from_slice(&chunk);
         }

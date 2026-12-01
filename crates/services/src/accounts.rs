@@ -23,9 +23,9 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result, bail};
 use irori_core::{
-    Achievement, Event, EventBus, ExtraFile, ExtraInfo, GameInfo, InstallInfo, InstallInfoQuery,
-    InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest, LoginFlow,
-    MAIN_ACCOUNT, OpContext, Outcome, Paths, RemoveArgs, Runner, SessionExpired, Store,
+    Achievement, CloudSaveLocation, Event, EventBus, ExtraFile, ExtraInfo, GameInfo, InstallInfo,
+    InstallInfoQuery, InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest,
+    LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, RemoveArgs, Runner, SessionExpired, Store,
     StoreAccount, SyncDirection, UpdateRequest, UserInfo, async_trait, json_store,
 };
 use parking_lot::{Mutex, RwLock};
@@ -825,6 +825,22 @@ impl<S: Store> Store for MultiAccountStore<S> {
         let result = slot
             .store
             .sync_saves(app_name, direction, save_path, ctx)
+            .await;
+        self.track(slot, result)
+    }
+
+    async fn download_cloud_saves(
+        &self,
+        app_name: &str,
+        save_path: &str,
+        dest: &Path,
+        ctx: OpContext,
+    ) -> Result<Option<Vec<CloudSaveLocation>>> {
+        let slots = self.slots();
+        let slot = owner(&slots, app_name).unwrap_or(&slots[0]);
+        let result = slot
+            .store
+            .download_cloud_saves(app_name, save_path, dest, ctx)
             .await;
         self.track(slot, result)
     }

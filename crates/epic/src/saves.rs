@@ -348,10 +348,7 @@ pub async fn download(
     let files = (manifest.files.iter()).fold(0u64, |t, f| t.saturating_add(f.size));
     let chunks = (manifest.chunks.iter()).fold(0u64, |t, c| t.saturating_add(c.file_size));
     if files.max(chunks) > MAX_DOWNLOAD_BYTES {
-        bail!(
-            "The cloud save {} is larger than a save download takes",
-            save.name
-        );
+        return Err(anyhow::Error::new(irori_depot::TooLarge).context(save.name.clone()));
     }
     let paths: Vec<String> = manifest
         .chunks
@@ -667,7 +664,7 @@ mod tests {
         let url = server.url("/blob");
         assert_eq!(client.fetch_link_capped(&url, 10).await.unwrap().len(), 10);
         let e = client.fetch_link_capped(&url, 9).await.unwrap_err();
-        assert!(format!("{e:#}").contains("larger than"), "{e:#}");
+        assert!(e.chain().any(|c| c.is::<irori_depot::TooLarge>()), "{e:#}");
     }
 
     #[tokio::test]
