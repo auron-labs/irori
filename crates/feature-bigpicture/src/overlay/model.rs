@@ -56,6 +56,9 @@ pub enum HomeRow {
     MangoHud,
     /// MangoHud's frame limit: Left and Right step through [`FRAME_LIMITS`].
     FrameLimit,
+    /// The computer's power mode: Left and Right (or A) step through the
+    /// modes it offers.
+    PowerMode,
     Screenshot,
     /// A screenshot and a journal note to write later.
     MarkMoment,
@@ -71,7 +74,7 @@ pub enum HomeRow {
 
 impl HomeRow {
     /// Every row, in their order.
-    pub const ALL: [HomeRow; 14] = [
+    pub const ALL: [HomeRow; 15] = [
         HomeRow::SystemVolume,
         HomeRow::GameVolume,
         HomeRow::Output,
@@ -79,6 +82,7 @@ impl HomeRow {
         HomeRow::Input,
         HomeRow::MangoHud,
         HomeRow::FrameLimit,
+        HomeRow::PowerMode,
         HomeRow::Screenshot,
         HomeRow::MarkMoment,
         HomeRow::SaveReplay,
@@ -99,6 +103,7 @@ impl HomeRow {
                 | HomeRow::Input
                 | HomeRow::PlayStatus
                 | HomeRow::FrameLimit
+                | HomeRow::PowerMode
         )
     }
 }
@@ -112,10 +117,13 @@ pub struct HomeContext {
     pub replay: bool,
     /// MangoHud runs with the game and Irori can change it.
     pub mangohud: Option<irori_services::mangohud::MangoState>,
+    /// The computer offers power modes to switch between.
+    pub power_mode: bool,
 }
 
 /// The Home tab's rows for `cx`: the microphone's only with one, saving a
-/// clip only while the replay buffer records.
+/// clip only while the replay buffer records, the power mode's only where the
+/// computer can switch it.
 pub fn home_rows(cx: HomeContext) -> Vec<HomeRow> {
     HomeRow::ALL
         .into_iter()
@@ -125,6 +133,7 @@ pub fn home_rows(cx: HomeContext) -> Vec<HomeRow> {
             HomeRow::MangoHud => cx.mangohud.is_some(),
             // Another limiter limits the session: changing MangoHud's would add one.
             HomeRow::FrameLimit => cx.mangohud.is_some_and(|m| m.limits),
+            HomeRow::PowerMode => cx.power_mode,
             _ => true,
         })
         .collect()
@@ -144,6 +153,27 @@ pub fn next_limit(current: Option<u32>, step: i32) -> Option<u32> {
         (Some(now), true) => FRAME_LIMITS.iter().copied().find(|l| *l > now),
         (Some(now), false) => FRAME_LIMITS.iter().rev().copied().find(|l| *l < now),
     }
+}
+
+/// The mode `step` places from `active` among the `offered` ones, wrapping
+/// around; `None` when that is no change. With no mode in use (or one not
+/// offered) a step forward lands on the first and one back on the last.
+pub fn next_power_mode(
+    offered: &[irori_services::PowerMode],
+    active: Option<irori_services::PowerMode>,
+    step: i32,
+) -> Option<irori_services::PowerMode> {
+    let len = offered.len() as i32;
+    let now = active
+        .and_then(|a| offered.iter().position(|m| *m == a))
+        .map_or(-1, |ix| ix as i32);
+    let next = if now < 0 && step < 0 {
+        len - 1
+    } else {
+        (now + step).rem_euclid(len.max(1))
+    };
+    let mode = offered.get(usize::try_from(next).ok()?).copied();
+    mode.filter(|m| Some(*m) != active)
 }
 
 /// The play status `step` places from `current` (none counts as before
@@ -591,9 +621,14 @@ mod tests {
             Action::Adjust(HomeRow::FrameLimit, -1)
         );
         nav.input(Down, rows);
+        assert_eq!(
+            nav.input(Right, rows),
+            Action::Adjust(HomeRow::PowerMode, 1)
+        );
+        nav.input(Down, rows);
         assert_eq!(nav.input(Right, rows), Action::None, "not a value");
-        assert_eq!(nav.home_row(7), Some(HomeRow::Screenshot));
-        assert_eq!(nav.home_row(8), Some(HomeRow::MarkMoment));
+        assert_eq!(nav.home_row(8), Some(HomeRow::Screenshot));
+        assert_eq!(nav.home_row(9), Some(HomeRow::MarkMoment));
         for _ in 0..10 {
             nav.input(Down, rows);
         }
@@ -619,6 +654,7 @@ mod tests {
                 limits: true,
                 ..Default::default()
             }),
+            power_mode: true,
         });
         assert_eq!(all, HomeRow::ALL);
         assert!(all.contains(&HomeRow::BackToGame) && all.contains(&HomeRow::PlayStatus));
@@ -667,6 +703,60 @@ mod tests {
         assert!(rows.contains(&HomeRow::MangoHud) && !rows.contains(&HomeRow::FrameLimit));
         let rows = home_rows(HomeContext::default());
         assert!(!rows.contains(&HomeRow::MangoHud), "no MangoHud");
+    }
+
+    #[test]
+    fn the_power_mode_row_shows_only_where_modes_can_be_switched() {
+        let rows = home_rows(HomeContext::default());
+        assert!(!rows.contains(&HomeRow::PowerMode), "nothing to switch");
+        let rows = home_rows(HomeContext {
+            power_mode: true,
+            ..Default::default()
+        });
+        let at = rows.iter().position(|r| *r == HomeRow::PowerMode);
+        let before = rows.iter().position(|r| *r == HomeRow::Screenshot);
+        assert!(at.is_some() && at < before, "with the performance rows");
+
+        let mut nav = Nav::default();
+        nav.set_home(rows.clone());
+        nav.set_focus(at.unwrap());
+        assert_eq!(
+            nav.input(Left, rows.len()),
+            Action::Adjust(HomeRow::PowerMode, -1)
+        );
+    }
+
+    #[test]
+    fn power_modes_step_around_the_ones_offered() {
+        use irori_services::PowerMode::{Balanced, Performance, PowerSaver};
+        let all = [PowerSaver, Balanced, Performance];
+        assert_eq!(next_power_mode(&all, Some(Balanced), 1), Some(Performance));
+        assert_eq!(next_power_mode(&all, Some(Balanced), -1), Some(PowerSaver));
+        assert_eq!(
+            next_power_mode(&all, Some(Performance), 1),
+            Some(PowerSaver)
+        );
+        assert_eq!(
+            next_power_mode(&all, Some(PowerSaver), -1),
+            Some(Performance)
+        );
+        // Only what the system offers.
+        let two = [PowerSaver, Performance];
+        assert_eq!(
+            next_power_mode(&two, Some(PowerSaver), 1),
+            Some(Performance)
+        );
+        // The system didn't say which is in use: start from an end.
+        assert_eq!(next_power_mode(&all, None, 1), Some(PowerSaver));
+        assert_eq!(next_power_mode(&all, None, -1), Some(Performance));
+        // A mode in use that isn't offered counts as not said.
+        assert_eq!(next_power_mode(&two, Some(Balanced), 1), Some(PowerSaver));
+        assert_eq!(next_power_mode(&[], None, 1), None);
+        assert_eq!(
+            next_power_mode(&[Balanced], Some(Balanced), 1),
+            None,
+            "no change"
+        );
     }
 
     #[test]

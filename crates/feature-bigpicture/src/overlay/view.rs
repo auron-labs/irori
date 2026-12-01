@@ -84,6 +84,11 @@ pub(super) struct OverlayView {
     mangohud: Option<irori_services::mangohud::MangoState>,
     /// Why the last change to MangoHud failed.
     mangohud_error: Option<SharedString>,
+    /// The power modes the computer offers and the one in use, read when the
+    /// overlay opens and after each change; `None` where it has none.
+    power_modes: Option<irori_services::PowerModes>,
+    /// Why the last change to the power mode failed.
+    power_mode_error: Option<SharedString>,
     shots: Load<Vec<Screenshot>>,
     /// The screenshot shown large, by its place in `shots`.
     preview: Option<usize>,
@@ -157,6 +162,8 @@ impl OverlayView {
             replay: backend.replay().is_some_and(|r| r.game == watched_replay),
             mangohud: None,
             mangohud_error: None,
+            power_modes: None,
+            power_mode_error: None,
             shots: Load::Loading,
             preview: None,
             achievements: Load::Loading,
@@ -218,6 +225,8 @@ impl OverlayView {
             });
         }));
 
+        self.read_power_modes(window, cx);
+
         let b = backend.clone();
         let key = self.game.key();
         let since = self.started - 5;
@@ -272,6 +281,11 @@ impl OverlayView {
     }
 
     #[cfg(test)]
+    pub(super) fn power_modes(&self) -> Option<&irori_services::PowerModes> {
+        self.power_modes.as_ref()
+    }
+
+    #[cfg(test)]
     pub(super) fn nav(&self) -> &Nav {
         &self.nav
     }
@@ -297,6 +311,7 @@ impl OverlayView {
             microphone,
             replay: self.replay,
             mangohud: self.mangohud,
+            power_mode: self.power_modes.is_some(),
         }));
     }
 
@@ -365,6 +380,7 @@ impl OverlayView {
             Action::Adjust(HomeRow::Input, step) => self.switch_input(step, window, cx),
             Action::Adjust(HomeRow::PlayStatus, step) => self.step_status(step, cx),
             Action::Adjust(HomeRow::FrameLimit, step) => self.step_frame_limit(step, window, cx),
+            Action::Adjust(HomeRow::PowerMode, step) => self.step_power_mode(step, window, cx),
             Action::Adjust(row, step) => {
                 let target = match row {
                     HomeRow::SystemVolume => VolumeTarget::System,
@@ -415,6 +431,7 @@ impl OverlayView {
                 Some(HomeRow::PlayStatus) => self.step_status(1, cx),
                 Some(HomeRow::MangoHud) => self.toggle_mangohud(window, cx),
                 Some(HomeRow::FrameLimit) => self.step_frame_limit(1, window, cx),
+                Some(HomeRow::PowerMode) => self.step_power_mode(1, window, cx),
                 Some(HomeRow::BackToGame) => self.back_to_game(cx),
                 Some(HomeRow::BackToIrori) => super::back_to_irori(cx),
                 Some(HomeRow::QuitGame) => self.nav.ask_quit(),

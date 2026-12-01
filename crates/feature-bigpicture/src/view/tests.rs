@@ -118,9 +118,9 @@ impl PowerSystem for FakePower {
 }
 
 /// A computer offering `available` power modes, by default none.
-struct FakeProfiles {
-    available: Vec<PowerMode>,
-    active: parking_lot::Mutex<PowerMode>,
+pub(crate) struct FakeProfiles {
+    pub(crate) available: Vec<PowerMode>,
+    pub(crate) active: parking_lot::Mutex<PowerMode>,
 }
 
 impl Default for FakeProfiles {
