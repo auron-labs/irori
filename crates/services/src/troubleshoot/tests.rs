@@ -133,24 +133,24 @@ fn offers_sharp_after_a_retroarch_shader_failure() {
         assert_eq!(offered(&d), [Fix::UseSharpLook], "{line}");
     }
 
-    // The failure is known when the game isn't playing with a shader Look
-    // (its own settings, or Sharp or Smooth), but Sharp isn't offered.
+    // A game that doesn't play with a shader Look (Sharp or Smooth, or the
+    // user's own RetroArch settings) didn't fail on one Irori chose: nothing
+    // is said about shaders and nothing else in the log explains the exit.
     let mut f = facts(&[failures[0]]);
     f.context.shader_look = false;
     let d = diagnose(&f, &HashSet::new());
-    assert_eq!(hints(&d), [LaunchHint::Shader]);
+    assert!(d.findings.is_empty());
     assert!(d.fixes.is_empty());
 
     // Ordinary RetroArch and core lines don't count.
-    assert!(
-        launch_hints([
-            "[INFO] [Shaders] Loading preset \"crt/zfast-crt.slangp\".",
-            "[WARN] [Shaders] No preset located at \"/x/auto.slangp\".",
-            "[libretro ERROR] Failed to compile shader: widget.frag",
-            "[ERROR] [Vulkan] Failed to create swapchain.",
-        ])
-        .is_empty()
-    );
+    let mut f = facts(&[
+        "[INFO] [Shaders] Loading preset \"crt/zfast-crt.slangp\".",
+        "[WARN] [Shaders] No preset located at \"/x/auto.slangp\".",
+        "[libretro ERROR] Failed to compile shader: widget.frag",
+        "[ERROR] [Vulkan] Failed to create swapchain.",
+    ]);
+    f.context.shader_look = true;
+    assert!(diagnose(&f, &HashSet::new()).findings.is_empty());
 }
 
 #[test]

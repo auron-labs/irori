@@ -891,6 +891,7 @@ mod tests {
             LaunchHint::Direct3D12,
             LaunchHint::Wined3d,
             LaunchHint::EsyncLimit,
+            LaunchHint::Shader,
         ] {
             assert!(!hint_text(hint).is_empty());
         }
@@ -910,6 +911,7 @@ mod tests {
             Fix::EnableDxvk,
             Fix::EnableVkd3d,
             Fix::UseFsync,
+            Fix::UseSharpLook,
             Fix::StopWineserver,
             Fix::VulkanDriver("sudo pacman -S vulkan-radeon".into()),
         ] {

@@ -640,6 +640,8 @@ pub fn diagnose(facts: &Facts, tried: &HashSet<String>) -> Diagnosis {
     findings.retain(|f| match f.hint {
         LaunchHint::Direct3D12 => ctx.plain_wine && !ctx.vkd3d_on,
         LaunchHint::Wined3d => ctx.plain_wine && !ctx.dxvk_on,
+        // Only a shader Irori's Look asked for can be put right by Sharp.
+        LaunchHint::Shader => ctx.shader_look,
         _ => true,
     });
 
@@ -723,7 +725,7 @@ pub fn diagnose(facts: &Facts, tried: &HashSet<String>) -> Diagnosis {
             LaunchHint::WineserverMismatch if ctx.needs_wine => {
                 f.fixes.push(Fix::StopWineserver);
             }
-            LaunchHint::Shader if ctx.shader_look => f.fixes.push(Fix::UseSharpLook),
+            LaunchHint::Shader => f.fixes.push(Fix::UseSharpLook),
             LaunchHint::Vulkan => {
                 f.detail = Some(Detail::VulkanDriver {
                     command: facts.vulkan_command.clone(),
