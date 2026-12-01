@@ -405,7 +405,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         Toggle,
     )
     .tooltip("settings.field.show_fps.tip")
-    .keywords(&["fps", "hud", "dxvk", "counter"]),
+    .keywords(&["fps", "hud", "dxvk", "counter"])
+    .wine_only(),
     game(
         "iroriReplay.enabled",
         "settings.field.replay_enabled.label",
@@ -763,7 +764,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     .tag(Key("settings.tag.experimental"))
     .help("settings.field.enable_wine_wayland.help")
     .tooltip("settings.field.enable_wine_wayland.tip")
-    .keywords(&["wayland", "xwayland", "display"]),
+    .keywords(&["wayland", "xwayland", "display"])
+    .wine_only(),
     game(
         "enableHDR",
         "settings.field.enable_hdr.label",
@@ -773,7 +775,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     )
     .tooltip("settings.field.enable_hdr.tip")
     .keywords(&["hdr", "high dynamic range", "wayland"])
-    .requires(NEEDS_WAYLAND),
+    .requires(NEEDS_WAYLAND)
+    .wine_only(),
     game(
         "enableFSR",
         "settings.field.enable_fsr.label",
@@ -782,7 +785,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         Toggle,
     )
     .tooltip("settings.field.enable_fsr.tip")
-    .keywords(&["fsr", "upscale", "amd", "fidelityfx"]),
+    .keywords(&["fsr", "upscale", "amd", "fidelityfx"])
+    .wine_only(),
     game(
         "maxSharpness",
         "settings.field.max_sharpness.label",
@@ -792,7 +796,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     )
     .tooltip("settings.field.max_sharpness.tip")
     .keywords(&["fsr", "sharpness", "strength"])
-    .requires(NEEDS_FSR),
+    .requires(NEEDS_FSR)
+    .wine_only(),
     game(
         "iroriGpu",
         "settings.field.gpu.label",
@@ -973,7 +978,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "input lag",
     ])
     .needs(&[Need::Linux, Need::NvidiaDriver, Need::WindowsGame])
-    .requires(NEEDS_NVAPI),
+    .requires(NEEDS_NVAPI)
+    .wine_only(),
     game(
         "iroriDlssUpgrade",
         "settings.field.dlss_upgrade.label",
@@ -983,7 +989,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     )
     .tooltip("settings.field.dlss_upgrade.tip")
     .tag(Verbatim("Proton"))
-    .keywords(&["dlss", "proton_dlss_upgrade", "nvidia"]),
+    .keywords(&["dlss", "proton_dlss_upgrade", "nvidia"])
+    .wine_only(),
     game(
         "iroriDlssIndicator",
         "settings.field.dlss_indicator.label",
@@ -993,7 +1000,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     )
     .tooltip("settings.field.dlss_indicator.tip")
     .tag(Verbatim("Proton"))
-    .keywords(&["dlss", "proton_dlss_indicator", "overlay"]),
+    .keywords(&["dlss", "proton_dlss_indicator", "overlay"])
+    .wine_only(),
     game(
         "iroriFsr4Upgrade",
         "settings.field.fsr4_upgrade.label",
@@ -1003,7 +1011,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     )
     .tooltip("settings.field.fsr4_upgrade.tip")
     .tag(Verbatim("Proton"))
-    .keywords(&["fsr", "fsr4", "proton_fsr4_upgrade", "amd"]),
+    .keywords(&["fsr", "fsr4", "proton_fsr4_upgrade", "amd"])
+    .wine_only(),
     game(
         "iroriXessUpgrade",
         "settings.field.xess_upgrade.label",
@@ -1013,7 +1022,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     )
     .tooltip("settings.field.xess_upgrade.tip")
     .tag(Verbatim("Proton"))
-    .keywords(&["xess", "proton_xess_upgrade", "intel"]),
+    .keywords(&["xess", "proton_xess_upgrade", "intel"])
+    .wine_only(),
     game(
         "iroriShaderCacheSize",
         "settings.field.shader_cache_size.label",

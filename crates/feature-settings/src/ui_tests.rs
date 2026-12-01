@@ -618,6 +618,47 @@ fn a_games_look_is_stored_per_game_and_resets(cx: &mut TestAppContext) {
     assert!(!backend.settings.overrides(&id).is_overridden("iroriLook"));
 }
 
+#[gpui_kit::test]
+fn an_emulated_games_settings_leave_out_wine(cx: &mut TestAppContext) {
+    use crate::game_view::{GameSection, GameSettingsView};
+    use crate::registry::{FIELDS, FieldSection};
+
+    let id = GameId::new(Runner::Emulation, "ui-test-rom");
+    let (handle, view) = open(cx, {
+        let id = id.clone();
+        move |window, cx| GameSettingsView::new(id, "".into(), window, cx)
+    });
+    cx.update(|cx| assert_eq!(view.read(cx).section(), GameSection::Gpu));
+    for hidden in ["wine", "tools"] {
+        cx.update_window(handle, |_, window, cx| {
+            view.update(cx, |v, cx| v.set_section(hidden, window, cx));
+        })
+        .unwrap();
+        cx.update(|cx| assert_eq!(view.read(cx).section(), GameSection::Gpu, "{hidden}"));
+    }
+
+    let (_, form) = open(cx, {
+        let target = FormTarget::Game(id);
+        move |window, cx| SettingsForm::new(target, window, cx)
+    });
+    cx.update(|cx| {
+        let shown = form.read(cx).visible_paths();
+        assert!(!shown.is_empty());
+        for field in FIELDS {
+            if field.wine_only || field.section == FieldSection::Wine {
+                assert!(!shown.contains(&field.path), "{} shown", field.path);
+            }
+        }
+        for kept in ["gamescope.iroriEnabled", "iroriGpu", "wrapperOptions"] {
+            assert!(shown.contains(&kept), "{kept} missing");
+        }
+    });
+    cx.update(|cx| {
+        form.update(cx, |f, cx| f.set_query("wayland", cx));
+        assert!(!form.read(cx).visible_paths().contains(&"enableWineWayland"));
+    });
+}
+
 fn sample_displays() -> irori_services::displays::DisplayReport {
     use irori_services::displays::{Display, DisplayMode, DisplayReport};
     let main = Display {
@@ -1952,8 +1993,8 @@ fn game_settings_search_surfaces_non_form_pages(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let mut vcx = VisualTestContext::from_window(handle, cx);
 
+    // The game is a ROM: an emulator starts without Wine, so it has no Tools.
     for (query, selector) in [
-        ("winetricks", "search-game-page-tools"),
         ("log", "search-game-page-log"),
         ("changed", "search-game-page-changed"),
     ] {
@@ -1975,6 +2016,20 @@ fn game_settings_search_surfaces_non_form_pages(cx: &mut TestAppContext) {
             "expected {selector} in GameSettingsView search for {query:?}"
         );
     }
+    vcx.update_window(handle, |_, window, cx| {
+        view.update(cx, |v, cx| v.set_section("wine", window, cx));
+        let search = view.read(cx).search_input();
+        search.read(cx).focus_handle(cx).focus(window, cx);
+    })
+    .unwrap();
+    vcx.simulate_input("winetricks");
+    vcx.run_until_parked();
+    vcx.update_window(handle, |_, window, cx| {
+        window.refresh();
+        let _ = window.draw(cx);
+    })
+    .unwrap();
+    assert!(vcx.debug_bounds("search-game-page-tools").is_none());
 }
 
 #[gpui_kit::test]
