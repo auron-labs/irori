@@ -2570,3 +2570,19 @@ fn disconnect_store_clears_store_window_cookies_and_disables_steam_local() {
     assert!(b.settings.app().steam_local);
     assert!(steam_active.load(Ordering::Relaxed) >= 1);
 }
+
+#[test]
+fn a_systems_look_is_kept_until_reset_to_its_default() {
+    use irori_engines::Look;
+    isolate_paths();
+    let b = Backend::start_headless(|_, _| vec![]).unwrap();
+    assert_eq!(b.system_look("nes"), Some(Look::Crt));
+
+    b.set_system_look("nes", Some(Look::Smooth));
+    assert_eq!(b.system_look("nes"), Some(Look::Smooth));
+    assert_eq!(b.settings.app().system_looks["nes"], "smooth");
+
+    b.set_system_look("nes", None);
+    assert_eq!(b.system_look("nes"), Some(Look::Crt));
+    assert!(b.settings.app().system_looks.is_empty());
+}

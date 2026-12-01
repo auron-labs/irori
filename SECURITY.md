@@ -85,7 +85,7 @@ Earlier saves, including the cloud copy Irori keeps before a forced upload repla
 
 ### Reading the user's own RetroArch settings
 
-With "own settings" on for a RetroArch game, Irori reads the user's `retroarch.cfg` (native, Flatpak, or macOS/Windows application-data locations, outside `Paths`) and lists save states from the folder it names. Both are read-only: Irori never writes to the user's RetroArch settings or states folder, and never deletes files there.
+With "own settings" on for a RetroArch game, Irori reads the user's `retroarch.cfg` (native, Flatpak, or macOS/Windows application-data locations, outside `Paths`) and lists save states from the folder it names. Both are read-only: Irori never writes to the user's RetroArch settings or states folder, and never deletes files there. To pick a per-system Look preset, Irori also checks (existence only) RetroArch's bundled shader folders: `/usr/share/libretro/shaders`, `/usr/local/share/libretro/shaders`, `~/.config/retroarch/shaders`, the AppImage `.home`, and the macOS app bundle and Application Support.
 
 ## Network and Privacy Policy
 

@@ -177,6 +177,10 @@ pub struct AppSettings {
     /// not listed use the first installed recommended emulator.
     #[serde(rename = "iroriSystemEngines", alias = "emberSystemEngines")]
     pub system_engines: BTreeMap<String, String>,
+    /// The Look of each system's games (`nes` → `crt`); systems not listed
+    /// use their built-in default. Irori-only.
+    #[serde(rename = "iroriSystemLooks")]
+    pub system_looks: BTreeMap<String, String>,
     /// Folders scanned for console and retro games.
     #[serde(rename = "iroriRomFolders", alias = "emberRomFolders")]
     pub rom_folders: Vec<String>,
@@ -369,6 +373,7 @@ impl Default for AppSettings {
             crossover_bottles_path: String::new(),
             compat_tools_path: String::new(),
             system_engines: BTreeMap::new(),
+            system_looks: BTreeMap::new(),
             rom_folders: Vec::new(),
             bios_folder: String::new(),
             third_party_launchers: false,

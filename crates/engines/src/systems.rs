@@ -112,6 +112,10 @@ pub struct System {
     pub not_headers: Vec<HeaderRule>,
     #[serde(default)]
     pub bios: BiosSpec,
+    /// Looks the system offers, the built-in default first. Empty: the
+    /// system has no Look (DOS, ScummVM and other non-ROM systems).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub looks: Vec<crate::Look>,
     /// Engines that play it, best first (`engine` or `retroarch:<core>`).
     pub engines: Vec<String>,
     /// Games come on discs: `.cue` sheets own their `.bin` tracks.
