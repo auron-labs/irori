@@ -1462,8 +1462,58 @@ impl Backend {
         let saves = self.save_locations(id).await?;
         let store = self.store(id.runner).context("store not available")?;
         self.snapshot_saves(id, &saves, direction).await;
+        if direction == SyncDirection::ForceUpload && !id.runner.plays_roms() {
+            self.keep_cloud_saves(id, &store, &saves).await?;
+        }
         let ctx = self.op_context(id, CancellationToken::new());
         store.sync_saves(&id.app_name, direction, &saves, ctx).await
+    }
+
+    /// Keep a copy of the store's cloud saves as an earlier save before a
+    /// forced upload replaces them. A copy that can't be made stops the
+    /// upload ([`irori_core::SaveBackupFailed`]); a store without downloadable
+    /// cloud saves has nothing to keep.
+    async fn keep_cloud_saves(
+        &self,
+        id: &GameId,
+        store: &irori_core::DynStore,
+        saves: &str,
+    ) -> Result<()> {
+        let copy = async {
+            let staging = {
+                let id = id.clone();
+                self.spawn_blocking(move || crate::save_snapshots::cloud_staging(&id))
+                    .await??
+            };
+            let ctx = self.op_context(id, CancellationToken::new());
+            let Some(locations) = store
+                .download_cloud_saves(&id.app_name, saves, &staging, ctx)
+                .await?
+            else {
+                return Ok(());
+            };
+            let keep = self.settings.app().save_snapshots;
+            let id = id.clone();
+            self.spawn_blocking(move || {
+                crate::save_snapshots::keep_cloud_copy(&id, &locations, keep)
+            })
+            .await??;
+            Ok(())
+        };
+        let result: Result<()> = copy.await;
+        // What the copy left behind (nothing once it became a snapshot).
+        let leftover = id.clone();
+        let _ = self
+            .spawn_blocking(move || crate::save_snapshots::discard_cloud_staging(&leftover))
+            .await;
+        if let Err(e) = result {
+            tracing::warn!("keeping the cloud saves of {id} before a forced upload: {e:#}");
+            return Err(irori_core::SaveBackupFailed {
+                reason: format!("{e:#}"),
+            }
+            .into());
+        }
+        Ok(())
     }
 
     /// Snapshot the saves before a sync that could replace them: every

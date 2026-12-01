@@ -15,7 +15,7 @@ use regex::Regex;
 use irori_core::{
     CloudSaveLocation, InstallPlatform, OpContext, SaveConflict, SyncDirection, util,
 };
-use irori_gog_api::saves::{Action, Preference, Storage};
+use irori_gog_api::saves::{Action, MAX_DOWNLOAD_BYTES, Preference, Storage};
 
 use crate::installed::InstalledRecord;
 use crate::{GogStore, api, load_json, save_json};
@@ -251,6 +251,13 @@ pub fn parse_timestamp(ts: &str) -> u64 {
     ts.trim().parse::<f64>().map_or(0, |t| t.max(0.0) as u64)
 }
 
+/// The sign-in to a game's cloud storage.
+struct CloudSession {
+    user_id: String,
+    client_id: String,
+    token: String,
+}
+
 type Timestamps = HashMap<String, HashMap<String, String>>;
 
 impl GogStore {
@@ -349,13 +356,13 @@ impl GogStore {
         Ok(encode_locations(&resolved))
     }
 
-    pub(crate) async fn sync_game_saves(
+    /// The save locations a sync of `save_path` covers (the game's default
+    /// when it is empty), and the sign-in to their cloud storage.
+    async fn cloud_session(
         &self,
         app_name: &str,
-        direction: SyncDirection,
         save_path: &str,
-        ctx: OpContext,
-    ) -> Result<String> {
+    ) -> Result<(Vec<CloudSaveLocation>, CloudSession)> {
         let rec = self.installed_record(app_name)?;
         let names: Vec<String> = self
             .locations(&rec)
@@ -381,6 +388,58 @@ impl GogStore {
             .client_credentials(&client_id, &secret)
             .await
             .context("Could not sign in to the game's cloud storage")?;
+        let session = CloudSession {
+            user_id: galaxy.user_id,
+            client_id,
+            token: creds.access_token,
+        };
+        Ok((targets, session))
+    }
+
+    fn cloud_storage(&self, session: &CloudSession, location: &str) -> Result<Storage> {
+        Storage::new(
+            &self.content.endpoints.cloud_storage,
+            &session.token,
+            &session.user_id,
+            &session.client_id,
+            location,
+        )
+    }
+
+    /// Download the game's cloud saves into `dest/<n>`, one folder per
+    /// location, whatever the local folders hold.
+    pub(crate) async fn download_game_cloud_saves(
+        &self,
+        app_name: &str,
+        save_path: &str,
+        dest: &Path,
+        ctx: OpContext,
+    ) -> Result<Vec<CloudSaveLocation>> {
+        let (targets, session) = self.cloud_session(app_name, save_path).await?;
+        // The cap is for the game's saves, not each location's.
+        let mut left = MAX_DOWNLOAD_BYTES;
+        for (ix, loc) in targets.iter().enumerate() {
+            (ctx.step)(&format!("Copying {}", loc.name));
+            let storage = self.cloud_storage(&session, &loc.name)?;
+            let folder = dest.join(ix.to_string());
+            tokio::fs::create_dir_all(&folder).await?;
+            let copied = tokio::select! {
+                r = storage.download_all(&folder, left) => r?,
+                _ = ctx.cancel.cancelled() => bail!("aborted"),
+            };
+            left -= copied;
+        }
+        Ok(targets)
+    }
+
+    pub(crate) async fn sync_game_saves(
+        &self,
+        app_name: &str,
+        direction: SyncDirection,
+        save_path: &str,
+        ctx: OpContext,
+    ) -> Result<String> {
+        let (targets, session) = self.cloud_session(app_name, save_path).await?;
         let ts_path = self.paths.save_timestamps_file();
         let mut report = Vec::new();
         let mut failures = 0;
@@ -394,13 +453,7 @@ impl GogStore {
                     .map_or(0, |t| parse_timestamp(t))
             };
             (ctx.step)(&format!("Syncing {}", loc.name));
-            let storage = Storage::new(
-                &self.content.endpoints.cloud_storage,
-                &creds.access_token,
-                &galaxy.user_id,
-                &client_id,
-                &loc.name,
-            )?;
+            let storage = self.cloud_storage(&session, &loc.name)?;
             let started = util::unix_now();
             let result = tokio::select! {
                 r = storage.sync(Path::new(&loc.location), last, preference(direction)) => r,

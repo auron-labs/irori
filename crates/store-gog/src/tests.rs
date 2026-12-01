@@ -89,6 +89,8 @@ struct Fixture {
     root: PathBuf,
     server: TestServer,
     version: Arc<AtomicU8>,
+    /// The game's cloud saves (`saves/<name>` → bytes), as the stand-in keeps them.
+    cloud: Arc<parking_lot::Mutex<std::collections::BTreeMap<String, Vec<u8>>>>,
     store: Arc<GogStore>,
 }
 
@@ -112,6 +114,9 @@ fn fixture() -> Fixture {
         .unwrap(),
     );
     let current = version.clone();
+    let cloud: Arc<parking_lot::Mutex<std::collections::BTreeMap<String, Vec<u8>>>> =
+        Default::default();
+    let cloud_files = cloud.clone();
     let base = Arc::new(parking_lot::Mutex::new(String::new()));
     let server_base = base.clone();
     let server = TestServer::start(move |req| {
@@ -184,6 +189,14 @@ fn fixture() -> Fixture {
                 ..Default::default()
             };
         }
+        if let Some(name) = p.strip_prefix("/v1/7/55") {
+            return cloud_storage(
+                &cloud_files,
+                &req.method,
+                name.trim_start_matches('/'),
+                &req.body,
+            );
+        }
         let key = p.rsplit('/').next().unwrap_or_default();
         if (p.starts_with("/store/v2/1/") || p.starts_with("/deps/"))
             && let Some(bytes) = chunks.get(key)
@@ -233,7 +246,63 @@ fn fixture() -> Fixture {
         root,
         server,
         version,
+        cloud,
         store,
+    }
+}
+
+/// GOG's cloud storage for the game's client `55` and user `7`: file names
+/// are `<location>/<path>`, bodies gzip.
+fn cloud_storage(
+    files: &parking_lot::Mutex<std::collections::BTreeMap<String, Vec<u8>>>,
+    method: &str,
+    name: &str,
+    body: &[u8],
+) -> Resp {
+    let name = name.replace("%20", " ");
+    let mut files = files.lock();
+    match (method, name.as_str()) {
+        ("GET", "") => Resp::json(Value::Array(
+            files
+                .iter()
+                .map(|(n, data)| {
+                    json!({"name": n, "hash": md5_hex(data),
+                           "last_modified": "2030-01-01T00:00:00+00:00"})
+                })
+                .collect(),
+        )),
+        ("GET", n) if n.contains("broken") => Resp::status(500),
+        ("GET", n) => match files.get(n) {
+            Some(data) => {
+                let mut gz =
+                    flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+                gz.write_all(data).unwrap();
+                Resp {
+                    status: 200,
+                    headers: vec![
+                        ("Content-Encoding".into(), "gzip".into()),
+                        (
+                            "X-Object-Meta-LocalLastModified".into(),
+                            "2030-01-01T00:00:00+00:00".into(),
+                        ),
+                    ],
+                    body: gz.finish().unwrap(),
+                    ..Default::default()
+                }
+            }
+            None => Resp::status(404),
+        },
+        ("PUT", n) => {
+            let mut data = Vec::new();
+            std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(body), &mut data).unwrap();
+            files.insert(n.to_string(), data);
+            Resp::status(200)
+        }
+        ("DELETE", n) => {
+            files.remove(n);
+            Resp::status(200)
+        }
+        _ => Resp::status(404),
     }
 }
 
@@ -394,4 +463,174 @@ async fn imports_installed_games() {
             .await
             .is_err()
     );
+}
+
+/// The Backend over a GOG store whose game, installed, has cloud saves
+/// kept in `saves/` of the stand-in's cloud storage.
+async fn backend_with_cloud_saves(f: &Fixture) -> (irori_services::Backend, irori_core::GameId) {
+    static PATHS: std::sync::Once = std::sync::Once::new();
+    PATHS.call_once(|| {
+        let root = Box::leak(Box::new(tempfile::tempdir().unwrap()))
+            .path()
+            .to_path_buf();
+        irori_core::Paths::init(irori_core::Paths::under(&root));
+    });
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64();
+    // The game's own client token, so no sign-in is asked of the stand-in.
+    json_store::write(
+        &f.store.paths().auth_file(),
+        &json!({
+            auth::CLIENT_ID: {"access_token": "AT", "refresh_token": "RT", "user_id": "7",
+                              "expires_in": 3600, "loginTime": now},
+            "55": {"access_token": "GT", "refresh_token": "", "user_id": "7",
+                   "expires_in": 3600, "loginTime": now},
+        }),
+    )
+    .unwrap();
+    // Owned, with cloud saves: what the library cache holds after a refresh.
+    json_store::write(
+        &f.store.paths().library_cache(),
+        &[GameInfo {
+            runner: Some(irori_core::Runner::Gog),
+            app_name: APP.into(),
+            title: "Game".into(),
+            cloud_save_enabled: true,
+            gog_save_locations: vec![irori_core::CloudSaveLocation {
+                name: "saves".into(),
+                location: "unused".into(),
+            }],
+            ..Default::default()
+        }],
+    )
+    .unwrap();
+    f.store.load_state().await;
+    f.store.state.write().user = Some(UserData {
+        id: "7".into(),
+        username: "player".into(),
+        avatar: None,
+    });
+    let request = InstallRequest {
+        path: f.root.join("games"),
+        platform: InstallPlatform::Windows,
+        ..Default::default()
+    };
+    f.store
+        .install(APP, &request, OpContext::detached())
+        .await
+        .unwrap();
+    let store = f.store.clone();
+    let backend = irori_services::Backend::start_headless(move |_, _| vec![store]).unwrap();
+    let id = irori_core::GameId::new(irori_core::Runner::Gog, APP);
+    (backend, id)
+}
+
+/// A game with a local save folder holding `slot1.sav`, and a cloud holding
+/// that file (changed) and `cloud only.sav`.
+///
+/// The Backend keeps its data under one folder per process, so these tests
+/// take turns and start from none of the earlier saves of the last.
+async fn forced_upload_setup(
+    f: &Fixture,
+) -> (
+    tokio::sync::MutexGuard<'static, ()>,
+    irori_services::Backend,
+    irori_core::GameId,
+    PathBuf,
+) {
+    static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let turn = TURN.lock().await;
+    let (b, id) = backend_with_cloud_saves(f).await;
+    let _ = std::fs::remove_dir_all(irori_services::save_snapshots::folder(&id));
+    b.settings
+        .update_app(|s| s.save_snapshots = AppSettings::default().save_snapshots);
+    let saves = f.root.join("my saves");
+    std::fs::create_dir_all(&saves).unwrap();
+    std::fs::write(saves.join("slot1.sav"), b"local").unwrap();
+    b.settings.set_game_value(
+        &id,
+        "savesPath",
+        Some(Value::String(saves.display().to_string())),
+    );
+    {
+        let mut cloud = f.cloud.lock();
+        cloud.insert("saves/slot1.sav".into(), b"cloud one".to_vec());
+        cloud.insert("saves/cloud only.sav".into(), b"cloud two".to_vec());
+    }
+    (turn, b, id, saves)
+}
+
+async fn cloud_copies(
+    b: &irori_services::Backend,
+    id: &irori_core::GameId,
+) -> Vec<irori_services::save_snapshots::SaveSnapshot> {
+    b.save_snapshots(id)
+        .await
+        .into_iter()
+        .filter(|s| s.origin == irori_services::save_snapshots::SnapshotOrigin::Cloud)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_forced_upload_keeps_the_cloud_saves_it_replaces() {
+    let f = fixture();
+    let (_turn, b, id, _) = forced_upload_setup(&f).await;
+
+    b.sync_saves(&id, SyncDirection::ForceUpload).await.unwrap();
+
+    assert_eq!(
+        f.cloud.lock().keys().collect::<Vec<_>>(),
+        ["saves/slot1.sav"],
+        "the upload replaced the cloud copy and deleted the file only it had"
+    );
+    let kept = cloud_copies(&b, &id).await;
+    assert_eq!(kept.len(), 1, "one cloud copy is kept");
+    assert_eq!(kept[0].reason, "before-forced-upload");
+    assert_eq!(kept[0].files, 2);
+
+    // The cloud now holds what this device holds: nothing more to keep.
+    b.sync_saves(&id, SyncDirection::ForceUpload).await.unwrap();
+    assert_eq!(cloud_copies(&b, &id).await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_forced_upload_waits_for_a_cloud_copy_it_cannot_make() {
+    let f = fixture();
+    let (_turn, b, id, _) = forced_upload_setup(&f).await;
+    f.cloud
+        .lock()
+        .insert("saves/broken.sav".into(), b"x".to_vec());
+    let before = f.cloud.lock().clone();
+
+    let e = b
+        .sync_saves(&id, SyncDirection::ForceUpload)
+        .await
+        .unwrap_err();
+
+    assert!(irori_core::SaveBackupFailed::of(&e).is_some(), "{e:#}");
+    assert_eq!(*f.cloud.lock(), before, "nothing was uploaded or deleted");
+    assert!(cloud_copies(&b, &id).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_forced_upload_keeps_one_cloud_copy_with_earlier_saves_off() {
+    let f = fixture();
+    let (_turn, b, id, saves) = forced_upload_setup(&f).await;
+    b.settings.update_app(|s| s.save_snapshots = 0);
+
+    b.sync_saves(&id, SyncDirection::ForceUpload).await.unwrap();
+    let kept = cloud_copies(&b, &id).await;
+    assert_eq!(kept.len(), 1, "the upload deleted a cloud file");
+    assert_eq!(
+        b.save_snapshots(&id).await.len(),
+        1,
+        "and nothing else is kept"
+    );
+
+    // Nothing in the cloud is missing locally now, so nothing is deleted.
+    std::fs::write(saves.join("slot2.sav"), b"two").unwrap();
+    b.sync_saves(&id, SyncDirection::ForceUpload).await.unwrap();
+    assert_eq!(b.save_snapshots(&id).await.len(), 1);
 }

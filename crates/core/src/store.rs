@@ -11,7 +11,7 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use async_trait::async_trait;
 
-use crate::game::{Achievement, ExtraInfo, GameInfo, LaunchOption, UserInfo};
+use crate::game::{Achievement, CloudSaveLocation, ExtraInfo, GameInfo, LaunchOption, UserInfo};
 use crate::install::{
     ExtraFile, InstallInfo, InstallRequest, Outcome, ProgressSink, RemoveArgs, SyncDirection,
     UpdateRequest,
@@ -388,6 +388,22 @@ pub trait Store: Send + Sync + 'static {
         _ctx: OpContext,
     ) -> Result<String> {
         bail!("cloud saves are not supported by this store")
+    }
+
+    /// Download the game's current cloud saves into `dest` without touching
+    /// its local save folders: one folder per save location (`dest/0`,
+    /// `dest/1`, …). Returns the locations (the cloud name and the local
+    /// folder it syncs with) in that order, or `None` when the store keeps
+    /// no copy it can download. Downloads stay within the store's timeout and
+    /// byte cap, and fail rather than leave a part of the cloud saves.
+    async fn download_cloud_saves(
+        &self,
+        _app_name: &str,
+        _save_path: &str,
+        _dest: &Path,
+        _ctx: OpContext,
+    ) -> Result<Option<Vec<CloudSaveLocation>>> {
+        Ok(None)
     }
 
     // ---- launching -----------------------------------------------------

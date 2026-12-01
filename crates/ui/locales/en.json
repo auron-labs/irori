@@ -13,6 +13,7 @@
   "ui.saves.download_failed_description": "The cloud may hold newer saves than this device. Try again, or play now with this device’s saves.",
   "ui.saves.try_again": "Try again",
   "ui.saves.play_anyway": "Play anyway",
+  "ui.saves.backup_failed": "Couldn’t keep a copy of the cloud saves first, so nothing was replaced. Check your connection and try again.",
   "ui.saves.keep_cloud": "Keep cloud saves",
   "ui.saves.keep_local": "Keep this device’s saves",
   "ui.saves.no_saves": "No saves",

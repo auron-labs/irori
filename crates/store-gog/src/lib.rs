@@ -43,10 +43,10 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use irori_core::{
-    Achievement, Event, EventBus, ExtraInfo, GameInfo, InstallInfo, InstallInfoQuery,
-    InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest, LoginFlow, OpContext,
-    Outcome, RemoveArgs, Runner, SessionExpired, SettingsFn, Store, SyncDirection, UpdateRequest,
-    UserInfo, json_store,
+    Achievement, CloudSaveLocation, Event, EventBus, ExtraInfo, GameInfo, InstallInfo,
+    InstallInfoQuery, InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest,
+    LoginFlow, OpContext, Outcome, RemoveArgs, Runner, SessionExpired, SettingsFn, Store,
+    SyncDirection, UpdateRequest, UserInfo, json_store,
 };
 
 pub use heroic_import::import_from_heroic;
@@ -625,6 +625,18 @@ impl Store for GogStore {
     ) -> Result<String> {
         self.sync_game_saves(app_name, direction, save_path, ctx)
             .await
+    }
+
+    async fn download_cloud_saves(
+        &self,
+        app_name: &str,
+        save_path: &str,
+        dest: &Path,
+        ctx: OpContext,
+    ) -> Result<Option<Vec<CloudSaveLocation>>> {
+        self.download_game_cloud_saves(app_name, save_path, dest, ctx)
+            .await
+            .map(Some)
     }
 
     async fn launch_options(&self, app_name: &str) -> Result<Vec<LaunchOption>> {

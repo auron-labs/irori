@@ -295,6 +295,22 @@ impl SaveDownloadFailed {
     }
 }
 
+/// The cloud saves a forced upload would replace couldn't be copied first
+/// (offline, the store refused, too large), so nothing was uploaded.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("The cloud saves couldn't be kept before replacing them: {reason}")]
+pub struct SaveBackupFailed {
+    /// Why, as the store said it (not translated).
+    pub reason: String,
+}
+
+impl SaveBackupFailed {
+    /// The failed copy behind `error`, if that is what it is.
+    pub fn of(error: &anyhow::Error) -> Option<&SaveBackupFailed> {
+        error.downcast_ref()
+    }
+}
+
 /// The game starts through another company's launcher (a Rockstar title
 /// bought on Epic needs the Rockstar Games Launcher), and that launcher isn't
 /// in the game's Wine prefix. Stores return it from `launch`; the UI offers

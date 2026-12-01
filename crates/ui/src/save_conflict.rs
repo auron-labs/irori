@@ -7,7 +7,7 @@ use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{App, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div};
-use irori_core::{GameId, SaveConflict, SaveDownloadFailed, SyncDirection, util};
+use irori_core::{GameId, SaveBackupFailed, SaveConflict, SaveDownloadFailed, SyncDirection, util};
 use irori_services::LaunchParams;
 
 use crate::i18n::{t, t_args};
@@ -277,8 +277,13 @@ fn sync_and_play(
         .spawn(cx, async move |cx| {
             if let Err(e) = task.await {
                 let _ = cx.update(|window, cx| {
-                    window
-                        .push_notification(Notification::error(format!("{e:#}")).title(failed), cx);
+                    let message = match SaveBackupFailed::of(&e) {
+                        Some(backup) => {
+                            format!("{} {}", t("ui.saves.backup_failed"), backup.reason)
+                        }
+                        None => format!("{e:#}"),
+                    };
+                    window.push_notification(Notification::error(message).title(failed), cx);
                 });
             }
         })
