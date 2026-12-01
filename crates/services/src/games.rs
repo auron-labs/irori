@@ -1458,11 +1458,23 @@ impl Backend {
 
     /// Resolve the save folder (settings, else the store default) and sync.
     pub async fn sync_saves(&self, id: &GameId, direction: SyncDirection) -> Result<String> {
+        self.sync_saves_with(id, direction, false).await
+    }
+
+    /// [`Self::sync_saves`], optionally not keeping a copy of the cloud saves
+    /// a forced upload replaces (the user chose to lose them).
+    pub async fn sync_saves_with(
+        &self,
+        id: &GameId,
+        direction: SyncDirection,
+        skip_cloud_backup: bool,
+    ) -> Result<String> {
         let _guard = self.statuses.guard(id, StatusKind::SyncingSaves);
         let saves = self.save_locations(id).await?;
         let store = self.store(id.runner).context("store not available")?;
         self.snapshot_saves(id, &saves, direction).await;
-        if direction == SyncDirection::ForceUpload && !id.runner.plays_roms() {
+        if direction == SyncDirection::ForceUpload && !skip_cloud_backup && !id.runner.plays_roms()
+        {
             self.keep_cloud_saves(id, &store, &saves).await?;
         }
         let ctx = self.op_context(id, CancellationToken::new());

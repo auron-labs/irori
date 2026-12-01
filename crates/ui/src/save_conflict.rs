@@ -2,7 +2,7 @@
 //! the cloud since the last sync. Every place that starts a game sends that
 //! error here instead of showing it as a failure.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
@@ -216,7 +216,15 @@ fn open_dialog(
             let (id, params, title) = (id.clone(), params.clone(), title.clone());
             move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
                 window.close_dialog(cx);
-                sync_and_play(id.clone(), params.clone(), direction, &title, window, cx);
+                sync_and_play(
+                    id.clone(),
+                    params.clone(),
+                    direction,
+                    false,
+                    &title,
+                    window,
+                    cx,
+                );
             }
         };
         dialog
@@ -258,36 +266,141 @@ fn open_dialog(
     });
 }
 
-/// Sync in the chosen direction, then start the game.
+/// Sync in the chosen direction, then start the game. `skip_cloud_backup`
+/// replaces the cloud saves without keeping a copy first.
 fn sync_and_play(
     id: GameId,
     params: LaunchParams,
     direction: SyncDirection,
+    skip_cloud_backup: bool,
     title: &str,
     window: &mut Window,
     cx: &mut App,
 ) {
     let b = backend(cx);
     let failed = t_args("ui.saves.start_failed", &[("title", title)]);
-    let task = run(cx, async move {
-        b.sync_saves(&id, direction).await?;
-        b.launch_with(&id, params).await
-    });
+    let title = title.to_string();
+    let task = {
+        let (id, params) = (id.clone(), params.clone());
+        run(cx, async move {
+            b.sync_saves_with(&id, direction, skip_cloud_backup).await?;
+            b.launch_with(&id, params).await
+        })
+    };
     window
         .spawn(cx, async move |cx| {
             if let Err(e) = task.await {
                 let _ = cx.update(|window, cx| {
-                    let message = match SaveBackupFailed::of(&e) {
-                        Some(backup) => {
-                            format!("{} {}", t("ui.saves.backup_failed"), backup.reason)
-                        }
-                        None => format!("{e:#}"),
-                    };
-                    window.push_notification(Notification::error(message).title(failed), cx);
+                    if let Some(backup) = SaveBackupFailed::of(&e) {
+                        open_backup_failed(
+                            id,
+                            params,
+                            direction,
+                            backup.reason.clone(),
+                            &title,
+                            window,
+                            cx,
+                        );
+                    } else {
+                        window.push_notification(
+                            Notification::error(format!("{e:#}")).title(failed),
+                            cx,
+                        );
+                    }
                 });
             }
         })
         .detach();
+}
+
+/// The cloud saves couldn't be kept before replacing them, so nothing was
+/// uploaded: try again, or (after a confirmation) upload anyway.
+fn open_backup_failed(
+    id: GameId,
+    params: LaunchParams,
+    direction: SyncDirection,
+    reason: String,
+    title: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let title = SharedString::from(title.to_string());
+    let width = window.rem_size() * 32.;
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let retry = |skip: bool| {
+            let (id, params, title) = (id.clone(), params.clone(), title.clone());
+            move |window: &mut Window, cx: &mut App| {
+                sync_and_play(
+                    id.clone(),
+                    params.clone(),
+                    direction,
+                    skip,
+                    &title,
+                    window,
+                    cx,
+                )
+            }
+        };
+        let try_again = retry(false);
+        let upload_anyway = retry(true);
+        let confirm_title = t_args("ui.saves.upload_anyway_title", &[("title", &title)]);
+        dialog
+            .title(t_args("ui.saves.backup_failed_title", &[("title", &title)]))
+            .w(width)
+            .child(
+                v_flex()
+                    .gap_3()
+                    .child(div().text_sm().child(t("ui.saves.backup_failed")))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(reason.clone()),
+                    ),
+            )
+            .footer(
+                DialogFooter::new()
+                    .child(
+                        Button::new("saves-backup-later")
+                            .ghost()
+                            .label(t("ui.saves.not_now"))
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
+                    )
+                    .child(
+                        Button::new("saves-backup-upload-anyway")
+                            .outline()
+                            .label(t("ui.saves.upload_anyway"))
+                            .on_click(move |_, window, cx| {
+                                window.close_dialog(cx);
+                                let (upload_anyway, confirm_title) =
+                                    (upload_anyway.clone(), confirm_title.clone());
+                                window.open_alert_dialog(cx, move |alert, _, _| {
+                                    let upload_anyway = upload_anyway.clone();
+                                    alert
+                                        .title(confirm_title.clone())
+                                        .description(t("ui.saves.upload_anyway_description"))
+                                        .confirm()
+                                        .ok_text(t("ui.saves.upload_anyway"))
+                                        .ok_variant(ButtonVariant::Danger)
+                                        .cancel_text(t("ui.saves.cancel"))
+                                        .on_ok(move |_, window, cx| {
+                                            upload_anyway(window, cx);
+                                            true
+                                        })
+                                });
+                            }),
+                    )
+                    .child(
+                        Button::new("saves-backup-retry")
+                            .primary()
+                            .label(t("ui.saves.try_again"))
+                            .on_click(move |_, window, cx| {
+                                window.close_dialog(cx);
+                                try_again(window, cx);
+                            }),
+                    ),
+            )
+    });
 }
 
 #[cfg(test)]
