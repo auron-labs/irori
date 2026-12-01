@@ -305,11 +305,25 @@ fn command_in(input: &LaunchInput, roots: &crate::cheevos::Roots) -> Result<Comm
                 crate::retroarch::write_config(&append, &essentials)?;
                 args.extend(["--appendconfig".into(), append.into_os_string()]);
             } else {
+                let mut settings = settings;
+                let look = values
+                    .get(crate::look::OPTION)
+                    .and_then(Value::as_str)
+                    .and_then(crate::Look::parse)
+                    .map(|look| {
+                        crate::retroarch::look::for_launch(look, installation, values, &config)
+                    });
+                if let Some(look) = &look {
+                    settings.extend(look.settings.iter().cloned());
+                }
                 crate::retroarch::write_config(&config, &settings)?;
                 if let Some(core) = manifest.core(core) {
                     crate::retroarch::write_core_options(core)?;
                 }
                 args.extend(["--config".into(), config.clone().into_os_string()]);
+                if let Some(shader) = look.and_then(|look| look.shader) {
+                    args.extend(["--set-shader".into(), shader.into_os_string()]);
+                }
             }
             args.extend(["-L".into(), core_path.clone().into_os_string()]);
             if let Some(state) = state {
@@ -860,6 +874,7 @@ mod tests {
 
     #[test]
     fn retroarch_needs_its_core_and_flatpaks_see_the_rom_folder() {
+        let _home = crate::retroarch_home_lock();
         let root = crate::test_root("launch-retroarch");
         let rom = root.join("roms/snes/Game.sfc");
         std::fs::create_dir_all(rom.parent().unwrap()).unwrap();
@@ -915,7 +930,107 @@ mod tests {
     }
 
     #[test]
+    fn retroarch_plays_with_the_systems_look_unless_the_user_keeps_their_own_settings() {
+        let _home = crate::retroarch_home_lock();
+        let root = crate::test_root("launch-retroarch-look");
+        let rom = root.join("roms/nes/Game.nes");
+        std::fs::create_dir_all(rom.parent().unwrap()).unwrap();
+        std::fs::write(&rom, b"x").unwrap();
+        let Some(file) = crate::retroarch::core_file("nestopia") else {
+            return;
+        };
+        let cores = crate::retroarch::cores_dir();
+        std::fs::create_dir_all(&cores).unwrap();
+        std::fs::write(cores.join(file), b"core").unwrap();
+        let home = crate::retroarch::home();
+        std::fs::create_dir_all(&home).unwrap();
+        let cfg = home.join("retroarch.cfg");
+
+        let m = crate::engine("retroarch").unwrap();
+        // A Flatpak's shaders are in its sandbox, so the preset is trusted.
+        let inst = installation("retroarch", Origin::Flatpak, Path::new("flatpak"));
+        let launch = |look: Option<&str>, own_settings: bool| {
+            let mut values = m.option_values(
+                &[("video_driver".to_string(), Value::from("vulkan"))]
+                    .into_iter()
+                    .collect(),
+            );
+            if let Some(look) = look {
+                values.insert(crate::look::OPTION.into(), Value::from(look));
+            }
+            let spec = command(&LaunchInput {
+                manifest: &m,
+                installation: &inst,
+                game: &GameFile {
+                    path: rom.clone(),
+                    system: "nes".into(),
+                    content_dir: None,
+                    saves_key: None,
+                },
+                core: Some("nestopia"),
+                values: &values,
+                bios: &BiosIndex::default(),
+                own_settings,
+                state: None,
+            })
+            .unwrap();
+            spec.args
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        let shader_of = |args: &[String]| {
+            args.iter()
+                .position(|a| a == "--set-shader")
+                .map(|i| args[i + 1].clone())
+        };
+        let cfg_text = || std::fs::read_to_string(&cfg).unwrap();
+
+        // The preset loads, and what the user set in RetroArch survives.
+        std::fs::write(&cfg, "menu_driver = \"ozone\"\n").unwrap();
+        let args = launch(Some("crt"), false);
+        assert_eq!(
+            shader_of(&args).as_deref(),
+            Some("/app/share/libretro/shaders/shaders_slang/crt/zfast-crt.slangp")
+        );
+        let id = args
+            .iter()
+            .position(|a| a == "org.example.retroarch")
+            .unwrap();
+        assert!(id < args.iter().position(|a| a == "--set-shader").unwrap());
+        let text = cfg_text();
+        assert!(text.contains("menu_driver = \"ozone\""), "{text}");
+        assert!(text.contains("video_shader_enable = \"true\""), "{text}");
+        assert!(text.contains("auto_shaders_enable = \"false\""), "{text}");
+
+        // A Look without a shader turns the one left behind off.
+        let args = launch(Some("sharp"), false);
+        assert_eq!(shader_of(&args), None);
+        let text = cfg_text();
+        assert!(text.contains("video_shader_enable = \"false\""), "{text}");
+        assert!(text.contains("video_scale_integer = \"true\""), "{text}");
+
+        // A system without a Look leaves the settings to RetroArch.
+        std::fs::write(&cfg, "video_shader_enable = \"true\"\n").unwrap();
+        assert_eq!(shader_of(&launch(None, false)), None);
+        let text = cfg_text();
+        assert!(text.contains("video_shader_enable = \"true\""), "{text}");
+        assert!(!text.contains("video_scale_integer"), "{text}");
+
+        // The user's own settings are theirs: no Look keys, no shader.
+        let before = cfg_text();
+        let args = launch(Some("crt"), true);
+        assert_eq!(shader_of(&args), None);
+        assert_eq!(cfg_text(), before);
+        let append = std::fs::read_to_string(home.join("irori-append.cfg")).unwrap();
+        for key in ["shader", "video_scale_integer", "video_smooth"] {
+            assert!(!append.contains(key), "{append}");
+        }
+    }
+
+    #[test]
     fn retroarch_continues_from_a_state_in_the_core_that_made_it() {
+        let _home = crate::retroarch_home_lock();
         let root = crate::test_root("launch-retroarch-state");
         let rom = root.join("roms/gb/Game.gb");
         std::fs::create_dir_all(rom.parent().unwrap()).unwrap();

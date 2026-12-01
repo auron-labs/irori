@@ -136,6 +136,7 @@ mod tests {
 
     #[test]
     fn retroarch_opens_with_the_settings_games_use() {
+        let _home = crate::retroarch_home_lock();
         let _root = crate::test_root("open-retroarch");
         let m = crate::engine("retroarch").unwrap();
         let inst = installation("retroarch", Origin::Flatpak, Path::new("flatpak"));

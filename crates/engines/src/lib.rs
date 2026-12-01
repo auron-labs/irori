@@ -39,6 +39,7 @@ pub mod host;
 pub mod install;
 pub mod iso9660;
 pub mod launch;
+pub mod look;
 pub mod manifest;
 pub mod open;
 pub mod play;
@@ -64,6 +65,7 @@ use serde_json::Value;
 pub use discovery::{Installation, Origin};
 pub use host::{Host, Os};
 pub use launch::{BiosMissing, EngineMissing, EngineUnavailable, GameFile, Unavailable};
+pub use look::Look;
 pub use manifest::{EngineKind, EngineManifest, EngineOption, OptionKind};
 pub use systems::System;
 
@@ -409,6 +411,13 @@ pub(crate) fn test_root(name: &str) -> PathBuf {
     let dir = root.join("tests").join(name);
     std::fs::create_dir_all(&dir).expect("test dir");
     dir
+}
+
+/// Held by the tests that write RetroArch's settings file, which they share.
+#[cfg(test)]
+pub(crate) fn retroarch_home_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 #[cfg(test)]
