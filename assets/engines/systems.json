@@ -47,6 +47,12 @@
           }
         ]
       },
+      "looks": [
+        "crt",
+        "sharp",
+        "smooth",
+        "handheldLcd"
+      ],
       "engines": [
         "retroarch:nestopia",
         "retroarch:mesen"
@@ -75,6 +81,12 @@
         "sfc",
         "super nintendo",
         "super famicom"
+      ],
+      "looks": [
+        "crt",
+        "sharp",
+        "smooth",
+        "handheldLcd"
       ],
       "engines": [
         "retroarch:snes9x",
@@ -115,6 +127,10 @@
           "hex": "40123780"
         }
       ],
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "retroarch:mupen64plus_next",
         "gopher64"
@@ -138,6 +154,12 @@
         "gb",
         "game boy",
         "gameboy"
+      ],
+      "looks": [
+        "handheldLcd",
+        "sharp",
+        "smooth",
+        "crt"
       ],
       "engines": [
         "retroarch:gambatte",
@@ -163,6 +185,12 @@
         "gbc",
         "game boy color",
         "gameboy color"
+      ],
+      "looks": [
+        "handheldLcd",
+        "sharp",
+        "smooth",
+        "crt"
       ],
       "engines": [
         "retroarch:gambatte",
@@ -206,6 +234,12 @@
           }
         ]
       },
+      "looks": [
+        "handheldLcd",
+        "sharp",
+        "smooth",
+        "crt"
+      ],
       "engines": [
         "retroarch:mgba",
         "mgba"
@@ -251,6 +285,10 @@
           }
         ]
       },
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "retroarch:melondsds",
         "melonds"
@@ -288,6 +326,10 @@
         }
       ],
       "multiDisc": true,
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "dolphin"
       ]
@@ -332,6 +374,10 @@
           "hex": "0000002069620000"
         }
       ],
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "dolphin"
       ]
@@ -355,6 +401,12 @@
         "master system",
         "mastersystem",
         "mark iii"
+      ],
+      "looks": [
+        "crt",
+        "sharp",
+        "smooth",
+        "handheldLcd"
       ],
       "engines": [
         "retroarch:genesis_plus_gx"
@@ -389,6 +441,12 @@
           "ascii": "SEGA"
         }
       ],
+      "looks": [
+        "crt",
+        "sharp",
+        "smooth",
+        "handheldLcd"
+      ],
       "engines": [
         "retroarch:genesis_plus_gx"
       ]
@@ -411,6 +469,12 @@
         "gamegear",
         "game gear",
         "gg"
+      ],
+      "looks": [
+        "handheldLcd",
+        "sharp",
+        "smooth",
+        "crt"
       ],
       "engines": [
         "retroarch:genesis_plus_gx"
@@ -468,6 +532,12 @@
           }
         ]
       },
+      "looks": [
+        "crt",
+        "sharp",
+        "smooth",
+        "handheldLcd"
+      ],
       "engines": [
         "retroarch:genesis_plus_gx"
       ]
@@ -494,6 +564,12 @@
         "tg16",
         "turbografx",
         "turbografx-16"
+      ],
+      "looks": [
+        "crt",
+        "sharp",
+        "smooth",
+        "handheldLcd"
       ],
       "engines": [
         "retroarch:mednafen_pce_fast"
@@ -568,6 +644,10 @@
           }
         ]
       },
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "duckstation",
         "retroarch:swanstation"
@@ -598,6 +678,10 @@
       ],
       "discFiles": [
         "UMD_DATA.BIN"
+      ],
+      "looks": [
+        "sharp",
+        "smooth"
       ],
       "engines": [
         "ppsspp",
@@ -714,6 +798,10 @@
           }
         ]
       },
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "pcsx2"
       ]
@@ -742,6 +830,10 @@
         "n3ds",
         "nintendo 3ds"
       ],
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "azahar"
       ]
@@ -768,6 +860,12 @@
         "fba"
       ],
       "folderOnly": true,
+      "looks": [
+        "crt",
+        "sharp",
+        "smooth",
+        "handheldLcd"
+      ],
       "engines": [
         "mame"
       ]
@@ -792,6 +890,10 @@
       "folders": [
         "wiiu",
         "wii u"
+      ],
+      "looks": [
+        "sharp",
+        "smooth"
       ],
       "engines": [
         "cemu"
@@ -832,6 +934,10 @@
           }
         ]
       },
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "eden",
         "ryujinx"
@@ -873,6 +979,10 @@
       "discFiles": [
         "PS3_DISC.SFB"
       ],
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "rpcs3"
       ]
@@ -897,6 +1007,10 @@
         "original xbox"
       ],
       "folderOnly": true,
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "xemu"
       ]
@@ -929,6 +1043,10 @@
       ],
       "layoutFolders": [
         "sce_sys"
+      ],
+      "looks": [
+        "sharp",
+        "smooth"
       ],
       "engines": [
         "shadps4"
@@ -963,6 +1081,10 @@
       "layoutFolders": [
         "sce_sys"
       ],
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "anyps5"
       ]
@@ -992,6 +1114,10 @@
         "dc",
         "sega dreamcast"
       ],
+      "looks": [
+        "sharp",
+        "smooth"
+      ],
       "engines": [
         "retroarch:flycast",
         "flycast"
@@ -1018,6 +1144,12 @@
         "neo geo cd",
         "neogeo cd",
         "neo-geo-cd"
+      ],
+      "looks": [
+        "crt",
+        "sharp",
+        "smooth",
+        "handheldLcd"
       ],
       "engines": [
         "retroarch:neocd"
@@ -1057,6 +1189,10 @@
       "layoutFolders": [
         "sce_sys",
         "sce_module"
+      ],
+      "looks": [
+        "sharp",
+        "smooth"
       ],
       "engines": [
         "vita3k"

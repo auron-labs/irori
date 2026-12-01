@@ -255,7 +255,7 @@ impl SettingsSection {
                 "wine proton ge-proton umu runner prefix prefixes bottle download version rollback"
             }
             SettingsSection::Emulators => {
-                "emulators emulation rom roms bios retroarch cores retroachievements console systems"
+                "emulators emulation rom roms bios retroarch cores retroachievements console systems look shader shaders scanlines crt"
             }
             SettingsSection::General => {
                 "general language folder install updates tray window autostart startup quick launch stores shortcuts downloads network discord sunshine"

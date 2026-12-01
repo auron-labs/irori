@@ -98,6 +98,7 @@ This document holds the full feature reference alongside the concise overview in
 
 - Reorganized Emulators page with `Installed`, `Available`, and `Manual` sections, status filters, cards with system chips and overflow menus, a searchable modal for managing RetroArch cores, and custom user-defined emulators.
 - Managed downloads and side-by-side versions from official project releases for RetroArch, DuckStation, PCSX2, Dolphin, PPSSPP, melonDS, mGBA, Azahar, Flycast, Gopher64, Vita3K, Ryujinx, ScummVM, DOSBox Staging, and other engines, plus EmuDeck and RetroDECK folder discovery.
+- A per-system **Look** (Sharp, Smooth, CRT, Handheld LCD) under More options on each system card, applied to RetroArch games through RetroArch's bundled shader presets, with a sensible default per system.
 - **Continue** on a ROM game's page lists the save states RetroArch wrote for it (picture, date, time, slot), newest first; one click starts the game in the core that made the state with it loaded. It is hidden without states and while RetroAchievements hardcore is on.
 - RomM 5.0+ libraries with browser sign-in, game updates, BIOS and firmware from your server, and per-game save sync. See [RomM save sync](design/romm-save-sync.md).
 - Built-in **DOOM** system with automatic recognition of standalone `IWAD` files (DOOM, DOOM II, Heretic, Hexen, Freedoom) kept separate from `PWAD` mods and Nintendo Wii `.wad` channels, backed by built-in **UZDoom** and **GZDoom** support and LaunchBox cover lookups.

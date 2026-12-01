@@ -186,10 +186,15 @@ pub async fn launch_plan(
     .context("checking BIOS files stopped")??;
 
     let (sys, chosen) = (game.system.clone(), settings.engine.clone());
-    let choice = tokio::task::spawn_blocking(move || choice_for(&app, &sys, &chosen))
-        .await
-        .context("choosing the emulator stopped")?
-        .with_context(|| format!("No emulator plays {} games", system.name))?;
+    let (choice, look) = tokio::task::spawn_blocking(move || {
+        (
+            choice_for(&app, &sys, &chosen),
+            crate::look::look_for(&app, &sys),
+        )
+    })
+    .await
+    .context("choosing the emulator stopped")?;
+    let choice = choice.with_context(|| format!("No emulator plays {} games", system.name))?;
     let manifest = crate::engine(&choice.engine)
         .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
 
@@ -263,7 +268,10 @@ pub async fn launch_plan(
 
     let is_flatpak = installation.origin == crate::Origin::Flatpak;
     let (command, first_time) = tokio::task::spawn_blocking(move || -> Result<_> {
-        let values = m.option_values(&values_set);
+        let mut values = m.option_values(&values_set);
+        if let Some(look) = look {
+            values.insert(crate::look::OPTION.into(), Value::from(look.as_str()));
+        }
         let build = |game: &GameFile| {
             crate::launch::command(&LaunchInput {
                 manifest: &m,

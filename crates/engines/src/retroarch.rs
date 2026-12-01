@@ -17,6 +17,8 @@ use serde_json::Value;
 use crate::host::{Host, Os};
 use crate::state::{self, CoreInstall};
 
+pub(crate) mod look;
+
 const BUILDBOT: &str = "https://buildbot.libretro.com/nightly";
 /// Cores are rebuilt nightly, so a core counts as outdated only when its build
 /// is this many days behind; otherwise there would be an update every day.

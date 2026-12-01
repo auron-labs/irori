@@ -14,7 +14,7 @@ use irori_engines::custom::CustomEngine;
 use irori_engines::releases::{self, Release};
 use irori_engines::rom_sources::{self, Plan as RomPlan, RomSource};
 use irori_engines::state::{CoreInstall, ManagedInstall};
-use irori_engines::{EngineManifest, EngineRef, Installation, discovery, install, retroarch};
+use irori_engines::{EngineManifest, EngineRef, Installation, Look, discovery, install, retroarch};
 
 use crate::Backend;
 
@@ -303,6 +303,26 @@ impl Backend {
             }
             None => {
                 app.system_engines.remove(system);
+            }
+        });
+        self.bus.emit(Event::EnginesChanged);
+    }
+
+    /// The Look games of `system` play with: the user's choice, else the
+    /// system's default. `None` when the system has no Look.
+    pub fn system_look(&self, system: &str) -> Option<Look> {
+        irori_engines::look::look_for(&self.settings.app(), system)
+    }
+
+    /// Make `look` the Look of `system` (`None`: the system's default).
+    pub fn set_system_look(&self, system: &str, look: Option<Look>) {
+        self.settings.update_app(|app| match look {
+            Some(l) => {
+                app.system_looks
+                    .insert(system.to_string(), l.as_str().to_string());
+            }
+            None => {
+                app.system_looks.remove(system);
             }
         });
         self.bus.emit(Event::EnginesChanged);

@@ -12,13 +12,14 @@ mod configure;
 mod cores;
 mod custom;
 mod found;
+mod look;
 mod open;
 mod ops;
 mod retro;
 mod setup;
 
 use std::cell::Cell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
@@ -332,6 +333,9 @@ pub struct EmulatorsView {
     library_systems_grid_width: Rc<Cell<Pixels>>,
     search: Entity<InputState>,
     system_selects: HashMap<String, Entity<SelectState<Vec<EngineChoice>>>>,
+    look_selects: HashMap<String, Entity<SelectState<Vec<look::LookChoice>>>>,
+    /// Systems whose More options are open.
+    look_open: HashSet<String>,
     ops: Entity<EngineOps>,
     retro: Entity<retro::RetroView>,
     seen_revision: u64,
@@ -400,6 +404,8 @@ impl EmulatorsView {
             library_systems_grid_width: Rc::new(Cell::new(px(0.))),
             search,
             system_selects: HashMap::new(),
+            look_selects: HashMap::new(),
+            look_open: HashSet::new(),
             ops,
             seen_revision,
             ticking: false,
@@ -434,6 +440,7 @@ impl EmulatorsView {
                 this.health = health;
                 this.bios = bios.into_iter().map(|b| (b.system.clone(), b)).collect();
                 this.sync_system_selects(window, cx);
+                this.sync_look_selects(window, cx);
                 cx.notify();
             });
         })
@@ -1996,7 +2003,8 @@ impl EmulatorsView {
             let matches_query = query.is_empty()
                 || system.name.to_lowercase().contains(&query)
                 || system.short.to_lowercase().contains(&query)
-                || system.maker.to_lowercase().contains(&query);
+                || system.maker.to_lowercase().contains(&query)
+                || look::keywords_match(system, choice.as_ref(), &query);
             let matches_filter = match self.system_filter {
                 SystemFilter::All => true,
                 SystemFilter::WithGames => count > 0,
@@ -2091,6 +2099,10 @@ impl EmulatorsView {
                                 .when_some(self.system_selects.get(&system.id), |d, select| {
                                     d.child(Select::new(select).small())
                                 }),
+                        )
+                        .when_some(
+                            self.look_options(system, choice.as_ref(), &query, cx),
+                            |c, options| c.child(options),
                         )
                         .when_some(
                             bios_entry.and_then(bios_compact),
