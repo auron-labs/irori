@@ -19,7 +19,7 @@ use irori_core::{
     InstallRequest, LaunchPlan, LaunchRequest, LoginFlow, OpContext, Outcome, Paths, RemoveArgs,
     Runner, Store, UpdateRequest, UserInfo, async_trait,
 };
-use irori_services::{Backend, Permission, PowerAction, PowerSystem};
+use irori_services::{Backend, Permission, PowerAction, PowerMode, PowerProfiles, PowerSystem};
 use irori_ui::models;
 
 use super::tile::CoverSlot;
@@ -117,6 +117,36 @@ impl PowerSystem for FakePower {
     }
 }
 
+/// A computer offering `available` power modes, by default none.
+struct FakeProfiles {
+    available: Vec<PowerMode>,
+    active: parking_lot::Mutex<PowerMode>,
+}
+
+impl Default for FakeProfiles {
+    fn default() -> Self {
+        Self {
+            available: Vec::new(),
+            active: parking_lot::Mutex::new(PowerMode::Balanced),
+        }
+    }
+}
+
+impl PowerProfiles for FakeProfiles {
+    fn available(&self) -> BoxFuture<'_, Vec<PowerMode>> {
+        Box::pin(async { self.available.clone() })
+    }
+
+    fn active(&self) -> BoxFuture<'_, Result<PowerMode>> {
+        Box::pin(async { Ok(*self.active.lock()) })
+    }
+
+    fn set(&self, mode: PowerMode) -> BoxFuture<'_, Result<()>> {
+        *self.active.lock() = mode;
+        Box::pin(async { Ok(()) })
+    }
+}
+
 fn game(runner: Runner, app: &str, title: &str, installed: bool) -> Arc<GameInfo> {
     Arc::new(
         GameInfo {
@@ -194,6 +224,7 @@ pub(crate) fn start_backend() -> Backend {
     .expect("backend starts");
     // Never ask the real computer what it allows, let alone power it off.
     backend.set_power_system(Arc::new(FakePower::default()));
+    backend.set_power_profiles(Arc::new(FakeProfiles::default()));
     let deadline = Instant::now() + Duration::from_secs(15);
     while backend.library().len() != 3 + roms().len() {
         assert!(Instant::now() < deadline, "test library did not load");
@@ -1047,6 +1078,50 @@ fn power_actions_ask_first_and_wait_for_the_backend(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn power_mode_is_chosen_from_the_quick_menu(cx: &mut TestAppContext) {
+    let (handle, view) = open(cx);
+    // The harness's computer has no power modes: the menu offers none.
+    cx.simulate_keystrokes(handle, "m");
+    cx.read(|cx| {
+        let items = view.read(cx).menu(cx);
+        assert!(!items.iter().any(|i| matches!(i, MenuItem::PowerMode(_))));
+    });
+    cx.dispatch_action(handle, gamepad::Back);
+
+    let profiles = Arc::new(FakeProfiles {
+        available: PowerMode::ALL.to_vec(),
+        ..Default::default()
+    });
+    cx.update(|cx| irori_ui::backend(cx).set_power_profiles(profiles.clone()));
+    cx.simulate_keystrokes(handle, "m");
+    wait_for(cx, |cx| view.read(cx).power_modes.is_some());
+    let items = cx.read(|cx| view.read(cx).menu(cx));
+    let at = items
+        .iter()
+        .position(|i| *i == MenuItem::PowerMode(Some(PowerMode::Balanced)))
+        .expect("the entry names the mode in use");
+    for _ in 0..at {
+        cx.dispatch_action(handle, gamepad::Down);
+    }
+
+    // The chooser opens on the mode in use; picking another switches to it.
+    cx.dispatch_action(handle, gamepad::Confirm);
+    cx.read(|cx| {
+        assert_eq!(
+            view.read(cx).overlay,
+            Some(Overlay::PowerMode { choice: 1 })
+        )
+    });
+    cx.dispatch_action(handle, gamepad::Down);
+    cx.dispatch_action(handle, gamepad::Confirm);
+    wait_for(cx, |cx| {
+        view.read(cx).power_modes.as_ref().and_then(|m| m.active) == Some(PowerMode::Performance)
+    });
+    assert_eq!(*profiles.active.lock(), PowerMode::Performance);
+    cx.read(|cx| assert!(!view.read(cx).is_overlay_open()));
+}
+
+#[gpui_kit::test]
 fn sound_output_entry_names_the_output_and_explains_what_it_cant_do(cx: &mut TestAppContext) {
     use super::sound::Outputs;
     use irori_services::audio::AudioOutput;
@@ -1308,6 +1383,7 @@ fn empty_big_picture_supports_controller_navigation(cx: &mut TestAppContext) {
     init_test_paths();
     let backend = Backend::start_for_tests(|_, _| Vec::new()).expect("empty backend starts");
     backend.set_power_system(Arc::new(FakePower::default()));
+    backend.set_power_profiles(Arc::new(FakeProfiles::default()));
     cx.update(|cx| {
         gpui_kit::init(cx);
         irori_ui::init(backend, cx);

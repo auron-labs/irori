@@ -260,6 +260,7 @@ impl BigPictureView {
                 move |this, window, cx| this.power(action, window, cx),
                 cx,
             ),
+            Overlay::PowerMode { choice } => self.power_mode_dialog(choice, c, m, cx),
             Overlay::DeleteTheme { id, choice } => {
                 let name = self
                     .look

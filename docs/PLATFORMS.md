@@ -1399,6 +1399,11 @@ in full (recorded, saves uploaded, mods restored) before the system is asked;
 a game that hasn't finished closing after five minutes leaves the computer on
 with a notice. In Steam's Game Mode, Log out ends the gamescope session.
 
+Big Picture's power mode (Linux, through power-profiles-daemon) is reached
+through `--system-talk-name=org.freedesktop.UPower.PowerProfiles` and the legacy
+`--system-talk-name=net.hadess.PowerProfiles`; it is hidden in Steam's Game
+Mode and where the daemon isn't running.
+
 ## Streaming with Sunshine
 
 Irori finds Sunshine by its configuration folder: `~/.config/sunshine` on Linux and

@@ -34,8 +34,9 @@ fn power_error(action: PowerAction) -> SharedString {
 }
 
 impl BigPictureView {
-    /// Ask the system again which power actions it allows.
+    /// Ask the system again which power actions and power modes it allows.
     pub(super) fn refresh_power(&mut self, cx: &mut Context<Self>) {
+        self.refresh_power_modes(cx);
         let b = irori_ui::backend(cx);
         let task = irori_ui::state::run_infallible(cx, async move { b.power_actions().await });
         cx.spawn(async move |this, cx| {

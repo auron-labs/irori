@@ -356,6 +356,13 @@ impl BigPictureView {
             ];
         }
         match &self.overlay {
+            Some(Overlay::PowerMode { .. }) => {
+                return vec![
+                    (vec![Up, Down], t("bigpicture.hint.choose")),
+                    one(Confirm, "bigpicture.hint.select"),
+                    one(Back, "bigpicture.hint.cancel"),
+                ];
+            }
             Some(
                 Overlay::Uninstall { .. } | Overlay::DeleteTheme { .. } | Overlay::Power { .. },
             ) => {
