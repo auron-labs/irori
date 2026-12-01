@@ -619,7 +619,7 @@ fn a_games_look_is_stored_per_game_and_resets(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn an_emulated_games_settings_leave_out_wine(cx: &mut TestAppContext) {
+fn an_emulated_games_settings_leave_out_what_they_never_use(cx: &mut TestAppContext) {
     use crate::game_view::{GameSection, GameSettingsView};
     use crate::registry::{FIELDS, FieldSection};
 
@@ -649,7 +649,27 @@ fn an_emulated_games_settings_leave_out_wine(cx: &mut TestAppContext) {
                 assert!(!shown.contains(&field.path), "{} shown", field.path);
             }
         }
-        for kept in ["gamescope.iroriEnabled", "iroriGpu", "wrapperOptions"] {
+        // The emulator starts from its own template, never in a sandbox.
+        for ignored in [
+            "iroriSandbox.noNetwork",
+            "iroriSandbox.noHome",
+            "targetExe",
+            "launcherArgs",
+            "panel.howItStarts",
+        ] {
+            assert!(
+                crate::registry::find(ignored).is_some(),
+                "{ignored} left the registry"
+            );
+            assert!(!shown.contains(&ignored), "{ignored} shown");
+        }
+        for kept in [
+            "gamescope.iroriEnabled",
+            "iroriGpu",
+            "wrapperOptions",
+            "enviromentOptions",
+            "beforeLaunchScriptPath",
+        ] {
             assert!(shown.contains(&kept), "{kept} missing");
         }
     });

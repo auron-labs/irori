@@ -343,7 +343,8 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     )
     .help("settings.field.verbose_logs.help")
     .tooltip("settings.field.verbose_logs.tip")
-    .keywords(&["log", "verbose", "debug"]),
+    .keywords(&["log", "verbose", "debug"])
+    .wine_only(),
     // ---- Cloud saves ----
     game(
         "autoSyncSaves",

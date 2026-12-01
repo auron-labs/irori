@@ -129,6 +129,22 @@ impl SettingsForm {
                 if matches!(f.path, "savesPath" | "gogSaves") {
                     return false;
                 }
+                // The emulator's command comes from its own template, not
+                // from a game program, arguments or language; it never runs
+                // sandboxed or checks ownership; and the command shown for
+                // "How it starts" is a program's.
+                if matches!(
+                    f.path,
+                    "targetExe"
+                        | "launcherArgs"
+                        | "language"
+                        | "offlineMode"
+                        | "iroriSandbox.noNetwork"
+                        | "iroriSandbox.noHome"
+                        | "panel.howItStarts"
+                ) {
+                    return false;
+                }
             }
             match &self.filter {
                 FormFilter::Sections(s) => {
