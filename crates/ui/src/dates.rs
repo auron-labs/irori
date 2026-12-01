@@ -67,7 +67,9 @@ pub fn local_date_and_time(unix: u64) -> (String, String) {
     local.map_or_else(Default::default, |d| {
         (
             calendar_date(d.date_naive(), true),
-            crate::journal::time_label(Some(d.time())).unwrap_or_default().to_string(),
+            crate::journal::time_label(Some(d.time()))
+                .unwrap_or_default()
+                .to_string(),
         )
     })
 }

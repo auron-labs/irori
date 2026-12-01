@@ -186,7 +186,13 @@ impl Store for FakeStore {
         _: &str,
         _: &irori_core::GameSettings,
     ) -> anyhow::Result<Vec<irori_core::SaveState>> {
-        Ok(self.states.clone())
+        // Like the emulator's folder, a deleted state is no longer listed.
+        Ok(self
+            .states
+            .iter()
+            .filter(|s| s.path.is_file())
+            .cloned()
+            .collect())
     }
     async fn launch_options(
         &self,
@@ -206,7 +212,14 @@ impl Store for FakeStore {
         request: &LaunchRequest,
         _: OpContext,
     ) -> anyhow::Result<LaunchPlan> {
-        LAUNCHED_FROM.lock().unwrap().extend(request.state.clone());
+        if let Some(state) = &request.state {
+            anyhow::ensure!(
+                state.path.is_file(),
+                "The save state of {} is gone, so it can't continue from it",
+                self.game.title
+            );
+            LAUNCHED_FROM.lock().unwrap().push(state.clone());
+        }
         anyhow::bail!("not supported")
     }
 }
@@ -306,7 +319,12 @@ fn backend() -> Backend {
     let game = test_game();
     let installed = installed_game(root);
     let rom = rom_game(root);
-    let root = root.clone();
+    // Each backend gets its own state file, so a test may delete it.
+    let state_file = tempfile::tempdir()
+        .expect("temp dir")
+        .keep()
+        .join("Quest.state2");
+    std::fs::write(&state_file, b"state").expect("write state");
     let id = game.id();
     let b = Backend::start_for_tests(move |_, _| {
         vec![
@@ -325,7 +343,7 @@ fn backend() -> Backend {
             Arc::new(FakeStore {
                 game: rom,
                 states: vec![irori_core::SaveState {
-                    path: root.join("Quest.state2"),
+                    path: state_file,
                     modified: 1_700_000_000,
                     slot: 2,
                     thumbnail: None,
@@ -980,4 +998,57 @@ fn continue_lists_states_and_launching_one_carries_it(cx: &mut TestAppContext) {
     let mut vcx = VisualTestContext::from_window(handle, cx);
     vcx.run_until_parked();
     assert!(vcx.debug_bounds("continue-state").is_none());
+}
+
+fn draw(cx: &mut TestAppContext, handle: AnyWindowHandle) {
+    cx.update_window(handle, |_, window, cx| {
+        window.refresh();
+        let _ = window.draw(cx);
+    })
+    .expect("window");
+}
+
+#[gpui_kit::test]
+fn continue_is_hidden_when_the_store_reports_no_states(cx: &mut TestAppContext) {
+    let (_b, handle, page) = open_page(cx, installed_game(Path::new("/")).id());
+    draw(cx, handle);
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    vcx.read(|cx| assert!(page.read(cx).continue_states().is_empty()));
+    assert!(vcx.debug_bounds("continue-state").is_none());
+}
+
+#[gpui_kit::test]
+fn a_deleted_state_starts_no_launch_and_leaves_the_list(cx: &mut TestAppContext) {
+    let (_b, handle, page) = open_page(cx, rom_game(Path::new("/")).id());
+    draw(cx, handle);
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    let state = vcx.read(|cx| page.read(cx).continue_states().first().cloned());
+    let state = state.expect("a listed state");
+    let tile = vcx.debug_bounds("continue-state").expect("its tile");
+
+    std::fs::remove_file(&state.path).expect("delete the state");
+    vcx.simulate_click(tile.center(), gpui_kit::Modifiers::default());
+    for _ in 0..20 {
+        settle();
+        vcx.run_until_parked();
+        if vcx.read(|cx| page.read(cx).continue_states().is_empty()) {
+            break;
+        }
+    }
+    vcx.update(|window, cx| {
+        window.refresh();
+        let _ = window.draw(cx);
+    });
+    vcx.run_until_parked();
+    assert!(vcx.read(|cx| page.read(cx).continue_states().is_empty()));
+    assert!(vcx.debug_bounds("continue-state").is_none());
+    assert!(
+        LAUNCHED_FROM
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|s| s.path != state.path)
+    );
 }

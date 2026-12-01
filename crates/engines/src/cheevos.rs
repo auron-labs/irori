@@ -224,7 +224,10 @@ fn ini_value<'a>(text: &'a str, section: &str, key: &str) -> Option<&'a str> {
 /// on in its own settings, which forbids loading save states.
 pub fn hardcore_enabled(engine: &str, install: &Installation, roots: &Roots) -> bool {
     let (file, section) = match engine {
-        "pcsx2" => (pcsx2_root(install, roots).join("inis/PCSX2.ini"), "Achievements"),
+        "pcsx2" => (
+            pcsx2_root(install, roots).join("inis/PCSX2.ini"),
+            "Achievements",
+        ),
         "duckstation" => (duckstation_settings(install, roots), "Cheevos"),
         _ => return false,
     };

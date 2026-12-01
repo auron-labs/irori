@@ -11,8 +11,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, ElementId, InteractiveElement as _, IntoElement, ObjectFit,
-    ParentElement as _, Role, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window,
-    div, rems,
+    ParentElement as _, Role, StatefulInteractiveElement as _, Styled as _, StyledImage as _,
+    Window, div, rems,
 };
 use irori_core::SaveState;
 use irori_services::LaunchParams;
@@ -116,12 +116,7 @@ impl GamePage {
         )
     }
 
-    fn render_state_tile(
-        &mut self,
-        ix: usize,
-        width: u32,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_state_tile(&mut self, ix: usize, width: u32, cx: &mut Context<Self>) -> AnyElement {
         let state = self.states[ix].clone();
         let ink = self.ink;
         let when = state_when(&state);

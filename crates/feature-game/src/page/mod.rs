@@ -432,6 +432,11 @@ impl GamePage {
 
     /// The "Continue from" entry of Play with..., for the newest save state.
     #[cfg(test)]
+    pub(crate) fn continue_states(&self) -> &[irori_core::SaveState] {
+        &self.states
+    }
+
+    #[cfg(test)]
     pub(crate) fn continue_option(&self) -> Option<LaunchOption> {
         self.continue_option.clone()
     }

@@ -1025,14 +1025,14 @@ mod tests {
             let build = |state: Option<&SaveState>| {
                 command_in(
                     &LaunchInput {
-                    manifest: &m,
-                    installation: &inst,
-                    game: &game,
-                    core: None,
-                    values: &values,
-                    bios: &BiosIndex::default(),
-                    own_settings: false,
-                    state,
+                        manifest: &m,
+                        installation: &inst,
+                        game: &game,
+                        core: None,
+                        values: &values,
+                        bios: &BiosIndex::default(),
+                        own_settings: false,
+                        state,
                     },
                     &roots,
                 )
