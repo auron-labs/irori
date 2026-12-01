@@ -53,11 +53,11 @@ fn version_key(v: &str) -> Vec<u32> {
 }
 
 /// Whether Irori can put ReShade, RenoDX or OptiScaler into the game: an
-/// installed Windows build whose files Irori manages, or a Steam game's
-/// Windows build, natively on Windows and through Proton on Linux (Steam's
-/// entry says so by not being Linux-native). Steam on
-/// macOS runs only Mac builds. Steam starts its games itself, so under
-/// Proton the DLL overrides go into Steam's launch options rather than
+/// installed Windows build whose files Irori manages (never a ROM, which an
+/// emulator plays), or a Steam game's Windows build, natively on Windows and
+/// through Proton on Linux (Steam's entry says so by not being Linux-native).
+/// Steam on macOS runs only Mac builds. Steam starts its games itself, so
+/// under Proton the DLL overrides go into Steam's launch options rather than
 /// Irori's launch.
 pub fn supports_reshade(game: &GameInfo) -> bool {
     let windows_build = match game.runner() {
@@ -71,7 +71,9 @@ pub fn supports_reshade(game: &GameInfo) -> bool {
             irori_core::HostPlatform::Mac => false,
         },
         runner => {
-            runner.manages_installs() && game.installed_platform() == Some(InstallPlatform::Windows)
+            runner.manages_installs()
+                && !runner.plays_roms()
+                && game.installed_platform() == Some(InstallPlatform::Windows)
         }
     };
     windows_build && game.is_installed && game.install_path().is_some()
@@ -565,6 +567,22 @@ mod tests {
             cfg!(target_os = "linux")
         );
         assert!(!reshade_needs_steam_overrides(&game(true)));
+    }
+
+    #[test]
+    fn emulated_games_take_no_graphics_mods() {
+        // An emulated game's install defaults to the Windows platform.
+        let rom = GameInfo {
+            runner: Some(Runner::Emulation),
+            app_name: "sms-1".into(),
+            is_installed: true,
+            install: Some(irori_core::InstalledInfo {
+                install_path: "/roms/sms".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(!supports_reshade(&rom));
     }
 
     #[test]

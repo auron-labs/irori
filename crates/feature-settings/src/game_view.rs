@@ -425,7 +425,7 @@ impl GameSettingsView {
     }
 
     fn uses_wine(&self, cx: &Context<Self>) -> bool {
-        self.platform(cx).is_none_or(InstallPlatform::needs_wine)
+        !self.id.runner.plays_roms() && self.platform(cx).is_none_or(InstallPlatform::needs_wine)
     }
 
     /// The sections that apply to the game. Steam starts its games itself,
@@ -433,8 +433,15 @@ impl GameSettingsView {
     /// log; Wine & Proton becomes its Steam Play choice (Linux), Performance
     /// keeps the replay buffer (Linux), in-game stats (Linux and macOS), and
     /// OptiScaler (Windows builds), and Tools is shown for a Windows build
-    /// (ReShade and RenoDX).
+    /// (ReShade and RenoDX). An emulated game starts without Wine, so it has
+    /// neither Wine & Proton nor Tools.
     fn sections(&self, cx: &Context<Self>) -> Vec<GameSection> {
+        if self.id.runner.plays_roms() {
+            return GameSection::ALL
+                .into_iter()
+                .filter(|s| !matches!(s, GameSection::Wine | GameSection::Tools))
+                .collect();
+        }
         if self.id.runner != Runner::Steam {
             return GameSection::ALL.to_vec();
         }
@@ -505,7 +512,9 @@ impl GameSettingsView {
             // The first section after "Changed".
             return self.sections(cx)[1];
         }
-        if self.uses_wine(cx) {
+        if self.id.runner.plays_roms() {
+            GameSection::Gpu
+        } else if self.uses_wine(cx) {
             GameSection::Wine
         } else {
             GameSection::Performance

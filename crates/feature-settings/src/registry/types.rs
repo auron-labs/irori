@@ -435,6 +435,9 @@ pub struct FieldSpec {
     /// system's own build (Linux on Linux, Mac on macOS); a field shared
     /// with the game defaults shows there too.
     pub native_only: bool,
+    /// Acts only through Wine, Proton, DXVK or VKD3D, so an emulated game,
+    /// which starts without them, has no use for it.
+    pub wine_only: bool,
     /// Flip the switch's visual state relative to the stored boolean
     /// (for example a stored `disable*` or `no*` flag shown with a positive label).
     pub inverted: bool,
@@ -464,6 +467,7 @@ impl FieldSpec {
             requires: &[],
             needs: &[],
             native_only: false,
+            wine_only: false,
             inverted: false,
         }
     }
@@ -505,6 +509,11 @@ impl FieldSpec {
 
     pub(super) const fn native_only(mut self) -> Self {
         self.native_only = true;
+        self
+    }
+
+    pub(super) const fn wine_only(mut self) -> Self {
+        self.wine_only = true;
         self
     }
 

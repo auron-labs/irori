@@ -120,11 +120,24 @@ impl SettingsForm {
             if f.path == "iroriLook" && self.game_looks.is_none() {
                 return false;
             }
-            // A ROM's store finds the emulator's saves itself.
-            if matches!(&self.target, FormTarget::Game(id) if id.runner.plays_roms())
-                && matches!(f.path, "savesPath" | "gogSaves")
-            {
-                return false;
+            if matches!(&self.target, FormTarget::Game(id) if id.runner.plays_roms()) {
+                // An emulator starts without Wine, Proton, DXVK or VKD3D.
+                if f.wine_only || f.section == FieldSection::Wine {
+                    return false;
+                }
+                // A ROM's store finds the emulator's saves itself.
+                if matches!(f.path, "savesPath" | "gogSaves") {
+                    return false;
+                }
+                // The emulator's command comes from its own template, not
+                // from a game program, arguments or language, and it never
+                // checks ownership; "How it starts" shows a program's.
+                if matches!(
+                    f.path,
+                    "targetExe" | "launcherArgs" | "language" | "offlineMode" | "panel.howItStarts"
+                ) {
+                    return false;
+                }
             }
             match &self.filter {
                 FormFilter::Sections(s) => {
