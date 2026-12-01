@@ -175,7 +175,7 @@ impl OverlayView {
                             .child(Icon::new(IconName::ChevronRight))
                             .into_any_element();
                         (
-                            IconName::Zap,
+                            IconName::Gauge,
                             t("bigpicture.overlay.power_mode"),
                             Some(trailing),
                         )
