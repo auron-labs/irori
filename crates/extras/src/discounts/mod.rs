@@ -4,6 +4,7 @@
 
 mod free;
 mod ggdeals;
+mod owned;
 mod regions;
 mod search;
 
@@ -21,7 +22,10 @@ pub use free::{
     FreeGame, FreeStore, epic_free_games, free_games, gamerpower_free_games, parse_epic_free_games,
     parse_gamerpower_free_games,
 };
-pub use ggdeals::{GgDealsPrice, ggdeals_prices, parse_ggdeals_prices};
+pub use ggdeals::{
+    Endpoints, GgDealsPrice, ggdeals_prices, ggdeals_prices_at, parse_ggdeals_prices,
+};
+pub use owned::{is_at_historical_low, is_owned_base_game, relates_to_library};
 pub use regions::{
     DEALS_REGIONS, DealsRegion, find_region, gg_deals_browse_url, gg_deals_search_url,
     protondb_app_url, protondb_search_url, resolve_region,

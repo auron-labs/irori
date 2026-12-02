@@ -26,6 +26,9 @@ pub struct Notice {
     pub game: Option<GameId>,
     /// The store account the notice is about; clicking it opens Accounts.
     pub account: Option<Runner>,
+    /// The watched deal the notice is about (a price watch key); clicking it
+    /// opens Deals on that game.
+    pub deal: Option<String>,
     /// Translation keys for `title`/`message` and their `{placeholder}`
     /// values, resolved by the UI in the active language.
     pub title_key: Option<&'static str>,
@@ -41,6 +44,7 @@ impl Notice {
             message: None,
             game: None,
             account: None,
+            deal: None,
             title_key: None,
             message_key: None,
             args: Vec::new(),
@@ -73,6 +77,11 @@ impl Notice {
 
     pub fn account(mut self, runner: Runner) -> Self {
         self.account = Some(runner);
+        self
+    }
+
+    pub fn deal(mut self, key: impl Into<String>) -> Self {
+        self.deal = Some(key.into());
         self
     }
 }

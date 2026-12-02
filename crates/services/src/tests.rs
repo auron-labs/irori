@@ -1097,13 +1097,13 @@ fn backups_while_playing_repeat_tell_one_failure_and_stop_with_the_session() {
 }
 
 /// A store of fixed games, for library tests.
-struct ListStore {
+pub(crate) struct ListStore {
     runner: Runner,
     games: Vec<Arc<GameInfo>>,
 }
 
 impl ListStore {
-    fn store(runner: Runner, games: &[(&str, &str)]) -> irori_core::DynStore {
+    pub(crate) fn store(runner: Runner, games: &[(&str, &str)]) -> irori_core::DynStore {
         let games = games
             .iter()
             .map(|(app, title)| {

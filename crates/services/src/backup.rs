@@ -132,6 +132,9 @@ pub struct LibraryBackup {
     /// Genres and companies renamed, merged or removed across the library.
     #[serde(skip_serializing_if = "crate::field_rules::FieldRules::is_empty")]
     pub field_rules: crate::field_rules::FieldRules,
+    /// Games whose price is watched.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub watches: BTreeMap<String, crate::price_watch::WatchEntry>,
 }
 
 /// Playtime totals and the session history.
@@ -329,6 +332,7 @@ impl Backend {
                 smart_categories: user.smart_categories.clone(),
                 category_looks: user.category_looks.clone(),
                 field_rules: user.field_rules.clone(),
+                watches: user.watches.clone(),
             }),
             playtime: parts.playtime.then(|| PlaytimeBackup {
                 records: user.playtime.clone(),
@@ -597,6 +601,11 @@ fn merge_library(d: &mut crate::UserData, lib: &LibraryBackup) {
     }
     // A rule made since the backup stays as it is now.
     d.field_rules.merge_missing(&lib.field_rules);
+    for (key, watch) in &lib.watches {
+        d.watches
+            .entry(key.clone())
+            .or_insert_with(|| watch.clone());
+    }
 }
 
 /// Whether RFC 3339 time `a` is after `b`; unreadable times are never later.
@@ -812,6 +821,34 @@ mod tests {
             Some("Role-playing")
         );
         assert_eq!(d.field_rules.rule(Field::Company, "unknown"), Some(""));
+    }
+
+    #[test]
+    fn watched_prices_survive_a_backup_and_restore() {
+        let watch = |title: &str| crate::price_watch::WatchEntry {
+            title: title.into(),
+            store: "GOG".into(),
+            steam_app_id: Some("1145360".into()),
+            last_alerted_cents: Some(849),
+            ..Default::default()
+        };
+        let lib = LibraryBackup {
+            watches: [("steam:1145360".to_string(), watch("Hades"))].into(),
+            ..Default::default()
+        };
+        let back: LibraryBackup =
+            serde_json::from_str(&serde_json::to_string(&lib).unwrap()).unwrap();
+        assert_eq!(back, lib);
+
+        let mut d = crate::UserData::default();
+        // A game watched again since the backup keeps what it has now.
+        d.watches
+            .insert("steam:1145360".into(), watch("Hades (changed)"));
+        merge_library(&mut d, &back);
+        assert_eq!(d.watches["steam:1145360"].title, "Hades (changed)");
+        d.watches.clear();
+        merge_library(&mut d, &back);
+        assert_eq!(d.watches["steam:1145360"], watch("Hades"));
     }
 
     #[test]

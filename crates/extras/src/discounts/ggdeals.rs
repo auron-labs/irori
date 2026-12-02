@@ -14,6 +14,22 @@ use crate::util;
 
 const GGDEALS_PRICES_URL: &str = "https://api.gg.deals/v1/prices/by-steam-app-id/";
 const CACHE_TTL: Duration = Duration::from_secs(3600);
+/// Cap on one GG.deals response (100 ids per request).
+const MAX_GGDEALS_BYTES: usize = 2 * 1024 * 1024;
+
+/// GG.deals URLs, replaceable so tests can run against a local server.
+#[derive(Debug, Clone)]
+pub struct Endpoints {
+    pub prices: String,
+}
+
+impl Default for Endpoints {
+    fn default() -> Self {
+        Self {
+            prices: GGDEALS_PRICES_URL.into(),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -125,13 +141,14 @@ pub fn parse_ggdeals_prices(
 }
 
 async fn fetch_ggdeals_chunk(
+    endpoints: &Endpoints,
     ids: &str,
     key: &str,
     slug: &str,
     default_currency: &str,
 ) -> Result<HashMap<String, GgDealsPrice>> {
-    let resp = irori_core::http::client()
-        .get(GGDEALS_PRICES_URL)
+    let mut resp = irori_core::http::client()
+        .get(&endpoints.prices)
         .query(&[("ids", ids), ("key", key), ("region", slug)])
         .header(reqwest::header::USER_AGENT, user_agent())
         .timeout(Duration::from_secs(15))
@@ -139,7 +156,19 @@ async fn fetch_ggdeals_chunk(
         .await
         .map_err(|e| anyhow::anyhow!("GG.deals request failed: {}", e.without_url()))?;
     let status = resp.status();
-    let bytes = resp.bytes().await?;
+    if resp
+        .content_length()
+        .is_some_and(|n| n > MAX_GGDEALS_BYTES as u64)
+    {
+        bail!("GG.deals response exceeds {MAX_GGDEALS_BYTES} bytes");
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp.chunk().await? {
+        if bytes.len().saturating_add(chunk.len()) > MAX_GGDEALS_BYTES {
+            bail!("GG.deals response exceeds {MAX_GGDEALS_BYTES} bytes");
+        }
+        bytes.extend_from_slice(&chunk);
+    }
     if !status.is_success() {
         let detail = api_error_message(&bytes).unwrap_or_else(|| format!("HTTP {status}"));
         bail!("GG.deals API ({slug}): {detail}");
@@ -150,6 +179,18 @@ async fn fetch_ggdeals_chunk(
 /// Fetch Official vs Keyshop prices and historical lows for a batch of Steam
 /// app IDs, cached per app+region on disk for [`CACHE_TTL`].
 pub async fn ggdeals_prices(
+    api_key: &str,
+    region: &DealsRegion,
+    app_ids: &[String],
+) -> Result<HashMap<String, GgDealsPrice>> {
+    ggdeals_prices_at(&Endpoints::default(), true, api_key, region, app_ids).await
+}
+
+/// Like [`ggdeals_prices`] against `endpoints`. With `use_cache` off, cached
+/// entries are ignored (the fresh ones are still stored for the Deals tab).
+pub async fn ggdeals_prices_at(
+    endpoints: &Endpoints,
+    use_cache: bool,
     api_key: &str,
     region: &DealsRegion,
     app_ids: &[String],
@@ -171,16 +212,23 @@ pub async fn ggdeals_prices(
     let dir = util::cache_dir("discounts").join(format!("ggdeals-{}", region.gg_deals_slug));
     for id in unique {
         let cache = dir.join(format!("{id}.json"));
-        if let Some(hit) = util::cache_read::<GgDealsPrice>(&cache, CACHE_TTL).await {
-            out.insert(id, hit);
+        let hit = if use_cache {
+            util::cache_read::<GgDealsPrice>(&cache, CACHE_TTL).await
         } else {
-            missing.push(id);
+            None
+        };
+        match hit {
+            Some(hit) => {
+                out.insert(id, hit);
+            }
+            None => missing.push(id),
         }
     }
 
     for chunk in missing.chunks(100) {
         let ids = chunk.join(",");
         let parsed = match fetch_ggdeals_chunk(
+            endpoints,
             &ids,
             key,
             region.gg_deals_slug,
@@ -197,7 +245,7 @@ pub async fn ggdeals_prices(
                     "GG.deals region '{}' rejected, falling back to 'us'",
                     region.gg_deals_slug
                 );
-                fetch_ggdeals_chunk(&ids, key, "us", "USD").await?
+                fetch_ggdeals_chunk(endpoints, &ids, key, "us", "USD").await?
             }
             Err(e) => return Err(e),
         };

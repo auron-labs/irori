@@ -606,6 +606,33 @@ fn field_rules_travel_and_their_removal_too() {
 }
 
 #[test]
+fn watched_prices_travel_and_their_removal_too() {
+    use crate::price_watch::WatchEntry;
+    let watch = |title: &str| WatchEntry {
+        title: title.into(),
+        steam_app_id: Some("1145360".into()),
+        ..Default::default()
+    };
+    let mut a = Device::new("a");
+    let mut b = Device::new("b");
+    a.data
+        .watches
+        .insert("steam:1145360".into(), watch("Hades"));
+    a.data
+        .watches
+        .insert("title:celeste".into(), watch("Celeste"));
+    round(&mut a, &mut b, t(0));
+    assert_eq!(b.data.watches["steam:1145360"], watch("Hades"));
+    assert!(b.data.watches.contains_key("title:celeste"));
+    // b stops watching one; a hears of it and keeps the other.
+    b.data.watches.remove("title:celeste");
+    b.tick(t(5));
+    round(&mut b, &mut a, t(10));
+    assert!(!a.data.watches.contains_key("title:celeste"));
+    assert_eq!(a.data.watches["steam:1145360"], watch("Hades"));
+}
+
+#[test]
 fn game_modes_the_user_set_travel_with_the_custom_title() {
     use irori_core::GameMode;
     let mut a = Device::new("a");

@@ -62,6 +62,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::journal::{JournalEntry, LeftOff};
 use crate::play_status::PlayStatusRecord;
+use crate::price_watch::WatchEntry;
 use crate::sessions::Session;
 use crate::smart_categories::{CategoryLook, SmartCategory};
 use crate::userdata::{MAX_RATING, UserData, adjusted, record_seconds};
@@ -156,6 +157,9 @@ pub struct Registers {
     /// empty for "remove".
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub field_rules: Lww<String, Option<String>>,
+    /// The games whose price is watched, by watch key.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub watches: Lww<String, Option<WatchEntry>>,
 }
 
 /// A journal note with the game and day it belongs to.
@@ -199,6 +203,7 @@ impl Registers {
             max(&self.left_off),
             max(&self.playtime_adjust),
             max(&self.field_rules),
+            max(&self.watches),
         ]
         .into_iter()
         .max()
@@ -416,6 +421,7 @@ pub fn record(
     );
     changed += note(&mut regs.playtime_adjust, &adjust_view(data), me, |_| plain);
     changed += note(&mut regs.field_rules, &rules_view(data), me, |_| plain);
+    changed += note(&mut regs.watches, &watches_view(data), me, |_| plain);
     // Playtime removed here since the last sync, or back after a removal.
     for key in known_playtime {
         let removed = regs.playtime_removed.get(key).is_some_and(|r| r.value);
@@ -481,6 +487,7 @@ pub fn merge(local: Local<'_>, remotes: &[&Shared]) -> Merged {
     take_all!(left_off, ConflictField::Journal);
     take_all!(playtime_adjust, ConflictField::Playtime);
     take_all!(field_rules, ConflictField::Custom);
+    take_all!(watches, ConflictField::Custom);
     for remote in remotes {
         take(
             &mut regs.smart_categories,
@@ -560,6 +567,9 @@ pub fn merge(local: Local<'_>, remotes: &[&Shared]) -> Merged {
     let rules = rules_from(&regs.field_rules);
     let rules_changed = usize::from(rules != local.data.field_rules);
     data.field_rules = rules;
+    let watches = watches_from(&regs.watches);
+    let watches_changed = usize::from(watches != local.data.watches);
+    data.watches = watches;
 
     // A value the data can't hold as merged (a category kept for a game
     // added to it after it was deleted, a rating out of range) is recorded
@@ -586,7 +596,7 @@ pub fn merge(local: Local<'_>, remotes: &[&Shared]) -> Merged {
         playtime: shares,
         sessions,
         sessions_added,
-        changed: changed + playtime_changed + history_added + rules_changed,
+        changed: changed + playtime_changed + history_added + rules_changed + watches_changed,
         conflicts,
         clock,
     }
@@ -1028,6 +1038,21 @@ fn rules_from(regs: &Lww<String, Option<String>>) -> crate::field_rules::FieldRu
         map.insert(from.to_string(), to.clone());
     }
     rules
+}
+
+/// The watched games in `data`, as the registers hold them.
+fn watches_view(data: &UserData) -> BTreeMap<String, Option<WatchEntry>> {
+    data.watches
+        .iter()
+        .map(|(key, entry)| (key.clone(), Some(entry.clone())))
+        .collect()
+}
+
+/// The watched games the registers hold.
+fn watches_from(regs: &Lww<String, Option<WatchEntry>>) -> BTreeMap<String, WatchEntry> {
+    regs.iter()
+        .filter_map(|(key, reg)| Some((key.clone(), reg.value.clone()?)))
+        .collect()
 }
 
 /// The user's playtime edits in `data`, as the register holds them.

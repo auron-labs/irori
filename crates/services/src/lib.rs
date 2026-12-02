@@ -58,6 +58,7 @@ pub mod play_status;
 pub mod power;
 pub mod power_profiles;
 pub mod prefixes;
+pub mod price_watch;
 mod program_icons;
 mod programs;
 pub mod related;
@@ -293,6 +294,8 @@ pub struct Inner {
     vndb: vndb::VndbState,
     /// Optional personal GG.deals API key.
     ggdeals: ggdeals::GgDealsState,
+    /// When watched prices were last checked.
+    price_watch: price_watch::PriceWatchState,
     /// Optional personal SteamGridDB API key (`irori_secrets`).
     steamgrid: steamgrid::SteamGridState,
 }
@@ -425,6 +428,7 @@ impl Backend {
             igdb: Default::default(),
             vndb: Default::default(),
             ggdeals: Default::default(),
+            price_watch: price_watch::PriceWatchState::load(),
             steamgrid: Default::default(),
             bus,
         }));
@@ -706,6 +710,7 @@ impl Backend {
             b.sync_when_due().await;
             b.back_up_when_due().await;
             b.check_app_update_when_due().await;
+            b.check_prices_when_due().await;
             b.refresh_compat_data().await;
             // Defer unsolicited startup store refreshes until first-run
             // onboarding finishes (unless a store account is already signed in).
@@ -914,6 +919,7 @@ impl Backend {
             self.back_up_when_due().await;
             self.check_app_update_when_due().await;
             self.check_components_when_due().await;
+            self.check_prices_when_due().await;
             self.trim_art_cache_when_due().await;
             let interval =
                 Duration::from_secs(self.settings.app().check_updates_interval.max(5) as u64 * 60);

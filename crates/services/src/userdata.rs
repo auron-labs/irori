@@ -98,6 +98,9 @@ pub struct UserData {
         skip_serializing_if = "crate::field_rules::FieldRules::is_empty"
     )]
     pub field_rules: crate::field_rules::FieldRules,
+    /// Games whose price the user wants to hear about, by watch key.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub watches: BTreeMap<String, crate::price_watch::WatchEntry>,
 }
 
 /// A playtime record's length in seconds.

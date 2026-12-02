@@ -5906,6 +5906,7 @@ dependencies = [
  "serde_yaml_ng",
  "sha1 0.10.7",
  "sha2 0.10.9",
+ "sys-locale",
  "sysinfo 0.39.6",
  "tar",
  "tempfile",

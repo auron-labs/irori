@@ -36,7 +36,7 @@ use irori_core::{DealsLayout, Runner, sort_key};
 use irori_extras::anticheat;
 use irori_extras::discounts::{
     self, CatalogLocale, CatalogProduct, DEALS_REGIONS, DealStore, DealsRegion, FreeGame,
-    FreeStore, GgDealsPrice,
+    FreeStore, GgDealsPrice, is_at_historical_low, is_owned_base_game, relates_to_library,
 };
 use irori_extras::wiki::{self, ProtonDbLookup, ProtonDbTier};
 use irori_ui::art::{LruImageCache, art_store};
@@ -510,23 +510,6 @@ fn final_amount(p: &CatalogProduct) -> f64 {
         .and_then(|m| m.amount.trim().parse::<f64>().ok())
         .filter(|v| v.is_finite())
         .unwrap_or(f64::INFINITY)
-}
-
-/// Whether a deal relates to a library title: exact match or edition/DLC prefix match.
-pub(crate) fn relates_to_library(title: &str, owned: &HashSet<String>) -> bool {
-    let key = sort_key(title);
-    if owned.contains(&key) {
-        return true;
-    }
-    owned.iter().any(|o| {
-        o.chars().count() >= 4
-            && key.starts_with(o.as_str())
-            && key[o.len()..].starts_with([' ', ':', '-', '—', '–'])
-    })
-}
-
-pub(crate) fn is_owned_base_game(title: &str, owned: &HashSet<String>) -> bool {
-    owned.contains(&sort_key(title))
 }
 
 pub(crate) fn has_divergent_currency(
@@ -1523,16 +1506,6 @@ impl DealsSection {
     }
 }
 
-pub(crate) fn is_at_historical_low(
-    current_cents: Option<u64>,
-    historical_cents: Option<u64>,
-) -> bool {
-    let (Some(cur), Some(low)) = (current_cents, historical_cents) else {
-        return false;
-    };
-    low > 0 && cur <= low.saturating_add(1)
-}
-
 fn product_final_cents(p: &CatalogProduct, expected_currency: &str) -> Option<u64> {
     let m = p.price.final_money.as_ref()?;
     if !m.currency.trim().eq_ignore_ascii_case(expected_currency) {
@@ -2469,14 +2442,5 @@ mod tests {
         assert_eq!(region_selected_index("EU").row, eu_row);
         assert_eq!(region_selected_index("DE").row, eu_row);
         assert_eq!(region_selected_index("unknown").row, 0);
-    }
-
-    #[test]
-    fn detects_historical_low_matches_safely() {
-        assert!(is_at_historical_low(Some(1999), Some(1999)));
-        assert!(is_at_historical_low(Some(2000), Some(1999)));
-        assert!(!is_at_historical_low(Some(2499), Some(1999)));
-        assert!(!is_at_historical_low(Some(289), Some(0)));
-        assert!(!is_at_historical_low(None, Some(1999)));
     }
 }
