@@ -108,6 +108,7 @@ impl InstallKind {
                 a.file_name().is_some_and(|n| n == "target")
                     && a.parent().is_some_and(|p| p.join("Cargo.toml").is_file())
             }),
+            launched_by_cargo: std::env::var_os("CARGO_MANIFEST_DIR").is_some(),
             homebrew_cask: cfg!(target_os = "macos")
                 && ["/opt/homebrew/Caskroom/irori", "/usr/local/Caskroom/irori"]
                     .iter()
@@ -222,6 +223,9 @@ struct Probe {
     explanation: Option<String>,
     flatpak: bool,
     source_build: bool,
+    /// Started by `cargo run` or `cargo test`, which a `target` folder
+    /// outside the checkout (`CARGO_TARGET_DIR`) hides from `source_build`.
+    launched_by_cargo: bool,
     homebrew_cask: bool,
     /// `install.ini` beside the executable, written by the Windows setup.
     install_ini: Option<String>,
@@ -239,7 +243,7 @@ fn classify(exe: &Path, probe: &Probe) -> InstallKind {
     if probe.flatpak {
         return InstallKind::Flatpak;
     }
-    if probe.source_build {
+    if probe.source_build || probe.launched_by_cargo {
         return InstallKind::Source;
     }
     let path = exe.to_string_lossy().replace('\\', "/").to_lowercase();
@@ -850,6 +854,25 @@ mod tests {
         assert!(!InstallKind::Source.can_check_manually());
         assert!(!InstallKind::Nix.can_check_manually());
         assert!(!InstallKind::Packaged("custom".into()).can_check_manually());
+    }
+
+    #[test]
+    fn build_run_by_cargo_from_a_relocated_target_dir_is_a_source_build() {
+        let exe = "/mnt/data/cache/targets/abc123/ci/deps/irori-1f2e3d";
+        assert_eq!(
+            classify(
+                Path::new(exe),
+                &Probe {
+                    launched_by_cargo: true,
+                    ..Probe::default()
+                }
+            ),
+            InstallKind::Source
+        );
+        assert_eq!(
+            classify(Path::new(exe), &Probe::default()),
+            InstallKind::Manual
+        );
     }
 
     #[test]
