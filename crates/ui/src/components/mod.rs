@@ -12,6 +12,7 @@ mod source_warning;
 mod status;
 mod store_badge;
 mod store_logo;
+mod system_logo;
 
 pub use backdrop::{
     ArtBackdrop, BackdropInk, library_backdrop, library_backdrop_url, strongest_legible_weight,
@@ -34,3 +35,4 @@ pub use source_warning::source_warning;
 pub use status::{ProgressSummary, progress_text};
 pub use store_badge::{BadgeMark, BadgeRow, MAX_BADGES, StoreBadge, badge_row};
 pub use store_logo::{StoreLogo, runner_icon};
+pub use system_logo::SystemLogo;
