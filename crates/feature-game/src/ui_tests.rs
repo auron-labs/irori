@@ -290,6 +290,20 @@ fn installed_game(install_dir: &Path) -> Arc<GameInfo> {
     )
 }
 
+/// A game the account streams in the cloud and can't install here.
+fn cloud_game() -> Arc<GameInfo> {
+    Arc::new(
+        GameInfo {
+            runner: Some(Runner::Xbox),
+            app_name: "9NCLOUDQUEST".into(),
+            title: "Cloud Quest".into(),
+            store_tags: vec![irori_core::CLOUD_GAMING_TAG.into()],
+            ..Default::default()
+        }
+        .finalize(),
+    )
+}
+
 /// An installed ROM game, played with an emulator.
 fn rom_game(dir: &Path) -> Arc<GameInfo> {
     Arc::new(
@@ -297,6 +311,7 @@ fn rom_game(dir: &Path) -> Arc<GameInfo> {
             runner: Some(Runner::Emulation),
             app_name: "quest-rom".into(),
             title: "Quest ROM".into(),
+            store_tags: vec![irori_core::CLOUD_GAMING_TAG.into()],
             is_installed: true,
             is_linux_native: true,
             platforms: vec![InstallPlatform::Linux],
@@ -320,7 +335,12 @@ fn backend() -> Backend {
         // backend runtime while the test runs.
         irori_core::json_store::write(
             &Paths::get().settings_file(),
-            &serde_json::json!({ "checkForUpdatesOnStartup": false }),
+            // The metered-connection note is told already: it would hold
+            // back opening the cloud page on a metered test machine.
+            &serde_json::json!({
+                "checkForUpdatesOnStartup": false,
+                "iroriCloudMeteredNoticeShown": true,
+            }),
         )
         .expect("write settings");
         root
@@ -328,6 +348,7 @@ fn backend() -> Backend {
     let game = test_game();
     let installed = installed_game(root);
     let rom = rom_game(root);
+    let cloud = cloud_game();
     // Each backend gets its own state file, so a test may delete it.
     let state_file = tempfile::tempdir()
         .expect("temp dir")
@@ -361,6 +382,11 @@ fn backend() -> Backend {
                     thumbnail: None,
                     core: Some("snes9x".into()),
                 }],
+                cloud_url: Some(CLOUD_URL.into()),
+            }) as DynStore,
+            Arc::new(FakeStore {
+                game: cloud,
+                states: Vec::new(),
                 cloud_url: Some(CLOUD_URL.into()),
             }) as DynStore,
         ]
@@ -1013,15 +1039,28 @@ fn continue_lists_states_and_launching_one_carries_it(cx: &mut TestAppContext) {
     assert!(vcx.debug_bounds("continue-state").is_none());
 }
 
+/// Wait for the browser to be asked to open something.
+fn opened_url(cx: &mut TestAppContext) -> Option<String> {
+    for _ in 0..100 {
+        if let Some(url) = cx.opened_url() {
+            return Some(url);
+        }
+        settle();
+        cx.run_until_parked();
+    }
+    None
+}
+
 #[gpui_kit::test]
-fn play_in_the_cloud_opens_the_browser_without_launching(cx: &mut TestAppContext) {
+fn play_with_offers_the_cloud_without_launching_or_remembering_it(cx: &mut TestAppContext) {
     let launched_before = LAUNCHED_FROM.lock().unwrap().len();
-    let (_b, handle, page) = open_page(cx, rom_game(Path::new("/")).id());
+    let id = rom_game(Path::new("/")).id();
+    let (_b, handle, page) = open_page(cx, id.clone());
     draw(cx, handle);
     let mut vcx = VisualTestContext::from_window(handle, cx);
     vcx.run_until_parked();
     for _ in 0..20 {
-        if page.read_with(&vcx, |p, _| p.cloud_url().is_some()) {
+        if page.read_with(&vcx, |p, _| p.continue_option().is_some()) {
             break;
         }
         settle();
@@ -1029,15 +1068,30 @@ fn play_in_the_cloud_opens_the_browser_without_launching(cx: &mut TestAppContext
     }
 
     // The cloud page is a Play with... entry, never what Play launches or
-    // remembers.
+    // remembers, and the installed game keeps Play first.
     vcx.read(|cx| {
         let page = page.read(cx);
-        assert_eq!(page.cloud_url().as_deref(), Some(CLOUD_URL));
+        assert_eq!(irori_ui::cloud::copy(&id, cx), Some(id.clone()));
         assert_eq!(page.selected_launch_option(), None);
+        assert_eq!(page.primary_action(cx), Some(PrimaryAction::Play));
     });
 
-    vcx.update(|_, cx| page.read(cx).play_in_cloud(cx));
-    assert_eq!(cx.opened_url().as_deref(), Some(CLOUD_URL));
+    vcx.update(|window, cx| irori_ui::cloud::open(&id, window, cx));
+    assert_eq!(opened_url(&mut vcx).as_deref(), Some(CLOUD_URL));
+    assert_eq!(LAUNCHED_FROM.lock().unwrap().len(), launched_before);
+}
+
+#[gpui_kit::test]
+fn a_game_that_cannot_run_here_plays_in_the_cloud(cx: &mut TestAppContext) {
+    let launched_before = LAUNCHED_FROM.lock().unwrap().len();
+    let (_b, handle, page) = open_page(cx, cloud_game().id());
+    draw(cx, handle);
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    assert_eq!(primary(&mut vcx, &page), Some(PrimaryAction::Cloud));
+
+    vcx.update(|window, cx| page.update(cx, |p, cx| p.run_primary(window, cx)));
+    assert_eq!(opened_url(&mut vcx).as_deref(), Some(CLOUD_URL));
     assert_eq!(LAUNCHED_FROM.lock().unwrap().len(), launched_before);
 }
 

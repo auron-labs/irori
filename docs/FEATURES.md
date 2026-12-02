@@ -6,7 +6,7 @@ This document holds the full feature reference alongside the concise overview in
 
 - Epic Games, GOG, Amazon Games, ZOOM Platform, and itch.io integration using built-in Rust store clients and a unified download queue (pause, resume, reordering, speed and remaining time, verification, delta updates, optional per-store install folders, and multiple accounts per store).
 - Microsoft Store and PC Game Pass on Linux behind the Xbox integration toggle (experimental), using built-in `msixvc` and `msstore` support with Nexus Runtime (`xgameruntime.dll`) from the Wine manager.
-- Game Pass Ultimate members get "Play in the cloud" under Play with… for Xbox Cloud Gaming games, which opens the game's xbox.com play page in the default browser, and a "Cloud Gaming" tag to search and filter by.
+- Game Pass Ultimate members get "Play in the cloud" under Play with… for Xbox Cloud Gaming games, which opens the game's xbox.com play page in the default browser, and a "Cloud Gaming" tag to search and filter by. When no copy of the game can run on this computer, "Play in the cloud" becomes the main button on the game page and in Big Picture.
 - Xbox app and PC Game Pass detection on Windows when "Other launchers" is enabled, launching natively without extra sign-in.
 - Steam integration reading local manifests and artwork across every Steam installation without requiring a login, plus optional Valve web sign-in or a personal Steam Web API key to include owned and Steam Family libraries, playtime tracking, Proton version selection (`CompatToolMapping`), launch option editing, and ProtonDB ratings.
 - Friends status for Steam and Xbox (read only while the window is open, with no friend list support exposed by Epic, GOG, or Discord).

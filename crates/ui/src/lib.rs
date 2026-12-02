@@ -9,6 +9,7 @@ pub mod appearance;
 pub mod art;
 pub mod art_picker;
 pub mod categories;
+pub mod cloud;
 pub mod components;
 pub mod controller_hint;
 pub mod copies;

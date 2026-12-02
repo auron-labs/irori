@@ -111,6 +111,10 @@ pub struct GameInfo {
     pub store_tags: Vec<String>,
 }
 
+/// The [`GameInfo::store_tags`] entry of a game the account can stream
+/// (Xbox Cloud Gaming).
+pub const CLOUD_GAMING_TAG: &str = "Cloud Gaming";
+
 impl GameInfo {
     /// Platform to install when the user picks no options: the native host
     /// build when the store offers one, else Windows.
@@ -128,6 +132,15 @@ impl GameInfo {
         } else {
             InstallPlatform::Windows
         }
+    }
+
+    /// Needs a third-party launcher Irori cannot drive (anything but the EA
+    /// app and Ubisoft Connect).
+    pub fn is_unsupported_third_party(&self) -> bool {
+        self.runner() != Runner::Sideload
+            && self.third_party_managed_app.is_some()
+            && !self.is_ea_managed
+            && !self.is_ubisoft_managed
     }
 
     pub fn id(&self) -> GameId {

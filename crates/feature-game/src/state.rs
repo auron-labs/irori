@@ -3,7 +3,7 @@
 //! transition is unit-tested.
 
 use gpui_kit::SharedString;
-use irori_core::{GameInfo, Runner, StatusKind};
+use irori_core::{CLOUD_GAMING_TAG, GameInfo, Runner, StatusKind};
 use irori_services::{DownloadQueueSnapshot, DownloadState};
 use irori_ui::i18n::t;
 
@@ -29,6 +29,11 @@ pub struct ActionInputs {
     /// An added game whose program is gone: Locate points it at the
     /// program's new place.
     pub relocatable: bool,
+    /// A copy of the game streams in the cloud.
+    pub cloud: bool,
+    /// Some copy of the game, this one included, is installed or can be
+    /// installed here.
+    pub local_copy: bool,
 }
 
 impl ActionInputs {
@@ -48,7 +53,7 @@ impl ActionInputs {
         Self {
             installed: game.is_installed,
             installable: game.installable || game.runner() == Runner::Sideload,
-            unsupported: is_unsupported_third_party(game),
+            unsupported: game.is_unsupported_third_party(),
             status,
             download,
             queue_paused: queue.paused,
@@ -58,17 +63,10 @@ impl ActionInputs {
             relocatable: game.runner() == Runner::Sideload
                 && !game.is_installed
                 && game.browser_url.is_none(),
+            cloud: game.store_tags.iter().any(|t| t == CLOUD_GAMING_TAG),
+            local_copy: irori_ui::cloud::runs_here(game),
         }
     }
-}
-
-/// Whether a game needs a third-party launcher Irori cannot drive (anything
-/// but the EA app and Ubisoft Connect).
-pub fn is_unsupported_third_party(game: &GameInfo) -> bool {
-    game.runner() != Runner::Sideload
-        && game.third_party_managed_app.is_some()
-        && !game.is_ea_managed
-        && !game.is_ubisoft_managed
 }
 
 /// The main button of the game page (and of any other surface that offers
@@ -99,6 +97,9 @@ pub enum PrimaryAction {
     NotInstallable,
     /// Requires a third-party launcher Irori does not support.
     Unsupported,
+    /// No copy can run here, but the game streams in the cloud; opens the
+    /// stream in the browser.
+    Cloud,
 }
 
 impl PrimaryAction {
@@ -138,6 +139,10 @@ impl PrimaryAction {
             if i.relocatable {
                 return PrimaryAction::Missing;
             }
+            let runs_here = i.installable && !i.unsupported;
+            if i.cloud && !runs_here && !i.local_copy {
+                return PrimaryAction::Cloud;
+            }
             if i.unsupported {
                 return PrimaryAction::Unsupported;
             }
@@ -166,6 +171,7 @@ impl PrimaryAction {
                 | PrimaryAction::Missing
                 | PrimaryAction::NotInstallable
                 | PrimaryAction::Unsupported
+                | PrimaryAction::Cloud
         )
     }
 
@@ -185,6 +191,7 @@ impl PrimaryAction {
             PrimaryAction::Missing => "game.action.locate_files",
             PrimaryAction::NotInstallable => "game.action.not_installable",
             PrimaryAction::Unsupported => "game.action.not_supported",
+            PrimaryAction::Cloud => "game.hero.play_in_cloud",
         })
     }
 }
@@ -413,15 +420,77 @@ mod tests {
     }
 
     #[test]
+    fn cloud_is_primary_only_when_nothing_runs_here() {
+        let cloud = |f: fn(&mut ActionInputs)| {
+            action(|i| {
+                i.cloud = true;
+                f(i);
+            })
+        };
+        assert_eq!(cloud(|i| i.installable = false), PrimaryAction::Cloud);
+        assert_eq!(cloud(|i| i.unsupported = true), PrimaryAction::Cloud);
+        assert!(PrimaryAction::Cloud.is_idle());
+        // Installable or installed games keep their local action first.
+        assert_eq!(cloud(|_| {}), PrimaryAction::Install);
+        assert_eq!(cloud(|i| i.installed = true), PrimaryAction::Play);
+        // Another copy that runs here keeps the local action.
+        assert_eq!(
+            cloud(|i| {
+                i.installable = false;
+                i.local_copy = true;
+            }),
+            PrimaryAction::NotInstallable
+        );
+        assert_eq!(
+            cloud(|i| {
+                i.unsupported = true;
+                i.local_copy = true;
+            }),
+            PrimaryAction::Unsupported
+        );
+        // Without a cloud copy nothing changes.
+        assert_eq!(
+            action(|i| i.installable = false),
+            PrimaryAction::NotInstallable
+        );
+        // A game that is installing shows that, not the stream.
+        assert_eq!(
+            cloud(|i| {
+                i.installable = false;
+                i.status = Some(StatusKind::Installing);
+            }),
+            PrimaryAction::Downloading { update: false }
+        );
+    }
+
+    #[test]
+    fn inputs_know_the_cloud_tag_and_own_copy() {
+        let queue = DownloadQueueSnapshot::default();
+        let mut game = GameInfo {
+            runner: Some(Runner::Xbox),
+            app_name: "9NQUESTROM01".into(),
+            store_tags: vec![CLOUD_GAMING_TAG.into()],
+            ..Default::default()
+        };
+        let inputs = ActionInputs::from_game(&game, None, &queue, false);
+        assert!(inputs.cloud && !inputs.local_copy);
+        assert_eq!(PrimaryAction::from_inputs(&inputs), PrimaryAction::Cloud);
+        game.installable = true;
+        let inputs = ActionInputs::from_game(&game, None, &queue, false);
+        assert!(inputs.local_copy);
+        assert_eq!(PrimaryAction::from_inputs(&inputs), PrimaryAction::Install);
+    }
+
+    #[test]
     fn third_party_support() {
         let mut g = GameInfo {
             runner: Some(Runner::Legendary),
             third_party_managed_app: Some("Origin".into()),
             ..Default::default()
         };
-        assert!(is_unsupported_third_party(&g));
+        assert!(g.is_unsupported_third_party());
         g.is_ea_managed = true;
-        assert!(!is_unsupported_third_party(&g));
+        assert!(!g.is_unsupported_third_party());
     }
 
     #[test]

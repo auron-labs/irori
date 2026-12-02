@@ -172,6 +172,8 @@ impl BigPictureView {
             }
             // Asks first; see `Overlay::Uninstall`.
             GameAction::Uninstall => return,
+            // Opens in the browser without a task; see `activate_action`.
+            GameAction::PlayInCloud => return,
         };
         self.track(id, task, error_title, retry, window, cx);
     }

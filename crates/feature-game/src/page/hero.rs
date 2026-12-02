@@ -9,6 +9,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::Select;
 use gpui_kit::component::tag::Tag;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _, StyledExt as _,
     h_flex, v_flex,
@@ -16,8 +17,8 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, BoxShadow, Context, Div, Hsla, InteractiveElement as _, IntoElement,
-    ObjectFit, ParentElement, Pixels, Role, SharedString, Styled, StyledImage as _, Window, canvas,
-    div, linear_color_stop, linear_gradient, point, px, rems,
+    ObjectFit, ParentElement, Pixels, Role, SharedString, Stateful, Styled, StyledImage as _,
+    Window, canvas, div, linear_color_stop, linear_gradient, point, px, rems,
 };
 use irori_core::{GameInfo, StatusKind};
 use irori_services::LaunchParams;
@@ -592,6 +593,7 @@ impl GamePage {
         let action = self.primary_action(cx).unwrap_or(PrimaryAction::Install);
         let primary = match action {
             PrimaryAction::Play => self.render_play_pill(false, true, cx),
+            PrimaryAction::Cloud => self.render_cloud_pill(false, true, cx),
             other => self.render_primary(other, game, false, cx),
         };
         let thumb = game.cover_art().and_then(|u| art_img(u, 96, false, cx));
@@ -690,6 +692,12 @@ impl GamePage {
                         })
                         .on_click(cx.listener(|this, _, window, cx| this.run_primary(window, cx))),
                 )
+                .when(irori_ui::cloud::copy(&id, cx).is_some(), |r| {
+                    r.child(self.render_cloud_button(cx))
+                })
+                .into_any_element(),
+            PrimaryAction::Cloud => row
+                .child(self.render_cloud_pill(stacked, false, cx))
                 .into_any_element(),
             PrimaryAction::Play => row
                 .child(self.render_play_button(stacked, cx))
@@ -894,13 +902,71 @@ impl GamePage {
         }
     }
 
+    /// Play in the cloud next to Install, for a game that could also run
+    /// here.
+    fn render_cloud_button(&self, cx: &mut Context<Self>) -> Button {
+        let tip = t("game.hero.play_in_cloud_tooltip");
+        Button::new("play-in-cloud")
+            .large()
+            .outline()
+            .icon(IconName::ExternalLink)
+            .label(t("game.hero.play_in_cloud"))
+            .accessibility_label(self.cloud_aria_label())
+            .tooltip(tip)
+            .disabled(!self.is_online(cx))
+            .on_click(cx.listener(|this, _, window, cx| {
+                irori_ui::cloud::open(&this.id, window, cx);
+            }))
+    }
+
     /// Play as a pill in the theme's text colour, the inverse of the page, so
     /// the main action stands out over any art in light themes and dark.
     /// gpui-kit's own buttons only take translucent custom fills.
     fn render_play_pill(&self, stacked: bool, compact: bool, cx: &mut Context<Self>) -> AnyElement {
+        let label = t("game.action.play");
+        self.render_pill(stacked, compact, IconName::Play, label, true, cx)
+            .on_click(cx.listener(|this, _, window, cx| this.run_primary(window, cx)))
+            .into_any_element()
+    }
+
+    /// Play in the cloud as the same pill as Play, with the external-link
+    /// icon since the stream opens in the browser. Disabled while offline.
+    fn render_cloud_pill(
+        &self,
+        stacked: bool,
+        compact: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let online = self.is_online(cx);
+        let label = t("game.hero.play_in_cloud");
+        let tip = t("game.hero.play_in_cloud_tooltip");
+        let aria = self.cloud_aria_label();
+        self.render_pill(stacked, compact, IconName::ExternalLink, label, online, cx)
+            .aria_label(aria)
+            .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+            .when(online, |d| {
+                d.on_click(cx.listener(|this, _, window, cx| this.run_primary(window, cx)))
+            })
+            .into_any_element()
+    }
+
+    fn cloud_aria_label(&self) -> SharedString {
+        let title = self.title().unwrap_or_default();
+        t_args("game.hero.play_in_cloud_aria", &[("title", &title)])
+    }
+
+    /// A pill in the theme's text colour with an icon and a label.
+    fn render_pill(
+        &self,
+        stacked: bool,
+        compact: bool,
+        icon: IconName,
+        label: SharedString,
+        enabled: bool,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let theme = cx.theme();
         let (fill, ink) = (theme.foreground, theme.background);
-        let label = t("game.action.play");
         div()
             .id("primary-action")
             .role(Role::Button)
@@ -918,13 +984,17 @@ impl GamePage {
             .text_color(ink)
             .font_semibold()
             .shadow_md()
-            .cursor_pointer()
-            .hover(|s| s.bg(fill.opacity(0.88)))
-            .active(|s| s.bg(fill.opacity(0.76)))
-            .child(Icon::new(IconName::Play).text_color(ink))
+            .when_else(
+                enabled,
+                |d| {
+                    d.cursor_pointer()
+                        .hover(|s| s.bg(fill.opacity(0.88)))
+                        .active(|s| s.bg(fill.opacity(0.76)))
+                },
+                |d| d.opacity(0.5).cursor_not_allowed(),
+            )
+            .child(Icon::new(icon).text_color(ink))
             .child(div().min_w_0().truncate().child(label))
-            .on_click(cx.listener(|this, _, window, cx| this.run_primary(window, cx)))
-            .into_any_element()
     }
 
     /// Play as a split button: launch options (when the store offers
@@ -940,7 +1010,8 @@ impl GamePage {
         };
         let has_actions = !irori_ui::user_actions::list(&self.id, cx).is_empty();
         let resume = self.continue_option.clone();
-        let in_cloud = self.cloud_url.is_some();
+        let in_cloud = irori_ui::cloud::copy(&self.id, cx).is_some();
+        let online = self.is_online(cx);
         if options.is_empty()
             && resume.is_none()
             && !in_cloud
@@ -977,13 +1048,14 @@ impl GamePage {
                     menu = menu.separator();
                 }
                 if in_cloud {
-                    let page = page.clone();
+                    let id = id.clone();
                     menu = menu
                         .item(
                             PopupMenuItem::new(t("game.hero.play_in_cloud"))
                                 .icon(IconName::ExternalLink)
-                                .on_click(move |_, _, cx| {
-                                    page.update(cx, |p, cx| p.play_in_cloud(cx));
+                                .disabled(!online)
+                                .on_click(move |_, window, cx| {
+                                    irori_ui::cloud::open(&id, window, cx);
                                 }),
                         )
                         .separator();
@@ -1060,16 +1132,11 @@ impl GamePage {
         }
         let muted = cx.theme().muted_foreground;
         let online = m.accounts.read(cx).online;
+        if self.primary_action(cx) == Some(PrimaryAction::Cloud) && !online {
+            return Some(offline_reason("game.hero.cloud_offline", cx));
+        }
         if game.is_installed && !online && !game.can_run_offline {
-            return Some(
-                h_flex()
-                    .gap_2()
-                    .text_sm()
-                    .text_color(cx.theme().warning)
-                    .child(Icon::new(IconName::WifiOff).small())
-                    .child(t("game.page.offline_warning"))
-                    .into_any_element(),
-            );
+            return Some(offline_reason("game.page.offline_warning", cx));
         }
         if game.runner() == irori_core::Runner::Sideload
             && !game.is_installed
@@ -1112,6 +1179,17 @@ impl GamePage {
         }
         None
     }
+}
+
+/// The warning line shown when the connection is what stops an action.
+fn offline_reason(key: &str, cx: &App) -> AnyElement {
+    h_flex()
+        .gap_2()
+        .text_sm()
+        .text_color(cx.theme().warning)
+        .child(Icon::new(IconName::WifiOff).small())
+        .child(t(key))
+        .into_any_element()
 }
 
 /// Opens the game's own page, from the library's views of it.

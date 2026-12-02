@@ -328,11 +328,14 @@ impl BigPictureView {
     pub(super) fn hints(&self, cx: &App) -> Vec<Hint> {
         use GamepadInput::*;
         let one = |input: GamepadInput, key: &str| (vec![input], t(key));
-        let main_hint = |out: &mut Vec<Hint>, game: Option<&irori_core::GameInfo>| {
+        // A cover starts no stream, so the library offers no Play for a
+        // cloud-only game; its page does.
+        let main_hint = |out: &mut Vec<Hint>, game: Option<&irori_core::GameInfo>, page: bool| {
             if let Some(game) = game {
                 let state = Self::game_state(game, cx);
                 match main_action(state) {
                     GameAction::Play => out.push(one(Alt, "bigpicture.hint.play")),
+                    GameAction::PlayInCloud if page => out.push(one(Alt, "bigpicture.hint.play")),
                     GameAction::Install if state.installable => {
                         out.push(one(Alt, "bigpicture.hint.install"))
                     }
@@ -434,7 +437,7 @@ impl BigPictureView {
                 if row.is_some_and(|r| r.has_value()) {
                     out.push((vec![Left, Right], t("bigpicture.hint.change")));
                 }
-                main_hint(&mut out, Some(&game));
+                main_hint(&mut out, Some(&game), true);
             }
             if self.log.is_some() {
                 out.push((vec![PrevPage, NextPage], t("bigpicture.hint.scroll_log")));
@@ -462,7 +465,7 @@ impl BigPictureView {
             }
             _ => {
                 out.push(one(Confirm, "bigpicture.hint.details"));
-                main_hint(&mut out, self.tab_game().map(|g| &**g));
+                main_hint(&mut out, self.tab_game().map(|g| &**g), false);
             }
         }
         out.push((vec![PrevPage, NextPage], t("bigpicture.hint.tabs")));

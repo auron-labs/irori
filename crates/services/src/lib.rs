@@ -482,6 +482,11 @@ impl Backend {
         self.online.load(Ordering::Relaxed) && !self.working_offline()
     }
 
+    /// `Some(true)` on a metered connection, `None` when the system can't tell.
+    pub async fn is_metered(&self) -> Option<bool> {
+        network::is_metered().await
+    }
+
     /// Whether the user asked Irori to work offline.
     pub fn working_offline(&self) -> bool {
         self.settings.app().network_mode == irori_core::net::NetworkMode::Offline

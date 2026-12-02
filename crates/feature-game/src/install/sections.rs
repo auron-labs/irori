@@ -37,7 +37,6 @@ use crate::hooks::{self, AnticheatStatus};
 use crate::i18n::platform_label;
 use crate::load::{Load, language_name};
 use crate::sizes::{DiskVerdict, bar_summary, disk_bar_fractions, drive_label, same_dir};
-use crate::state::is_unsupported_third_party;
 
 impl InstallSheet {
     pub(super) fn card(cx: &App) -> gpui_kit::Div {
@@ -93,7 +92,7 @@ impl InstallSheet {
             );
         }
         if let Some(app) = self.third_party() {
-            if is_unsupported_third_party(&self.game) {
+            if self.game.is_unsupported_third_party() {
                 out.push(
                     Alert::error(
                         "third-party",

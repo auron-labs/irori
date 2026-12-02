@@ -213,6 +213,10 @@ pub struct AppSettings {
     /// Hold automatic updates on a metered connection. Irori-only.
     #[serde(rename = "iroriAutoUpdateUnmetered")]
     pub auto_update_unmetered: bool,
+    /// The note that cloud play streams a lot of data was shown on a
+    /// metered connection. Irori-only.
+    #[serde(rename = "iroriCloudMeteredNoticeShown")]
+    pub cloud_metered_notice_shown: bool,
     /// Look for new versions of Irori once a day. Irori-only; about Irori
     /// itself, where `checkForUpdatesOnStartup` is about games.
     #[serde(rename = "iroriCheckForAppUpdates")]
@@ -382,6 +386,7 @@ impl Default for AppSettings {
             auto_update_from: String::new(),
             auto_update_until: String::new(),
             auto_update_unmetered: false,
+            cloud_metered_notice_shown: false,
             check_for_app_updates: true,
             deals: true,
             deals_region: String::new(),

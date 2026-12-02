@@ -17,7 +17,6 @@ use crate::ops::notify_error;
 use crate::sizes::{
     DiskSpace, DiskVerdict, InstallSize, install_button_label, install_size, modify_disk_verdict,
 };
-use crate::state::is_unsupported_third_party;
 
 impl InstallSheet {
     /// Bytes this choice downloads and occupies.
@@ -112,7 +111,7 @@ impl InstallSheet {
         if self.not_installable() {
             return Some("game.install.blocker.not_installable");
         }
-        if is_unsupported_third_party(&self.game) {
+        if self.game.is_unsupported_third_party() {
             return Some("game.install.blocker.unsupported_launcher");
         }
         match self.anticheat_gate(cx) {

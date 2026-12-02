@@ -657,6 +657,7 @@ impl BigPictureView {
         let id = game.id();
         let lib = m.library.read(cx);
         let statuses = m.statuses.read(cx);
+        let (cloud, local_copy) = irori_ui::cloud::state(&id, cx);
         GameState {
             installed: game.is_installed,
             installable: game.installable,
@@ -667,6 +668,9 @@ impl BigPictureView {
             favourite: lib.is_favourite(&id),
             hidden: lib.is_hidden(&id),
             external: !id.runner.manages_installs(),
+            cloud: cloud.is_some(),
+            local_copy,
+            offline: !m.accounts.read(cx).online,
         }
     }
 
@@ -1364,6 +1368,10 @@ impl BigPictureView {
             .as_ref()
             .filter(|p| p.id == game.id())
             .and_then(|p| p.platform);
+        if action == GameAction::PlayInCloud {
+            irori_ui::cloud::open(&game.id(), window, cx);
+            return;
+        }
         self.run_game_action(action, game, platform, window, cx);
     }
 

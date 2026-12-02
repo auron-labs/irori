@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use irori_core::{AgeRating, GameInfo, InstallPlatform, RatingSystem, Runner};
+use irori_core::{AgeRating, CLOUD_GAMING_TAG, GameInfo, InstallPlatform, RatingSystem, Runner};
 use irori_msstore_api::catalog::Product;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -290,7 +290,7 @@ pub fn game_info(entry: &Entry) -> GameInfo {
         age_ratings: ratings,
         store_tags: [
             (entry.access == Access::GamePass).then_some("Game Pass"),
-            entry.cloud.then_some("Cloud Gaming"),
+            entry.cloud.then_some(CLOUD_GAMING_TAG),
         ]
         .into_iter()
         .flatten()

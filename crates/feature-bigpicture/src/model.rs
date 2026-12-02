@@ -728,6 +728,13 @@ pub struct GameState {
     pub hidden: bool,
     /// Another launcher (Steam) installs and removes it.
     pub external: bool,
+    /// A copy of the game streams in the cloud.
+    pub cloud: bool,
+    /// Some copy of the game, this one included, is installed or can be
+    /// installed here.
+    pub local_copy: bool,
+    /// Irori may not use the network now.
+    pub offline: bool,
 }
 
 /// A command that runs through the backend.
@@ -742,6 +749,8 @@ pub enum GameAction {
     /// Stop the launch being prepared; the game doesn't start.
     CancelLaunch,
     Install,
+    /// Open the game's cloud stream in the browser.
+    PlayInCloud,
     CancelDownload,
     Update,
     Uninstall,
@@ -757,6 +766,7 @@ impl GameAction {
             GameAction::BackToGame => "bigpicture.action.back_to_game",
             GameAction::CancelLaunch => "bigpicture.action.cancel_launch",
             GameAction::Install => "bigpicture.action.install",
+            GameAction::PlayInCloud => "bigpicture.action.play_in_cloud",
             GameAction::CancelDownload => "bigpicture.action.cancel_download",
             GameAction::Update => "bigpicture.action.update",
             GameAction::Uninstall => "bigpicture.action.uninstall",
@@ -771,6 +781,7 @@ impl GameAction {
             GameAction::BackToGame => IconName::AppWindow,
             GameAction::CancelLaunch => IconName::X,
             GameAction::Install => IconName::Download,
+            GameAction::PlayInCloud => IconName::ExternalLink,
             GameAction::CancelDownload => IconName::X,
             GameAction::Update => IconName::CircleArrowUp,
             GameAction::Uninstall => IconName::Trash,
@@ -780,7 +791,7 @@ impl GameAction {
 
 /// The game's main command: Stop while it runs, Cancel launch while its
 /// launch is prepared, else Play, Cancel download while it downloads, else
-/// Install.
+/// Play in the cloud when it streams and no copy runs here, else Install.
 pub fn main_action(state: GameState) -> GameAction {
     if state.playing {
         GameAction::Stop
@@ -790,6 +801,8 @@ pub fn main_action(state: GameState) -> GameAction {
         GameAction::Play
     } else if state.in_queue {
         GameAction::CancelDownload
+    } else if state.cloud && !state.local_copy && state.busy.is_none() {
+        GameAction::PlayInCloud
     } else {
         GameAction::Install
     }
@@ -825,6 +838,7 @@ impl PageRow {
             PageRow::Action(GameAction::BackToGame) => "bp-row-back-to-game",
             PageRow::Action(GameAction::CancelLaunch) => "bp-row-cancel-launch",
             PageRow::Action(GameAction::Install) => "bp-row-install",
+            PageRow::Action(GameAction::PlayInCloud) => "bp-row-play-in-cloud",
             PageRow::Action(GameAction::CancelDownload) => "bp-row-cancel-download",
             PageRow::Action(GameAction::Update) => "bp-row-update",
             PageRow::Action(GameAction::Uninstall) => "bp-row-uninstall",
@@ -965,6 +979,7 @@ pub fn disabled_reason(action: GameAction, state: GameState) -> Option<SharedStr
             Some(t("bigpicture.action.busy"))
         }
         GameAction::Install if !state.installable => Some(t("bigpicture.action.not_installable")),
+        GameAction::PlayInCloud if state.offline => Some(t("bigpicture.action.offline")),
         _ => None,
     }
 }
@@ -1886,6 +1901,67 @@ mod tests {
         assert!(disabled_reason(GameAction::PlayWithLog, verifying).is_some());
         assert!(disabled_reason(GameAction::Stop, verifying).is_none());
         assert!(disabled_reason(GameAction::Install, GameState::default()).is_some());
+    }
+
+    #[test]
+    fn play_in_the_cloud_is_the_main_action_only_when_no_copy_runs_here() {
+        let cloud = GameState {
+            cloud: true,
+            ..Default::default()
+        };
+        assert_eq!(main_action(cloud), GameAction::PlayInCloud);
+        assert_eq!(
+            page_rows(cloud, 1, 0, false)[0],
+            PageRow::Action(GameAction::PlayInCloud)
+        );
+        assert!(!page_rows(cloud, 1, 0, false).contains(&PageRow::Action(GameAction::PlayWithLog)));
+        // A copy that is installed or installable keeps its own action.
+        let installable = GameState {
+            installable: true,
+            local_copy: true,
+            ..cloud
+        };
+        assert_eq!(main_action(installable), GameAction::Install);
+        let installed = GameState {
+            installed: true,
+            ..installable
+        };
+        assert_eq!(main_action(installed), GameAction::Play);
+        // Another copy that runs here does too.
+        let other_copy = GameState {
+            local_copy: true,
+            ..cloud
+        };
+        assert_eq!(main_action(other_copy), GameAction::Install);
+        // A download or other operation in flight stays the main action.
+        let downloading = GameState {
+            in_queue: true,
+            busy: Some(StatusKind::Installing),
+            ..cloud
+        };
+        assert_eq!(main_action(downloading), GameAction::CancelDownload);
+        let busy = GameState {
+            busy: Some(StatusKind::Installing),
+            ..cloud
+        };
+        assert_eq!(main_action(busy), GameAction::Install);
+        // No cloud copy, no cloud action.
+        assert_eq!(main_action(GameState::default()), GameAction::Install);
+    }
+
+    #[test]
+    fn play_in_the_cloud_is_disabled_offline() {
+        let cloud = GameState {
+            cloud: true,
+            ..Default::default()
+        };
+        assert!(disabled_reason(GameAction::PlayInCloud, cloud).is_none());
+        let offline = GameState {
+            offline: true,
+            ..cloud
+        };
+        assert!(disabled_reason(GameAction::PlayInCloud, offline).is_some());
+        assert_eq!(cover_action(cloud), None, "the page offers it");
     }
 
     #[test]
