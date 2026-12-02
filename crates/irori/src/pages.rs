@@ -79,6 +79,13 @@ impl Pages {
                 cx.new(|cx| irori_manage::StoresView::new(window, cx))
                     .into()
             }),
+            Route::Deal(key) => {
+                irori_manage::request_deal(key, cx);
+                cached(&mut self.stores, || {
+                    cx.new(|cx| irori_manage::StoresView::new(window, cx))
+                        .into()
+                })
+            }
             Route::Settings(section) => {
                 let section = section.clone();
                 self.settings_view(&section, window, cx)

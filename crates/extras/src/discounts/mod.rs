@@ -25,7 +25,7 @@ pub use free::{
 pub use ggdeals::{
     Endpoints, GgDealsPrice, ggdeals_prices, ggdeals_prices_at, parse_ggdeals_prices,
 };
-pub use owned::{is_at_historical_low, is_owned_base_game, relates_to_library};
+pub use owned::{is_at_historical_low, is_owned_base_game, relates_to_library, watch_key};
 pub use regions::{
     DEALS_REGIONS, DealsRegion, find_region, gg_deals_browse_url, gg_deals_search_url,
     protondb_app_url, protondb_search_url, resolve_region,

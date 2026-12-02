@@ -147,6 +147,28 @@ pub fn request_stores_tab(tab: &str, cx: &mut gpui_kit::App) {
     });
 }
 
+struct DealSignal(Entity<Option<String>>);
+impl gpui_kit::Global for DealSignal {}
+
+fn deal_signal(cx: &mut gpui_kit::App) -> Entity<Option<String>> {
+    if let Some(h) = cx.try_global::<DealSignal>() {
+        return h.0.clone();
+    }
+    let entity = cx.new(|_| None);
+    cx.set_global(DealSignal(entity.clone()));
+    entity
+}
+
+/// Request that [`StoresView`] open the Deals tab on the watched game with
+/// price watch `key`, as a deal notice's click does.
+pub fn request_deal(key: &str, cx: &mut gpui_kit::App) {
+    let sig = deal_signal(cx);
+    sig.update(cx, |pending, cx| {
+        *pending = Some(key.to_string());
+        cx.notify();
+    });
+}
+
 /// Store websites, launchers, deals, and PC recompilations under underlined tabs.
 pub struct StoresView {
     tab: StoresTab,
@@ -168,6 +190,7 @@ impl StoresView {
         crate::i18n::register();
         let m = models(cx).clone();
         let sig = tab_signal(cx);
+        let deal_sig = deal_signal(cx);
         let subscriptions = vec![
             cx.observe(&m.accounts, |this, _, cx| this.rebuild(cx)),
             cx.observe_in(&m.settings, window, |this, _, window, cx| {
@@ -178,6 +201,11 @@ impl StoresView {
             cx.observe_in(&sig, window, |this, sig, window, cx| {
                 if let Some(tab) = sig.update(cx, |p, _| p.take()) {
                     this.select_tab(tab, window, cx);
+                }
+            }),
+            cx.observe_in(&deal_sig, window, |this, sig, window, cx| {
+                if let Some(key) = sig.update(cx, |p, _| p.take()) {
+                    this.show_deal(&key, window, cx);
                 }
             }),
         ];
@@ -195,7 +223,18 @@ impl StoresView {
         if let Some(tab) = sig.update(cx, |p, _| p.take()) {
             this.select_tab(tab, window, cx);
         }
+        if let Some(key) = deal_sig.update(cx, |p, _| p.take()) {
+            this.show_deal(&key, window, cx);
+        }
         this
+    }
+
+    /// Opens Deals on the watched game `key`.
+    fn show_deal(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.select_tab(StoresTab::Deals, window, cx);
+        if let Some(deals) = &self.deals {
+            deals.update(cx, |d, cx| d.show_watched(key, window, cx));
+        }
     }
 
     fn select_tab(&mut self, tab: StoresTab, window: &mut Window, cx: &mut Context<Self>) {

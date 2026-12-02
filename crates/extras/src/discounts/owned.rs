@@ -1,5 +1,6 @@
 //! Rules shared by the Deals tab and the price watcher: which deals the user
-//! already owns, and whether a price is at its historical low.
+//! already owns, whether a price is at its historical low, and the key a
+//! watched game is kept under.
 
 use std::collections::HashSet;
 
@@ -32,9 +33,43 @@ pub fn is_at_historical_low(current_cents: Option<u64>, historical_cents: Option
     low > 0 && cur <= low.saturating_add(1)
 }
 
+/// The key a game is watched under: its Steam app id when known (GG.deals
+/// prices by it), else its GOG product id, else its normalised title.
+/// Empty ids count as unknown. The Deals tab and the price check agree on it.
+pub fn watch_key(steam_app_id: Option<&str>, gog_id: Option<&str>, title: &str) -> String {
+    fn known(id: Option<&str>) -> Option<&str> {
+        id.map(str::trim).filter(|id| !id.is_empty())
+    }
+    match (known(steam_app_id), known(gog_id)) {
+        (Some(steam), _) => format!("steam:{steam}"),
+        (None, Some(gog)) => format!("gog:{gog}"),
+        (None, None) => format!("title:{}", sort_key(title)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn watch_key_prefers_steam_then_gog_then_title() {
+        assert_eq!(
+            watch_key(Some("1145360"), Some("1"), "Hades"),
+            "steam:1145360"
+        );
+        assert_eq!(
+            watch_key(None, Some("1207658924"), "Hades"),
+            "gog:1207658924"
+        );
+        assert_eq!(
+            watch_key(Some(" "), None, "Hades II"),
+            format!("title:{}", sort_key("Hades II"))
+        );
+        assert_eq!(
+            watch_key(Some(""), Some(""), "HADES"),
+            watch_key(None, None, "hades")
+        );
+    }
 
     #[test]
     fn detects_historical_low_matches_safely() {

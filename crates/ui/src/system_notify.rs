@@ -74,14 +74,16 @@ fn in_background(cx: &App) -> bool {
     cx.active_window().is_none()
 }
 
-/// The page a click on `notice` opens: its game, or Accounts for a notice
-/// about a store account.
+/// The page a click on `notice` opens: its game, Deals on its watched deal,
+/// or Accounts for a notice about a store account.
 pub fn notice_route(notice: &Notice) -> Option<Route> {
-    match (&notice.game, notice.account) {
-        (Some(id), _) => Some(Route::Game(id.clone())),
-        (None, Some(_)) => Some(Route::Accounts),
-        (None, None) => None,
+    if let Some(id) = &notice.game {
+        return Some(Route::Game(id.clone()));
     }
+    if let Some(key) = &notice.deal {
+        return Some(Route::Deal(key.clone()));
+    }
+    notice.account.map(|_| Route::Accounts)
 }
 
 fn post(title: SharedString, body: SharedString, route: Option<Route>, cx: &mut App) {
@@ -124,4 +126,37 @@ pub(crate) fn failed_start(id: &GameId, title: &str, cx: &mut App) {
         Some(Route::Game(id.clone())),
         cx,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use irori_core::{GameId, NoticeLevel, Runner};
+
+    use super::*;
+
+    fn notice() -> Notice {
+        Notice::new(NoticeLevel::Info, "Hades is at its lowest price ever")
+    }
+
+    #[test]
+    fn a_deal_notice_opens_deals_on_that_game() {
+        assert_eq!(
+            notice_route(&notice().deal("steam:1145360")),
+            Some(Route::Deal("steam:1145360".into()))
+        );
+    }
+
+    #[test]
+    fn a_game_notice_still_opens_the_game_and_an_account_notice_accounts() {
+        let id = GameId::new(Runner::Gog, "3");
+        assert_eq!(
+            notice_route(&notice().game(id.clone())),
+            Some(Route::Game(id))
+        );
+        assert_eq!(
+            notice_route(&notice().account(Runner::Gog)),
+            Some(Route::Accounts)
+        );
+        assert_eq!(notice_route(&notice()), None);
+    }
 }

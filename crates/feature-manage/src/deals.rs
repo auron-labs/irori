@@ -50,6 +50,8 @@ use crate::common::{
 };
 use crate::store_window::open_store_window;
 
+mod watch;
+
 /// Deals rendered per "Show more" step.
 const PAGE: usize = 40;
 /// Cap on lazy per-batch ProtonDB/GG.deals lookups per page.
@@ -1117,6 +1119,7 @@ pub(crate) struct DealsSection {
     placeholder_language: String,
     images: Entity<LruImageCache>,
     search_debounce: Option<Task<()>>,
+    watch: watch::WatchList,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -1139,11 +1142,13 @@ impl DealsSection {
         let subscriptions = vec![
             cx.observe(&art, |_, _, cx| cx.notify()),
             cx.observe_in(&cache, window, |this, _, window, cx| {
+                this.rebuild_watch_rows(cx);
                 this.refilter(cx);
                 this.schedule_enrichment(window, cx);
                 cx.notify();
             }),
             cx.observe_in(&settings, window, |this, s, window, cx| {
+                this.refresh_watch(cx);
                 let (setting, hide_owned_next) = {
                     let app = &s.read(cx).app;
                     (app.deals_region.clone(), app.deals_hide_owned)
@@ -1248,8 +1253,10 @@ impl DealsSection {
             placeholder_language: irori_ui::i18n::language(),
             images: LruImageCache::new(96, cx),
             search_debounce: None,
+            watch: watch::WatchList::default(),
             _subscriptions: subscriptions,
         };
+        this.refresh_watch(cx);
         this.refilter(cx);
         this.schedule_enrichment(window, cx);
         this
@@ -1670,6 +1677,7 @@ impl DealsSection {
         };
         let divergent_cur = has_divergent_currency(p, region);
         let in_library = is_owned_base_game(&p.title, &self.owned);
+        let watch = self.watch_toggle("grid", p, cx);
         let cover_store = p.store;
         let cover_link = p.store_link.clone();
         let title_el = deal_title_link(
@@ -1784,7 +1792,8 @@ impl DealsSection {
                             )
                             .when_some(divergent_cur, |row, cur| {
                                 row.child(Tag::secondary().xsmall().child(cur))
-                            }),
+                            })
+                            .child(div().ml_auto().flex_shrink_0().child(watch)),
                     ),
             )
             .into_any_element()
@@ -1845,6 +1854,7 @@ impl DealsSection {
         };
         let divergent_cur = has_divergent_currency(p, region);
         let in_library = is_owned_base_game(&p.title, &self.owned);
+        let watch = self.watch_toggle("list", p, cx);
         let cover_store = p.store;
         let cover_link = p.store_link.clone();
         let title_el = deal_title_link(
@@ -1942,7 +1952,8 @@ impl DealsSection {
                     )
                     .when_some(divergent_cur, |row, cur| {
                         row.child(Tag::secondary().xsmall().child(cur))
-                    }),
+                    })
+                    .child(watch),
             )
             .into_any_element()
     }
@@ -2298,6 +2309,7 @@ impl Render for DealsSection {
         v_flex()
             .gap_5()
             .image_cache(self.images.clone())
+            .children(self.render_watched(cx))
             .children(free_strip)
             .child(
                 v_flex()

@@ -30,6 +30,10 @@
 //! then its search), and `IRORI_SNAPSHOT_TYPE` types text into what has the
 //! focus then (`crt` opens the Look rows).
 //!
+//! `IRORI_SNAPSHOT_WATCHES` watches the price of a few games, for the Watched
+//! section of `irori://deal/<watch key>` (the harness's own link: a deal
+//! notice's click opens Deals on that game).
+//!
 //! `IRORI_SNAPSHOT_BP_OPEN` opens something over Big Picture before the
 //! screenshot, and is part of the file name: `menu` for the quick menu,
 //! `power_mode` for its power mode chooser, `ingame` for the in-game overlay
@@ -173,6 +177,23 @@ fn rom_user_data(backend: &Backend) {
         d.recent
             .sort_by_key(|k| std::cmp::Reverse(d.playtime[k].last_played.clone()));
     });
+}
+
+/// Games whose price the user watches.
+fn seed_watches(backend: &Backend) {
+    use irori_services::price_watch::WatchEntry;
+    let watch = |key: &str, title: &str, store: &str, steam: Option<&str>| {
+        let entry = WatchEntry {
+            title: title.into(),
+            store: store.into(),
+            steam_app_id: steam.map(str::to_string),
+            ..WatchEntry::default()
+        };
+        backend.watch_price(key, entry);
+    };
+    watch("steam:1145360", "Hades", "Steam", Some("1145360"));
+    watch("steam:504230", "Celeste", "GOG", Some("504230"));
+    watch("title:the long dark", "The Long Dark", "Humble", None);
 }
 
 /// Recorded achievement totals of a few fixture games, written where the
@@ -563,6 +584,9 @@ fn window_size() -> (f32, f32) {
 /// `irori://game-settings/<app>/<section>` (a ROM's settings) is the harness's
 /// own: no link opens a game's settings.
 fn route_of(link: &str) -> Route {
+    if let Some(key) = link.strip_prefix("irori://deal/") {
+        return Route::Deal(key.to_string());
+    }
     if let Some(rest) = link.strip_prefix("irori://game-settings/") {
         let (app, section) = rest.split_once('/').unwrap_or_else(|| {
             panic!("{link:?} must look like irori://game-settings/<app>/<section>")
@@ -673,6 +697,9 @@ fn snapshot() {
     let backend = Backend::start_for_tests(move |_, _| vec![store]).expect("backend starts");
     if looks {
         seed_looks(&backend);
+    }
+    if std::env::var_os("IRORI_SNAPSHOT_WATCHES").is_some() {
+        seed_watches(&backend);
     }
     let typed = std::env::var("IRORI_SNAPSHOT_TYPE").ok();
     let clicks: Vec<Point<Pixels>> = list("CLICK", "")
