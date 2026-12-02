@@ -2042,7 +2042,7 @@ fn steam_library_dialog_keeps_cancel_button_inside_footer(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
-fn wine_manager_uses_two_tabs_and_constrains_width(cx: &mut TestAppContext) {
+fn wine_manager_uses_two_tabs_and_adapts_to_ultrawide(cx: &mut TestAppContext) {
     setup(cx);
     let options = cx.update(|_| WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(
@@ -2064,8 +2064,8 @@ fn wine_manager_uses_two_tabs_and_constrains_width(cx: &mut TestAppContext) {
         .debug_bounds("wine-header")
         .expect("wine header is rendered");
     assert!(
-        header.size.width <= px(1320.),
-        "wine manager constrains width on ultrawide: header={:?}",
+        header.size.width >= px(2200.),
+        "wine manager expands fluidly across ultrawide viewports: header={:?}",
         header.size.width
     );
     assert_eq!(
@@ -2076,6 +2076,10 @@ fn wine_manager_uses_two_tabs_and_constrains_width(cx: &mut TestAppContext) {
     let content = vcx
         .debug_bounds("wine-content")
         .expect("wine content is rendered");
+    assert!(
+        content.size.width >= px(2200.),
+        "wine builds content expands fluidly across ultrawide viewports: {content:?}"
+    );
     assert_eq!(
         content.left(),
         px(0.),
@@ -2087,10 +2091,22 @@ fn wine_manager_uses_two_tabs_and_constrains_width(cx: &mut TestAppContext) {
         "Steam Proton sharing and auto-updates remain opt-in by default"
     );
     assert!(vcx.debug_bounds("wine-controls").is_some());
-    assert!(vcx.debug_bounds("wine-installed-pane").is_some());
+    let installed = vcx
+        .debug_bounds("wine-installed-pane")
+        .expect("installed pane renders");
     let available = irori_runtime::manager::ReleaseKind::available();
     if !available.is_empty() {
-        assert!(vcx.debug_bounds("wine-catalog-pane").is_some());
+        assert!(
+            installed.size.width <= px(520.),
+            "installed pane stays compact while catalog expands on ultrawide: {installed:?}"
+        );
+        let catalog = vcx
+            .debug_bounds("wine-catalog-pane")
+            .expect("catalog pane renders");
+        assert!(
+            catalog.size.width >= px(1600.),
+            "download catalog expands to fill remaining ultrawide space: {catalog:?}"
+        );
     }
     if available.len() > 5 {
         click(&mut vcx, "wine-more-builds");
