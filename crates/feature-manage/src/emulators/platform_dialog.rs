@@ -10,6 +10,7 @@ use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::select::SelectState;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{
@@ -75,17 +76,18 @@ pub(crate) fn open_platform_dialog(system_id: String, window: &mut Window, cx: &
     });
 }
 
-struct PlatformDialog {
-    system_id: String,
-    statuses: Option<Vec<EngineStatus>>,
+pub(super) struct PlatformDialog {
+    pub(super) system_id: String,
+    pub(super) statuses: Option<Vec<EngineStatus>>,
     bios: Option<SystemBios>,
     releases: HashMap<String, Vec<Release>>,
     games: usize,
     ops: Entity<EngineOps>,
     seen_revision: u64,
     ticking: bool,
+    pub(super) look_select: Option<Entity<SelectState<Vec<super::look::LookChoice>>>>,
     _ticker: Option<Task<()>>,
-    _subscriptions: Vec<Subscription>,
+    pub(super) _subscriptions: Vec<Subscription>,
 }
 
 impl PlatformDialog {
@@ -127,6 +129,7 @@ impl PlatformDialog {
             ops,
             seen_revision,
             ticking: false,
+            look_select: None,
             _ticker: None,
             _subscriptions: subscriptions,
         };
@@ -152,10 +155,11 @@ impl PlatformDialog {
             let Ok((statuses, bios)) = task.await else {
                 return;
             };
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 open::remember(&statuses, cx);
                 this.statuses = Some(statuses);
                 this.bios = bios;
+                this.sync_look_select(window, cx);
                 cx.notify();
             });
         })
@@ -405,10 +409,12 @@ impl PlatformDialog {
                     if inst {
                         p.push(t("manage.emulators.tag.installed").to_string());
                     } else if !st.is_installed() {
-                        p.push(
-                            size.map(|s| format!("RetroArch · {s}"))
-                                .unwrap_or_else(|| "RetroArch".into()),
-                        );
+                        p.push(t("manage.emulators.platform.core_auto_retroarch").to_string());
+                        if let Some(s) = size {
+                            p.push(s);
+                        }
+                    } else {
+                        p.push(t("manage.emulators.platform.core_hint").to_string());
                     }
                     if !c.license.is_empty() {
                         p.push(
@@ -427,6 +433,9 @@ impl PlatformDialog {
             return not_downloadable_text(m, host).to_string();
         }
         let mut p = Vec::new();
+        if !m.custom {
+            p.push(t("manage.emulators.platform.standalone_hint").to_string());
+        }
         if let Some(s) = size {
             p.push(s);
         } else if m.installable_via_flatpak(host, has_fp) {
@@ -700,7 +709,7 @@ fn render_row_tags(
     }
     if m.experimental {
         row = row.child(
-            Tag::warning()
+            Tag::secondary()
                 .xsmall()
                 .child(t("manage.emulators.tag.experimental")),
         );
@@ -986,6 +995,7 @@ impl Render for PlatformDialog {
                     .gap_2()
                     .children(rows),
             )
+            .children(self.render_look(cx))
             .child(footer)
             .into_any_element()
     }

@@ -4,8 +4,7 @@
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, ElementId, Entity, InteractiveElement as _,
-    IntoElement as _, Styled as _, Window,
+    AnyElement, Context, ElementId, InteractiveElement as _, IntoElement as _, Styled as _, Window,
 };
 use irori_core::SourceFix;
 use irori_ui::components::source_warning;
@@ -14,27 +13,6 @@ use irori_ui::source_problems::{choose_folder, fix_label, folder_message};
 use irori_ui::{backend, models};
 
 use super::EmulatorsView;
-
-/// Whether the ROM folders were asked for.
-struct Signal(Entity<bool>);
-impl gpui_kit::Global for Signal {}
-
-pub(super) fn signal(cx: &mut App) -> Entity<bool> {
-    if let Some(signal) = cx.try_global::<Signal>() {
-        return signal.0.clone();
-    }
-    let entity = cx.new(|_| false);
-    cx.set_global(Signal(entity.clone()));
-    entity
-}
-
-/// Have the Emulators page show its ROM folders.
-pub fn request_rom_folders(cx: &mut App) {
-    signal(cx).update(cx, |asked, cx| {
-        *asked = true;
-        cx.notify();
-    });
-}
 
 impl EmulatorsView {
     pub(super) fn render_folder_status(

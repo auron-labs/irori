@@ -234,10 +234,10 @@ pub fn hooks() -> Hooks {
         troubleshoot: Some(Arc::new(irori_game::open_troubleshooter)),
         add_to_library: Some(Arc::new(irori_library::open_sideload_dialog_for_path)),
         sign_in_again: Some(Arc::new(irori_manage::sign_in_again)),
-        show_route_tab: Some(Arc::new(|route, cx| match route {
-            Route::StoreCards => irori_manage::request_stores_tab("stores", cx),
-            Route::RomFolders => irori_manage::request_rom_folders(cx),
-            _ => {}
+        show_route_tab: Some(Arc::new(|route, cx| {
+            if *route == Route::StoreCards {
+                irori_manage::request_stores_tab("stores", cx);
+            }
         })),
     }
 }
