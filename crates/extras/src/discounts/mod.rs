@@ -2,6 +2,8 @@
 //! keyless free-to-claim giveaways (Epic + GamerPower), regional currency
 //! selection, global live search and optional GG.deals comparison.
 
+mod current;
+mod endpoints;
 mod free;
 mod ggdeals;
 mod owned;
@@ -18,13 +20,13 @@ use regex::Regex;
 use serde::{Deserialize, Deserializer, Serialize};
 use tokio::sync::Mutex;
 
+pub use current::{StorePrice, current_official_price};
+pub use endpoints::Endpoints;
 pub use free::{
     FreeGame, FreeStore, epic_free_games, free_games, gamerpower_free_games, parse_epic_free_games,
     parse_gamerpower_free_games,
 };
-pub use ggdeals::{
-    Endpoints, GgDealsPrice, ggdeals_prices, ggdeals_prices_at, parse_ggdeals_prices,
-};
+pub use ggdeals::{GgDealsPrice, ggdeals_prices, ggdeals_prices_at, parse_ggdeals_prices};
 pub use owned::{is_at_historical_low, is_owned_base_game, relates_to_library, watch_key};
 pub use regions::{
     DEALS_REGIONS, DealsRegion, find_region, gg_deals_browse_url, gg_deals_search_url,
@@ -37,7 +39,10 @@ pub use search::{
 
 use crate::util;
 
-const CATALOG_URL: &str = "https://catalog.gog.com/v1/catalog";
+/// Cap on one GOG catalog response.
+const MAX_CATALOG_BYTES: usize = 8 * 1024 * 1024;
+
+pub(crate) const CATALOG_URL: &str = "https://catalog.gog.com/v1/catalog";
 const WISHLIST_URL: &str = "https://embed.gog.com/user/wishlist.json";
 const USER_DATA_URL: &str = "https://embed.gog.com/userData.json";
 const PAGE_LIMIT: u32 = 48;
@@ -199,8 +204,20 @@ pub(crate) fn gog_catalog_url(
     query: Option<&str>,
     limit: u32,
 ) -> String {
+    gog_catalog_url_at(CATALOG_URL, locale, page, hide_owned, query, limit)
+}
+
+/// [`gog_catalog_url`] against the catalog at `base`.
+pub(crate) fn gog_catalog_url_at(
+    base: &str,
+    locale: &CatalogLocale,
+    page: u32,
+    hide_owned: bool,
+    query: Option<&str>,
+    limit: u32,
+) -> String {
     let mut url = format!(
-        "{CATALOG_URL}?limit={limit}&order=desc%3Atrending&productType=in%3Agame%2Cpack%2Cdlc&page={page}&countryCode={}&locale={}&currencyCode={}",
+        "{base}?limit={limit}&order=desc%3Atrending&productType=in%3Agame%2Cpack%2Cdlc&page={page}&countryCode={}&locale={}&currencyCode={}",
         util::encode_component(&locale.country_code),
         util::encode_component(&locale.locale),
         util::encode_component(&locale.currency_code),
@@ -233,7 +250,9 @@ pub(crate) async fn fetch_page(url: &str, token: Option<&str>) -> Result<Catalog
     if let Some(t) = token {
         req = req.bearer_auth(t);
     }
-    Ok(req.send().await?.error_for_status()?.json().await?)
+    let resp = req.send().await?.error_for_status()?;
+    let bytes = util::read_bounded(resp, MAX_CATALOG_BYTES).await?;
+    serde_json::from_slice(&bytes).context("parsing the GOG catalog")
 }
 
 pub(crate) fn dedupe(products: Vec<CatalogProduct>) -> Vec<CatalogProduct> {

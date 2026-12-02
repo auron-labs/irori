@@ -9,27 +9,12 @@ use std::time::Duration;
 use anyhow::{Context as _, Result, bail};
 use serde::{Deserialize, Serialize};
 
-use super::{DealsRegion, format_money, user_agent};
+use super::{DealsRegion, Endpoints, format_money, user_agent};
 use crate::util;
 
-const GGDEALS_PRICES_URL: &str = "https://api.gg.deals/v1/prices/by-steam-app-id/";
 const CACHE_TTL: Duration = Duration::from_secs(3600);
 /// Cap on one GG.deals response (100 ids per request).
 const MAX_GGDEALS_BYTES: usize = 2 * 1024 * 1024;
-
-/// GG.deals URLs, replaceable so tests can run against a local server.
-#[derive(Debug, Clone)]
-pub struct Endpoints {
-    pub prices: String,
-}
-
-impl Default for Endpoints {
-    fn default() -> Self {
-        Self {
-            prices: GGDEALS_PRICES_URL.into(),
-        }
-    }
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

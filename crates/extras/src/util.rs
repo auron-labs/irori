@@ -86,18 +86,8 @@ pub(crate) async fn get_json<T: DeserializeOwned>(url: &str, timeout: Duration) 
     Ok(resp.json().await?)
 }
 
-/// GET `url` and decode JSON, failing on non-2xx statuses or bodies over `max_bytes`.
-pub(crate) async fn get_json_bounded<T: DeserializeOwned>(
-    url: &str,
-    timeout: Duration,
-    max_bytes: usize,
-) -> Result<T> {
-    let mut resp = irori_core::http::client()
-        .get(url)
-        .timeout(timeout)
-        .send()
-        .await?
-        .error_for_status()?;
+/// The body of `resp`, failing when it is over `max_bytes`.
+pub(crate) async fn read_bounded(mut resp: reqwest::Response, max_bytes: usize) -> Result<Vec<u8>> {
     if resp.content_length().is_some_and(|n| n > max_bytes as u64) {
         bail!("response exceeds {max_bytes} bytes");
     }
@@ -108,7 +98,24 @@ pub(crate) async fn get_json_bounded<T: DeserializeOwned>(
         }
         buf.extend_from_slice(&chunk);
     }
-    Ok(serde_json::from_slice(&buf)?)
+    Ok(buf)
+}
+
+/// GET `url` and decode JSON, failing on non-2xx statuses or bodies over `max_bytes`.
+pub(crate) async fn get_json_bounded<T: DeserializeOwned>(
+    url: &str,
+    timeout: Duration,
+    max_bytes: usize,
+) -> Result<T> {
+    let resp = irori_core::http::client()
+        .get(url)
+        .timeout(timeout)
+        .send()
+        .await?
+        .error_for_status()?;
+    Ok(serde_json::from_slice(
+        &read_bounded(resp, max_bytes).await?,
+    )?)
 }
 
 /// GET `url` as text, failing on non-2xx statuses.

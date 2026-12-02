@@ -181,7 +181,7 @@ fn rom_user_data(backend: &Backend) {
 
 /// Games whose price the user watches.
 fn seed_watches(backend: &Backend) {
-    use irori_services::price_watch::WatchEntry;
+    use irori_services::price_watch::{WatchCondition, WatchEntry};
     let watch = |key: &str, title: &str, store: &str, steam: Option<&str>| {
         let entry = WatchEntry {
             title: title.into(),
@@ -194,6 +194,13 @@ fn seed_watches(backend: &Backend) {
     watch("steam:1145360", "Hades", "Steam", Some("1145360"));
     watch("steam:504230", "Celeste", "GOG", Some("504230"));
     watch("title:the long dark", "The Long Dark", "Humble", None);
+    backend.set_watch_condition(
+        "steam:504230",
+        WatchCondition::Target {
+            cents: 999,
+            currency: "USD".into(),
+        },
+    );
 }
 
 /// Recorded achievement totals of a few fixture games, written where the

@@ -5,18 +5,22 @@ use std::collections::{BTreeMap, HashMap};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::DialogFooter;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{
     ActiveTheme as _, Selectable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Context, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Styled as _, Window, div,
+    AnyElement, App, AppContext as _, Context, ElementId, InteractiveElement as _, IntoElement,
+    ParentElement as _, SharedString, Styled as _, Window, div,
 };
 use irori_core::sort_key;
-use irori_extras::discounts::{CatalogProduct, DealStore, gg_deals_browse_url, watch_key};
-use irori_services::price_watch::WatchEntry;
+use irori_extras::discounts::{
+    CatalogProduct, DealStore, format_money, gg_deals_browse_url, watch_key,
+};
+use irori_services::price_watch::{WatchCondition, WatchEntry, parse_target_amount};
 use irori_ui::backend;
 use irori_ui::components::SectionTitle;
 use irori_ui::i18n::{t, t_args};
@@ -38,8 +42,17 @@ pub(super) struct WatchedRow {
     store: SharedString,
     /// The lowest current price the loaded deals know, as the store shows it.
     price: Option<SharedString>,
+    /// The price it is watched for, when not the lowest ever (`$9.99`).
+    target: Option<SharedString>,
     /// Without a Steam app id GG.deals can't price the game.
     no_steam_id: bool,
+}
+
+impl WatchedRow {
+    /// Whether alerts for this game need a GG.deals key.
+    fn needs_key(&self) -> bool {
+        self.target.is_none()
+    }
 }
 
 /// What the Deals tab knows about the watched games.
@@ -113,6 +126,12 @@ fn watched_rows(
             title: entry.title.clone().into(),
             store: entry.store.clone().into(),
             price: best.get(key).map(|(_, shown)| (*shown).to_string().into()),
+            target: match &entry.condition {
+                WatchCondition::Target { cents, currency } => {
+                    Some(format_money(*cents as f64 / 100.0, currency).into())
+                }
+                WatchCondition::HistoricalLow => None,
+            },
             no_steam_id: entry.steam_app_id.is_none(),
         })
         .collect();
@@ -234,8 +253,15 @@ impl DealsSection {
         } else {
             COLLAPSED_ROWS.min(total)
         };
+        let needs_key = !key_saved && self.watch.rows.iter().any(WatchedRow::needs_key);
         let rows = self.watch.rows.iter().take(shown).map(|row| {
             let key = row.key.clone();
+            let goal = GoalEdit {
+                key: row.key.clone(),
+                title: row.title.clone(),
+                target: row.target.clone(),
+                currency: region.currency_code,
+            };
             h_flex()
                 .id(ElementId::Name(format!("watched-{}", row.key).into()))
                 .w_full()
@@ -259,7 +285,7 @@ impl DealsSection {
                                 .child(row.title.clone()),
                         )
                         .child(div().text_xs().text_color(muted).truncate().child(
-                            if row.no_steam_id {
+                            if row.no_steam_id && row.target.is_none() {
                                 t("manage.deals.watch.no_steam_id")
                             } else {
                                 row.store.clone()
@@ -269,6 +295,23 @@ impl DealsSection {
                 .when_some(row.price.clone(), |r, price| {
                     r.child(div().text_sm().font_semibold().child(price))
                 })
+                .child(
+                    Button::new(ElementId::Name(format!("watch-goal-{}", row.key).into()))
+                        .ghost()
+                        .small()
+                        .icon(IconName::Pencil)
+                        .label(match &row.target {
+                            Some(target) => t_args(
+                                "manage.deals.watch.goal_target",
+                                &[("price", target.as_ref())],
+                            ),
+                            None => t("manage.deals.watch.goal_lowest"),
+                        })
+                        .tooltip(t("manage.deals.watch.goal_tooltip"))
+                        .on_click(move |_, window, cx| {
+                            open_goal_dialog(goal.clone(), window, cx);
+                        }),
+                )
                 .child(
                     Button::new(ElementId::Name(format!("unwatch-{}", row.key).into()))
                         .ghost()
@@ -285,7 +328,7 @@ impl DealsSection {
             v_flex()
                 .gap_3()
                 .child(SectionTitle::new(t("manage.deals.watch.title")))
-                .when(!key_saved, |col| {
+                .when(needs_key, |col| {
                     col.child(
                         h_flex()
                             .gap_2()
@@ -340,6 +383,87 @@ impl DealsSection {
                 .into_any_element(),
         )
     }
+}
+
+/// What the goal editor of a watched game starts from.
+#[derive(Clone)]
+struct GoalEdit {
+    key: String,
+    title: SharedString,
+    /// The target it has now (`$9.99`), if any.
+    target: Option<SharedString>,
+    /// The deals currency the new target is in.
+    currency: &'static str,
+}
+
+/// Lets the user choose what a watched game's price has to do for them to be
+/// told: reach a target price, or the lowest price ever.
+fn open_goal_dialog(goal: GoalEdit, window: &mut Window, cx: &mut App) {
+    let input = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(t("manage.deals.watch.target_placeholder"))
+    });
+    window.open_dialog(cx, move |dialog, _, _| {
+        let GoalEdit {
+            key,
+            title,
+            target,
+            currency,
+        } = goal.clone();
+        let (save_input, save_key) = (input.clone(), key.clone());
+        dialog
+            .title(t_args(
+                "manage.deals.watch.goal_title",
+                &[("title", title.as_ref())],
+            ))
+            .child(
+                v_flex()
+                    .gap_3()
+                    .child(div().text_sm().child(t_args(
+                        "manage.deals.watch.target_description",
+                        &[("currency", currency)],
+                    )))
+                    .child(Input::new(&input).suffix(div().text_xs().pr_2().child(currency))),
+            )
+            .footer(
+                DialogFooter::new()
+                    .when(target.is_some(), |footer| {
+                        footer.child(
+                            Button::new("watch-goal-lowest")
+                                .outline()
+                                .label(t("manage.deals.watch.use_lowest"))
+                                .on_click(move |_, window, cx| {
+                                    let key = key.clone();
+                                    backend_op(cx, move |b| {
+                                        b.set_watch_condition(&key, WatchCondition::HistoricalLow);
+                                    });
+                                    window.close_dialog(cx);
+                                }),
+                        )
+                    })
+                    .child(
+                        Button::new("watch-goal-save")
+                            .primary()
+                            .label(t("manage.deals.watch.save_target"))
+                            .on_click(move |_, window, cx| {
+                                let text = save_input.read(cx).value().to_string();
+                                let Some(cents) = parse_target_amount(&text) else {
+                                    window.push_notification(
+                                        Notification::error(t("manage.deals.watch.target_invalid")),
+                                        cx,
+                                    );
+                                    return;
+                                };
+                                let key = save_key.clone();
+                                let condition = WatchCondition::Target {
+                                    cents,
+                                    currency: currency.to_string(),
+                                };
+                                backend_op(cx, move |b| b.set_watch_condition(&key, condition));
+                                window.close_dialog(cx);
+                            }),
+                    ),
+            )
+    });
 }
 
 /// Confirms a game is watched, and says when alerts can't reach the user yet,
@@ -497,5 +621,23 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].price, None);
         assert!(watched_rows(&BTreeMap::new(), &[&[hades]], &HashMap::new(), "USD").is_empty());
+    }
+
+    #[test]
+    fn a_game_with_a_target_price_needs_no_ggdeals_key() {
+        let celeste = product("humble-celeste", "Celeste", DealStore::Humble, None, "4.99");
+        let mut entries = watching(&[&celeste]);
+        let key = product_key(&celeste, &HashMap::new());
+        let rows = watched_rows(&entries, &[], &HashMap::new(), "USD");
+        assert_eq!(rows[0].target, None);
+        assert!(rows[0].needs_key());
+
+        entries.get_mut(&key).unwrap().condition = WatchCondition::Target {
+            cents: 999,
+            currency: "USD".into(),
+        };
+        let rows = watched_rows(&entries, &[], &HashMap::new(), "USD");
+        assert_eq!(rows[0].target.as_deref(), Some("$9.99"));
+        assert!(!rows[0].needs_key());
     }
 }

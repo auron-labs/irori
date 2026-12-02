@@ -6,19 +6,21 @@
 //! the check last ran is this computer's own (`state/price-check.json`).
 //!
 //! The check asks GG.deals, with the user's own key, whether a watched game
-//! is at its historical low (official stores only). It asks nothing while no
-//! game is watched, the Deals tab is off, Irori is offline or on a metered
-//! connection it was told to spare, or no key is saved. A game alerts once
-//! per price drop: again only when the price is lower than the one last
-//! alerted, or after the price has gone up and come down again. Failures are
-//! logged and retried at the next due time, with no notice.
+//! is at its historical low (official stores only), or at or below the
+//! target price the user set for it. Without a key a target price is checked
+//! against what the Steam and GOG stores list now; a historical low can't
+//! be. It asks nothing while no game is watched, the Deals tab is off, Irori
+//! is offline or on a metered connection it was told to spare, or there is
+//! nothing it can check. A game alerts once per price drop: again only when
+//! the price is lower than the one last alerted, or after the price has gone
+//! up and come down again. Failures are logged and retried at the next due
+//! time, with no notice.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
-use anyhow::Result;
 use irori_core::{Notice, NoticeLevel, json_store, sort_key};
-use irori_extras::discounts::{self, GgDealsPrice};
+use irori_extras::discounts::{self, GgDealsPrice, StorePrice};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
@@ -34,7 +36,21 @@ pub enum WatchCondition {
     /// At the lowest price the game has had.
     #[default]
     HistoricalLow,
+    /// At or below a price the user chose, in `currency` (the deals
+    /// currency when it was set); `cents` are hundredths of it.
+    Target { cents: u64, currency: String },
 }
+
+/// The hundredths of a currency unit in what the user typed as a target
+/// price (`9.99` or `9,99`), if it is a price at all.
+pub fn parse_target_amount(text: &str) -> Option<u64> {
+    let amount: f64 = text.trim().replace(',', ".").parse().ok()?;
+    let cents = (amount * 100.0).round();
+    (cents >= 1.0 && cents <= MAX_TARGET_CENTS as f64).then_some(cents as u64)
+}
+
+/// The most a target price may be, in cents (a million units).
+const MAX_TARGET_CENTS: u64 = 100_000_000;
 
 /// How a game came to be watched.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +138,22 @@ impl Backend {
             .update_if(None, |d| d.watches.remove(key).is_some());
     }
 
+    /// Change what `key`'s price has to do for the user to be told. The
+    /// game alerts afresh under the new condition.
+    pub fn set_watch_condition(&self, key: &str, condition: WatchCondition) {
+        self.userdata.update_if(None, |d| {
+            let Some(entry) = d.watches.get_mut(key) else {
+                return false;
+            };
+            if entry.condition == condition {
+                return false;
+            }
+            entry.condition = condition;
+            entry.last_alerted_cents = None;
+            true
+        });
+    }
+
     /// The watched games, by watch key.
     pub fn price_watches(&self) -> BTreeMap<String, WatchEntry> {
         self.userdata.snapshot().watches.clone()
@@ -151,24 +183,20 @@ impl Backend {
             return;
         }
         self.drop_owned_watches();
-        let ids: Vec<String> = self
+        let key = self.ggdeals_api_key().await;
+        let sourced: Vec<(String, WatchEntry, Source)> = self
             .userdata
             .snapshot()
             .watches
-            .values()
-            .filter(|w| w.condition == WatchCondition::HistoricalLow)
-            .filter_map(|w| w.steam_app_id.clone())
+            .iter()
+            .filter_map(|(k, w)| Some((k.clone(), w.clone(), Source::of(w, key.is_some())?)))
             .collect();
-        if ids.is_empty() {
+        if sourced.is_empty() {
             return;
         }
-        let Some(key) = self.ggdeals_api_key().await else {
-            return;
-        };
         self.price_watch.record(now);
-        if let Err(e) = self.alert_on_prices(&key, &app.deals_region, &ids).await {
-            tracing::warn!("checking the prices of watched games: {e:#}");
-        }
+        self.alert_on_prices(key.as_deref(), &app.deals_region, sourced)
+            .await;
     }
 
     /// Games that joined the library stop being watched.
@@ -187,24 +215,56 @@ impl Backend {
         });
     }
 
+    /// Looks up the current prices of `watches` and tells the user of those
+    /// that call for it.
     async fn alert_on_prices(
         &self,
-        api_key: &str,
+        api_key: Option<&str>,
         region_setting: &str,
-        ids: &[String],
-    ) -> Result<()> {
+        watches: Vec<(String, WatchEntry, Source)>,
+    ) {
         let region = discounts::resolve_region(region_setting, sys_locale::get_locale().as_deref());
         let endpoints = self.price_watch.endpoints.lock().clone();
-        let prices = discounts::ggdeals_prices_at(&endpoints, false, api_key, region, ids).await?;
-        let verdicts: Vec<Verdict> = self
-            .userdata
-            .snapshot()
-            .watches
+        let mut offers = HashMap::new();
+        if let Some(api_key) = api_key {
+            let ids: Vec<String> = watches
+                .iter()
+                .filter(|(_, _, source)| *source == Source::GgDeals)
+                .filter_map(|(_, w, _)| w.steam_app_id.clone())
+                .collect();
+            if !ids.is_empty() {
+                match discounts::ggdeals_prices_at(&endpoints, false, api_key, region, &ids).await {
+                    Ok(prices) => {
+                        for (key, w, source) in &watches {
+                            let price = w.steam_app_id.as_ref().and_then(|id| prices.get(id));
+                            if let (Source::GgDeals, Some(price)) = (source, price) {
+                                offers.insert(key.clone(), Offer::from_ggdeals(price));
+                            }
+                        }
+                    }
+                    Err(e) => tracing::warn!("checking the prices of watched games: {e:#}"),
+                }
+            }
+        }
+        for (key, w, _) in watches.iter().filter(|(_, _, s)| *s == Source::Search) {
+            let found = discounts::current_official_price(
+                &endpoints,
+                &w.title,
+                w.steam_app_id.as_deref(),
+                region,
+            )
+            .await;
+            match found {
+                Ok(Some(price)) => {
+                    offers.insert(key.clone(), Offer::from_store(price));
+                }
+                Ok(None) => tracing::debug!("no store lists {} right now", w.title),
+                Err(e) => tracing::warn!("looking up the price of {}: {e:#}", w.title),
+            }
+        }
+        let verdicts: Vec<Verdict> = watches
             .iter()
-            .filter_map(|(key, entry)| {
-                let price = prices.get(entry.steam_app_id.as_ref()?)?;
-                Some(judge(key, entry, price))
-            })
+            .filter_map(|(key, entry, _)| judge(key, entry, offers.get(key)?))
             .collect();
         self.userdata.update_if(None, |d| {
             let mut changed = false;
@@ -221,48 +281,119 @@ impl Backend {
         for notice in verdicts.into_iter().filter_map(|v| v.alert) {
             self.bus.notice(notice);
         }
-        Ok(())
     }
 }
 
-/// What `entry`'s condition makes of `price`: the alert to raise, if any, and
-/// the price now recorded as alerted.
-fn judge(key: &str, entry: &WatchEntry, price: &GgDealsPrice) -> Verdict {
-    let met = match entry.condition {
-        WatchCondition::HistoricalLow => {
-            discounts::is_at_historical_low(price.retail_cents, price.historical_retail_cents)
+/// Where a watched game's current price comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    /// GG.deals, by Steam app id; needs the user's key.
+    GgDeals,
+    /// What the Steam and GOG stores list now; a target price only.
+    Search,
+}
+
+impl Source {
+    fn of(entry: &WatchEntry, has_key: bool) -> Option<Self> {
+        match (&entry.condition, has_key && entry.steam_app_id.is_some()) {
+            (_, true) => Some(Self::GgDeals),
+            (WatchCondition::Target { .. }, false) => Some(Self::Search),
+            (WatchCondition::HistoricalLow, false) => None,
+        }
+    }
+}
+
+/// What a watched game costs right now.
+struct Offer {
+    cents: Option<u64>,
+    currency: String,
+    /// The price as the user reads it.
+    shown: String,
+    /// The store asking it, when it isn't the one the game was watched from.
+    store: Option<String>,
+    /// The lowest price GG.deals knows of, when it was asked.
+    historical_low_cents: Option<u64>,
+}
+
+impl Offer {
+    fn from_ggdeals(price: &GgDealsPrice) -> Self {
+        Self {
+            cents: price.retail_cents,
+            currency: price.currency.clone(),
+            shown: price.retail.clone().unwrap_or_default(),
+            store: None,
+            historical_low_cents: price.historical_retail_cents,
+        }
+    }
+
+    fn from_store(price: StorePrice) -> Self {
+        Self {
+            cents: Some(price.cents),
+            currency: price.currency,
+            shown: price.shown,
+            store: Some(price.store.to_string()),
+            historical_low_cents: None,
+        }
+    }
+}
+
+/// What `entry`'s condition makes of `offer`: the alert to raise, if any, and
+/// the price now recorded as alerted. Nothing when the price can't be told
+/// from the condition.
+fn judge(key: &str, entry: &WatchEntry, offer: &Offer) -> Option<Verdict> {
+    let (met, notice_key) = match &entry.condition {
+        WatchCondition::HistoricalLow => (
+            discounts::is_at_historical_low(offer.cents, offer.historical_low_cents),
+            "shell.notice.price_alert_low",
+        ),
+        WatchCondition::Target { cents, currency } => {
+            if !offer.currency.eq_ignore_ascii_case(currency) {
+                tracing::debug!(
+                    "{} is priced in {}, not the {currency} of its target",
+                    entry.title,
+                    offer.currency
+                );
+                return None;
+            }
+            (
+                offer.cents.is_some_and(|now| now <= *cents),
+                "shell.notice.price_alert_target",
+            )
         }
     };
-    let Some(cents) = price.retail_cents.filter(|_| met) else {
-        return Verdict {
+    let Some(cents) = offer.cents.filter(|_| met) else {
+        return Some(Verdict {
             key: key.to_string(),
             last_alerted_cents: None,
             alert: None,
-        };
+        });
     };
     let lower = entry.last_alerted_cents.is_none_or(|last| cents < last);
     let alert = lower.then(|| {
-        let shown = price.retail.as_deref().unwrap_or_default();
-        let store = if entry.store.is_empty() {
-            "GG.deals"
-        } else {
-            &entry.store
+        let shown = offer.shown.as_str();
+        let store = offer
+            .store
+            .as_deref()
+            .or(Some(entry.store.as_str()).filter(|s| !s.is_empty()))
+            .unwrap_or("GG.deals");
+        let title = entry.title.as_str();
+        let text = match entry.condition {
+            WatchCondition::HistoricalLow => {
+                format!("{title} is at its lowest price ever: {shown} on {store}")
+            }
+            WatchCondition::Target { .. } => {
+                format!("{title} is at your target price: {shown} on {store}")
+            }
         };
-        Notice::new(
-            NoticeLevel::Info,
-            format!(
-                "{} is at its lowest price ever: {shown} on {store}",
-                entry.title
-            ),
-        )
-        .keys(
-            "shell.notice.price_alert_low",
-            None,
-            &[("title", &entry.title), ("price", shown), ("store", store)],
-        )
-        .deal(key)
+        Notice::new(NoticeLevel::Info, text)
+            .keys(
+                notice_key,
+                None,
+                &[("title", &entry.title), ("price", shown), ("store", store)],
+            )
+            .deal(key)
     });
-    Verdict {
+    Some(Verdict {
         key: key.to_string(),
         last_alerted_cents: if lower {
             Some(cents)
@@ -270,7 +401,7 @@ fn judge(key: &str, entry: &WatchEntry, price: &GgDealsPrice) -> Verdict {
             entry.last_alerted_cents
         },
         alert,
-    }
+    })
 }
 
 #[cfg(test)]

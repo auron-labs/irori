@@ -1,4 +1,5 @@
-//! The daily price check against a local GG.deals, with a fixed clock.
+//! The daily price check against a local GG.deals, Steam and GOG, with a
+//! fixed clock.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -30,6 +31,8 @@ struct Fixture {
     b: Backend,
     server: TestServer,
     answer: Arc<Mutex<Answer>>,
+    /// What Steam asks for Hades, in euros; `None` when it isn't listed.
+    steam_price: Arc<Mutex<Option<f64>>>,
     rx: tokio::sync::broadcast::Receiver<Event>,
     _rt: tokio::runtime::EnterGuard<'static>,
     _shared: parking_lot::MutexGuard<'static, ()>,
@@ -61,22 +64,49 @@ fn fixture(owned: &[(&str, &str)]) -> Fixture {
         low: 8.49,
     }));
     let served = answer.clone();
-    let server = TestServer::start(move |_| match *served.lock() {
-        Answer::Failing => Resp::status(500),
-        Answer::Prices { now, low } => Resp::json(serde_json::json!({
-            "success": true,
-            "data": {"1145360": {
-                "url": "https://gg.deals/game/hades/",
-                "prices": {
-                    "currency": "EUR",
-                    "currentRetail": now.to_string(),
-                    "historicalRetail": low.to_string(),
-                }
-            }}
-        })),
+    let steam_price = Arc::new(Mutex::new(None));
+    let steam_served = steam_price.clone();
+    let server = TestServer::start(move |req| {
+        if req.path.starts_with("/steam/") {
+            let items: Vec<_> = steam_served
+                .lock()
+                .iter()
+                .map(|euros: &f64| {
+                    serde_json::json!({
+                        "id": 1145360,
+                        "name": "Hades",
+                        "price": {
+                            "currency": "EUR",
+                            "initial": 2499,
+                            "final": (euros * 100.0).round() as u64,
+                        },
+                    })
+                })
+                .collect();
+            return Resp::json(serde_json::json!({ "items": items }));
+        }
+        if req.path.starts_with("/gog/") {
+            return Resp::json(serde_json::json!({ "pages": 1, "products": [] }));
+        }
+        match *served.lock() {
+            Answer::Failing => Resp::status(500),
+            Answer::Prices { now, low } => Resp::json(serde_json::json!({
+                "success": true,
+                "data": {"1145360": {
+                    "url": "https://gg.deals/game/hades/",
+                    "prices": {
+                        "currency": "EUR",
+                        "currentRetail": now.to_string(),
+                        "historicalRetail": low.to_string(),
+                    }
+                }}
+            })),
+        }
     });
     b.set_price_endpoints(Endpoints {
         prices: server.url("/v1/prices/by-steam-app-id/"),
+        steam_search: server.url("/steam/storesearch/"),
+        gog_catalog: server.url("/gog/catalog"),
     });
     b.runtime()
         .block_on(b.set_ggdeals_api_key(Some("test-key".into())))
@@ -86,6 +116,7 @@ fn fixture(owned: &[(&str, &str)]) -> Fixture {
         b,
         server,
         answer,
+        steam_price,
         rx,
         _rt: rt,
         _shared: shared,
@@ -103,6 +134,30 @@ impl Fixture {
                 ..Default::default()
             },
         );
+    }
+
+    /// Watches Hades for a price of 8.99 euros or less.
+    fn watch_hades_at_target(&self) {
+        self.b.watch_price(
+            HADES,
+            WatchEntry {
+                title: "Hades".into(),
+                store: "GOG".into(),
+                steam_app_id: Some("1145360".into()),
+                condition: WatchCondition::Target {
+                    cents: 899,
+                    currency: "EUR".into(),
+                },
+                ..Default::default()
+            },
+        );
+    }
+
+    fn drop_ggdeals_key(&self) {
+        self.b
+            .runtime()
+            .block_on(self.b.set_ggdeals_api_key(None))
+            .unwrap();
     }
 
     fn set(&self, now: f64, low: f64) {
@@ -244,4 +299,138 @@ fn when_prices_were_checked_is_kept_on_this_computer() {
     f.check(START);
     let saved: Saved = json_store::read_or_default(&f.b.price_watch.file);
     assert_eq!(saved.checked_at, START);
+}
+
+#[test]
+fn a_target_price_alerts_at_or_below_it_once_and_again_when_cheaper() {
+    let mut f = fixture(&[]);
+    f.watch_hades_at_target();
+
+    f.set(9.99, 5.00);
+    assert!(f.check(START).is_empty());
+    assert_eq!(f.last_alerted(), None);
+
+    f.set(8.99, 5.00);
+    let alerts = f.check(START + DAY);
+    assert_eq!(alerts.len(), 1);
+    assert_eq!(alerts[0].title_key, Some("shell.notice.price_alert_target"));
+    assert_eq!(alerts[0].deal.as_deref(), Some(HADES));
+    assert_eq!(
+        alerts[0].args,
+        [
+            ("title", "Hades".to_string()),
+            ("price", "€8.99".to_string()),
+            ("store", "GOG".to_string()),
+        ]
+    );
+    assert_eq!(f.last_alerted(), Some(899));
+
+    assert!(f.check(START + 2 * DAY).is_empty());
+
+    f.set(7.99, 5.00);
+    assert_eq!(f.check(START + 3 * DAY).len(), 1);
+    assert_eq!(f.last_alerted(), Some(799));
+
+    // Back above the target, the next time it is reached alerts again.
+    f.set(12.00, 5.00);
+    assert!(f.check(START + 4 * DAY).is_empty());
+    assert_eq!(f.last_alerted(), None);
+    f.set(8.50, 5.00);
+    assert_eq!(f.check(START + 5 * DAY).len(), 1);
+}
+
+#[test]
+fn a_target_price_is_watched_through_the_stores_without_a_ggdeals_key() {
+    let mut f = fixture(&[]);
+    f.drop_ggdeals_key();
+    f.watch_hades_at_target();
+
+    *f.steam_price.lock() = Some(12.49);
+    assert!(f.check(START).is_empty());
+
+    *f.steam_price.lock() = Some(8.49);
+    let alerts = f.check(START + DAY);
+    assert_eq!(alerts.len(), 1);
+    assert_eq!(
+        alerts[0].args,
+        [
+            ("title", "Hades".to_string()),
+            ("price", "€8.49".to_string()),
+            ("store", "Steam".to_string()),
+        ]
+    );
+    assert_eq!(f.last_alerted(), Some(849));
+    assert!(f.check(START + 2 * DAY).is_empty());
+
+    let asked: Vec<String> = f.server.requests().into_iter().map(|r| r.path).collect();
+    assert!(!asked.is_empty());
+    assert!(asked.iter().all(|path| !path.starts_with("/v1/")));
+}
+
+#[test]
+fn a_target_price_in_another_currency_than_the_stores_does_not_alert() {
+    let mut f = fixture(&[]);
+    f.b.watch_price(
+        HADES,
+        WatchEntry {
+            title: "Hades".into(),
+            steam_app_id: Some("1145360".into()),
+            condition: WatchCondition::Target {
+                cents: 1500,
+                currency: "USD".into(),
+            },
+            ..Default::default()
+        },
+    );
+    assert!(f.check(START).is_empty());
+    assert_eq!(f.requests(), 1);
+    assert_eq!(f.last_alerted(), None);
+
+    f.drop_ggdeals_key();
+    *f.steam_price.lock() = Some(8.49);
+    assert!(f.check(START + DAY).is_empty());
+    assert_eq!(f.last_alerted(), None);
+}
+
+#[test]
+fn changing_what_is_watched_for_alerts_afresh() {
+    let mut f = fixture(&[]);
+    f.watch_hades();
+    assert_eq!(f.check(START).len(), 1);
+    assert_eq!(f.last_alerted(), Some(849));
+
+    f.b.set_watch_condition(
+        HADES,
+        WatchCondition::Target {
+            cents: 899,
+            currency: "EUR".into(),
+        },
+    );
+    assert_eq!(f.last_alerted(), None);
+    assert_eq!(f.check(START + DAY).len(), 1);
+}
+
+#[test]
+fn a_target_amount_is_what_a_price_looks_like() {
+    assert_eq!(parse_target_amount("9.99"), Some(999));
+    assert_eq!(parse_target_amount(" 9,99 "), Some(999));
+    assert_eq!(parse_target_amount("10"), Some(1000));
+    assert_eq!(parse_target_amount("19.99"), Some(1999));
+    for bad in ["", "abc", "0", "0.001", "-5", "NaN", "inf", "9999999999"] {
+        assert_eq!(parse_target_amount(bad), None, "{bad:?}");
+    }
+}
+
+#[test]
+fn watches_saved_before_target_prices_still_load_as_lowest_price() {
+    let old = r#"{"title":"Hades","store":"GOG","steamAppId":"1145360","condition":{"kind":"historicalLow"},"lastAlertedCents":849}"#;
+    let entry: WatchEntry = serde_json::from_str(old).unwrap();
+    assert_eq!(entry.condition, WatchCondition::HistoricalLow);
+    let target = WatchCondition::Target {
+        cents: 899,
+        currency: "EUR".into(),
+    };
+    let round: WatchCondition =
+        serde_json::from_str(&serde_json::to_string(&target).unwrap()).unwrap();
+    assert_eq!(round, target);
 }

@@ -8,15 +8,17 @@ use anyhow::{Context as _, Result};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{
-    CatalogPrice, CatalogProduct, DealStore, DealsRegion, Money, dedupe, format_money,
-    gog_catalog_url, user_agent,
+    CatalogPrice, CatalogProduct, DealStore, DealsRegion, Endpoints, Money, dedupe, format_money,
+    gog_catalog_url_at, user_agent,
 };
 use crate::util;
 
 const STEAM_FEATURED_URL: &str = "https://store.steampowered.com/api/featuredcategories";
 const STEAM_QUERY_URL: &str = "https://api.steampowered.com/IStoreQueryService/Query/v1/";
 const STEAM_ASSETS_BASE: &str = "https://shared.fastly.steamstatic.com/store_item_assets";
-const STEAM_SEARCH_URL: &str = "https://store.steampowered.com/api/storesearch/";
+pub(super) const STEAM_SEARCH_URL: &str = "https://store.steampowered.com/api/storesearch/";
+/// Cap on one Steam search response.
+const MAX_STEAM_SEARCH_BYTES: usize = 2 * 1024 * 1024;
 const CHEAPSHARK_STORES_URL: &str = "https://www.cheapshark.com/api/1.0/stores";
 const CHEAPSHARK_DEALS_URL: &str = "https://www.cheapshark.com/api/1.0/deals";
 const STEAM_CACHE_TTL: Duration = Duration::from_secs(3600);
@@ -483,8 +485,18 @@ pub fn parse_steam_search(bytes: &[u8], default_currency: &str) -> Result<Vec<Ca
 
 /// Live regional search on Steam Store.
 pub async fn steam_search(query: &str, region: &DealsRegion) -> Result<Vec<CatalogProduct>> {
+    steam_search_at(&Endpoints::default(), query, region).await
+}
+
+/// [`steam_search`] against `endpoints`.
+pub async fn steam_search_at(
+    endpoints: &Endpoints,
+    query: &str,
+    region: &DealsRegion,
+) -> Result<Vec<CatalogProduct>> {
     let url = format!(
-        "{STEAM_SEARCH_URL}?term={}&l=english&cc={}",
+        "{}?term={}&l=english&cc={}",
+        endpoints.steam_search,
         util::encode_component(query.trim()),
         util::encode_component(region.store_country)
     );
@@ -495,14 +507,30 @@ pub async fn steam_search(query: &str, region: &DealsRegion) -> Result<Vec<Catal
         .send()
         .await?
         .error_for_status()?;
-    let bytes = resp.bytes().await?;
+    let bytes = util::read_bounded(resp, MAX_STEAM_SEARCH_BYTES).await?;
     parse_steam_search(&bytes, region.currency_code)
 }
 
 /// Live regional search on GOG's catalog.
 pub async fn gog_search(query: &str, region: &DealsRegion) -> Result<Vec<CatalogProduct>> {
+    gog_search_at(&Endpoints::default(), query, region).await
+}
+
+/// [`gog_search`] against `endpoints`.
+pub async fn gog_search_at(
+    endpoints: &Endpoints,
+    query: &str,
+    region: &DealsRegion,
+) -> Result<Vec<CatalogProduct>> {
     let locale = super::CatalogLocale::from(region);
-    let url = gog_catalog_url(&locale, 1, false, Some(query.trim()), 12);
+    let url = gog_catalog_url_at(
+        &endpoints.gog_catalog,
+        &locale,
+        1,
+        false,
+        Some(query.trim()),
+        12,
+    );
     let page = super::fetch_page(&url, None).await?;
     Ok(dedupe(page.products))
 }
