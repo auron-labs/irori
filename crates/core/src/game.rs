@@ -515,6 +515,9 @@ pub enum LaunchOption {
         slot: u32,
         core: Option<String>,
     },
+    /// Open the game's cloud-streaming page in the browser. Never stored as
+    /// the last used option.
+    Cloud { url: String },
 }
 
 impl LaunchOption {
@@ -553,6 +556,7 @@ impl LaunchOption {
             LaunchOption::Basic { name, .. } => name.clone(),
             LaunchOption::AltExe { executable } => executable.clone(),
             LaunchOption::Dlc { dlc_title, .. } => dlc_title.clone(),
+            LaunchOption::Cloud { url } => url.clone(),
         }
     }
 }

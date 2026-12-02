@@ -203,6 +203,7 @@
   "game.hero.needs_connection": "Needs an internet connection to start.",
   "game.hero.pause": "Pause",
   "game.hero.pause_tooltip": "Pause the download queue",
+  "game.hero.play_in_cloud": "Play in the cloud",
   "game.hero.play_with": "Play with…",
   "game.hero.play_without_update": "Play the installed version without updating",
   "game.hero.queue_position": "Queued · position {position}",

@@ -940,8 +940,10 @@ impl GamePage {
         };
         let has_actions = !irori_ui::user_actions::list(&self.id, cx).is_empty();
         let resume = self.continue_option.clone();
+        let in_cloud = self.cloud_url.is_some();
         if options.is_empty()
             && resume.is_none()
+            && !in_cloud
             && !has_actions
             && !self.id.runner.manages_installs()
         {
@@ -973,6 +975,18 @@ impl GamePage {
                 }
                 if !options.is_empty() {
                     menu = menu.separator();
+                }
+                if in_cloud {
+                    let page = page.clone();
+                    menu = menu
+                        .item(
+                            PopupMenuItem::new(t("game.hero.play_in_cloud"))
+                                .icon(IconName::ExternalLink)
+                                .on_click(move |_, _, cx| {
+                                    page.update(cx, |p, cx| p.play_in_cloud(cx));
+                                }),
+                        )
+                        .separator();
                 }
                 if let Some(resume) = &resume {
                     let (page, resume) = (page.clone(), resume.clone());

@@ -47,10 +47,10 @@ use anyhow::{Context as _, Result, bail};
 use async_trait::async_trait;
 use irori_core::process::CommandSpec;
 use irori_core::{
-    Event, EventBus, ExtraInfo, GameInfo, InstallInfo, InstallInfoQuery, InstallPlatform,
-    InstallRequest, LaunchPlan, LaunchRequest, LoginApproval, LoginFlow, MAIN_ACCOUNT, OpContext,
-    Outcome, Paths, RemoveArgs, Runner, SessionExpired, SettingsFn, Store, StoreAccount,
-    UpdateRequest, UserInfo, XboxProblem, XboxUnavailable,
+    Event, EventBus, ExtraInfo, GameInfo, GameSettings, InstallInfo, InstallInfoQuery,
+    InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest, LoginApproval,
+    LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, RemoveArgs, Runner, SessionExpired,
+    SettingsFn, Store, StoreAccount, UpdateRequest, UserInfo, XboxProblem, XboxUnavailable,
 };
 use irori_msstore_api::catalog::Product;
 use irori_msstore_api::http::StoreApi;
@@ -432,9 +432,22 @@ impl XboxStore {
         // With PC Game Pass (or Ultimate) every PC Game Pass game can be
         // played, not only those the account has claimed.
         let store_user = self.state.read().store_user.clone();
+        let mut has_cloud = Some(false);
+        let mut cloud_fetched = None;
         if let Some(user) = store_user {
             let membership =
                 irori_msstore_api::ops::subscription::lookup(&self.tokens, &user.username).await;
+            has_cloud = library::has_cloud_gaming(&membership);
+            if has_cloud == Some(true) {
+                match self
+                    .api
+                    .game_pass(irori_msstore_api::catalog::GamePassList::Cloud, market)
+                    .await
+                {
+                    Ok(ids) => cloud_fetched = Some(ids),
+                    Err(e) => tracing::warn!("Xbox Cloud Gaming catalog unavailable: {e}"),
+                }
+            }
             if library::has_pc_game_pass(&membership) {
                 match self
                     .api
@@ -460,12 +473,25 @@ impl XboxStore {
                     .context("Could not read the Microsoft Store catalog")?,
             );
         }
+        let cloud = library::cloud_playable(
+            has_cloud,
+            cloud_fetched.as_deref(),
+            &self.state.read().library.entries,
+        );
         Ok(products
             .into_iter()
             .filter(library::is_listed)
             .filter_map(|product| {
                 let access = *access.get(&product.product_id)?;
-                Some((product.product_id.clone(), Entry { product, access }))
+                let cloud = cloud.contains(&product.product_id);
+                Some((
+                    product.product_id.clone(),
+                    Entry {
+                        product,
+                        access,
+                        cloud,
+                    },
+                ))
             })
             .collect())
     }
@@ -926,6 +952,27 @@ impl Store for XboxStore {
         self.state.read().by_app.get(app_name).cloned()
     }
 
+    async fn launch_options(
+        &self,
+        app_name: &str,
+        _settings: &GameSettings,
+    ) -> Result<Vec<LaunchOption>> {
+        if !self.enabled() {
+            return Ok(Vec::new());
+        }
+        let state = self.state.read();
+        Ok(state
+            .library
+            .entries
+            .get(app_name)
+            .filter(|entry| entry.cloud)
+            .map(|entry| LaunchOption::Cloud {
+                url: library::cloud_play_url(&entry.product.product_id, &entry.product.title),
+            })
+            .into_iter()
+            .collect())
+    }
+
     async fn extra_info(&self, app_name: &str) -> Result<ExtraInfo> {
         let product = match self.api.product(app_name, &self.market()).await {
             Ok(Some(product)) => product,
@@ -936,6 +983,7 @@ impl Store for XboxStore {
         let game = library::game_info(&Entry {
             product,
             access: Access::Owned,
+            cloud: false,
         });
         Ok(ExtraInfo {
             short_description: game.description.clone(),

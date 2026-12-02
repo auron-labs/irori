@@ -44,9 +44,14 @@ pub enum LaunchChoice {
 
 /// Decide between starting directly and asking.
 pub fn decide(mut options: Vec<LaunchOption>, last: Option<&LaunchOption>) -> LaunchChoice {
-    // Continue lives in the game page's Play with... menu; a card's Play
-    // starts the game normally.
-    options.retain(|o| !matches!(o, LaunchOption::Continue { .. }));
+    // Continue and Cloud live in the game page's Play with... menu; a
+    // card's Play starts the local game.
+    options.retain(|o| {
+        !matches!(
+            o,
+            LaunchOption::Continue { .. } | LaunchOption::Cloud { .. }
+        )
+    });
     match options.len() {
         0 => LaunchChoice::Direct(None),
         1 => LaunchChoice::Direct(options.pop()),
@@ -85,7 +90,7 @@ pub fn option_text(option: &LaunchOption) -> (String, Option<String>) {
         LaunchOption::Dlc { dlc_title, .. } => {
             (dlc_title.clone(), Some(t("library.launch.dlc").to_string()))
         }
-        LaunchOption::Continue { .. } => (option.label(), None),
+        LaunchOption::Continue { .. } | LaunchOption::Cloud { .. } => (option.label(), None),
     }
 }
 
@@ -273,6 +278,22 @@ mod tests {
         assert_eq!(
             decide(vec![LaunchOption::continue_from(&state)], None),
             LaunchChoice::Direct(None)
+        );
+    }
+
+    #[test]
+    fn a_cloud_option_never_makes_a_card_ask_or_replace_the_local_game() {
+        let cloud = LaunchOption::Cloud {
+            url: "https://www.xbox.com/play/games/forza-horizon-5/9NNX1VVR3KNQ".into(),
+        };
+        assert_eq!(
+            decide(vec![cloud.clone()], None),
+            LaunchChoice::Direct(None)
+        );
+        let local = basic("Default", "");
+        assert_eq!(
+            decide(vec![local.clone(), cloud], None),
+            LaunchChoice::Direct(Some(local))
         );
     }
 

@@ -28,7 +28,11 @@ struct FakeStore {
     game: Arc<GameInfo>,
     /// What Continue lists for the game.
     states: Vec<irori_core::SaveState>,
+    /// The cloud play page the store offers for the game.
+    cloud_url: Option<String>,
 }
+
+const CLOUD_URL: &str = "https://www.xbox.com/play/games/quest-rom/9NQUESTROM01";
 
 /// The save states the fake store was asked to launch from.
 static LAUNCHED_FROM: std::sync::Mutex<Vec<irori_core::SaveState>> =
@@ -204,6 +208,11 @@ impl Store for FakeStore {
             .first()
             .map(irori_core::LaunchOption::continue_from)
             .into_iter()
+            .chain(
+                self.cloud_url
+                    .clone()
+                    .map(|url| irori_core::LaunchOption::Cloud { url }),
+            )
             .collect())
     }
     async fn launch(
@@ -331,14 +340,17 @@ fn backend() -> Backend {
             Arc::new(FakeStore {
                 game,
                 states: Vec::new(),
+                cloud_url: None,
             }) as DynStore,
             Arc::new(FakeStore {
                 game: steam_game(),
                 states: Vec::new(),
+                cloud_url: None,
             }) as DynStore,
             Arc::new(FakeStore {
                 game: installed,
                 states: Vec::new(),
+                cloud_url: None,
             }) as DynStore,
             Arc::new(FakeStore {
                 game: rom,
@@ -349,6 +361,7 @@ fn backend() -> Backend {
                     thumbnail: None,
                     core: Some("snes9x".into()),
                 }],
+                cloud_url: Some(CLOUD_URL.into()),
             }) as DynStore,
         ]
     })
@@ -998,6 +1011,34 @@ fn continue_lists_states_and_launching_one_carries_it(cx: &mut TestAppContext) {
     let mut vcx = VisualTestContext::from_window(handle, cx);
     vcx.run_until_parked();
     assert!(vcx.debug_bounds("continue-state").is_none());
+}
+
+#[gpui_kit::test]
+fn play_in_the_cloud_opens_the_browser_without_launching(cx: &mut TestAppContext) {
+    let launched_before = LAUNCHED_FROM.lock().unwrap().len();
+    let (_b, handle, page) = open_page(cx, rom_game(Path::new("/")).id());
+    draw(cx, handle);
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    for _ in 0..20 {
+        if page.read_with(&vcx, |p, _| p.cloud_url().is_some()) {
+            break;
+        }
+        settle();
+        vcx.run_until_parked();
+    }
+
+    // The cloud page is a Play with... entry, never what Play launches or
+    // remembers.
+    vcx.read(|cx| {
+        let page = page.read(cx);
+        assert_eq!(page.cloud_url().as_deref(), Some(CLOUD_URL));
+        assert_eq!(page.selected_launch_option(), None);
+    });
+
+    vcx.update(|_, cx| page.read(cx).play_in_cloud(cx));
+    assert_eq!(cx.opened_url().as_deref(), Some(CLOUD_URL));
+    assert_eq!(LAUNCHED_FROM.lock().unwrap().len(), launched_before);
 }
 
 fn draw(cx: &mut TestAppContext, handle: AnyWindowHandle) {

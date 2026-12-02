@@ -34,6 +34,64 @@ pub fn has_pc_game_pass(membership: &Value) -> bool {
             .any(|id| id.as_str().is_some_and(|id| PC_PLANS.contains(&id)))
 }
 
+/// Store product ID of the Game Pass Ultimate plan, the one that includes
+/// Xbox Cloud Gaming.
+const CLOUD_PLAN: &str = "CFQ7TTC0KHS0";
+
+/// Whether a membership answer is an active plan that includes cloud play;
+/// `None` when the lookup failed (status "unknown") and nothing is known.
+pub fn has_cloud_gaming(membership: &Value) -> Option<bool> {
+    if membership["status"] == "unknown" {
+        return None;
+    }
+    Some(
+        membership["status"] == "active"
+            && membership["productIds"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|id| id.as_str() == Some(CLOUD_PLAN)),
+    )
+}
+
+/// The products the account can play in the cloud. Without a cloud-capable
+/// membership (`Some(false)`) there are none; with one, the fetched list
+/// wins. When the membership is unknown (`None`) or the fetch failed (`None`
+/// list), the previous library's set stays.
+pub fn cloud_playable(
+    has_cloud: Option<bool>,
+    fetched: Option<&[String]>,
+    previous: &BTreeMap<String, Entry>,
+) -> HashSet<String> {
+    if has_cloud == Some(false) {
+        return HashSet::new();
+    }
+    match fetched.filter(|_| has_cloud == Some(true)) {
+        Some(ids) => ids.iter().cloned().collect(),
+        None => previous
+            .iter()
+            .filter(|(_, entry)| entry.cloud)
+            .map(|(id, _)| id.clone())
+            .collect(),
+    }
+}
+
+/// The page that streams a game: Xbox sends the visitor to their own locale.
+/// The slug only makes the address readable.
+pub fn cloud_play_url(product_id: &str, title: &str) -> String {
+    let mut slug = String::new();
+    for c in title.chars() {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c.to_ascii_lowercase());
+        } else if !slug.is_empty() && !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    let slug = slug.trim_end_matches('-');
+    let slug = if slug.is_empty() { "game" } else { slug };
+    format!("https://www.xbox.com/play/games/{slug}/{product_id}")
+}
+
 /// How the account holds a game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -144,6 +202,9 @@ fn chrono_seconds(text: &str) -> Option<i64> {
 pub struct Entry {
     pub product: Product,
     pub access: Access,
+    /// Xbox Cloud Gaming streams it and the account's plan includes that.
+    #[serde(default)]
+    pub cloud: bool,
 }
 
 /// The art Irori draws for a product, by the catalog's image purposes.
@@ -227,10 +288,14 @@ pub fn game_info(entry: &Entry) -> GameInfo {
         genres: product.categories.clone(),
         release_date: product.release_date.clone(),
         age_ratings: ratings,
-        store_tags: match entry.access {
-            Access::GamePass => vec!["Game Pass".to_string()],
-            Access::Owned => Vec::new(),
-        },
+        store_tags: [
+            (entry.access == Access::GamePass).then_some("Game Pass"),
+            entry.cloud.then_some("Cloud Gaming"),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::to_string)
+        .collect(),
         ..Default::default()
     }
     .finalize()
@@ -278,6 +343,115 @@ mod tests {
         ] {
             assert!(!resolved.contains_key(none), "{none}");
         }
+    }
+
+    fn entry(id: &str, cloud: bool) -> (String, Entry) {
+        let product = Product {
+            product_id: id.to_string(),
+            product_type: "Game".to_string(),
+            title: id.to_string(),
+            ..Default::default()
+        };
+        (
+            id.to_string(),
+            Entry {
+                product,
+                access: Access::GamePass,
+                cloud,
+            },
+        )
+    }
+
+    /// The tags of two Game Pass products after a library fetch with this
+    /// membership and cloud fetch result.
+    fn library_tags(
+        membership: Value,
+        fetched: Option<&[String]>,
+        previous: &BTreeMap<String, Entry>,
+    ) -> BTreeMap<String, Vec<String>> {
+        let cloud = cloud_playable(has_cloud_gaming(&membership), fetched, previous);
+        ["9INCLOUD0000", "9PCONLY00000"]
+            .into_iter()
+            .map(|id| {
+                let (_, entry) = entry(id, cloud.contains(id));
+                (id.to_string(), game_info(&entry).store_tags)
+            })
+            .collect()
+    }
+
+    fn ultimate() -> Value {
+        json!({"status": "active", "productIds": ["CFQ7TTC0KHS0"]})
+    }
+
+    #[test]
+    fn cloud_tag_follows_membership_and_collection() {
+        let list = vec!["9INCLOUD0000".to_string()];
+        let tags = library_tags(ultimate(), Some(&list), &BTreeMap::new());
+        assert_eq!(tags["9INCLOUD0000"], ["Game Pass", "Cloud Gaming"]);
+        assert_eq!(tags["9PCONLY00000"], ["Game Pass"]);
+
+        let pc_only = json!({"status": "active", "productIds": ["CFQ7TTC0KGQ8"]});
+        let tags = library_tags(pc_only, Some(&list), &BTreeMap::new());
+        assert_eq!(tags["9INCLOUD0000"], ["Game Pass"]);
+    }
+
+    #[test]
+    fn failed_cloud_fetch_keeps_the_previous_set() {
+        let previous = BTreeMap::from([entry("9INCLOUD0000", true), entry("9PCONLY00000", false)]);
+        let tags = library_tags(ultimate(), None, &previous);
+        assert_eq!(tags["9INCLOUD0000"], ["Game Pass", "Cloud Gaming"]);
+        assert_eq!(tags["9PCONLY00000"], ["Game Pass"]);
+
+        // A fetched list replaces it, and losing the plan clears it.
+        let list = vec!["9PCONLY00000".to_string()];
+        let tags = library_tags(ultimate(), Some(&list), &previous);
+        assert_eq!(tags["9INCLOUD0000"], ["Game Pass"]);
+        assert_eq!(tags["9PCONLY00000"], ["Game Pass", "Cloud Gaming"]);
+        let tags = library_tags(json!({}), None, &previous);
+        assert_eq!(tags["9INCLOUD0000"], ["Game Pass"]);
+    }
+
+    #[test]
+    fn unknown_membership_keeps_the_previous_set() {
+        let previous = BTreeMap::from([entry("9INCLOUD0000", true), entry("9PCONLY00000", false)]);
+        let unknown = json!({"status": "unknown", "productIds": []});
+        let tags = library_tags(unknown, None, &previous);
+        assert_eq!(tags["9INCLOUD0000"], ["Game Pass", "Cloud Gaming"]);
+        assert_eq!(tags["9PCONLY00000"], ["Game Pass"]);
+    }
+
+    #[test]
+    fn only_active_ultimate_includes_cloud_gaming() {
+        assert_eq!(has_cloud_gaming(&ultimate()), Some(true));
+        assert_eq!(
+            has_cloud_gaming(&json!({"status": "active", "productIds": ["CFQ7TTC0KGQ8"]})),
+            Some(false)
+        );
+        assert_eq!(
+            has_cloud_gaming(&json!({"status": "expired", "productIds": ["CFQ7TTC0KHS0"]})),
+            Some(false)
+        );
+        assert_eq!(has_cloud_gaming(&json!({})), Some(false));
+        assert_eq!(
+            has_cloud_gaming(&json!({"status": "unknown", "productIds": ["CFQ7TTC0KHS0"]})),
+            None
+        );
+    }
+
+    #[test]
+    fn cloud_play_url_slugs_the_title() {
+        assert_eq!(
+            cloud_play_url("9NNX1VVR3KNQ", "Forza Horizon 5"),
+            "https://www.xbox.com/play/games/forza-horizon-5/9NNX1VVR3KNQ"
+        );
+        assert_eq!(
+            cloud_play_url("9NNX1VVR3KNQ", "  Marvel’s Spider-Man: Remastered!! "),
+            "https://www.xbox.com/play/games/marvel-s-spider-man-remastered/9NNX1VVR3KNQ"
+        );
+        assert_eq!(
+            cloud_play_url("9NNX1VVR3KNQ", "ゲーム"),
+            "https://www.xbox.com/play/games/game/9NNX1VVR3KNQ"
+        );
     }
 
     #[test]

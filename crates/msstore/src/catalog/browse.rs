@@ -44,6 +44,8 @@ pub enum GamePassList {
     AllPc,
     /// PC games recently added to Game Pass, newest first.
     RecentlyAddedPc,
+    /// The games Xbox Cloud Gaming streams, a subset of `AllPc`.
+    Cloud,
 }
 
 impl GamePassList {
@@ -51,6 +53,7 @@ impl GamePassList {
         match self {
             GamePassList::AllPc => "fdd9e2a7-0fee-49f6-ad69-4354098401ff",
             GamePassList::RecentlyAddedPc => "06323672-b8c8-43cc-b0de-32d5a9834749",
+            GamePassList::Cloud => "29a81209-df6f-41fd-a528-2ae6b91f719c",
         }
     }
 }

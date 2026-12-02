@@ -169,6 +169,9 @@ pub struct GamePage {
     /// Play with...'s "Continue from" entry for the newest save state: kept
     /// out of `launch_options`, which Play remembers and picks from.
     continue_option: Option<LaunchOption>,
+    /// Play with...'s "Play in the cloud" page. It opens in the browser, so
+    /// it is never a launch option Play remembers or picks.
+    cloud_url: Option<String>,
     /// The save states Continue offers, newest first.
     states: Vec<irori_core::SaveState>,
     /// Every state is shown, not just the latest few.
@@ -361,6 +364,7 @@ impl GamePage {
             achievement_reveal: achievements::Reveal::default(),
             launch_options: Vec::new(),
             continue_option: None,
+            cloud_url: None,
             states: Vec::new(),
             states_expanded: false,
             launch_select,
@@ -441,6 +445,11 @@ impl GamePage {
         self.continue_option.clone()
     }
 
+    #[cfg(test)]
+    pub(crate) fn cloud_url(&self) -> Option<String> {
+        self.cloud_url.clone()
+    }
+
     /// The launch option Play uses.
     pub fn selected_launch_option(&self) -> Option<&LaunchOption> {
         self.selected_option.as_ref()
@@ -475,6 +484,7 @@ impl GamePage {
         if !game.is_installed {
             self.launch_options.clear();
             self.continue_option = None;
+            self.cloud_url = None;
             self.states.clear();
             self.selected_option = None;
             self.files_available = true;
@@ -534,6 +544,13 @@ impl GamePage {
             .iter()
             .position(|o| matches!(o, LaunchOption::Continue { .. }))
             .map(|ix| options.remove(ix));
+        self.cloud_url = options
+            .iter()
+            .position(|o| matches!(o, LaunchOption::Cloud { .. }))
+            .and_then(|ix| match options.remove(ix) {
+                LaunchOption::Cloud { url } => Some(url),
+                _ => None,
+            });
         let last = backend(cx).settings.game(&self.id).last_used_launch_option;
         self.selected_option = last
             .filter(|l| options.contains(l))
@@ -783,6 +800,18 @@ impl GamePage {
             window,
             cx,
         );
+    }
+
+    /// Open the game's cloud-streaming page in the browser. This starts no
+    /// local process, so there is no session, sleep inhibition or save sync.
+    pub(crate) fn play_in_cloud(&self, cx: &App) {
+        let Some(url) = self.cloud_url.as_deref() else {
+            return;
+        };
+        match irori_ui::web_url(url) {
+            Some(url) => cx.open_url(&url),
+            None => tracing::warn!("Ignoring a cloud play link that is not a web URL: {url}"),
+        }
     }
 
     /// Launch with one-off choices (verbose logs, no update check).
