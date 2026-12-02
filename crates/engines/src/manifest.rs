@@ -266,8 +266,10 @@ pub struct SavesSetup {
 /// make each preset it supports. A preset it lacks isn't offered.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LookSpec {
-    /// The engine's INI file (template) whose `sections` each get a preset's
-    /// keys (the sections its versions read them from).
+    /// The engine's INI file, relative to the folder
+    /// [`crate::settings_files::settings_dir`] finds its settings in. Its
+    /// `sections` each get a preset's keys (the sections its versions read
+    /// them from).
     pub ini: String,
     pub sections: Vec<String>,
     /// The keys to set for each preset; every other line of the file stays.
@@ -470,6 +472,12 @@ impl EngineManifest {
                 .validate()
                 .with_context(|| format!("{}: bad saves block", self.id))?;
         }
+        if self.look.is_some() && !crate::settings_files::ENGINES.contains(&self.id.as_str()) {
+            bail!(
+                "{}: Irori doesn't know where it keeps its settings, so it can't apply a look",
+                self.id
+            );
+        }
         if let Some(look) = &self.look
             && (look.sections.is_empty()
                 || look.presets.is_empty()
@@ -632,8 +640,8 @@ mod tests {
     fn a_look_mapping_needs_sections_and_presets_that_set_keys() {
         let manifest = |look: serde_json::Value| {
             json!({
-                "id": "x", "name": "X", "license": "MIT", "systems": ["nes"], "sources": [],
-                "look": look
+                "id": "duckstation", "name": "X", "license": "MIT", "systems": ["nes"],
+                "sources": [], "look": look
             })
             .to_string()
         };
@@ -652,6 +660,23 @@ mod tests {
                 "{sections} {presets}"
             );
         }
+    }
+
+    #[test]
+    fn a_look_mapping_needs_an_engine_whose_settings_folder_is_known() {
+        let manifest = |id: &str| {
+            json!({
+                "id": id, "name": "X", "license": "MIT", "systems": ["nes"], "sources": [],
+                "look": {"ini": "x.ini", "sections": ["S"], "presets": {"sharp": {"A": "1"}}}
+            })
+            .to_string()
+        };
+        assert!(EngineManifest::parse(&manifest("pcsx2")).is_ok());
+        let e = EngineManifest::parse(&manifest("mgba")).unwrap_err();
+        assert!(
+            format!("{e:#}").contains("where it keeps its settings"),
+            "{e:#}"
+        );
     }
 
     #[test]

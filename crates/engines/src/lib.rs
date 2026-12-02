@@ -48,6 +48,7 @@ pub mod relink;
 pub mod retroarch;
 pub mod rom_sources;
 pub mod saves;
+pub mod settings_files;
 pub mod sfo;
 pub mod state;
 pub mod states;

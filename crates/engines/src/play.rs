@@ -130,7 +130,7 @@ fn standalone_states(
     if crate::cheevos::hardcore_enabled(
         &manifest.id,
         &installation,
-        &crate::cheevos::Roots::current(),
+        &crate::settings_files::Roots::current(),
     ) {
         return Vec::new();
     }

@@ -79,13 +79,8 @@
     "macos": "{home}/Library/Application Support/Dolphin",
     "windows": "{engine_dir}/User"
   },
-  "configDir": {
-    "linux": "{xdg_config}/dolphin-emu",
-    "macos": "{home}/Library/Application Support/Dolphin/Config",
-    "windows": "{engine_dir}/User/Config"
-  },
   "look": {
-    "ini": "{config_dir}/GFX.ini",
+    "ini": "GFX.ini",
     "sections": ["Enhancements"],
     "presets": {
       "sharp": { "OutputResampling": "5" },

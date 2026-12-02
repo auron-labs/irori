@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result};
 
-use crate::discovery::{Installation, Origin};
-use crate::host::Os;
+use crate::discovery::Installation;
+use crate::settings_files::{Roots, dolphin_config, duckstation_root, pcsx2_root, ppsspp_system};
 use irori_core::json_store;
 
 /// Engines Irori can sign in or turn achievements on for.
@@ -50,119 +50,6 @@ pub enum Outcome {
     SignedIn(PathBuf),
     /// Achievements turned on; the user signs in inside the emulator.
     Enabled(PathBuf),
-}
-
-/// Folders the emulators keep their settings under, resolved once so
-/// tests can point them at a temporary folder.
-#[derive(Debug, Clone)]
-pub struct Roots {
-    pub os: Os,
-    pub home: PathBuf,
-    /// `$XDG_CONFIG_HOME`, else `~/.config`.
-    pub xdg_config: PathBuf,
-    /// The user's Documents folder.
-    pub documents: PathBuf,
-    /// Irori's folder for RetroArch's settings.
-    pub retroarch_home: PathBuf,
-}
-
-impl Roots {
-    pub fn current() -> Self {
-        let home = dirs::home_dir().unwrap_or_default();
-        let xdg_config = std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .unwrap_or_else(|| home.join(".config"));
-        Self {
-            os: Os::current(),
-            documents: dirs::document_dir().unwrap_or_else(|| home.join("Documents")),
-            xdg_config,
-            retroarch_home: crate::retroarch::home(),
-            home,
-        }
-    }
-
-    /// A Flatpak's `~/.config`.
-    fn flatpak_config(&self, app: &str) -> PathBuf {
-        self.home.join(".var/app").join(app).join("config")
-    }
-}
-
-/// Whether a managed Windows install runs in portable mode (its settings
-/// beside the program), as Irori sets them up.
-fn portable_dir(install: &Installation, roots: &Roots) -> Option<PathBuf> {
-    (roots.os == Os::Windows && install.origin == Origin::Managed)
-        .then(|| install.dir.clone())
-        .flatten()
-}
-
-/// Settings folder of PCSX2 (holding `inis/`).
-fn pcsx2_root(install: &Installation, roots: &Roots) -> PathBuf {
-    if let Some(dir) = portable_dir(install, roots) {
-        return dir;
-    }
-    match (roots.os, install.origin) {
-        (Os::Linux, Origin::Flatpak) => roots.flatpak_config("net.pcsx2.PCSX2").join("PCSX2"),
-        (Os::Linux, _) => roots.xdg_config.join("PCSX2"),
-        (Os::Macos, _) => roots.home.join("Library/Application Support/PCSX2"),
-        (Os::Windows, _) => roots.documents.join("PCSX2"),
-    }
-}
-
-/// PPSSPP's `PSP/SYSTEM` folder.
-fn ppsspp_system(install: &Installation, roots: &Roots) -> PathBuf {
-    let root = if let Some(dir) = portable_dir(install, roots) {
-        dir.join("memstick")
-    } else {
-        match (roots.os, install.origin) {
-            (Os::Linux, Origin::Flatpak) => {
-                roots.flatpak_config("org.ppsspp.PPSSPP").join("ppsspp")
-            }
-            (Os::Windows, _) => roots.documents.join("PPSSPP"),
-            _ => roots.xdg_config.join("ppsspp"),
-        }
-    };
-    root.join("PSP").join("SYSTEM")
-}
-
-/// Dolphin's folder of `.ini` files.
-fn dolphin_config(install: &Installation, roots: &Roots) -> PathBuf {
-    if let Some(dir) = portable_dir(install, roots) {
-        return dir.join("User").join("Config");
-    }
-    match (roots.os, install.origin) {
-        (Os::Linux, Origin::Flatpak) => roots
-            .flatpak_config("org.DolphinEmu.dolphin-emu")
-            .join("dolphin-emu"),
-        (Os::Linux, _) => roots.xdg_config.join("dolphin-emu"),
-        (Os::Macos, _) => roots
-            .home
-            .join("Library/Application Support/Dolphin/Config"),
-        (Os::Windows, _) => roots.documents.join("Dolphin Emulator").join("Config"),
-    }
-}
-
-/// DuckStation's `settings.ini`.
-fn duckstation_settings(install: &Installation, roots: &Roots) -> PathBuf {
-    if let Some(dir) = portable_dir(install, roots) {
-        return dir.join("settings.ini");
-    }
-    let root = match (roots.os, install.origin) {
-        (Os::Linux, Origin::Flatpak) => roots
-            .flatpak_config("org.duckstation.DuckStation")
-            .join("duckstation"),
-        (Os::Linux, _) => {
-            // DuckStation reads XDG_CONFIG_HOME only when it is set.
-            if std::env::var_os("XDG_CONFIG_HOME").is_some() {
-                roots.xdg_config.join("duckstation")
-            } else {
-                roots.home.join(".local/share/duckstation")
-            }
-        }
-        (Os::Macos, _) => roots.home.join("Library/Application Support/DuckStation"),
-        (Os::Windows, _) => roots.documents.join("DuckStation"),
-    };
-    root.join("settings.ini")
 }
 
 /// Set `key = value` in `[section]` of an INI text, keeping everything
@@ -228,7 +115,10 @@ pub fn hardcore_enabled(engine: &str, install: &Installation, roots: &Roots) -> 
             pcsx2_root(install, roots).join("inis/PCSX2.ini"),
             "Achievements",
         ),
-        "duckstation" => (duckstation_settings(install, roots), "Cheevos"),
+        "duckstation" => (
+            duckstation_root(install, roots).join("settings.ini"),
+            "Cheevos",
+        ),
         _ => return false,
     };
     std::fs::read_to_string(file).is_ok_and(|text| {
@@ -355,7 +245,7 @@ pub fn sign_in(
             Ok(Outcome::SignedIn(ini))
         }
         "duckstation" => {
-            let ini = duckstation_settings(install, roots);
+            let ini = duckstation_root(install, roots).join("settings.ini");
             update_ini(
                 &ini,
                 "Cheevos",
@@ -373,26 +263,18 @@ pub fn sign_in(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::discovery::Origin;
+    use crate::host::Os;
 
-    fn install(origin: Origin, dir: Option<PathBuf>) -> Installation {
+    fn install(tmp: &Path, origin: Origin, dir: Option<PathBuf>) -> Installation {
         Installation {
             engine: "x".into(),
             origin,
             version: None,
-            program: PathBuf::from("/bin/x"),
+            program: tmp.join("bin/x"),
             flatpak: None,
             dir,
             size: 0,
-        }
-    }
-
-    fn roots(tmp: &Path, os: Os) -> Roots {
-        Roots {
-            os,
-            home: tmp.join("home"),
-            xdg_config: tmp.join("home/.config"),
-            documents: tmp.join("home/Documents"),
-            retroarch_home: tmp.join("irori/retroarch"),
         }
     }
 
@@ -451,8 +333,8 @@ mod tests {
     #[test]
     fn standalone_hardcore_is_read_back_from_the_engines_settings() {
         let tmp = tempfile::tempdir().unwrap();
-        let r = roots(tmp.path(), Os::Linux);
-        let sys = install(Origin::System, None);
+        let r = Roots::under(tmp.path(), Os::Linux);
+        let sys = install(tmp.path(), Origin::System, None);
         for engine in ["pcsx2", "duckstation"] {
             assert!(!hardcore_enabled(engine, &sys, &r), "{engine}");
             let mut on = login();
@@ -467,8 +349,8 @@ mod tests {
     #[test]
     fn writes_each_emulator_where_it_reads() {
         let tmp = tempfile::tempdir().unwrap();
-        let r = roots(tmp.path(), Os::Linux);
-        let sys = install(Origin::System, None);
+        let r = Roots::under(tmp.path(), Os::Linux);
+        let sys = install(tmp.path(), Origin::System, None);
 
         let Outcome::SignedIn(cfg) = sign_in("retroarch", &sys, &login(), &r).unwrap() else {
             panic!()
@@ -490,7 +372,7 @@ mod tests {
                 .contains("Token = TOKEN")
         );
 
-        let flatpak = install(Origin::Flatpak, None);
+        let flatpak = install(tmp.path(), Origin::Flatpak, None);
         sign_in("ppsspp", &flatpak, &login(), &r).unwrap();
         let system = tmp
             .path()
@@ -525,14 +407,14 @@ mod tests {
     #[test]
     fn portable_windows_installs_keep_settings_beside_the_program() {
         let tmp = tempfile::tempdir().unwrap();
-        let r = roots(tmp.path(), Os::Windows);
+        let r = Roots::under(tmp.path(), Os::Windows);
         let dir = tmp.path().join("engines/dolphin/2509");
-        let managed = install(Origin::Managed, Some(dir.clone()));
+        let managed = install(tmp.path(), Origin::Managed, Some(dir.clone()));
         let Outcome::SignedIn(ini) = sign_in("dolphin", &managed, &login(), &r).unwrap() else {
             panic!()
         };
         assert_eq!(ini, dir.join("User/Config/RetroAchievements.ini"));
-        let other = install(Origin::Windows, None);
+        let other = install(tmp.path(), Origin::Windows, None);
         let Outcome::SignedIn(ini) = sign_in("pcsx2", &other, &login(), &r).unwrap() else {
             panic!()
         };

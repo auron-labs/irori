@@ -112,7 +112,7 @@ mod tests {
 
     fn manifest(kind: &str, presets: serde_json::Value) -> EngineManifest {
         let mut json = serde_json::json!({
-            "id": "emu", "name": "Emu", "license": "MIT", "kind": kind,
+            "id": "duckstation", "name": "Emu", "license": "MIT", "kind": kind,
             "systems": ["nes", "psx", "dos"], "sources": []
         });
         if !presets.is_null() {
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn every_bundled_look_mapping_is_offered_and_finds_its_file() {
+    fn every_bundled_look_mapping_is_offered() {
         for manifest in crate::engines().iter() {
             let Some(spec) = &manifest.look else { continue };
             assert_ne!(manifest.kind, EngineKind::Retroarch, "{}", manifest.id);
@@ -277,20 +277,6 @@ mod tests {
                     "{}: no system offers {look:?}",
                     manifest.id
                 );
-            }
-            for (placeholder, folder) in [
-                ("{data_dir}", &manifest.data_dir),
-                ("{config_dir}", &manifest.config_dir),
-            ] {
-                if spec.ini.contains(placeholder) {
-                    assert!(
-                        folder.linux.is_some()
-                            && folder.macos.is_some()
-                            && folder.windows.is_some(),
-                        "{}: look.ini uses {placeholder} without it on every OS",
-                        manifest.id
-                    );
-                }
             }
         }
     }

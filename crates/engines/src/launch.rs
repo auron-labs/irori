@@ -242,11 +242,11 @@ fn ensure_state_exists(game: &GameFile, state: &SaveState) -> Result<()> {
 
 /// Build the command. Blocking: links files and writes settings.
 pub fn command(input: &LaunchInput) -> Result<CommandSpec> {
-    command_in(input, &crate::cheevos::Roots::current())
+    command_in(input, &crate::settings_files::Roots::current())
 }
 
 /// [`command`] with the folders emulators keep their settings in.
-fn command_in(input: &LaunchInput, roots: &crate::cheevos::Roots) -> Result<CommandSpec> {
+fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Result<CommandSpec> {
     let LaunchInput {
         manifest,
         installation,
@@ -273,9 +273,8 @@ fn command_in(input: &LaunchInput, roots: &crate::cheevos::Roots) -> Result<Comm
         data: data_dir,
         config: config_dir,
     } = crate::folders::folders(manifest, installation);
-    let vars = Vars::new(manifest, installation, data_dir.as_deref())
-        .with_config_dir(config_dir.as_deref())
-        .with_game(&game.path, &rom_dir);
+    let vars =
+        Vars::new(manifest, installation, data_dir.as_deref()).with_game(&game.path, &rom_dir);
 
     // Folders the Flatpak sandbox must see.
     let mut shared: Vec<PathBuf> = vec![rom_dir.clone()];
@@ -381,14 +380,16 @@ fn command_in(input: &LaunchInput, roots: &crate::cheevos::Roots) -> Result<Comm
             if !own_settings
                 && let (Some(spec), Some(look)) = (&manifest.look, crate::look::chosen(values))
                 && let Some(keys) = spec.presets.get(&look)
+                && let Some(dir) =
+                    crate::settings_files::settings_dir(&manifest.id, installation, roots)
             {
+                let ini = dir.join(&spec.ini);
                 let pairs: Vec<(&str, String)> =
                     keys.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
                 // The engine's folder may not be writable (Program Files);
                 // the game still starts, just not with the Look.
-                let ini = vars.expand(&spec.ini);
                 for section in &spec.sections {
-                    if let Err(e) = crate::cheevos::update_ini(Path::new(&ini), section, &pairs) {
+                    if let Err(e) = crate::cheevos::update_ini(&ini, section, &pairs) {
                         tracing::warn!("{} look: {e:#}", manifest.name);
                     }
                 }
@@ -575,8 +576,8 @@ fn flag(values: &BTreeMap<String, Value>, id: &str) -> bool {
 }
 
 /// The placeholders manifest templates expand: `{rom}`, `{rom_dir}`, `{rom_dir_name}`, `{home}`,
-/// `{engine_home}`, `{engine_dir}`, `{data_dir}`, `{config_dir}`, `{app_data}`,
-/// `{xdg_data}` and `{xdg_config}`.
+/// `{engine_home}`, `{engine_dir}`, `{data_dir}`, `{app_data}`, `{xdg_data}`
+/// and `{xdg_config}`.
 pub struct Vars {
     rom: String,
     rom_dir: String,
@@ -585,7 +586,6 @@ pub struct Vars {
     engine_home: String,
     engine_dir: String,
     data_dir: String,
-    config_dir: String,
     app_data: String,
     xdg_data: String,
     xdg_config: String,
@@ -620,20 +620,10 @@ impl Vars {
             data_dir: data_dir
                 .map(|d| d.display().to_string())
                 .unwrap_or_default(),
-            config_dir: String::new(),
             app_data: dirs::data_dir().unwrap_or_default().display().to_string(),
             xdg_config: xdg("XDG_CONFIG_HOME", ".config"),
             xdg_data: xdg("XDG_DATA_HOME", ".local/share"),
         }
-    }
-
-    /// These placeholders with `{config_dir}` the installation's config
-    /// folder (see [`crate::folders::folders`]).
-    pub fn with_config_dir(mut self, config_dir: Option<&Path>) -> Self {
-        self.config_dir = config_dir
-            .map(|d| d.display().to_string())
-            .unwrap_or_default();
-        self
     }
 
     /// These placeholders for the game at `rom`, whose folder is `rom_dir`.
@@ -656,7 +646,6 @@ impl Vars {
             .replace("{engine_home}", &self.engine_home)
             .replace("{engine_dir}", &self.engine_dir)
             .replace("{data_dir}", &self.data_dir)
-            .replace("{config_dir}", &self.config_dir)
             .replace("{app_data}", &self.app_data)
             .replace("{xdg_data}", &self.xdg_data)
             .replace("{xdg_config}", &self.xdg_config)
@@ -903,17 +892,14 @@ mod tests {
         std::fs::create_dir_all(rom.parent().unwrap()).unwrap();
         std::fs::write(&rom, b"FILE").unwrap();
         let mut m = (*crate::engine("duckstation").unwrap()).clone();
-        // The file lives in the engine's config folder.
-        let cfg = || Some("{engine_home}/cfg".to_string());
-        m.config_dir = crate::manifest::PerOs {
-            linux: cfg(),
-            macos: cfg(),
-            windows: cfg(),
-        };
-        let ini = crate::dirs::home(&m.id).join("cfg/look.ini");
+        let roots = crate::settings_files::Roots::under(&root, Os::Linux);
+        let inst = installation("duckstation", Origin::System, &root.join("bin/duck"));
+        let ini = crate::settings_files::settings_dir("duckstation", &inst, &roots)
+            .unwrap()
+            .join("look.ini");
         std::fs::create_dir_all(ini.parent().unwrap()).unwrap();
         m.look = Some(crate::manifest::LookSpec {
-            ini: "{config_dir}/look.ini".into(),
+            ini: "look.ini".into(),
             sections: vec!["GPU".into(), "Display".into()],
             presets: BTreeMap::from([
                 (
@@ -926,27 +912,29 @@ mod tests {
                 ),
             ]),
         });
-        let inst = installation("duckstation", Origin::System, Path::new("/usr/bin/duck"));
         let launch = |look: Option<&str>, own_settings: bool| {
             let mut values = m.option_values(&BTreeMap::new());
             if let Some(look) = look {
                 values.insert(crate::look::OPTION.into(), Value::from(look));
             }
-            command(&LaunchInput {
-                manifest: &m,
-                installation: &inst,
-                game: &GameFile {
-                    path: rom.clone(),
-                    system: "psx".into(),
-                    content_dir: None,
-                    saves_key: None,
+            command_in(
+                &LaunchInput {
+                    manifest: &m,
+                    installation: &inst,
+                    game: &GameFile {
+                        path: rom.clone(),
+                        system: "psx".into(),
+                        content_dir: None,
+                        saves_key: None,
+                    },
+                    core: None,
+                    values: &values,
+                    bios: &BiosIndex::default(),
+                    own_settings,
+                    state: None,
                 },
-                core: None,
-                values: &values,
-                bios: &BiosIndex::default(),
-                own_settings,
-                state: None,
-            })
+                &roots,
+            )
             .unwrap();
             std::fs::read_to_string(&ini).unwrap_or_default()
         };
@@ -976,30 +964,83 @@ mod tests {
         // A settings file that can't be written doesn't stop the game.
         let blocker = root.join("blocker");
         std::fs::write(&blocker, b"file").unwrap();
-        let mut unwritable = m.clone();
-        if let Some(spec) = unwritable.look.as_mut() {
-            spec.ini = blocker.join("look.ini").display().to_string();
-        }
-        let mut values = unwritable.option_values(&BTreeMap::new());
+        let mut blocked = roots.clone();
+        blocked.home = blocker.clone();
+        let mut values = m.option_values(&BTreeMap::new());
         values.insert(crate::look::OPTION.into(), Value::from("smooth"));
-        let spec = command(&LaunchInput {
-            manifest: &unwritable,
-            installation: &inst,
-            game: &GameFile {
-                path: rom.clone(),
-                system: "psx".into(),
-                content_dir: None,
-                saves_key: None,
+        let spec = command_in(
+            &LaunchInput {
+                manifest: &m,
+                installation: &inst,
+                game: &GameFile {
+                    path: rom.clone(),
+                    system: "psx".into(),
+                    content_dir: None,
+                    saves_key: None,
+                },
+                core: None,
+                values: &values,
+                bios: &BiosIndex::default(),
+                own_settings: false,
+                state: None,
             },
-            core: None,
-            values: &values,
-            bios: &BiosIndex::default(),
-            own_settings: false,
-            state: None,
-        })
+            &blocked,
+        )
         .unwrap();
         assert!(spec.args.iter().any(|a| a == &rom.as_os_str().to_owned()));
-        assert!(!blocker.join("look.ini").exists());
+        assert!(blocker.is_file());
+    }
+
+    #[test]
+    fn a_duckstation_look_lands_in_the_file_retroachievements_sign_in_uses() {
+        let root = crate::test_root("launch-duckstation-look-file");
+        let rom = root.join("psx/Game.cue");
+        std::fs::create_dir_all(rom.parent().unwrap()).unwrap();
+        std::fs::write(&rom, b"FILE").unwrap();
+        let m = crate::engine("duckstation").unwrap();
+        let inst = installation("duckstation", Origin::System, &root.join("bin/duck"));
+        let mut values = m.option_values(&BTreeMap::new());
+        values.insert(crate::look::OPTION.into(), Value::from("sharp"));
+        let mut roots = crate::settings_files::Roots::under(&root, Os::Linux);
+        let login = crate::cheevos::Login {
+            username: "player".into(),
+            token: "TOKEN".into(),
+            hardcore: false,
+        };
+        // The XDG folder is where DuckStation reads when it is set, the
+        // Linux data folder otherwise.
+        for (xdg_config_set, folder) in [(false, "home/.local/share"), (true, "home/.config")] {
+            roots.xdg_config_set = xdg_config_set;
+            let file = root.join(folder).join("duckstation/settings.ini");
+            command_in(
+                &LaunchInput {
+                    manifest: &m,
+                    installation: &inst,
+                    game: &GameFile {
+                        path: rom.clone(),
+                        system: "psx".into(),
+                        content_dir: None,
+                        saves_key: None,
+                    },
+                    core: None,
+                    values: &values,
+                    bios: &BiosIndex::default(),
+                    own_settings: false,
+                    state: None,
+                },
+                &roots,
+            )
+            .unwrap();
+            let text = std::fs::read_to_string(&file).unwrap();
+            assert!(text.contains("Scaling = NearestInteger"), "{text}");
+
+            let crate::cheevos::Outcome::Enabled(signed_in) =
+                crate::cheevos::sign_in("duckstation", &inst, &login, &roots).unwrap()
+            else {
+                panic!("DuckStation is only enabled");
+            };
+            assert_eq!(signed_in, file);
+        }
     }
 
     #[test]
@@ -1249,16 +1290,10 @@ mod tests {
             thumbnail: None,
             core: None,
         };
-        let roots = crate::cheevos::Roots {
-            os: Os::Linux,
-            home: root.join("home"),
-            xdg_config: root.join("home/.config"),
-            documents: root.join("home/Documents"),
-            retroarch_home: root.join("retroarch"),
-        };
+        let roots = crate::settings_files::Roots::under(&root, Os::Linux);
         for (engine, system, ext) in [("duckstation", "psx", "cue"), ("pcsx2", "ps2", "iso")] {
             let m = crate::engine(engine).unwrap();
-            let inst = installation(engine, Origin::System, Path::new("/usr/bin/emu"));
+            let inst = installation(engine, Origin::System, &root.join("bin/emu"));
             let values = m.option_values(&BTreeMap::new());
             let rom = root.join(format!("{engine}/Game.{ext}"));
             let game = GameFile {
@@ -1416,27 +1451,34 @@ mod tests {
         saves_key: Option<&str>,
     ) -> Vec<String> {
         let m = crate::engine(engine).unwrap();
-        let inst = installation(engine, Origin::System, Path::new("/usr/bin/emu"));
+        let root = crate::test_root(&format!(
+            "launch-args-{engine}-{system}-{}",
+            saves_key.unwrap_or_default()
+        ));
+        let inst = installation(engine, Origin::System, &root.join("bin/emu"));
         let set: BTreeMap<String, Value> = set
             .iter()
             .map(|(k, v)| (k.to_string(), v.clone()))
             .collect();
         let values = m.option_values(&set);
-        command(&LaunchInput {
-            manifest: &m,
-            installation: &inst,
-            game: &GameFile {
-                path: rom.to_path_buf(),
-                system: system.into(),
-                content_dir: None,
-                saves_key: saves_key.map(str::to_string),
+        command_in(
+            &LaunchInput {
+                manifest: &m,
+                installation: &inst,
+                game: &GameFile {
+                    path: rom.to_path_buf(),
+                    system: system.into(),
+                    content_dir: None,
+                    saves_key: saves_key.map(str::to_string),
+                },
+                core: None,
+                values: &values,
+                bios: &BiosIndex::default(),
+                own_settings: false,
+                state: None,
             },
-            core: None,
-            values: &values,
-            bios: &BiosIndex::default(),
-            own_settings: false,
-            state: None,
-        })
+            &crate::settings_files::Roots::under(&root, Os::Linux),
+        )
         .unwrap()
         .args
         .iter()
@@ -1608,7 +1650,6 @@ mod tests {
             engine_home: String::new(),
             engine_dir: String::new(),
             data_dir: String::new(),
-            config_dir: String::new(),
             app_data: String::new(),
             xdg_data: String::new(),
             xdg_config: String::new(),

@@ -81,7 +81,7 @@
   },
   "flatpakDataIn": "config",
   "look": {
-    "ini": "{data_dir}/PSP/SYSTEM/ppsspp.ini",
+    "ini": "ppsspp.ini",
     "sections": ["DisplayLayout.Landscape", "Graphics"],
     "presets": {
       "sharp": { "BufferFiltering": "2", "DisplayIntegerScale": "True" },

@@ -389,7 +389,7 @@ pub(crate) async fn sign_in_emulators_at(
     };
     tokio::task::spawn_blocking(move || {
         let state = irori_engines::state::load();
-        let roots = cheevos::Roots::current();
+        let roots = irori_engines::settings_files::Roots::current();
         cheevos::SUPPORTED
             .iter()
             .filter_map(|id| {

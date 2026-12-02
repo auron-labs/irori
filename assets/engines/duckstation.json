@@ -85,7 +85,7 @@
   },
   "flatpakDataIn": "config",
   "look": {
-    "ini": "{data_dir}/settings.ini",
+    "ini": "settings.ini",
     "sections": ["Display"],
     "presets": {
       "sharp": { "Scaling": "NearestInteger", "Scaling24Bit": "NearestInteger" },
