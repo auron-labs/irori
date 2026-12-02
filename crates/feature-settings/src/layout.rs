@@ -407,8 +407,6 @@ fn general_subtab(path: &str) -> Option<&'static str> {
         | "noTrayIcon"
         | "exitToTray"
         | "minimizeOnLaunch"
-        | "darkTrayIcon"
-        | "iroriGenericTrayIcon"
         | "hideWindowOnProtocolLaunch"
         | "iroriUi.middleClickScroll"
         | "iroriUi.quickLaunchShortcut"
