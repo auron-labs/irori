@@ -68,3 +68,69 @@ fn store_price(p: &CatalogProduct, store: &'static str) -> Option<StorePrice> {
         store,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use irori_depot::test_server::{Resp, TestServer};
+
+    use super::*;
+    use crate::discounts::resolve_region;
+
+    /// Steam lists Hades for 12.49 euros; GOG's answer is `gog`.
+    fn stores(gog: Resp) -> (TestServer, Endpoints) {
+        let gog = std::sync::Mutex::new(Some(gog));
+        let server = TestServer::start(move |req| {
+            if req.path.starts_with("/steam/") {
+                return Resp::json(serde_json::json!({ "items": [{
+                    "id": 1145360,
+                    "name": "Hades",
+                    "price": {"currency": "EUR", "initial": 2499, "final": 1249},
+                }]}));
+            }
+            gog.lock()
+                .ok()
+                .and_then(|mut gog| gog.take())
+                .unwrap_or_else(|| Resp::status(500))
+        });
+        let endpoints = Endpoints {
+            steam_search: server.url("/steam/storesearch/"),
+            gog_catalog: server.url("/gog/catalog"),
+            ..Endpoints::default()
+        };
+        (server, endpoints)
+    }
+
+    async fn price(endpoints: &Endpoints) -> Result<Option<StorePrice>> {
+        let region = resolve_region("DE", None);
+        current_official_price(endpoints, "Hades", Some("1145360"), region).await
+    }
+
+    #[tokio::test]
+    async fn one_store_failing_leaves_the_other_ones_price() {
+        let (_server, endpoints) = stores(Resp::status(500));
+        let found = price(&endpoints).await.unwrap().unwrap();
+        assert_eq!((found.cents, found.store), (1249, "Steam"));
+    }
+
+    #[tokio::test]
+    async fn the_lowest_price_of_the_stores_listing_the_game_wins() {
+        let gog = Resp::json(serde_json::json!({"pages": 1, "products": [{
+            "id": "1207658924", "title": "Hades",
+            "price": {"final": "€9.99", "base": "€24.99", "discount": "-60%",
+                "finalMoney": {"amount": "9.99", "currency": "EUR"}},
+        }]}));
+        let (_server, endpoints) = stores(gog);
+        let found = price(&endpoints).await.unwrap().unwrap();
+        assert_eq!((found.cents, found.store), (999, "GOG"));
+    }
+
+    #[tokio::test]
+    async fn no_store_to_ask_is_an_error() {
+        let endpoints = Endpoints {
+            steam_search: "http://127.0.0.1:1/steam/".into(),
+            gog_catalog: "http://127.0.0.1:1/gog/".into(),
+            ..Endpoints::default()
+        };
+        assert!(price(&endpoints).await.is_err());
+    }
+}

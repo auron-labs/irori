@@ -38,9 +38,16 @@ struct Fixture {
     _shared: parking_lot::MutexGuard<'static, ()>,
 }
 
-/// A backend with Hades watched, a GG.deals key saved and `owned` in the
-/// library.
+/// A backend with a GG.deals key saved and `owned` in the library, whose UI
+/// is listening.
 fn fixture(owned: &[(&str, &str)]) -> Fixture {
+    let f = starting_fixture(owned);
+    f.b.bus.ui_listening();
+    f
+}
+
+/// As [`fixture`], but the UI has not subscribed yet, as while Irori starts.
+fn starting_fixture(owned: &[(&str, &str)]) -> Fixture {
     let shared = SHARED.lock();
     isolate_paths();
     let owned: Vec<(String, String)> = owned
@@ -58,6 +65,7 @@ fn fixture(owned: &[(&str, &str)]) -> Fixture {
     let rt = b.runtime().enter();
     b.rebuild_library();
     b.userdata.update(None, |d| d.watches.clear());
+    b.settings.update_app(|app| app.deals = true);
     *b.price_watch.checked_at.lock() = 0;
     let answer = Arc::new(Mutex::new(Answer::Prices {
         now: 8.49,
@@ -193,16 +201,16 @@ fn a_game_at_its_lowest_price_alerts_once_and_again_only_when_cheaper() {
     let alerts = f.check(START);
     assert_eq!(alerts.len(), 1);
     let n = &alerts[0];
-    assert_eq!(n.title_key, Some("shell.notice.price_alert_low"));
+    assert_eq!(n.title_key, Some("shell.notice.price_alert_low_anywhere"));
     assert_eq!(n.deal.as_deref(), Some(HADES));
     assert_eq!(
         n.args,
         [
             ("title", "Hades".to_string()),
             ("price", "€8.49".to_string()),
-            ("store", "GOG".to_string()),
         ]
     );
+    assert_eq!(n.title, "Hades is at its lowest price ever: €8.49");
     assert_eq!(f.last_alerted(), Some(849));
 
     // Not due again within the day, and the same price the next day is old news.
@@ -267,6 +275,36 @@ fn nothing_is_asked_while_nothing_can_be_checked() {
 }
 
 #[test]
+fn nothing_is_asked_while_deals_are_off() {
+    let mut f = fixture(&[]);
+    f.watch_hades();
+    f.b.settings.update_app(|app| app.deals = false);
+    assert!(f.check(START).is_empty());
+    assert_eq!(f.requests(), 0);
+
+    f.b.settings.update_app(|app| app.deals = true);
+    assert_eq!(f.check(START).len(), 1);
+}
+
+#[test]
+fn an_alert_raised_while_starting_waits_for_the_ui() {
+    let mut f = starting_fixture(&[]);
+    f.watch_hades();
+    assert!(f.check(START).is_empty());
+    assert_eq!(f.last_alerted(), Some(849));
+
+    f.b.bus.ui_listening();
+    let held: Vec<Notice> = std::iter::from_fn(|| f.rx.try_recv().ok())
+        .filter_map(|e| match e {
+            Event::Notice(n) => Some(n),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].deal.as_deref(), Some(HADES));
+}
+
+#[test]
 fn offline_skips_quietly_and_checks_when_back() {
     let mut f = fixture(&[]);
     f.watch_hades();
@@ -313,14 +351,16 @@ fn a_target_price_alerts_at_or_below_it_once_and_again_when_cheaper() {
     f.set(8.99, 5.00);
     let alerts = f.check(START + DAY);
     assert_eq!(alerts.len(), 1);
-    assert_eq!(alerts[0].title_key, Some("shell.notice.price_alert_target"));
+    assert_eq!(
+        alerts[0].title_key,
+        Some("shell.notice.price_alert_target_anywhere")
+    );
     assert_eq!(alerts[0].deal.as_deref(), Some(HADES));
     assert_eq!(
         alerts[0].args,
         [
             ("title", "Hades".to_string()),
             ("price", "€8.99".to_string()),
-            ("store", "GOG".to_string()),
         ]
     );
     assert_eq!(f.last_alerted(), Some(899));
@@ -351,6 +391,7 @@ fn a_target_price_is_watched_through_the_stores_without_a_ggdeals_key() {
     *f.steam_price.lock() = Some(8.49);
     let alerts = f.check(START + DAY);
     assert_eq!(alerts.len(), 1);
+    assert_eq!(alerts[0].title_key, Some("shell.notice.price_alert_target"));
     assert_eq!(
         alerts[0].args,
         [
@@ -358,6 +399,10 @@ fn a_target_price_is_watched_through_the_stores_without_a_ggdeals_key() {
             ("price", "€8.49".to_string()),
             ("store", "Steam".to_string()),
         ]
+    );
+    assert_eq!(
+        alerts[0].title,
+        "Hades reached your target price: €8.49 on Steam"
     );
     assert_eq!(f.last_alerted(), Some(849));
     assert!(f.check(START + 2 * DAY).is_empty());

@@ -19,6 +19,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
+use futures::StreamExt as _;
 use irori_core::{Notice, NoticeLevel, json_store, sort_key};
 use irori_extras::discounts::{self, GgDealsPrice, StorePrice};
 use parking_lot::Mutex;
@@ -28,6 +29,9 @@ use crate::Backend;
 
 /// How often the prices are checked, in seconds.
 const CHECK_EVERY: u64 = 24 * 60 * 60;
+
+/// How many games' store prices are looked up at once.
+const LOOKUPS_AT_ONCE: usize = 4;
 
 /// What a watched game's price should do for the user to be told.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -246,17 +250,21 @@ impl Backend {
                 }
             }
         }
-        for (key, w, _) in watches.iter().filter(|(_, _, s)| *s == Source::Search) {
-            let found = discounts::current_official_price(
-                &endpoints,
-                &w.title,
-                w.steam_app_id.as_deref(),
-                region,
-            )
+        let lookups: Vec<_> = watches
+            .iter()
+            .filter(|(_, _, source)| *source == Source::Search)
+            .map(|(key, w, _)| {
+                lookup_store_price(endpoints.clone(), key.clone(), w.clone(), region)
+            })
+            .collect();
+        let found: Vec<_> = futures::stream::iter(lookups)
+            .buffer_unordered(LOOKUPS_AT_ONCE)
+            .collect()
             .await;
+        for (key, w, found) in found {
             match found {
                 Ok(Some(price)) => {
-                    offers.insert(key.clone(), Offer::from_store(price));
+                    offers.insert(key, Offer::from_store(price));
                 }
                 Ok(None) => tracing::debug!("no store lists {} right now", w.title),
                 Err(e) => tracing::warn!("looking up the price of {}: {e:#}", w.title),
@@ -279,9 +287,28 @@ impl Backend {
             changed
         });
         for notice in verdicts.into_iter().filter_map(|v| v.alert) {
-            self.bus.notice(notice);
+            // The check runs while Irori starts, before the UI listens.
+            self.bus.startup_notice(notice);
         }
     }
+}
+
+/// What the Steam and GOG stores list for the watched game `key` now. Owns
+/// what it needs so many of these can be polled together.
+async fn lookup_store_price(
+    endpoints: discounts::Endpoints,
+    key: String,
+    entry: WatchEntry,
+    region: &'static discounts::DealsRegion,
+) -> (String, WatchEntry, anyhow::Result<Option<StorePrice>>) {
+    let found = discounts::current_official_price(
+        &endpoints,
+        &entry.title,
+        entry.steam_app_id.as_deref(),
+        region,
+    )
+    .await;
+    (key, entry, found)
 }
 
 /// Where a watched game's current price comes from.
@@ -309,7 +336,8 @@ struct Offer {
     currency: String,
     /// The price as the user reads it.
     shown: String,
-    /// The store asking it, when it isn't the one the game was watched from.
+    /// The store asking it; GG.deals prices are the best across the official
+    /// stores and name none.
     store: Option<String>,
     /// The lowest price GG.deals knows of, when it was asked.
     historical_low_cents: Option<u64>,
@@ -341,24 +369,20 @@ impl Offer {
 /// the price now recorded as alerted. Nothing when the price can't be told
 /// from the condition.
 fn judge(key: &str, entry: &WatchEntry, offer: &Offer) -> Option<Verdict> {
-    let (met, notice_key) = match &entry.condition {
-        WatchCondition::HistoricalLow => (
-            discounts::is_at_historical_low(offer.cents, offer.historical_low_cents),
-            "shell.notice.price_alert_low",
-        ),
+    let met = match &entry.condition {
+        WatchCondition::HistoricalLow => {
+            discounts::is_at_historical_low(offer.cents, offer.historical_low_cents)
+        }
         WatchCondition::Target { cents, currency } => {
             if !offer.currency.eq_ignore_ascii_case(currency) {
-                tracing::debug!(
-                    "{} is priced in {}, not the {currency} of its target",
+                tracing::info!(
+                    "{} is priced in {}, not the {currency} of its target; not checked",
                     entry.title,
                     offer.currency
                 );
                 return None;
             }
-            (
-                offer.cents.is_some_and(|now| now <= *cents),
-                "shell.notice.price_alert_target",
-            )
+            offer.cents.is_some_and(|now| now <= *cents)
         }
     };
     let Some(cents) = offer.cents.filter(|_| met) else {
@@ -371,26 +395,33 @@ fn judge(key: &str, entry: &WatchEntry, offer: &Offer) -> Option<Verdict> {
     let lower = entry.last_alerted_cents.is_none_or(|last| cents < last);
     let alert = lower.then(|| {
         let shown = offer.shown.as_str();
-        let store = offer
-            .store
-            .as_deref()
-            .or(Some(entry.store.as_str()).filter(|s| !s.is_empty()))
-            .unwrap_or("GG.deals");
         let title = entry.title.as_str();
-        let text = match entry.condition {
-            WatchCondition::HistoricalLow => {
-                format!("{title} is at its lowest price ever: {shown} on {store}")
-            }
-            WatchCondition::Target { .. } => {
-                format!("{title} is at your target price: {shown} on {store}")
-            }
-        };
-        Notice::new(NoticeLevel::Info, text)
-            .keys(
-                notice_key,
+        let (notice_key, text, store) = match (&entry.condition, offer.store.as_deref()) {
+            (WatchCondition::HistoricalLow, Some(store)) => (
+                "shell.notice.price_alert_low",
+                format!("{title} is at its lowest price ever: {shown} on {store}"),
+                Some(store),
+            ),
+            (WatchCondition::HistoricalLow, None) => (
+                "shell.notice.price_alert_low_anywhere",
+                format!("{title} is at its lowest price ever: {shown}"),
                 None,
-                &[("title", &entry.title), ("price", shown), ("store", store)],
-            )
+            ),
+            (WatchCondition::Target { .. }, Some(store)) => (
+                "shell.notice.price_alert_target",
+                format!("{title} reached your target price: {shown} on {store}"),
+                Some(store),
+            ),
+            (WatchCondition::Target { .. }, None) => (
+                "shell.notice.price_alert_target_anywhere",
+                format!("{title} reached your target price: {shown}"),
+                None,
+            ),
+        };
+        let mut args = vec![("title", title), ("price", shown)];
+        args.extend(store.map(|store| ("store", store)));
+        Notice::new(NoticeLevel::Info, text)
+            .keys(notice_key, None, &args)
             .deal(key)
     });
     Some(Verdict {
