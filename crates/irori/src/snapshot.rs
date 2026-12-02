@@ -21,6 +21,15 @@
 //! Big Picture is shown, the computer has a fake battery (18%, charging) and
 //! all three power modes, Balanced in use, so the real ones are never read.
 //!
+//! `IRORI_SNAPSHOT_LOOKS` adds ROMs of psx, ps2, psp, gamecube, wii and nes,
+//! played with the standalone emulators that apply a Look, for the Look rows
+//! of `irori://emulators` and of a ROM's settings
+//! (`irori://game-settings/psx-0/gpu`; the harness's own link, as no real one
+//! opens a game's settings). `IRORI_SNAPSHOT_CLICK=x:y,x:y` clicks at those
+//! logical pixels once the window is up (the Emulators page's Systems tab,
+//! then its search), and `IRORI_SNAPSHOT_TYPE` types text into what has the
+//! focus then (`crt` opens the Look rows).
+//!
 //! `IRORI_SNAPSHOT_BP_OPEN` opens something over Big Picture before the
 //! screenshot, and is part of the file name: `menu` for the quick menu,
 //! `power_mode` for its power mode chooser, `ingame` for the in-game overlay
@@ -36,8 +45,9 @@ use futures::stream::{self, BoxStream};
 use futures::{FutureExt as _, StreamExt as _};
 use gpui_kit::component::TitleBar;
 use gpui_kit::{
-    AnyWindowHandle, AppContext as _, Bounds, HeadlessAppContext, WindowBounds, WindowDecorations,
-    WindowOptions, px, size,
+    AnyWindowHandle, AppContext as _, Bounds, HeadlessAppContext, Keystroke, Modifiers,
+    MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point, WindowBounds,
+    WindowDecorations, WindowOptions, point, px, size,
 };
 use irori_core::settings::ThemePreference;
 use irori_core::{
@@ -60,7 +70,7 @@ struct MemoryStore {
 }
 
 impl MemoryStore {
-    fn new(roms: bool) -> Arc<Self> {
+    fn new(roms: bool, looks: bool) -> Arc<Self> {
         let titles: [(&str, &str, bool); 12] = [
             ("1", "Alan Wake", false),
             ("2", "Celeste", true),
@@ -102,6 +112,9 @@ impl MemoryStore {
             .collect();
         if roms {
             games.extend(rom_games());
+        }
+        if looks {
+            games.extend(look_games());
         }
         Arc::new(Self { games })
     }
@@ -248,6 +261,63 @@ fn rom_games() -> Vec<Arc<GameInfo>> {
         .collect()
 }
 
+/// ROMs for the Look screens (shown only when `IRORI_SNAPSHOT_LOOKS` is
+/// set): (app, title, system). `psx-1` is played with RetroArch, the rest
+/// with the emulator [`seed_looks`] picks for their system.
+const LOOK_ROMS: [(&str, &str, &str); 7] = [
+    ("psx-0", "Crash Bandicoot", "psx"),
+    ("psx-1", "Spyro the Dragon", "psx"),
+    ("ps2-0", "Okami", "ps2"),
+    ("psp-0", "Patapon", "psp"),
+    ("gamecube-0", "Metroid Prime", "gamecube"),
+    ("wii-0", "Wii Sports", "wii"),
+    ("nes-0", "Super Mario Bros. 3", "nes"),
+];
+
+fn look_games() -> Vec<Arc<GameInfo>> {
+    LOOK_ROMS
+        .into_iter()
+        .map(|(app, title, system)| {
+            Arc::new(
+                GameInfo {
+                    runner: Some(Runner::Emulation),
+                    app_name: app.into(),
+                    title: title.into(),
+                    system: Some(system.into()),
+                    is_installed: true,
+                    install: Some(irori_core::InstalledInfo {
+                        install_path: format!("/nonexistent/irori-snapshots/{app}"),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }
+                .finalize(),
+            )
+        })
+        .collect()
+}
+
+/// Play the Look systems with the standalone emulators that apply a Look
+/// (RetroArch for the NES, by default), and `psx-1` with RetroArch.
+fn seed_looks(backend: &Backend) {
+    backend.settings.update_app(|app| {
+        for (system, engine) in [
+            ("psx", "duckstation"),
+            ("ps2", "pcsx2"),
+            ("psp", "ppsspp"),
+            ("gamecube", "dolphin"),
+            ("wii", "dolphin"),
+        ] {
+            app.system_engines.insert(system.into(), engine.into());
+        }
+    });
+    backend.settings.set_game_value(
+        &GameId::new(Runner::Emulation, "psx-1"),
+        "iroriEngine",
+        Some("retroarch:swanstation".into()),
+    );
+}
+
 #[async_trait]
 impl Store for MemoryStore {
     fn runner(&self) -> Runner {
@@ -386,6 +456,50 @@ fn press(cx: &mut HeadlessAppContext, window: AnyWindowHandle, action: impl gpui
     settle(cx, window);
 }
 
+/// Click at `at` (logical pixels) in `window`, as a mouse would.
+fn click(cx: &mut HeadlessAppContext, window: AnyWindowHandle, at: Point<Pixels>) {
+    cx.update_window(window, |_, window, cx| {
+        window.dispatch_event(
+            PlatformInput::MouseDown(MouseDownEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+                first_mouse: false,
+            }),
+            cx,
+        );
+        window.dispatch_event(
+            PlatformInput::MouseUp(MouseUpEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+            }),
+            cx,
+        );
+    })
+    .expect("window is open");
+    settle(cx, window);
+}
+
+/// Type `text` into what has the focus.
+fn type_text(cx: &mut HeadlessAppContext, window: AnyWindowHandle, text: &str) {
+    cx.update_window(window, |_, window, cx| {
+        for c in text.chars() {
+            let key = if c == ' ' {
+                "space".to_string()
+            } else {
+                c.to_string()
+            };
+            let keystroke = Keystroke::parse(&key).expect("a key");
+            window.dispatch_keystroke(keystroke, cx);
+        }
+    })
+    .expect("window is open");
+    settle(cx, window);
+}
+
 /// Open what `open` names over Big Picture in `window`. Returns the window to
 /// photograph: the in-game overlay has one of its own.
 fn open_over_big_picture(
@@ -446,7 +560,18 @@ fn window_size() -> (f32, f32) {
 }
 
 /// The route an `irori://` link opens, as the command line reads it.
+/// `irori://game-settings/<app>/<section>` (a ROM's settings) is the harness's
+/// own: no link opens a game's settings.
 fn route_of(link: &str) -> Route {
+    if let Some(rest) = link.strip_prefix("irori://game-settings/") {
+        let (app, section) = rest.split_once('/').unwrap_or_else(|| {
+            panic!("{link:?} must look like irori://game-settings/<app>/<section>")
+        });
+        return Route::GameSettings(
+            GameId::new(Runner::Emulation, app),
+            section.to_string().into(),
+        );
+    }
     let cli = Cli::parse([link.to_string()]);
     match (cli.open, cli.route) {
         (Some(id), _) => Route::Game(id),
@@ -537,14 +662,27 @@ fn snapshot() {
         std::fs::create_dir_all(marker.parent().expect("state folder")).expect("state folder");
         std::fs::write(marker, "done\n").expect("welcome marker written");
     }
-    let store: DynStore = MemoryStore::new(systems.is_some());
-    let expected = 12
-        + if systems.is_some() {
+    let looks = std::env::var_os("IRORI_SNAPSHOT_LOOKS").is_some();
+    let store: DynStore = MemoryStore::new(systems.is_some(), looks);
+    let expected =
+        12 + if systems.is_some() {
             rom_games().len()
         } else {
             0
-        };
+        } + if looks { look_games().len() } else { 0 };
     let backend = Backend::start_for_tests(move |_, _| vec![store]).expect("backend starts");
+    if looks {
+        seed_looks(&backend);
+    }
+    let typed = std::env::var("IRORI_SNAPSHOT_TYPE").ok();
+    let clicks: Vec<Point<Pixels>> = list("CLICK", "")
+        .iter()
+        .map(|at| {
+            at.split_once(':')
+                .and_then(|(x, y)| Some(point(px(x.parse().ok()?), px(y.parse().ok()?))))
+                .unwrap_or_else(|| panic!("IRORI_SNAPSHOT_CLICK takes x:y,x:y, not {at:?}"))
+        })
+        .collect();
     let links = list("LINKS", "irori://library");
     if systems.is_some() || open.is_some() || links.iter().any(|l| route_of(l) == Route::BigPicture)
     {
@@ -626,6 +764,12 @@ fn snapshot() {
                     })
                     .expect("window opens");
                 settle(&mut cx, window);
+                for at in &clicks {
+                    click(&mut cx, window, *at);
+                }
+                if let Some(text) = &typed {
+                    type_text(&mut cx, window, text);
+                }
                 let shown = match open {
                     Some(open) => open_over_big_picture(&mut cx, &backend, window, open),
                     None => window,
