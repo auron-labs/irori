@@ -180,18 +180,21 @@ impl Cli {
                     .filter(|s| is_slug(s))
             }
             "settings" => {
-                // `<section>` or `<section>/<tab>`, as the settings page reads them.
-                let section = decode(url.path().trim_matches('/'));
-                let first = section.split('/').next().unwrap_or_default();
-                if matches!(first, "accounts" | "account" | "login") {
+                let section = url
+                    .path_segments()
+                    .map(|s| {
+                        s.filter(|p| !p.is_empty())
+                            .map(decode)
+                            .collect::<Vec<_>>()
+                            .join("/")
+                    })
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "general".to_string());
+                if matches!(section.as_str(), "accounts" | "account" | "login") {
                     self.route = Some(Route::Stores);
                     self.stores_tab = Some("stores".into());
                 } else {
-                    self.route = Some(Route::Settings(if section.is_empty() {
-                        "general".into()
-                    } else {
-                        section.into()
-                    }));
+                    self.route = Some(Route::Settings(section.into()));
                 }
             }
             _ => {}
