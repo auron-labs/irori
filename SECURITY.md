@@ -79,6 +79,10 @@ Earlier saves, including the cloud copy Irori keeps before a forced upload repla
 - Protected folders, including directories managed by other game launchers.
 - Folders Irori only reads, anything inside them and any folder holding one (a RomM library folder, below).
 
+### Same-Volume Mod Staging Mirror
+
+On Windows, when a game is installed on a different drive or mount from Irori's data directory, `crates/mods/src/mirror.rs` creates a per-game mirror beside the game folder (`<game_parent>/.irori-mods/<runner>/<app>/`) so enabled mods can be hard-linked into the game folder without copying gigabytes on every launch. The mirror never lives inside the game directory, keeps `<data>/mods` immutable, is accounted for in `Settings > Storage`, and is removed through `fs_guard::ensure_deletable` when mods or the game are removed.
+
 ### Community Install Script Interpreter
 
 [`crates/scripts`](crates/scripts/src/lib.rs) parses Lutris community install scripts into a typed execution plan rather than evaluating arbitrary code:
