@@ -19,7 +19,7 @@ use crate::install::{
     ExtraFile, InstallInfo, InstallRequest, Outcome, ProgressSink, RemoveArgs, SyncDirection,
     UpdateRequest,
 };
-use crate::launch::{LaunchPlan, LaunchRequest, SaveState};
+use crate::launch::{LaunchPlan, LaunchRequest, PrepareReport, PrepareRequest, SaveState};
 use crate::process::CancellationToken;
 use crate::runner::{InstallPlatform, Runner};
 use crate::settings::GameSettings;
@@ -456,6 +456,31 @@ pub trait Store: Send + Sync + 'static {
     }
 
     // ---- launching -----------------------------------------------------
+
+    /// Whether the store still has un-run first-launch preparation for
+    /// `app_name` in `prefix` (or on the host when `prefix` is `None`).
+    /// Must stay local and fast (no network or subprocesses).
+    async fn needs_prepare(&self, _app_name: &str, _prefix: Option<&Path>) -> bool {
+        false
+    }
+
+    /// Download store-level runtime dependencies needed for offline first
+    /// launch (such as GOG redistributables or the Amazon Games SDK) during
+    /// an explicit `install` or `update`.
+    async fn prefetch_dependencies(&self, _app_name: &str, _ctx: OpContext) -> Result<()> {
+        Ok(())
+    }
+
+    /// Run store-specific first-launch preparation (redistributables, setup
+    /// scripts, overlays) without starting the game.
+    async fn prepare(
+        &self,
+        _app_name: &str,
+        _request: &PrepareRequest,
+        _ctx: OpContext,
+    ) -> Result<PrepareReport> {
+        Ok(PrepareReport::default())
+    }
 
     /// The ways to start the game: alternatives the store offers, then (for
     /// a ROM game) Continue from its newest save state.
