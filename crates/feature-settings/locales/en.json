@@ -2836,9 +2836,16 @@
   "settings.imports.auto_sync": "Auto-sync",
   "settings.imports.manual_only": "Manual only",
   "settings.about.credit_recomplauncher": "RecompLauncher catalog",
+  "settings.field.preferred_regions.help": "When a ROM has several versions, the one from the region highest in this list plays by default.",
+  "settings.field.preferred_regions.label": "Preferred regions",
   "settings.field.recomps.label": "Show Recomp catalog",
   "settings.field.recomps.help": "Shows the Recomp tab on the Stores page to browse and install native PC ports and recompilations. Loaded only when opened.",
   "settings.field.recomps_catalog_url.label": "Custom Recomp catalog URL",
   "settings.field.recomps_catalog_url.help": "Optional JSON catalog URL overriding the default RecompLauncher PC catalog. Leave empty to use the default catalog.",
-  "settings.field.recomps_catalog_url.off": "Turn on Show Recomp catalog to override its catalog URL."
+  "settings.field.recomps_catalog_url.off": "Turn on Show Recomp catalog to override its catalog URL.",
+  "settings.preferred_regions.move_down": "Move down",
+  "settings.preferred_regions.move_down_named": "Move {region} down",
+  "settings.preferred_regions.move_up": "Move up",
+  "settings.preferred_regions.move_up_named": "Move {region} up",
+  "settings.preferred_regions.use_system": "Use my system’s regions"
 }

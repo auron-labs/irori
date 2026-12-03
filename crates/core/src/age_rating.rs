@@ -449,7 +449,7 @@ fn by_region(region: &str) -> RatingSystem {
 
 /// `pt_BR` → (`pt`, `BR`), `en-US.UTF-8` → (`en`, `US`), `zh_Hant` → (`zh`,
 /// none: a script, not a region).
-fn split_locale(locale: &str) -> (String, Option<String>) {
+pub(crate) fn split_locale(locale: &str) -> (String, Option<String>) {
     let locale = locale.split(['.', '@']).next().unwrap_or("");
     let mut parts = locale.split(['_', '-']);
     let language = parts.next().unwrap_or("").to_ascii_lowercase();

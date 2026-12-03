@@ -221,6 +221,9 @@ pub enum CustomKind {
     DownloadSpeed,
     /// Network connectivity mode as a 3-way segmented control with live mode hint.
     NetworkMode,
+    /// The regions whose ROM version plays by default, reordered with up and
+    /// down buttons.
+    PreferredRegions,
 }
 
 /// Rows rendered by a self-contained panel (status plus actions) instead of

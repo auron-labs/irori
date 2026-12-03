@@ -16,8 +16,9 @@
 //! the user picked (`GameOverrides::default_copy`), then the one played last,
 //! then the first store in Irori's order. An entry of ROMs only also ranks,
 //! after the installed and picked ones, releases before pre-releases
-//! ([`PRE_RELEASES`]), then the best region ([`REGION_ORDER`]), then the
-//! newest revision. Every copy keeps its own [`GameId`], playtime and
+//! ([`PRE_RELEASES`]), then the best of the user's preferred regions
+//! ([`irori_core::rom_regions::preferred_regions`]), then the newest
+//! revision. Every copy keeps its own [`GameId`], playtime and
 //! achievements; only the list shows them as one.
 //!
 //! Games Irori leaves apart that are linked to the same Steam app (another
@@ -44,9 +45,6 @@ pub struct Grouped {
     pub groups: Vec<Arc<[GameId]>>,
 }
 
-/// The regions whose ROM version plays by default, best first.
-const REGION_ORDER: &[&str] = &["World", "USA", "Europe", "Japan"];
-
 /// The badges of ROMs that are not the finished release.
 const PRE_RELEASES: &[&str] = &["Beta", "Proto", "Demo", "Sample"];
 
@@ -61,18 +59,18 @@ fn disc(tags: &[String]) -> Option<&str> {
         .find(|tag| tag.starts_with("Disc "))
 }
 
-/// The place of the best of a ROM's regions in [`REGION_ORDER`]; past its end
-/// when none is listed.
-fn region_rank(tags: &[String]) -> usize {
+/// The place of the best of a ROM's regions in `preferred`; past its end when
+/// none is listed.
+fn region_rank(tags: &[String], preferred: &[String]) -> usize {
     tags.iter()
         .flat_map(|tag| tag.split(','))
         .filter_map(|region| {
-            REGION_ORDER
+            preferred
                 .iter()
                 .position(|r| r.eq_ignore_ascii_case(region.trim()))
         })
         .min()
-        .unwrap_or(REGION_ORDER.len())
+        .unwrap_or(preferred.len())
 }
 
 /// A ROM's revision from its tags, greater when newer; `None` for the
@@ -125,7 +123,13 @@ impl Sets {
 }
 
 /// Sort `games` into entries. With `enabled` false every game is its own.
-pub fn group(games: Vec<Arc<GameInfo>>, user: &UserData, enabled: bool) -> Grouped {
+/// `regions` are the ROM regions the user prefers, best first.
+pub fn group(
+    games: Vec<Arc<GameInfo>>,
+    user: &UserData,
+    enabled: bool,
+    regions: &[String],
+) -> Grouped {
     if !enabled || games.len() < 2 {
         return Grouped {
             entries: games,
@@ -235,7 +239,7 @@ pub fn group(games: Vec<Arc<GameInfo>>, user: &UserData, enabled: bool) -> Group
             let version = all_roms.then(|| {
                 (
                     has_tag(tags, PRE_RELEASES),
-                    region_rank(tags),
+                    region_rank(tags, regions),
                     Reverse(revision(tags)),
                 )
             });
@@ -308,6 +312,11 @@ mod tests {
 
     use super::*;
 
+    /// The order of a locale that names no region.
+    fn fallback() -> Vec<String> {
+        irori_core::rom_regions::preferred_regions(&[], None)
+    }
+
     fn game(runner: Runner, app: &str, title: &str) -> Arc<GameInfo> {
         with(runner, app, title, |_| {})
     }
@@ -346,7 +355,7 @@ mod tests {
             game(Runner::Gog, "1", "Celeste"),
             game(Runner::Gog, "2", "Hades"),
         ];
-        let grouped = group(games, &UserData::default(), true);
+        let grouped = group(games, &UserData::default(), true, &fallback());
         assert_eq!(grouped.entries.len(), 2);
         assert_eq!(grouped.others.len(), 2);
         assert_eq!(
@@ -361,7 +370,12 @@ mod tests {
             .chain(&grouped.others)
             .cloned()
             .collect();
-        assert_eq!(group(games, &UserData::default(), false).entries.len(), 4);
+        assert_eq!(
+            group(games, &UserData::default(), false, &fallback())
+                .entries
+                .len(),
+            4
+        );
     }
 
     #[test]
@@ -391,7 +405,7 @@ mod tests {
                 g.release_date = Some("2017-07-07".into())
             }),
         ];
-        let grouped = group(games, &UserData::default(), true);
+        let grouped = group(games, &UserData::default(), true, &fallback());
         assert_eq!(groups(&grouped), [vec!["gog:11", "steam:10"]]);
     }
 
@@ -412,14 +426,16 @@ mod tests {
                 ..Default::default()
             },
         );
-        let grouped = group(games(), &user, true);
+        let grouped = group(games(), &user, true, &fallback());
         assert_eq!(grouped.entries[0].id().key(), "steam:2");
         assert_eq!(grouped.groups[0][1].key(), "legendary:3");
         // Without an installed copy the chosen one leads.
         let mut uninstalled = games();
         uninstalled[1] = game(Runner::Steam, "2", "Hades");
         assert_eq!(
-            group(uninstalled, &user, true).entries[0].id().key(),
+            group(uninstalled, &user, true, &fallback()).entries[0]
+                .id()
+                .key(),
             "legendary:3"
         );
     }
@@ -487,7 +503,7 @@ mod tests {
             game(Steam, "613830", "Chrono Trigger"),
         ];
         let mut user = UserData::default();
-        let grouped = group(games.clone(), &user, true);
+        let grouped = group(games.clone(), &user, true, &fallback());
         assert_eq!(
             groups(&grouped),
             [
@@ -496,7 +512,12 @@ mod tests {
             ]
         );
         assert_eq!(grouped.entries.len(), 4);
-        assert_eq!(group(games.clone(), &user, false).entries.len(), 6);
+        assert_eq!(
+            group(games.clone(), &user, false, &fallback())
+                .entries
+                .len(),
+            6
+        );
         user.overrides.insert(
             "emulation:jpn".into(),
             GameOverrides {
@@ -505,7 +526,7 @@ mod tests {
             },
         );
         assert_eq!(
-            groups(&group(games, &user, true)),
+            groups(&group(games, &user, true, &fallback())),
             [vec!["romm:2", "romm:1"]]
         );
     }
@@ -518,7 +539,7 @@ mod tests {
             disc("usa2", &["USA", "Disc 2"]),
             disc("eu1", &["Europe", "Disc 1"]),
         ];
-        let grouped = group(games, &UserData::default(), true);
+        let grouped = group(games, &UserData::default(), true, &fallback());
         assert_eq!(groups(&grouped), [["emulation:usa1", "emulation:eu1"]]);
         assert_eq!(grouped.entries.len(), 2);
     }
@@ -531,7 +552,7 @@ mod tests {
             file("update", &["Update", "V131072"]),
             file("dlc", &["DLC", "V0"]),
         ];
-        let grouped = group(games, &UserData::default(), true);
+        let grouped = group(games, &UserData::default(), true, &fallback());
         assert!(grouped.groups.is_empty());
         assert_eq!(grouped.entries.len(), 3);
     }
@@ -544,7 +565,7 @@ mod tests {
             .map(|kind| version(kind, &["World", kind]))
             .collect();
         games.push(version("retail", &["Brazil"]));
-        let grouped = group(games, &UserData::default(), true);
+        let grouped = group(games, &UserData::default(), true, &fallback());
         assert_eq!(grouped.entries[0].app_name, "retail");
     }
 
@@ -561,7 +582,7 @@ mod tests {
             version("world", &["World"]),
         ];
         let order = |games: &[Arc<GameInfo>], user: &UserData| {
-            groups(&group(games.to_vec(), user, true)).remove(0)
+            groups(&group(games.to_vec(), user, true, &fallback())).remove(0)
         };
         let keys = |apps: &[&str]| -> Vec<String> {
             apps.iter().map(|app| format!("emulation:{app}")).collect()
@@ -598,9 +619,25 @@ mod tests {
                 version("older", &["USA", older]),
                 version("newer", &["USA", newer]),
             ];
-            let grouped = group(games, &UserData::default(), true);
+            let grouped = group(games, &UserData::default(), true, &fallback());
             assert_eq!(grouped.entries[0].app_name, "newer", "{newer} over {older}");
         }
+    }
+
+    #[test]
+    fn the_preferred_regions_pick_the_default_rom_version() {
+        let version = |app: &str, tags: &[&str]| rom(Runner::Emulation, app, "Zelda", "snes", tags);
+        let games = vec![
+            version("world", &["World"]),
+            version("usa", &["USA"]),
+            version("japan", &["Japan"]),
+        ];
+        let preferred = ["Japan".to_string(), "USA".to_string()];
+        let grouped = group(games, &UserData::default(), true, &preferred);
+        assert_eq!(
+            groups(&grouped),
+            [["emulation:japan", "emulation:usa", "emulation:world"]]
+        );
     }
 
     #[test]
@@ -624,7 +661,7 @@ mod tests {
         };
         set(&mut user, "gog:2", "steam:1");
         set(&mut user, "sideload:5", "gog:4");
-        let grouped = group(games.clone(), &user, true);
+        let grouped = group(games.clone(), &user, true, &fallback());
         assert_eq!(
             groups(&grouped),
             [
@@ -634,7 +671,7 @@ mod tests {
         );
         // Separated, a copy stands alone and the rest stay together.
         set(&mut user, "legendary:3", "");
-        let grouped = group(games, &user, true);
+        let grouped = group(games, &user, true, &fallback());
         assert_eq!(
             groups(&grouped),
             [vec!["gog:2", "steam:1"], vec!["gog:4", "sideload:5"]]

@@ -5,6 +5,7 @@ mod actions;
 mod controls;
 mod loaders;
 mod mutations;
+mod preferred_regions;
 mod render;
 #[cfg(test)]
 mod tests;

@@ -569,7 +569,12 @@ impl Backend {
                 }
             });
         }
-        let mut grouped = crate::copies::group(games, &user, self.settings.app().ui.group_copies);
+        let app = self.settings.app();
+        let regions = irori_core::rom_regions::preferred_regions(
+            &app.preferred_regions,
+            sys_locale::get_locale().as_deref(),
+        );
+        let mut grouped = crate::copies::group(games, &user, app.ui.group_copies, &regions);
         // Edits of a favourite, status or rating reach every copy.
         self.userdata.set_copy_groups(&grouped.groups);
         grouped.entries.sort_by(|a, b| {
@@ -640,7 +645,7 @@ mod tests {
         ];
         let lib = LibrarySnapshot::new(
             1,
-            crate::copies::group(games, &UserData::default(), true),
+            crate::copies::group(games, &UserData::default(), true, &[]),
             HashMap::new(),
         );
         let (steam, epic) = (
@@ -845,7 +850,11 @@ mod tests {
             "Co-op nights".into(),
             ["steam:620".to_string(), "gog:1".to_string()].into(),
         );
-        let lib = LibrarySnapshot::new(1, crate::copies::group(games, &user, true), HashMap::new());
+        let lib = LibrarySnapshot::new(
+            1,
+            crate::copies::group(games, &user, true, &[]),
+            HashMap::new(),
+        );
         let none = HashSet::new();
         let found = |query: &str| -> Vec<String> {
             let mut titles: Vec<String> = LibraryFilter {

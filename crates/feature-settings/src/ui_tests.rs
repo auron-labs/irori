@@ -2604,3 +2604,42 @@ fn field_row_help_wraps_within_card_without_overlapping_control(cx: &mut TestApp
         }
     }
 }
+
+#[gpui_kit::test]
+fn preferred_regions_save_the_whole_order_and_reset_to_the_system(cx: &mut TestAppContext) {
+    use gpui_kit::{Modifiers, VisualTestContext};
+
+    let (handle, form) = open(cx, |window, cx| {
+        SettingsForm::new(FormTarget::App, window, cx)
+    });
+    cx.update(|cx| form.update(cx, |f, cx| f.set_query("preferred regions", cx)));
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    let system =
+        irori_core::rom_regions::preferred_regions(&[], irori_ui::age_rating::system_locale());
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    let draw = |vcx: &mut VisualTestContext| {
+        vcx.run_until_parked();
+        vcx.update_window(handle, |_, window, cx| {
+            window.refresh();
+            let _ = window.draw(cx);
+        })
+        .unwrap();
+    };
+    let click = |vcx: &mut VisualTestContext, selector: String| {
+        let bounds = vcx
+            .debug_bounds(Box::leak(selector.into_boxed_str()))
+            .expect("drawn");
+        vcx.simulate_click(bounds.center(), Modifiers::default());
+        draw(vcx);
+    };
+    draw(&mut vcx);
+    assert!(vcx.debug_bounds("preferred-regions-system").is_none());
+
+    click(&mut vcx, format!("region-down-{}", system[0]));
+    let mut moved = system.clone();
+    moved.swap(0, 1);
+    assert_eq!(backend.settings.app().preferred_regions, moved);
+
+    click(&mut vcx, "preferred-regions-system".into());
+    assert!(backend.settings.app().preferred_regions.is_empty());
+}

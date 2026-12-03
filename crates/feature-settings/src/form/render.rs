@@ -433,6 +433,7 @@ impl SettingsForm {
                         | CustomKind::ThemeName
                         | CustomKind::AccentColor
                         | CustomKind::DownloadSpeed
+                        | CustomKind::PreferredRegions
                 ) {
                     row.stacked = true;
                 }
@@ -700,6 +701,7 @@ impl SettingsForm {
                     )
                     .into_any_element()
             }
+            CustomKind::PreferredRegions => self.render_preferred_regions(cx),
             CustomKind::NetworkMode => {
                 let current = self.value(path).and_then(Value::as_str).unwrap_or("auto");
                 row.help = match current {

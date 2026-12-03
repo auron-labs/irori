@@ -390,6 +390,28 @@ pub(super) const UPDATES_AND_INTEGRATIONS: &[FieldSpec] = &[
     .tooltip("settings.field.ui_group_copies.tip")
     .keywords(&["copies", "duplicate", "stores", "merge", "combine", "group"]),
     app(
+        "iroriPreferredRegions",
+        "settings.field.preferred_regions.label",
+        General,
+        "settings.group.library",
+        Custom(CustomKind::PreferredRegions),
+    )
+    .help("settings.field.preferred_regions.help")
+    .keywords(&[
+        "preferred",
+        "region",
+        "rom",
+        "version",
+        "revision",
+        "usa",
+        "europe",
+        "japan",
+        "world",
+        "60hz",
+        "retro",
+        "emulation",
+    ]),
+    app(
         "iroriUi.showAgeRatings",
         "settings.field.ui_show_age_ratings.label",
         General,

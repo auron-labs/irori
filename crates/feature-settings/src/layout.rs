@@ -333,6 +333,7 @@ fn general_subtab(path: &str) -> Option<&'static str> {
         | "iroriNetworkMode"
         | "iroriNetworkTimeout" => Some("downloads"),
         "iroriUi.groupCopies"
+        | "iroriPreferredRegions"
         | "iroriUi.showAgeRatings"
         | "iroriUi.ageRatingBoard"
         | "iroriUi.trailerAutoplay"
@@ -374,6 +375,7 @@ pub(crate) fn is_advanced(spec: &FieldSpec) -> bool {
             | "iroriLaunchersRescan"
             | "iroriNetworkTimeout"
             // General -> Integrations
+            | "iroriPreferredRegions"
             | "iroriUi.ageRatingBoard"
             | "iroriUi.libraryOpenDetailsOnSelect"
             | "iroriFileAchievements"
@@ -464,6 +466,8 @@ pub(crate) fn is_hidden_by_parent(spec: &FieldSpec, snapshot: &Value) -> bool {
         return true;
     }
     match spec.path {
+        // Only grouped ROM versions have a default for the regions to pick.
+        "iroriPreferredRegions" => !bool_at(snapshot, "iroriUi.groupCopies"),
         "iroriAutoUpdateFrom" | "iroriAutoUpdateUntil" | "iroriAutoUpdateUnmetered" => {
             !bool_at(snapshot, "autoUpdateGames") && !bool_at(snapshot, "iroriAutoUpdateComponents")
         }

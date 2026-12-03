@@ -1268,6 +1268,50 @@ fn copies_combine_separate_and_prefer_as_the_user_says() {
 }
 
 #[test]
+fn changing_the_preferred_regions_changes_the_default_rom_version() {
+    isolate_paths();
+    let b = Backend::start_headless(|_, _| {
+        let version = |region: &str| {
+            Arc::new(
+                GameInfo {
+                    runner: Some(Runner::Emulation),
+                    app_name: format!("regions-{region}"),
+                    title: "Regions: Zelda".into(),
+                    system: Some("snes".into()),
+                    tags: vec![region.into()],
+                    ..Default::default()
+                }
+                .finalize(),
+            )
+        };
+        let store: irori_core::DynStore = Arc::new(ListStore {
+            runner: Runner::Emulation,
+            games: vec![version("Japan"), version("USA")],
+        });
+        vec![store]
+    })
+    .unwrap();
+    // Let the start's rebuilds finish and the settings listener subscribe.
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    b.rebuild_library();
+    // No rebuild by hand from here: the setting's change has to cause it.
+    for region in ["Japan", "USA"] {
+        b.settings
+            .update_app(|s| s.preferred_regions = vec![region.into()]);
+        let expected = format!("regions-{region}");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while b.library().games.first().map(|g| g.app_name.as_str()) != Some(expected.as_str()) {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "{region} is preferred, yet its version does not lead"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+    b.settings.update_app(|s| s.preferred_regions.clear());
+}
+
+#[test]
 fn third_party_launchers_are_rescanned_on_their_own_timer() {
     use std::time::Duration;
     let mut app = irori_core::AppSettings::default();

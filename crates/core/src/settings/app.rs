@@ -184,6 +184,11 @@ pub struct AppSettings {
     /// Folders scanned for console and retro games.
     #[serde(rename = "iroriRomFolders", alias = "emberRomFolders")]
     pub rom_folders: Vec<String>,
+    /// The regions whose ROM version plays by default, best first, as ROM
+    /// badges name them; empty follows the system's locale
+    /// ([`crate::rom_regions::preferred_regions`]). Irori-only.
+    #[serde(rename = "iroriPreferredRegions")]
+    pub preferred_regions: Vec<String>,
     /// Where the user keeps BIOS files ("" = not chosen).
     #[serde(rename = "iroriBiosFolder", alias = "emberBiosFolder")]
     pub bios_folder: String,
@@ -379,6 +384,7 @@ impl Default for AppSettings {
             system_engines: BTreeMap::new(),
             system_looks: BTreeMap::new(),
             rom_folders: Vec::new(),
+            preferred_regions: Vec::new(),
             bios_folder: String::new(),
             third_party_launchers: false,
             launchers_rescan: 5,

@@ -1544,7 +1544,7 @@ mod tests {
         let user = irori_services::UserData::default();
         let snapshot = irori_services::LibrarySnapshot::new(
             1,
-            irori_services::copies::group(vec![steam, epic], &user, true),
+            irori_services::copies::group(vec![steam, epic], &user, true, &[]),
             std::collections::HashMap::new(),
         );
         assert_eq!(snapshot.games.len(), 1);

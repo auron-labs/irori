@@ -733,7 +733,7 @@ impl Backend {
 
         // Rebuild the aggregated library when stores or user data change, an
         // opt-in store or local Steam integration is toggled, or grouping
-        // copies / program icons change.
+        // copies / preferred ROM regions / program icons change.
         let b = self.clone();
         self.spawn(async move {
             let mut rx = b.subscribe();
@@ -742,6 +742,7 @@ impl Backend {
             let switches = |a: &irori_core::AppSettings| [a.zoom_platform, a.itch_io, a.xbox];
             let mut on = switches(&b.settings.app());
             let mut copies = b.settings.app().ui.group_copies;
+            let mut regions = b.settings.app().preferred_regions.clone();
             let mut icons = b.settings.app().ui.program_icon_art;
             let mut tag_limit = b.settings.app().steam_tag_limit;
             let mut proton_to_steam = b.settings.app().download_proton_to_steam;
@@ -820,11 +821,13 @@ impl Backend {
                         }
                         if now != on
                             || app.ui.group_copies != copies
+                            || app.preferred_regions != regions
                             || app.ui.program_icon_art != icons
                             || app.steam_tag_limit != tag_limit
                         {
                             on = now;
                             copies = app.ui.group_copies;
+                            regions = app.preferred_regions.clone();
                             icons = app.ui.program_icon_art;
                             tag_limit = app.steam_tag_limit;
                             b.rebuild_library();
