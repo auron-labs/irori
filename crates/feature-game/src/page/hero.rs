@@ -246,7 +246,7 @@ impl GamePage {
     pub(super) fn render_store_line(&self, store: &str, cx: &mut Context<Self>) -> AnyElement {
         let ink = self.ink;
         // Each copy says what tells it apart: its store, its own title, a
-        // ROM's emulator and file.
+        // ROM's emulator and version badges.
         let copies = irori_ui::copies::labelled(&self.id, cx);
         if copies.len() < 2 {
             return super::caption(store.to_string(), ink.muted).into_any_element();

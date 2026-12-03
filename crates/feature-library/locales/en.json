@@ -1058,6 +1058,8 @@
   "library.group.palette.stop": "Stop grouping the library",
   "library.menu.combine": "Combine with copies from other stores…",
   "library.combine.hint": "Pick the other copies of “{title}”, then choose Combine as one game.",
+  "library.menu.combine_versions": "Combine with other versions…",
+  "library.combine.versions_hint": "Pick the other versions of “{title}”, then choose Combine as one game.",
   "library.bulk.combine": "Combine as one game",
   "library.bulk.combine_tooltip": "Show the picked games as copies of one game, from their stores",
   "library.bulk.move": "Move to",

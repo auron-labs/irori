@@ -18,7 +18,6 @@
 
 pub mod exo;
 pub mod launchbox;
-mod names;
 pub mod retro;
 mod scan;
 
@@ -37,13 +36,14 @@ use irori_core::{
     json_store,
 };
 use irori_engines::launch::GameFile;
+use irori_engines::rom_names as names;
 use irori_engines::{EngineKind, systems};
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 
+pub use irori_engines::rom_names::{RomName, parse as parse_name};
 pub use irori_engines::systems::dos_program;
 pub use launchbox::LaunchBoxStatus;
-pub use names::{RomName, parse as parse_name};
 pub use scan::RomEntry;
 
 /// How long the watcher waits for a burst of changes to settle.
@@ -229,11 +229,11 @@ impl EmulationStore {
         let entry = RomEntry {
             app_name: scan::app_name_of(&system.id, path),
             system: system.id.clone(),
+            tags: name.lone_tags(),
             title: title
                 .filter(|t| !t.trim().is_empty())
                 .or(own_title)
                 .unwrap_or(name.title),
-            tags: name.tags,
             path: main,
             discs: Vec::new(),
             size: if meta.is_file() { meta.len() } else { 0 },

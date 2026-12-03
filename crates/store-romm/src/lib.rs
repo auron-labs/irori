@@ -39,6 +39,7 @@ use irori_core::{
     Paths, RemoveArgs, Runner, SessionExpired, SettingsFn, Store, UpdateRequest, UserInfo,
 };
 use irori_engines::GameFile;
+use irori_engines::rom_names;
 use irori_engines::systems::{self, System};
 use irori_romm_api::{ApiError, Client, Rom, RomFile};
 use parking_lot::RwLock;
@@ -285,15 +286,41 @@ fn game_info(rom: &Rom, server: Option<&Url>, installed: Option<&InstalledRecord
         is_mac_native: native == InstallPlatform::Mac,
         platforms: vec![native],
         system: system_of(&rom.platform_slug).map(str::to_string),
-        tags: rom
-            .regions
-            .iter()
-            .cloned()
-            .chain(rom.revision.clone().filter(|r| !r.trim().is_empty()))
-            .collect(),
+        tags: badges(
+            rom.regions
+                .iter()
+                .cloned()
+                .chain(rom.revision.clone().filter(|r| !r.trim().is_empty()))
+                .collect(),
+            &rom.fs_name_no_ext,
+        ),
         ..Default::default()
     }
     .finalize()
+}
+
+/// `tags` with the release kinds and disc a ROM's file or folder `name` gives
+/// it.
+fn badges(mut tags: Vec<String>, name: &str) -> Vec<String> {
+    let name = rom_names::parse(name);
+    for badge in name.kinds().map(str::to_string).chain(name.disc_tag()) {
+        if !tags.contains(&badge) {
+            tags.push(badge);
+        }
+    }
+    tags
+}
+
+/// The badges a download's own names give it: the record keeps no regions or
+/// revision. One file names itself; several sit in a folder named for the ROM.
+fn downloaded_badges(record: &InstalledRecord) -> Vec<String> {
+    let files = record.files();
+    let name = match files.as_slice() {
+        [file] => Path::new(file).file_stem(),
+        _ => Path::new(&record.install_path).file_name(),
+    };
+    name.map(|n| badges(Vec::new(), &n.to_string_lossy()))
+        .unwrap_or_default()
 }
 
 fn orphan_info(app: &str, record: &InstalledRecord) -> GameInfo {
@@ -307,6 +334,7 @@ fn orphan_info(app: &str, record: &InstalledRecord) -> GameInfo {
         can_run_offline: true,
         platforms: vec![native],
         system: Some(record.system.clone()),
+        tags: downloaded_badges(record),
         ..Default::default()
     }
     .finalize()
