@@ -68,6 +68,8 @@ pub(super) struct PageExtras {
     /// The save states Continue lists, newest first.
     pub states: Vec<irori_core::SaveState>,
     pub mods: GameModsSummary,
+    pub needs_prepare: bool,
+    pub matched_bundled: Vec<std::path::PathBuf>,
 }
 
 /// Number of per-game settings keys differing from `defaults`.
@@ -201,7 +203,7 @@ impl BigPictureView {
         let Some(game) = self.page_game(cx) else {
             return div().into_any_element();
         };
-        let state = Self::game_state(&game, cx);
+        let state = self.page_state(&game, cx);
         let rows = self.rows_for(&game, state);
         let show_log = self.show_log && rows.contains(&PageRow::Log);
         self.sync_log(show_log.then(|| game.id()).as_ref(), cx);
@@ -910,24 +912,4 @@ fn facts_line(game: &GameInfo) -> Option<SharedString> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn effective_overrides_skip_default_values_and_internal_keys() {
-        let defaults = GameSettings::default();
-        assert_eq!(
-            count_effective_overrides(&defaults, &GameSettingsOverrides::default()),
-            0
-        );
-        let overrides: GameSettingsOverrides = serde_json::from_value(json!({
-            "enableEsync": !defaults.enable_esync,
-            "showFps": defaults.show_fps,
-            "launcherArgs": "-vulkan",
-            "savesPathFound": { "prefix": "/p", "proton": true, "path": "/s", "gogSaves": [] }
-        }))
-        .unwrap();
-        assert_eq!(count_effective_overrides(&defaults, &overrides), 2);
-    }
-}
+mod tests;

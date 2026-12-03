@@ -323,6 +323,7 @@
   "shell.palette.latest_crash_report": "View latest crash report",
   "shell.palette.latest_crash_report_keywords": "crash report log panic backtrace bug",
   "shell.notice.manage_rollback": "Manage / Rollback",
+  "shell.notice.prepare": "Prepare",
   "shell.notice.folder_failed": "Couldn’t read {folder}",
   "shell.notice.folder_message": "Open Emulators to see why and fix it.",
   "shell.notice.folder_partial": "Some of {folder} wasn’t read",

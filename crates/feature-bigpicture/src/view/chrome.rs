@@ -474,8 +474,7 @@ impl BigPictureView {
         if let Some(page) = &self.page {
             out.push(one(Confirm, "bigpicture.hint.select"));
             if let Some(game) = self.page_game(cx) {
-                let state = Self::game_state(&game, cx);
-                let rows = self.rows_for(&game, state);
+                let rows = self.current_page_rows(&game, cx);
                 let row = rows.get(page.ix.min(rows.len().saturating_sub(1)));
                 if row.is_some_and(|r| r.has_value()) {
                     out.push((vec![Left, Right], t("bigpicture.hint.change")));

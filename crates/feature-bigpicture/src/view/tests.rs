@@ -1711,6 +1711,7 @@ fn page_pane_tabs_cycle_and_render_in_dark_and_light_themes(cx: &mut TestAppCont
                 overrides_count: Some(2),
                 states: Vec::new(),
                 mods: Default::default(),
+                ..Default::default()
             };
         }
         cx.notify();
