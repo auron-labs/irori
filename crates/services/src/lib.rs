@@ -45,6 +45,7 @@ mod hooks;
 pub mod how_it_starts;
 mod igdb;
 mod inhibit;
+mod installer_run;
 pub mod journal;
 mod library;
 pub mod ludusavi;
@@ -145,6 +146,7 @@ pub use games::{
 };
 pub use igdb::IgdbStatus;
 pub use irori_engines::Look;
+pub use installer_run::format_installer_failure;
 pub use irori_engines::rom_sources::{Plan as RomPlan, RomSource, SourceKind as RomSourceKind};
 pub use irori_extras::news_feeds::{
     ArticleContent, CustomFeed, FeedArticle, FeedFetchResult, NewsFeedsConfig, PRESET_FEEDS,
