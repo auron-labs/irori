@@ -49,6 +49,7 @@ mod xbox {
 
 #[cfg(test)]
 pub(crate) use accounts::AccountsView;
+pub use accounts::epic_tools::install_epic_store;
 pub use common::sign_in_again;
 pub use deals::set_deals_shown;
 pub use downloads::{

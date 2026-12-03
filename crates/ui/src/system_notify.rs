@@ -88,7 +88,7 @@ pub fn notice_route(notice: &Notice) -> Option<Route> {
         return Some(source_route(runner));
     }
     if notice.imports {
-        return Some(Route::Settings("advanced/imports".into()));
+        return Some(Route::StoreCards);
     }
     notice.account.map(|_| Route::StoreCards)
 }
@@ -170,10 +170,7 @@ mod tests {
         ] {
             assert_eq!(notice_route(&notice().source(runner)), Some(page));
         }
-        assert_eq!(
-            notice_route(&notice().imports()),
-            Some(Route::Settings("advanced/imports".into()))
-        );
+        assert_eq!(notice_route(&notice().imports()), Some(Route::StoreCards));
     }
 
     #[test]

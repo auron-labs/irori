@@ -6,7 +6,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Role,
@@ -313,6 +313,7 @@ impl BigPictureView {
                             .role(Role::Timer)
                             .aria_label(clock.clone())
                             .flex_shrink_0()
+                            .font_family(cx.theme().mono_font_family.clone())
                             .text_xl()
                             .font_semibold()
                             .child(clock)

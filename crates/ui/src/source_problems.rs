@@ -47,7 +47,7 @@ impl SourceProblem {
         match &self.source {
             Source::Store(runner) => crate::system_notify::source_route(*runner),
             Source::Folder(_) => Route::RomFolders,
-            Source::Import(_) => Route::Settings("advanced/imports".into()),
+            Source::Import(_) => Route::StoreCards,
         }
     }
 }

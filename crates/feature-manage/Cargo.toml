@@ -15,6 +15,7 @@ irori-emulation.workspace = true
 irori-romm.workspace = true
 irori-retroachievements-api.workspace = true
 irori-launchers.workspace = true
+irori-epic.workspace = true
 irori-steam.workspace = true
 irori-ui.workspace = true
 irori-runtime.workspace = true

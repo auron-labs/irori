@@ -21,11 +21,15 @@ pub enum StoreLogo {
     RetroArch,
     Dolphin,
     Lutris,
+    Heroic,
+    Bottles,
+    Faugus,
+    Playnite,
 }
 
 impl StoreLogo {
     /// Every mark, for tests.
-    pub const ALL: [StoreLogo; 11] = [
+    pub const ALL: [StoreLogo; 15] = [
         StoreLogo::Steam,
         StoreLogo::EpicGames,
         StoreLogo::Gog,
@@ -37,6 +41,10 @@ impl StoreLogo {
         StoreLogo::RetroArch,
         StoreLogo::Dolphin,
         StoreLogo::Lutris,
+        StoreLogo::Heroic,
+        StoreLogo::Bottles,
+        StoreLogo::Faugus,
+        StoreLogo::Playnite,
     ];
 
     /// A store's mark. Amazon, ZOOM and Xbox have none in Simple Icons,
@@ -69,6 +77,19 @@ impl StoreLogo {
         })
     }
 
+    /// An external desktop launcher's mark by its id (`heroic`, `lutris`,
+    /// `bottles`, `faugus`, `playnite`).
+    pub fn of_importer(id: &str) -> Option<Self> {
+        Some(match id {
+            "heroic" => StoreLogo::Heroic,
+            "lutris" => StoreLogo::Lutris,
+            "bottles" => StoreLogo::Bottles,
+            "faugus" => StoreLogo::Faugus,
+            "playnite" => StoreLogo::Playnite,
+            _ => return None,
+        })
+    }
+
     /// An emulator's mark by its engine id (`assets/engines/<id>.json`).
     pub fn of_engine(id: &str) -> Option<Self> {
         Some(match id {
@@ -97,6 +118,10 @@ impl StoreLogo {
             StoreLogo::RetroArch => mark!("retroarch.svg"),
             StoreLogo::Dolphin => mark!("dolphin.svg"),
             StoreLogo::Lutris => mark!("lutris.svg"),
+            StoreLogo::Heroic => mark!("heroicgameslauncher.svg"),
+            StoreLogo::Bottles => mark!("bottles.svg"),
+            StoreLogo::Faugus => mark!("faugus.svg"),
+            StoreLogo::Playnite => mark!("playnite.svg"),
         }
     }
 
