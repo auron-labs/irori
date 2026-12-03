@@ -1310,18 +1310,19 @@ impl Backend {
                     self.record_source(store.runner(), SourceState::NotChecked, None, false);
                 }
             }
-            // Store playtime and updates are asked of the stores' servers.
-            self.rebuild_library();
-            return;
+        } else {
+            self.sync_store_playtime().await;
         }
-        self.sync_store_playtime().await;
         self.rebuild_library();
-        // From fresh lists only: a game missing from a stale one can't be
-        // queued.
-        for runner in refreshed.into_iter().flatten() {
-            self.queue_requested_installs(runner).await;
+        // Store updates are asked of the stores' servers, and a game missing
+        // from a stale list can't be queued.
+        if !offline {
+            for runner in refreshed.into_iter().flatten() {
+                self.queue_requested_installs(runner).await;
+            }
+            self.refresh_updates().await;
         }
-        self.refresh_updates().await;
+        self.spawn_blocking(irori_core::util::release_freed_memory);
     }
 
     /// Games with a pending update (cached; refreshed with the library).
