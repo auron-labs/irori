@@ -24,6 +24,7 @@ irori-gog.workspace = true
 irori-recomp.workspace = true
 irori-recomp-api.workspace = true
 irori-romm.workspace = true
+irori-sideload.workspace = true
 gpui-kit.workspace = true
 anyhow.workspace = true
 tracing.workspace = true

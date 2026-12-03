@@ -4,7 +4,7 @@ This document holds the full feature reference alongside the overview in [README
 
 ## Stores, Library, and Deals
 
-- Epic Games, GOG, Amazon Games, ZOOM Platform, and itch.io integration using built-in Rust store clients and a unified download queue (pause, resume, reordering, speed and remaining time, verification, delta updates, optional per-store install folders, and multiple accounts per store).
+- Epic Games, GOG, Amazon Games, ZOOM Platform, and itch.io integration using built-in Rust store clients and a unified download queue (pause, resume, reordering, speed and remaining time, verification, delta updates, optional per-store install folders, multiple accounts per store, locating existing installs, and running downloaded offline installers directly from a store game's install dialog in its Wine prefix or natively on Windows with automatic folder detection and registration).
 - Microsoft Store and PC Game Pass on Linux behind the Xbox integration toggle (experimental), using built-in `msixvc` and `msstore` support with Nexus Runtime (`xgameruntime.dll`) from the Wine manager.
 - Game Pass Ultimate members get "Play in the cloud" under Play with… for Xbox Cloud Gaming games, which opens the game's xbox.com play page in the default browser, and a "Cloud Gaming" tag to search and filter by. When no copy of the game can run on this computer, "Play in the cloud" becomes the main button on the game page and in Big Picture.
 - Xbox app and PC Game Pass detection on Windows when "Other launchers" is enabled, launching natively without extra sign-in.

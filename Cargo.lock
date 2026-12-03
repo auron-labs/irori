@@ -5403,6 +5403,7 @@ dependencies = [
  "irori-romm",
  "irori-runtime",
  "irori-services",
+ "irori-sideload",
  "irori-ui",
  "nix",
  "once_cell",
