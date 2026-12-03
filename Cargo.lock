@@ -5204,7 +5204,6 @@ dependencies = [
  "once_cell",
  "parking_lot",
  "quick-xml 0.42.0",
- "regex",
  "serde",
  "serde_json",
  "sha1 0.10.7",

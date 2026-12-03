@@ -1,7 +1,8 @@
 //! Clean titles from ROM file names, locally. No-Intro and Redump names
 //! carry their details in brackets — `Chrono Trigger (USA) (Rev 1) [!]` —
 //! which become a clean title plus badges: the region and the revision. Disc
-//! numbers group the discs of one game.
+//! numbers group the discs of one game, and Switch title ids tell updates and
+//! DLC from the game.
 
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -18,6 +19,30 @@ pub struct RomName {
     pub group: String,
 }
 
+impl RomName {
+    /// The badges of an entry that is this file alone: a disc not merged with
+    /// the game's others also says which one it is.
+    pub fn lone_tags(&self) -> Vec<String> {
+        let mut tags = self.tags.clone();
+        tags.extend(self.disc_tag());
+        tags
+    }
+
+    /// The "Disc 2" badge of a name that carries a disc number.
+    pub fn disc_tag(&self) -> Option<String> {
+        self.disc.map(|n| format!("Disc {n}"))
+    }
+
+    /// The release kind badges ("Beta", "Update"), without region and
+    /// revision.
+    pub fn kinds(&self) -> impl Iterator<Item = &str> {
+        self.tags
+            .iter()
+            .map(String::as_str)
+            .filter(|tag| KINDS.contains(tag))
+    }
+}
+
 static BRACKETS: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\s*[\(\[]([^\)\]]*)[\)\]]").expect("valid regex"));
 static DISC: Lazy<Regex> = Lazy::new(|| {
@@ -26,6 +51,11 @@ static DISC: Lazy<Regex> = Lazy::new(|| {
 static REVISION: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)^(?:rev\s*[0-9a-z.]+|v[0-9]+(?:\.[0-9a-z]+)*)$").expect("valid regex")
 });
+
+/// A Switch title id. Other consoles' ids start differently and number their
+/// updates and DLC differently.
+static SWITCH_ID: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^01[0-9A-Fa-f]{14}$").expect("valid regex"));
 
 /// Regions and languages No-Intro and Redump use in names.
 const REGIONS: &[&str] = &[
@@ -54,7 +84,30 @@ const REGIONS: &[&str] = &[
 ];
 
 /// Release kinds worth a badge.
-const KINDS: &[&str] = &["Beta", "Proto", "Demo", "Sample", "Unl", "Pirate", "Hack"];
+const KINDS: &[&str] = &[
+    "Beta", "Proto", "Demo", "Sample", "Unl", "Pirate", "Hack", "Update", "DLC",
+];
+
+/// What a Switch title id marks: the game's own ends in `000`, its update's
+/// in `800`, and any other is an add-on's.
+fn switch_kind(id: &str) -> Option<&'static str> {
+    match id.get(13..)? {
+        "000" => None,
+        "800" => Some("Update"),
+        _ => Some("DLC"),
+    }
+}
+
+/// The release kind a bracket names, numbered or not (`Beta 2`).
+fn kind(inner: &str) -> Option<&'static str> {
+    if SWITCH_ID.is_match(inner) {
+        return switch_kind(inner);
+    }
+    let word = inner
+        .trim_end_matches(|c: char| c.is_ascii_digit())
+        .trim_end();
+    KINDS.iter().find(|k| word.eq_ignore_ascii_case(k)).copied()
+}
 
 /// Parse the stem of a ROM file name (no extension).
 pub fn parse(stem: &str) -> RomName {
@@ -84,8 +137,10 @@ pub fn parse(stem: &str) -> RomName {
             tags.push(inner.to_string());
         } else if REVISION.is_match(inner) {
             tags.push(capitalize(inner));
-        } else if let Some(kind) = KINDS.iter().find(|k| inner.eq_ignore_ascii_case(k)) {
-            tags.push((*kind).to_string());
+        } else if let Some(kind) = kind(inner)
+            && !tags.iter().any(|t| t == kind)
+        {
+            tags.push(kind.to_string());
         }
     }
     group.push_str(&stem[last..]);
@@ -161,6 +216,27 @@ mod tests {
         assert_eq!(n.title, "Pokemon - Red Version");
         let n = parse("Star Fox 2 (Japan) (Proto)");
         assert_eq!(n.tags, ["Japan", "Proto"]);
+    }
+
+    #[test]
+    fn marks_switch_updates_dlc_and_numbered_pre_releases() {
+        let tags = |stem: &str| parse(stem).tags;
+        assert_eq!(tags("Game [0100ABCD12340000][v0]"), ["V0"]);
+        assert_eq!(
+            tags("Game [0100ABCD12340800][v131072]"),
+            ["Update", "V131072"]
+        );
+        assert_eq!(tags("Game [0100abcd12341001][v0]"), ["DLC", "V0"]);
+        assert_eq!(
+            tags("Game (Update) [0100ABCD12340800]"),
+            ["Update"],
+            "marked once"
+        );
+        assert_eq!(tags("Game (DLC)"), ["DLC"]);
+        // Other consoles' title ids say nothing this way.
+        assert!(tags("Game [0004000000030800]").is_empty());
+        assert_eq!(tags("Game (USA) (Beta 2)"), ["USA", "Beta"]);
+        assert_eq!(parse("Game [0100ABCD12340800]").title, "Game");
     }
 
     #[test]

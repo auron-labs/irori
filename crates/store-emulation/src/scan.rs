@@ -15,11 +15,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+use irori_engines::rom_names::{self as names, RomName};
 use irori_engines::systems::{self, System, dos_program, is_dos_program};
 use serde::{Deserialize, Serialize};
 use sha1::{Digest as _, Sha1};
-
-use crate::names::{self, RomName};
 
 /// Folder levels searched below a ROM folder.
 const MAX_DEPTH: usize = 8;
@@ -322,6 +321,11 @@ fn scan_files(
         let first = &discs[0];
         let system = first.system;
         let app_name = app_name_of(&system.id, &first.path);
+        let tags = if discs.len() > 1 {
+            first.name.tags.clone()
+        } else {
+            first.name.lone_tags()
+        };
         let (path, disc_paths) = if discs.len() > 1 {
             let disc_paths: Vec<PathBuf> = discs.iter().map(|c| c.path.clone()).collect();
             let path = if system.disc_images {
@@ -337,7 +341,7 @@ fn scan_files(
             app_name,
             system: system.id.clone(),
             title: first.name.title.clone(),
-            tags: first.name.tags.clone(),
+            tags,
             path,
             discs: disc_paths,
             size: discs.iter().map(|c| c.size).sum(),
@@ -438,8 +442,8 @@ fn folder_games(
         out.push(RomEntry {
             app_name: app_name_of(&system.id, &path),
             system: system.id.clone(),
+            tags: name.lone_tags(),
             title: name.title,
-            tags: name.tags,
             path,
             discs: Vec::new(),
             size,
@@ -724,6 +728,78 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(ids(&again), ids(&found));
+    }
+
+    #[test]
+    fn scans_each_version_of_a_game_with_its_badges() {
+        let dir = tempfile::tempdir().unwrap();
+        let roms = dir.path().join("roms");
+        for name in [
+            "Chrono Trigger (Japan)",
+            "Chrono Trigger (USA)",
+            "Chrono Trigger (USA) (Rev 1)",
+        ] {
+            touch(&roms.join(format!("snes/{name}.sfc")), b"x");
+        }
+
+        let found = scan(
+            &[roms],
+            &ScanCache::new(),
+            &dir.path().join("playlists"),
+            &|_| {},
+        );
+        let mut got: Vec<(&str, &str, &[String])> = found
+            .entries
+            .iter()
+            .map(|e| (e.system.as_str(), e.title.as_str(), e.tags.as_slice()))
+            .collect();
+        got.sort_by_key(|(_, _, tags)| *tags);
+        let tags = |t: &[&str]| t.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        let (japan, usa, rev) = (tags(&["Japan"]), tags(&["USA"]), tags(&["USA", "Rev 1"]));
+        assert_eq!(
+            got,
+            [
+                ("snes", "Chrono Trigger", japan.as_slice()),
+                ("snes", "Chrono Trigger", usa.as_slice()),
+                ("snes", "Chrono Trigger", rev.as_slice()),
+            ]
+        );
+    }
+
+    #[test]
+    fn discs_kept_apart_say_which_disc_they_are() {
+        let dir = tempfile::tempdir().unwrap();
+        let roms = dir.path().join("roms");
+        // PlayStation 2 discs are not merged; PlayStation ones are.
+        for name in [
+            "ps2/Game (USA) (Disc 1).chd",
+            "ps2/Game (USA) (Disc 2).chd",
+            "psx/Saga (USA) (Disc 1).chd",
+            "psx/Saga (USA) (Disc 2).chd",
+        ] {
+            touch(&roms.join(name), b"x");
+        }
+
+        let found = scan(
+            &[roms],
+            &ScanCache::new(),
+            &dir.path().join("playlists"),
+            &|_| {},
+        );
+        let mut got: Vec<(&str, String)> = found
+            .entries
+            .iter()
+            .map(|e| (e.system.as_str(), e.tags.join(", ")))
+            .collect();
+        got.sort();
+        assert_eq!(
+            got,
+            [
+                ("ps2", "USA, Disc 1".to_string()),
+                ("ps2", "USA, Disc 2".to_string()),
+                ("psx", "USA".to_string()),
+            ]
+        );
     }
 
     #[test]

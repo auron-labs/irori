@@ -1525,3 +1525,72 @@ async fn the_flycast_core_restores_and_uploads_the_games_memory_units() {
         b"another game"
     );
 }
+
+#[tokio::test]
+async fn badges_the_release_kind_and_disc_a_rom_is_named_for() {
+    let rom = |id: u64, slug: &str, name: &str, regions: &[&str], files: &[&str]| {
+        let files: Vec<_> = (id * 10..)
+            .zip(files)
+            .map(|(file, name)| file_json(file, "roms", name, None))
+            .collect();
+        json!({"id": id, "fs_name_no_ext": name, "platform_slug": slug,
+               "regions": regions, "files": files})
+    };
+    let disc = "Game (USA) (Disc 2)";
+    let update = "Game [0100ABCD12340800][v131072]";
+    let beta = "Game (USA) (Beta)";
+    let roms = json!([
+        rom(1, "ps2", disc, &["USA"], &["Game (USA) (Disc 2).chd"]),
+        rom(
+            2,
+            "switch",
+            update,
+            &[],
+            &["Game [0100ABCD12340800][v131072].nsp"]
+        ),
+        rom(
+            3,
+            "snes",
+            beta,
+            &["USA", "Beta"],
+            &["Game (USA) (Beta).sfc"]
+        ),
+        // One disc kept as a cue sheet and its track.
+        rom(4, "psx", "Saga (Disc 1)", &[], &["Saga.cue", "Saga.bin"]),
+    ]);
+    let server = TestServer::start(move |req| match req.path.as_str() {
+        "/api/users/me" => Resp::json(json!({"id": 1, "username": "samus"})),
+        path if path.starts_with("/api/roms?") => Resp::json(json!({"items": roms})),
+        _ => Resp::status(404),
+    });
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    let tags = |app: &str| s.game(app).unwrap().tags.clone();
+    assert_eq!(tags("1"), ["USA", "Disc 2"]);
+    assert_eq!(tags("2"), ["Update"]);
+    assert_eq!(tags("3"), ["USA", "Beta"], "badged once");
+    assert_eq!(tags("4"), ["Disc 1"]);
+
+    // Signed out, a download's file or folder name still says what it is.
+    for (app, folder, files) in [
+        ("1", "1", &["Game (USA) (Disc 2).chd"][..]),
+        ("2", "2", &["Game [0100ABCD12340800][v131072].nsp"]),
+        ("3", "3", &["Game (USA) (Beta).sfc"]),
+        ("4", "Saga (Disc 1)", &["Saga.cue", "Saga.bin"]),
+    ] {
+        let folder = dir.path().join("imported").join(folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        for file in files {
+            std::fs::write(folder.join(file), b"x").unwrap();
+        }
+        s.import(app, &folder, InstallPlatform::Linux)
+            .await
+            .unwrap();
+    }
+    s.logout().await.unwrap();
+    let tags = |app: &str| s.game(app).unwrap().tags.clone();
+    assert_eq!(tags("1"), ["Disc 2"]);
+    assert_eq!(tags("2"), ["Update"]);
+    assert_eq!(tags("3"), ["Beta"]);
+    assert_eq!(tags("4"), ["Disc 1"]);
+}

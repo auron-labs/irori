@@ -20,8 +20,6 @@ serde.workspace = true
 serde_json.workspace = true
 parking_lot.workspace = true
 tracing.workspace = true
-regex.workspace = true
-once_cell.workspace = true
 url.workspace = true
 sha1.workspace = true
 hex.workspace = true
@@ -33,6 +31,7 @@ zip.workspace = true
 [dev-dependencies]
 irori-engines = { workspace = true, features = ["test-support"] }
 tempfile = "3"
+once_cell.workspace = true
 irori-depot = { workspace = true, features = ["test-server"] }
 
 [lints]

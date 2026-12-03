@@ -1,12 +1,13 @@
-//! Copies of one game from several stores, which the library shows as one
-//! entry (`irori_services::copies`): which copies a game has, and the menu
-//! items that open, prefer and separate them. Each copy keeps its own
-//! [`GameId`], so whatever a screen does with one is done with that copy.
-//! The changes write the library file, so they run off the UI thread.
+//! Copies of one game (from several stores, or versions of a ROM), which the
+//! library shows as one entry (`irori_services::copies`): which copies a game
+//! has, and the menu items that open, prefer and separate them. Each copy
+//! keeps its own [`GameId`], so whatever a screen does with one is done with
+//! that copy. The changes write the library file, so they run off the UI
+//! thread.
 //!
-//! Copies tell themselves apart ([`copy_label`]): by store, and when that
-//! isn't enough, by their own title, a ROM's file name or the emulator that
-//! plays it.
+//! Copies tell themselves apart ([`copy_label`]): by store or the emulator
+//! that plays a ROM, and when that isn't enough, by their own title, a ROM's
+//! version badges or file name.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -107,8 +108,9 @@ fn stores_of(id: &GameId, copies: &[GameId]) -> Vec<Runner> {
 pub struct CopyLabel {
     /// The store, or for a ROM the emulator that plays it.
     pub source: String,
-    /// The copy's own title when the copies' titles differ, else the
-    /// file it is when the source alone doesn't tell it apart.
+    /// The copy's own title when the copies' titles differ, else a ROM's
+    /// version badges, or the file it is when the source alone doesn't tell
+    /// it apart.
     pub detail: Option<String>,
 }
 
@@ -125,10 +127,11 @@ impl CopyLabel {
 /// How `copy` is told apart from the other copies in `group` (`group`
 /// holds `copy` too). `engine` names the emulator playing a ROM. The store
 /// comes first; the copy's own title follows when any copy's folded title
-/// differs from it; a ROM, or a copy whose store another copy shares, adds
-/// its file name instead.
+/// differs from it. Otherwise a ROM adds its version badges ("USA · Rev 1"),
+/// or its file name when it has none or another copy has the same ones, and
+/// a copy whose store another copy shares adds its file name.
 pub fn copy_label(copy: &GameInfo, group: &[Arc<GameInfo>], engine: Option<&str>) -> CopyLabel {
-    let rom = copy.runner() == Runner::Emulation;
+    let rom = copy.runner().plays_roms();
     let source = match engine.filter(|_| rom) {
         Some(engine) => engine.to_string(),
         None => copy.runner().store_name().to_string(),
@@ -148,14 +151,22 @@ pub fn copy_label(copy: &GameInfo, group: &[Arc<GameInfo>], engine: Option<&str>
         .filter(|other| other.runner() == copy.runner())
         .count()
         > 1;
-    let detail = (rom || shared_store).then(|| file_name(copy)).flatten();
+    // `group` holds `copy`, so badges only it has match once.
+    let own_badges = rom
+        && !copy.tags.is_empty()
+        && group.iter().filter(|other| other.tags == copy.tags).count() == 1;
+    let detail = if own_badges {
+        Some(copy.tags.join(" · "))
+    } else {
+        (rom || shared_store).then(|| file_name(copy)).flatten()
+    };
     CopyLabel { source, detail }
 }
 
 /// The file a copy is: a ROM's file, else its install folder's name.
 fn file_name(copy: &GameInfo) -> Option<String> {
     let install = copy.install.as_ref()?;
-    let path = if copy.runner() == Runner::Emulation && !install.executable.is_empty() {
+    let path = if copy.runner().plays_roms() && !install.executable.is_empty() {
         &install.executable
     } else {
         &install.install_path
@@ -431,38 +442,44 @@ mod tests {
         );
     }
 
+    fn rom(app: &str, file: &str, tags: &[&str]) -> Arc<GameInfo> {
+        let mut rom = game(Runner::Emulation, app, "Chrono Trigger", Some(file));
+        Arc::make_mut(&mut rom).tags = tags.iter().map(|t| t.to_string()).collect();
+        rom
+    }
+
     #[test]
-    fn roms_name_their_emulator_and_file() {
-        let usa = game(
-            Runner::Emulation,
-            "a",
-            "Chrono Trigger",
-            Some("Chrono Trigger (USA).sfc"),
-        );
-        let eu = game(
-            Runner::Emulation,
-            "b",
-            "Chrono Trigger",
-            Some("Chrono Trigger (Europe).sfc"),
-        );
+    fn roms_name_their_emulator_and_version() {
+        let usa = rom("a", "Chrono Trigger (USA) (Rev 1).sfc", &["USA", "Rev 1"]);
+        let eu = rom("b", "Chrono Trigger (Europe).sfc", &["Europe"]);
         let group = [usa.clone(), eu.clone()];
         assert_eq!(
             copy_label(&usa, &group, Some("RetroArch · Snes9x")).text(),
-            "RetroArch · Snes9x · Chrono Trigger (USA).sfc"
+            "RetroArch · Snes9x · USA · Rev 1"
         );
         // Without a known emulator the store's name stands in.
+        assert_eq!(copy_label(&eu, &group, None).text(), "Emulated · Europe");
+        // Badges two copies share, or none at all, leave the file to tell
+        // them apart.
+        let hack = rom("c", "Chrono Trigger (Europe) [h].sfc", &["Europe"]);
+        let plain = rom("d", "Chrono Trigger.sfc", &[]);
+        let group = [eu.clone(), hack, plain.clone()];
         assert_eq!(
-            copy_label(&eu, &group, None).text(),
-            "Emulated · Chrono Trigger (Europe).sfc"
+            copy_label(&eu, &group, None).detail.as_deref(),
+            Some("Chrono Trigger (Europe).sfc")
         );
-        // A ROM beside a store copy still names its file; the store copy
+        assert_eq!(
+            copy_label(&plain, &group, None).detail.as_deref(),
+            Some("Chrono Trigger.sfc")
+        );
+        // A ROM beside a store copy still names its version; the store copy
         // needs nothing more.
         let steam = game(Runner::Steam, "1", "Chrono Trigger", None);
         let group = [steam.clone(), usa.clone()];
         assert_eq!(copy_label(&steam, &group, None).text(), "Steam");
         assert_eq!(
             copy_label(&usa, &group, None).detail.as_deref(),
-            Some("Chrono Trigger (USA).sfc")
+            Some("USA · Rev 1")
         );
         // The emulator is only ever a ROM's source.
         assert_eq!(

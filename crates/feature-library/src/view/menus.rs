@@ -240,9 +240,10 @@ pub(super) fn game_menu(
     menu
 }
 
-/// The game's copies on other stores: a submenu to open, prefer or
-/// separate them, or, for a game of one copy, combining it with others
-/// (picked in selection mode, then combined from the bar).
+/// The game's other copies (other stores, or other versions of a ROM): a
+/// submenu to open, prefer or separate them, or, for a game of one copy,
+/// combining it with others (picked in selection mode, then combined from
+/// the bar).
 fn copies_menu(
     menu: PopupMenu,
     view: &WeakEntity<LibraryView>,
@@ -261,15 +262,21 @@ fn copies_menu(
         );
     }
     let (view, title) = (view.clone(), game.title.clone());
+    let (label, hint) = if game.runner().plays_roms() {
+        (
+            "library.menu.combine_versions",
+            "library.combine.versions_hint",
+        )
+    } else {
+        ("library.menu.combine", "library.combine.hint")
+    };
     menu.item(
-        PopupMenuItem::new(t("library.menu.combine"))
+        PopupMenuItem::new(t(label))
             .icon(Icon::new(IconName::Combine))
             .on_click(move |_, window, cx| {
                 let _ = view.update(cx, |this, cx| this.start_combining(&id, cx));
-                window.push_notification(
-                    Notification::info(t_args("library.combine.hint", &[("title", &title)])),
-                    cx,
-                );
+                window
+                    .push_notification(Notification::info(t_args(hint, &[("title", &title)])), cx);
             }),
     )
 }

@@ -14,6 +14,8 @@
 //! - the BIOS index and per-system BIOS status ([`bios`]);
 //! - the ROM folders EmuDeck, RetroDECK and users usually keep
 //!   ([`rom_sources`]);
+//! - reading titles and badges from ROM file names ([`rom_names`]), for every
+//!   store of ROMs;
 //! - converting games for engines that turn them into programs of this
 //!   computer ([`relink`]);
 //! - turning a game file into a command ([`launch`]), and starting an
@@ -46,6 +48,7 @@ pub mod play;
 pub mod releases;
 pub mod relink;
 pub mod retroarch;
+pub mod rom_names;
 pub mod rom_sources;
 pub mod saves;
 pub mod settings_files;

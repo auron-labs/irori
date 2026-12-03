@@ -4,20 +4,28 @@
 //! title once folded ([`crate::search::fold`]), on different stores, with no
 //! store holding two games of that title (two editions, a remake) and no
 //! release years more than a year apart (DOOM and DOOM). Games the user
-//! added, ROMs and DLC are never matched. The user combines other copies
-//! and separates wrong ones (`GameOverrides::copy_of`), which wins over the
-//! matching and travels with sync like the other overrides.
+//! added and DLC are never matched. ROMs are never matched with store games;
+//! versions of one ROM (regions, revisions) match when one ROM store lists
+//! them with the same folded title and system, and are the same disc when
+//! discs are kept apart. ROM updates and DLC are never matched. The user
+//! combines other copies and separates wrong ones (`GameOverrides::copy_of`),
+//! which wins over the matching and travels with sync like the other
+//! overrides.
 //!
 //! Each entry shows its default copy: an installed one first, then the one
 //! the user picked (`GameOverrides::default_copy`), then the one played last,
-//! then the first store in Irori's order. Every copy keeps its own
-//! [`GameId`], playtime and achievements; only the list shows them as one.
+//! then the first store in Irori's order. An entry of ROMs only also ranks,
+//! after the installed and picked ones, releases before pre-releases
+//! ([`PRE_RELEASES`]), then the best region ([`REGION_ORDER`]), then the
+//! newest revision. Every copy keeps its own [`GameId`], playtime and
+//! achievements; only the list shows them as one.
 //!
 //! Games Irori leaves apart that are linked to the same Steam app (another
 //! edition, a remaster sold under the same app) are offered as *possible
 //! copies* ([`possible`]); the user links them or keeps them apart, which
 //! stands like a separation.
 
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -36,9 +44,59 @@ pub struct Grouped {
     pub groups: Vec<Arc<[GameId]>>,
 }
 
-/// Whether Irori may match copies of games from `runner` by itself.
-fn matched_automatically(runner: Runner) -> bool {
-    runner != Runner::Sideload && !runner.plays_roms()
+/// The regions whose ROM version plays by default, best first.
+const REGION_ORDER: &[&str] = &["World", "USA", "Europe", "Japan"];
+
+/// The badges of ROMs that are not the finished release.
+const PRE_RELEASES: &[&str] = &["Beta", "Proto", "Demo", "Sample"];
+
+fn has_tag(tags: &[String], any: &[&str]) -> bool {
+    tags.iter().any(|tag| any.contains(&tag.as_str()))
+}
+
+/// The disc badge ("Disc 2") of a ROM that is one disc of a game on its own.
+fn disc(tags: &[String]) -> Option<&str> {
+    tags.iter()
+        .map(String::as_str)
+        .find(|tag| tag.starts_with("Disc "))
+}
+
+/// The place of the best of a ROM's regions in [`REGION_ORDER`]; past its end
+/// when none is listed.
+fn region_rank(tags: &[String]) -> usize {
+    tags.iter()
+        .flat_map(|tag| tag.split(','))
+        .filter_map(|region| {
+            REGION_ORDER
+                .iter()
+                .position(|r| r.eq_ignore_ascii_case(region.trim()))
+        })
+        .min()
+        .unwrap_or(REGION_ORDER.len())
+}
+
+/// A ROM's revision from its tags, greater when newer; `None` for the
+/// original release. Reads "Rev 2", "Rev A", "V1.1" and the bare "2" or "A"
+/// RomM reports.
+fn revision(tags: &[String]) -> Option<Vec<(u32, String)>> {
+    tags.iter().find_map(|tag| {
+        let tag = tag.to_ascii_lowercase();
+        let digit = |c: char| c.is_ascii_digit();
+        let value = if let Some(rest) = tag.strip_prefix("rev") {
+            rest.trim_start()
+        } else if let Some(rest) = tag.strip_prefix('v').filter(|v| v.starts_with(digit)) {
+            rest
+        } else if tag.len() == 1 || tag.starts_with(digit) {
+            tag.as_str()
+        } else {
+            return None;
+        };
+        let part = |p: &str| {
+            let (number, letters) = p.split_at(p.find(|c| !digit(c)).unwrap_or(p.len()));
+            (number.parse().unwrap_or(0), letters.to_string())
+        };
+        Some(value.split('.').map(part).collect())
+    })
 }
 
 /// The year a release date starts with.
@@ -87,15 +145,32 @@ pub fn group(games: Vec<Arc<GameInfo>>, user: &UserData, enabled: bool) -> Group
     };
     let mut sets = Sets((0..games.len()).collect());
 
-    // Irori's own matches, by folded title.
+    // Irori's own matches, by folded title: store games across stores, ROM
+    // versions within one ROM store and system.
     let mut by_title: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut by_version: HashMap<(Runner, &str, Option<&str>, String), Vec<usize>> = HashMap::new();
     for (i, g) in games.iter().enumerate() {
-        if !matched_automatically(g.runner()) || g.is_dlc || copy_of(i) == Some("") {
+        if g.runner() == Runner::Sideload || g.is_dlc || copy_of(i) == Some("") {
             continue;
         }
         let title = crate::search::fold(&g.title);
-        if !title.is_empty() {
+        if title.is_empty() {
+            continue;
+        }
+        if !g.runner().plays_roms() {
             by_title.entry(title).or_default().push(i);
+        } else if let Some(system) = g.system.as_deref()
+            && !has_tag(&g.tags, &["Update", "DLC"])
+        {
+            by_version
+                .entry((g.runner(), system, disc(&g.tags), title))
+                .or_default()
+                .push(i);
+        }
+    }
+    for same in by_version.values() {
+        for &i in &same[1..] {
+            sets.union(same[0], i);
         }
     }
     for same in by_title.values().filter(|s| s.len() > 1) {
@@ -154,11 +229,21 @@ pub fn group(games: Vec<Arc<GameInfo>>, user: &UserData, enabled: bool) -> Group
             out.entries.push(games[copies[0]].clone());
             continue;
         }
-        copies.sort_by_key(|&i| {
+        let all_roms = copies.iter().all(|&i| games[i].runner().plays_roms());
+        copies.sort_by_cached_key(|&i| {
+            let tags = &games[i].tags;
+            let version = all_roms.then(|| {
+                (
+                    has_tag(tags, PRE_RELEASES),
+                    region_rank(tags),
+                    Reverse(revision(tags)),
+                )
+            });
             (
                 !games[i].is_installed,
                 !chosen(i),
-                std::cmp::Reverse(last_played(i)),
+                version,
+                Reverse(last_played(i)),
                 store_order(i),
                 i,
             )
@@ -380,6 +465,142 @@ mod tests {
         let group = [group[0].clone(), deluxe.id(), other.id()];
         assert!(possible(&group, &[1145360], candidates(), |id| id.clone()).is_empty());
         assert!(possible(&group, &[], candidates(), |id| id.clone()).is_empty());
+    }
+
+    /// A ROM as the ROM stores list it: clean title, system and badges.
+    fn rom(runner: Runner, app: &str, title: &str, system: &str, tags: &[&str]) -> Arc<GameInfo> {
+        with(runner, app, title, |g| {
+            g.system = Some(system.into());
+            g.tags = tags.iter().map(|t| t.to_string()).collect();
+        })
+    }
+
+    #[test]
+    fn rom_versions_group_within_one_store_and_system() {
+        use Runner::{Emulation, Romm, Steam};
+        let games = vec![
+            rom(Emulation, "usa", "Chrono Trigger", "snes", &["USA"]),
+            rom(Emulation, "jpn", "CHRONO TRIGGER", "snes", &["Japan"]),
+            rom(Emulation, "ds", "Chrono Trigger", "nds", &["USA"]),
+            rom(Romm, "1", "Chrono Trigger", "snes", &["Europe"]),
+            rom(Romm, "2", "Chrono Trigger", "snes", &["USA"]),
+            game(Steam, "613830", "Chrono Trigger"),
+        ];
+        let mut user = UserData::default();
+        let grouped = group(games.clone(), &user, true);
+        assert_eq!(
+            groups(&grouped),
+            [
+                vec!["emulation:usa", "emulation:jpn"],
+                vec!["romm:2", "romm:1"],
+            ]
+        );
+        assert_eq!(grouped.entries.len(), 4);
+        assert_eq!(group(games.clone(), &user, false).entries.len(), 6);
+        user.overrides.insert(
+            "emulation:jpn".into(),
+            GameOverrides {
+                copy_of: Some(String::new()),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            groups(&group(games, &user, true)),
+            [vec!["romm:2", "romm:1"]]
+        );
+    }
+
+    #[test]
+    fn versions_of_one_disc_group_apart_from_other_discs() {
+        let disc = |app: &str, tags: &[&str]| rom(Runner::Emulation, app, "Game", "ps2", tags);
+        let games = vec![
+            disc("usa1", &["USA", "Disc 1"]),
+            disc("usa2", &["USA", "Disc 2"]),
+            disc("eu1", &["Europe", "Disc 1"]),
+        ];
+        let grouped = group(games, &UserData::default(), true);
+        assert_eq!(groups(&grouped), [["emulation:usa1", "emulation:eu1"]]);
+        assert_eq!(grouped.entries.len(), 2);
+    }
+
+    #[test]
+    fn rom_updates_and_dlc_are_not_versions() {
+        let file = |app: &str, tags: &[&str]| rom(Runner::Emulation, app, "Game", "switch", tags);
+        let games = vec![
+            file("base", &["V0"]),
+            file("update", &["Update", "V131072"]),
+            file("dlc", &["DLC", "V0"]),
+        ];
+        let grouped = group(games, &UserData::default(), true);
+        assert!(grouped.groups.is_empty());
+        assert_eq!(grouped.entries.len(), 3);
+    }
+
+    #[test]
+    fn pre_release_rom_versions_rank_after_the_others() {
+        let version = |app: &str, tags: &[&str]| rom(Runner::Emulation, app, "Zelda", "snes", tags);
+        let mut games: Vec<_> = ["Beta", "Proto", "Demo", "Sample"]
+            .iter()
+            .map(|kind| version(kind, &["World", kind]))
+            .collect();
+        games.push(version("retail", &["Brazil"]));
+        let grouped = group(games, &UserData::default(), true);
+        assert_eq!(grouped.entries[0].app_name, "retail");
+    }
+
+    #[test]
+    fn the_default_rom_version_follows_install_choice_region_then_revision() {
+        let version = |app: &str, tags: &[&str]| rom(Runner::Emulation, app, "Zelda", "snes", tags);
+        let mut games = vec![
+            version("unlisted", &["Brazil", "Rev 3"]),
+            version("japan", &["Japan"]),
+            version("europe", &["Europe", "Rev 1"]),
+            version("original", &["USA"]),
+            version("rev2", &["USA, Europe", "Rev 2"]),
+            version("rev10", &["USA", "Rev 10"]),
+            version("world", &["World"]),
+        ];
+        let order = |games: &[Arc<GameInfo>], user: &UserData| {
+            groups(&group(games.to_vec(), user, true)).remove(0)
+        };
+        let keys = |apps: &[&str]| -> Vec<String> {
+            apps.iter().map(|app| format!("emulation:{app}")).collect()
+        };
+        let mut user = UserData::default();
+        assert_eq!(
+            order(&games, &user),
+            keys(&[
+                "world", "rev10", "rev2", "original", "europe", "japan", "unlisted"
+            ])
+        );
+        user.overrides.insert(
+            "emulation:europe".into(),
+            GameOverrides {
+                default_copy: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(order(&games, &user)[..2], keys(&["europe", "world"]));
+        // An installed version leads, over the choice and a better region.
+        Arc::make_mut(&mut games[1]).is_installed = true;
+        assert_eq!(
+            order(&games, &user)[..3],
+            keys(&["japan", "europe", "world"])
+        );
+        assert_eq!(
+            order(&games, &UserData::default())[..2],
+            keys(&["japan", "world"])
+        );
+
+        // Letter and dotted revisions, and the bare values RomM reports.
+        for (older, newer) in [("Rev A", "Rev B"), ("V1.1", "V1.2"), ("1", "2")] {
+            let games = vec![
+                version("older", &["USA", older]),
+                version("newer", &["USA", newer]),
+            ];
+            let grouped = group(games, &UserData::default(), true);
+            assert_eq!(grouped.entries[0].app_name, "newer", "{newer} over {older}");
+        }
     }
 
     #[test]
