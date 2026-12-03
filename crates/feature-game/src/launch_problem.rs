@@ -105,6 +105,14 @@ fn finding_text(f: &Finding) -> SharedString {
             "game.launch_problem.hint.ptrace_scope",
             &[("current", &current.to_string())],
         ),
+        (LaunchHint::MissingNativeLibrary, Some(Detail::NativeLibraries { libs, .. }))
+            if !libs.is_empty() =>
+        {
+            t_args(
+                "game.launch_problem.hint.missing_native_libs",
+                &[("libs", &libs.join(", "))],
+            )
+        }
         _ => hint_text(f.hint),
     }
 }
@@ -369,6 +377,15 @@ impl LaunchProblem {
                 );
                 self.try_again(window, cx);
             }
+            Fix::InstallProtontricks(command) | Fix::NativeLibraryCommand(command) => {
+                cx.write_to_clipboard(ClipboardItem::new_string(command.clone()));
+                ops::notify_success(window, cx, t("game.launch_problem.command_copied"));
+            }
+            Fix::OpenRedistUrl { url, .. } => {
+                if let Some(valid) = irori_ui::web_url(url) {
+                    cx.open_url(&valid);
+                }
+            }
             Fix::EnableDxvk | Fix::EnableVkd3d | Fix::UseFsync => {
                 let values: &[(&str, bool)] = match &fix {
                     Fix::EnableDxvk => &[("autoInstallDxvk", true)],
@@ -453,6 +470,11 @@ impl LaunchProblem {
             Fix::UseSharpLook => t("game.launch_problem.fix.sharp_look"),
             Fix::StopWineserver => t("game.launch_problem.fix.wineserver"),
             Fix::VulkanDriver(_) => t("game.launch_problem.fix.vulkan_driver"),
+            Fix::InstallProtontricks(_) => t("game.launch_problem.fix.protontricks"),
+            Fix::NativeLibraryCommand(_) => t("game.launch_problem.fix.native_lib"),
+            Fix::OpenRedistUrl { label, .. } => {
+                t_args("game.launch_problem.fix.redist_url", &[("name", label)])
+            }
         }
     }
 
@@ -848,6 +870,7 @@ mod tests {
         let finding = |hint, detail| Finding {
             hint,
             evidence: Vec::new(),
+            evidence_line: None,
             detail,
             confirmed: true,
             fixes: Vec::new(),
@@ -914,6 +937,12 @@ mod tests {
             Fix::UseSharpLook,
             Fix::StopWineserver,
             Fix::VulkanDriver("sudo pacman -S vulkan-radeon".into()),
+            Fix::InstallProtontricks("sudo pacman -S protontricks".into()),
+            Fix::NativeLibraryCommand("sudo pacman -S openal".into()),
+            Fix::OpenRedistUrl {
+                label: "Visual C++ Redistributable",
+                url: "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+            },
         ] {
             assert!(!LaunchProblem::fix_label(&fix).is_empty());
         }

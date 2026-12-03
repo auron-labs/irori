@@ -557,7 +557,7 @@ fn page_rows_and_quick_actions(cx: &mut TestAppContext) {
         let v = view.read(cx);
         let game = v.page_game(cx).expect("page game");
         let state = BigPictureView::game_state(&game, cx);
-        let rows = crate::model::page_rows(state, 1, 0, false);
+        let rows = crate::model::page_rows(state, 1, 0, false, 0, false);
         assert_eq!(rows[0], PageRow::Action(GameAction::Install));
         assert!(!rows.contains(&PageRow::Action(GameAction::Uninstall)));
         assert!(!v.hints(cx).is_empty());
@@ -593,7 +593,8 @@ fn show_log_puts_the_game_log_beside_the_rows(cx: &mut TestAppContext) {
     cx.read(|cx| {
         let v = view.read(cx);
         let game = v.page_game(cx).expect("page game");
-        let rows = crate::model::page_rows(BigPictureView::game_state(&game, cx), 1, 0, false);
+        let rows =
+            crate::model::page_rows(BigPictureView::game_state(&game, cx), 1, 0, false, 0, false);
         assert_eq!(rows[1], PageRow::Action(GameAction::PlayWithLog));
         assert_eq!(rows[v.page.as_ref().unwrap().ix], PageRow::Log);
         assert!(v.log.is_none());
@@ -674,7 +675,8 @@ fn the_log_pages_with_the_shoulders_and_filters_from_the_page(cx: &mut TestAppCo
     cx.read(|cx| {
         let v = view.read(cx);
         let game = v.page_game(cx).expect("page game");
-        let rows = crate::model::page_rows(BigPictureView::game_state(&game, cx), 1, 0, true);
+        let rows =
+            crate::model::page_rows(BigPictureView::game_state(&game, cx), 1, 0, true, 0, false);
         assert_eq!(rows[5], PageRow::LogErrors);
         assert_eq!(rows[6], PageRow::LogFilter);
         assert!(
@@ -1708,6 +1710,7 @@ fn page_pane_tabs_cycle_and_render_in_dark_and_light_themes(cx: &mut TestAppCont
                 hltb_main_hours: Some(11),
                 overrides_count: Some(2),
                 states: Vec::new(),
+                mods: Default::default(),
             };
         }
         cx.notify();

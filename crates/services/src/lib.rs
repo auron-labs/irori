@@ -50,10 +50,12 @@ mod library;
 pub mod ludusavi;
 pub mod mangohud;
 pub mod media;
+pub mod mod_store;
 pub mod mods;
 mod network;
 pub mod news;
 pub mod news_feeds;
+mod nexus_download_watch;
 pub mod optiscaler;
 mod other_launchers;
 pub mod play_status;
@@ -81,6 +83,7 @@ mod settings_migration;
 pub mod smart_categories;
 mod sources;
 pub mod status;
+pub mod steam_launch_compose;
 pub mod steam_link;
 pub mod steam_overlay;
 pub mod steam_reception;
@@ -147,12 +150,20 @@ pub use irori_extras::news_feeds::{
     ArticleContent, CustomFeed, FeedArticle, FeedFetchResult, NewsFeedsConfig, PRESET_FEEDS,
     validate_feed_url,
 };
+pub use irori_mods::fomod as mod_fomod;
 pub use irori_steam_api::{
     NewsKind, ReleaseFeedKind, SteamNewsItem, StoreHit as SteamHit, StoreReleaseItem,
 };
 pub use journal::{Journal, JournalEntry, LeftOff};
 pub use library::{LibraryFilter, LibrarySnapshot, LibrarySort, StoreFilter};
 pub use ludusavi::{BackupItem, GameBackups, LudusaviInfo, RestorePlan, SavesDone, SavesKeeper};
+pub use mod_store::{
+    GameModSummaryItem, GameModsSummary, ModConfigDocument, ModConfigEntry, ModConfigFileSummary,
+    ModConfigFormat, ModConfigSection, ModConfigValue, ModDeployMethod, ModStoreAction,
+    ModStoreCard, ModStoreSearchPage, RemovedModUndo, StoreInstallOutcome, StoreModEntry,
+    StoreModList, StoreModProfile, StoreModProviderKind, StoreModSort, StoreModSource,
+    StoreModUpdateInfo, StoreNexusUser, format_compact_count,
+};
 pub use mods::{FomodPrompt, InstallOutcome, ModProgress, ModsView, ScriptExtender, supports_mods};
 pub use news::{GameNewsEntry, GameNewsResult, NewsFeedSnapshot, NewsScope};
 pub use news_feeds::ReleasesSnapshot;
@@ -172,6 +183,7 @@ pub use smart_categories::{
     CategoryIndex, CategoryLook, CategoryRef, Condition, HltbTimes, Match, Rule, SmartCategory,
 };
 pub use status::StatusRegistry;
+pub use steam_launch_compose::compose_steam_launch_line;
 pub use steam_link::{STEAM_NONE, SteamLink, TitleLinkReport};
 pub use steam_overlay::SteamLaunch;
 pub use storage::{CleanupKind, StorageReport};

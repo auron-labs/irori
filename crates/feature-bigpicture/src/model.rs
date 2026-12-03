@@ -850,6 +850,12 @@ pub enum PageRow {
     Continue(usize),
     /// ‹ Windows › — the platform Install picks, for games with several.
     Platform,
+    /// 1-click Mods toggle (`On`/`Off`) or profile cycler (`‹ Profile ›` / `Off`),
+    /// expandable with Confirm to toggle individual mods inline.
+    Mods,
+    /// Individual installed mod sub-row (index into `PageExtras::mods.items`)
+    /// shown directly under `Mods` when expanded.
+    ModItem(usize),
     Favourite,
     Settings,
     /// Show the game's log beside the rows, in place of its details.
@@ -863,26 +869,38 @@ pub enum PageRow {
 
 impl PageRow {
     /// Stable element id.
-    pub fn id(self) -> &'static str {
+    pub fn id(self) -> SharedString {
         match self {
-            PageRow::Action(GameAction::Play) => "bp-row-play",
-            PageRow::Action(GameAction::PlayWithLog) => "bp-row-play-with-log",
-            PageRow::Action(GameAction::Stop) => "bp-row-stop",
-            PageRow::Action(GameAction::BackToGame) => "bp-row-back-to-game",
-            PageRow::Action(GameAction::CancelLaunch) => "bp-row-cancel-launch",
-            PageRow::Action(GameAction::Install) => "bp-row-install",
-            PageRow::Action(GameAction::PlayInCloud) => "bp-row-play-in-cloud",
-            PageRow::Action(GameAction::CancelDownload) => "bp-row-cancel-download",
-            PageRow::Action(GameAction::Update) => "bp-row-update",
-            PageRow::Action(GameAction::Uninstall) => "bp-row-uninstall",
-            PageRow::Continue(_) => "bp-row-continue",
-            PageRow::Platform => "bp-row-platform",
-            PageRow::Favourite => "bp-row-favourite",
-            PageRow::Settings => "bp-row-settings",
-            PageRow::Log => "bp-row-log",
-            PageRow::LogErrors => "bp-row-log-errors",
-            PageRow::LogFilter => "bp-row-log-filter",
-            PageRow::Hidden => "bp-row-hidden",
+            PageRow::Action(GameAction::Play) => SharedString::new_static("bp-row-play"),
+            PageRow::Action(GameAction::PlayWithLog) => {
+                SharedString::new_static("bp-row-play-with-log")
+            }
+            PageRow::Action(GameAction::Stop) => SharedString::new_static("bp-row-stop"),
+            PageRow::Action(GameAction::BackToGame) => {
+                SharedString::new_static("bp-row-back-to-game")
+            }
+            PageRow::Action(GameAction::CancelLaunch) => {
+                SharedString::new_static("bp-row-cancel-launch")
+            }
+            PageRow::Action(GameAction::Install) => SharedString::new_static("bp-row-install"),
+            PageRow::Action(GameAction::PlayInCloud) => {
+                SharedString::new_static("bp-row-play-in-cloud")
+            }
+            PageRow::Action(GameAction::CancelDownload) => {
+                SharedString::new_static("bp-row-cancel-download")
+            }
+            PageRow::Action(GameAction::Update) => SharedString::new_static("bp-row-update"),
+            PageRow::Action(GameAction::Uninstall) => SharedString::new_static("bp-row-uninstall"),
+            PageRow::Continue(_) => SharedString::new_static("bp-row-continue"),
+            PageRow::Platform => SharedString::new_static("bp-row-platform"),
+            PageRow::Mods => SharedString::new_static("bp-row-mods"),
+            PageRow::ModItem(ix) => SharedString::from(format!("bp-row-mod-{ix}")),
+            PageRow::Favourite => SharedString::new_static("bp-row-favourite"),
+            PageRow::Settings => SharedString::new_static("bp-row-settings"),
+            PageRow::Log => SharedString::new_static("bp-row-log"),
+            PageRow::LogErrors => SharedString::new_static("bp-row-log-errors"),
+            PageRow::LogFilter => SharedString::new_static("bp-row-log-filter"),
+            PageRow::Hidden => SharedString::new_static("bp-row-hidden"),
         }
     }
 
@@ -899,6 +917,8 @@ impl PageRow {
         matches!(
             self,
             PageRow::Platform
+                | PageRow::Mods
+                | PageRow::ModItem(_)
                 | PageRow::Favourite
                 | PageRow::Log
                 | PageRow::LogErrors
@@ -956,15 +976,18 @@ impl PagePaneTab {
 /// The game page's rows: the main command (with Play, Play with logs),
 /// Update and Cancel download when they apply, the install platform,
 /// Favourite, Game settings, Show log (for installed games, which have run
-/// or can) with the log's filters under it while `log_shown`, Playtime,
-/// then the "Manage" group (Uninstall, Hidden). `platforms` is how many
-/// platforms the game installs for; `states` how many save states Continue
-/// lists (one row each, under Play).
+/// or can) with the log's filters under it while `log_shown`, then the
+/// "Manage" group (Uninstall, Hidden). An installed game with mods gets a
+/// 1-click Mods toggle before Favourite, with inline per-mod sub-rows while
+/// `mods_expanded`. `platforms` is how many platforms the game installs for;
+/// `states` how many save states Continue lists (one row each, under Play).
 pub fn page_rows(
     state: GameState,
     platforms: usize,
     states: usize,
     log_shown: bool,
+    mods_count: usize,
+    mods_expanded: bool,
 ) -> Vec<PageRow> {
     let main = main_action(state);
     let mut out = vec![PageRow::Action(main)];
@@ -983,6 +1006,12 @@ pub fn page_rows(
     }
     if main == GameAction::Install && platforms > 1 {
         out.push(PageRow::Platform);
+    }
+    if mods_count > 0 && state.installed && !state.playing {
+        out.push(PageRow::Mods);
+        if mods_expanded {
+            out.extend((0..mods_count).map(PageRow::ModItem));
+        }
     }
     out.extend([PageRow::Favourite, PageRow::Settings]);
     if state.installed || state.playing {
@@ -1801,7 +1830,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            page_rows(installed, 1, 2, false)[..4],
+            page_rows(installed, 1, 2, false, 0, false)[..4],
             [
                 PageRow::Action(GameAction::Play),
                 PageRow::Action(GameAction::PlayWithLog),
@@ -1811,7 +1840,7 @@ mod tests {
         );
         let not_installed = GameState::default();
         assert!(
-            !page_rows(not_installed, 1, 2, false)
+            !page_rows(not_installed, 1, 2, false, 0, false)
                 .iter()
                 .any(|r| matches!(r, PageRow::Continue(_)))
         );
@@ -1826,7 +1855,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            page_rows(installed, 2, 0, false),
+            page_rows(installed, 2, 0, false, 0, false),
             vec![
                 PageRow::Action(GameAction::Play),
                 PageRow::Action(GameAction::PlayWithLog),
@@ -1838,32 +1867,73 @@ mod tests {
                 PageRow::Hidden,
             ]
         );
+        // When an installed game has mods, the 1-click Mods row appears right
+        // before Favourite, expands inline sub-rows when opened, and hides
+        // while the game is already running.
+        assert_eq!(
+            page_rows(installed, 2, 0, false, 2, false),
+            vec![
+                PageRow::Action(GameAction::Play),
+                PageRow::Action(GameAction::PlayWithLog),
+                PageRow::Action(GameAction::Update),
+                PageRow::Mods,
+                PageRow::Favourite,
+                PageRow::Settings,
+                PageRow::Log,
+                PageRow::Action(GameAction::Uninstall),
+                PageRow::Hidden,
+            ]
+        );
+        assert_eq!(
+            page_rows(installed, 2, 0, false, 2, true),
+            vec![
+                PageRow::Action(GameAction::Play),
+                PageRow::Action(GameAction::PlayWithLog),
+                PageRow::Action(GameAction::Update),
+                PageRow::Mods,
+                PageRow::ModItem(0),
+                PageRow::ModItem(1),
+                PageRow::Favourite,
+                PageRow::Settings,
+                PageRow::Log,
+                PageRow::Action(GameAction::Uninstall),
+                PageRow::Hidden,
+            ]
+        );
+        assert!(PageRow::Mods.has_value());
+        assert!(PageRow::ModItem(0).has_value());
         let playing = GameState {
             playing: true,
             ..installed
         };
         assert_eq!(
-            page_rows(playing, 1, 0, false)[..2],
+            page_rows(playing, 1, 0, false, 2, true)[..2],
             [
                 PageRow::Action(GameAction::Stop),
                 PageRow::Action(GameAction::BackToGame)
             ]
         );
+        assert!(!page_rows(playing, 1, 0, false, 2, true).contains(&PageRow::Mods));
         assert!(
-            !page_rows(installed, 1, 0, false).contains(&PageRow::Action(GameAction::BackToGame))
+            !page_rows(installed, 1, 0, false, 0, false)
+                .contains(&PageRow::Action(GameAction::BackToGame))
         );
         assert!(
-            !page_rows(playing, 1, 0, false).contains(&PageRow::Action(GameAction::PlayWithLog))
+            !page_rows(playing, 1, 0, false, 0, false)
+                .contains(&PageRow::Action(GameAction::PlayWithLog))
         );
-        assert!(page_rows(playing, 1, 0, false).contains(&PageRow::Log));
-        assert!(!page_rows(playing, 1, 0, false).contains(&PageRow::Action(GameAction::Uninstall)));
+        assert!(page_rows(playing, 1, 0, false, 0, false).contains(&PageRow::Log));
+        assert!(
+            !page_rows(playing, 1, 0, false, 0, false)
+                .contains(&PageRow::Action(GameAction::Uninstall))
+        );
         // A launch being prepared can be cancelled from the page's first row.
         let launching = GameState {
             busy: Some(StatusKind::Launching),
             ..installed
         };
         assert_eq!(
-            page_rows(launching, 1, 0, false)[0],
+            page_rows(launching, 1, 0, false, 0, false)[0],
             PageRow::Action(GameAction::CancelLaunch)
         );
         assert!(disabled_reason(GameAction::CancelLaunch, launching).is_none());
@@ -1873,11 +1943,12 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            &page_rows(not_installed, 2, 0, false)[..2],
+            &page_rows(not_installed, 2, 0, false, 2, true)[..2],
             &[PageRow::Action(GameAction::Install), PageRow::Platform]
         );
-        assert!(!page_rows(not_installed, 1, 0, false).contains(&PageRow::Platform));
-        assert!(!page_rows(not_installed, 1, 0, false).contains(&PageRow::Log));
+        assert!(!page_rows(not_installed, 1, 0, false, 2, true).contains(&PageRow::Mods));
+        assert!(!page_rows(not_installed, 1, 0, false, 0, false).contains(&PageRow::Platform));
+        assert!(!page_rows(not_installed, 1, 0, false, 0, false).contains(&PageRow::Log));
         let queued = GameState {
             in_queue: true,
             installable: true,
@@ -1885,7 +1956,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            &page_rows(queued, 2, 0, false)[..2],
+            &page_rows(queued, 2, 0, false, 0, false)[..2],
             &[
                 PageRow::Action(GameAction::CancelDownload),
                 PageRow::Favourite
@@ -1896,7 +1967,7 @@ mod tests {
             ..installed
         };
         assert_eq!(
-            &page_rows(updating, 1, 0, false)[..3],
+            &page_rows(updating, 1, 0, false, 0, false)[..3],
             &[
                 PageRow::Action(GameAction::Play),
                 PageRow::Action(GameAction::PlayWithLog),
@@ -1905,18 +1976,21 @@ mod tests {
         );
         // The log's filters follow Show log, which a game without a log
         // doesn't have.
-        let shown = page_rows(installed, 1, 0, true);
+        let shown = page_rows(installed, 1, 0, true, 0, false);
         let log = shown.iter().position(|r| *r == PageRow::Log).unwrap();
         assert_eq!(
             &shown[log..log + 3],
             &[PageRow::Log, PageRow::LogErrors, PageRow::LogFilter]
         );
-        assert!(!page_rows(not_installed, 1, 0, true).contains(&PageRow::LogErrors));
+        assert!(!page_rows(not_installed, 1, 0, true, 0, false).contains(&PageRow::LogErrors));
         let steam = GameState {
             external: true,
             ..installed
         };
-        assert!(!page_rows(steam, 1, 0, false).contains(&PageRow::Action(GameAction::Uninstall)));
+        assert!(
+            !page_rows(steam, 1, 0, false, 0, false)
+                .contains(&PageRow::Action(GameAction::Uninstall))
+        );
 
         let verifying = GameState {
             busy: Some(StatusKind::Repairing),
@@ -1936,10 +2010,13 @@ mod tests {
         };
         assert_eq!(main_action(cloud), GameAction::PlayInCloud);
         assert_eq!(
-            page_rows(cloud, 1, 0, false)[0],
+            page_rows(cloud, 1, 0, false, 0, false)[0],
             PageRow::Action(GameAction::PlayInCloud)
         );
-        assert!(!page_rows(cloud, 1, 0, false).contains(&PageRow::Action(GameAction::PlayWithLog)));
+        assert!(
+            !page_rows(cloud, 1, 0, false, 0, false)
+                .contains(&PageRow::Action(GameAction::PlayWithLog))
+        );
         // A copy that is installed or installable keeps its own action.
         let installable = GameState {
             installable: true,

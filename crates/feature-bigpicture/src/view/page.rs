@@ -19,7 +19,7 @@ use gpui_kit::{
 };
 use irori_core::settings::{GameSettings, GameSettingsOverrides};
 use irori_core::{ControllerSupport, GameInfo};
-use irori_services::GameAchievements;
+use irori_services::{GameAchievements, GameModsSummary};
 use irori_ui::components::{GameCover, StoreLogo, art_img, physical_width};
 use irori_ui::i18n::{t, t_args};
 use irori_ui::models;
@@ -67,6 +67,7 @@ pub(super) struct PageExtras {
     pub overrides_count: Option<usize>,
     /// The save states Continue lists, newest first.
     pub states: Vec<irori_core::SaveState>,
+    pub mods: GameModsSummary,
 }
 
 /// Number of per-game settings keys differing from `defaults`.
@@ -179,7 +180,15 @@ impl BigPictureView {
     /// The open page's rows for `game`.
     pub(super) fn rows_for(&self, game: &GameInfo, state: GameState) -> Vec<PageRow> {
         let states = self.page.as_ref().map_or(0, |p| p.extras.states.len());
-        page_rows(state, install_platforms(game).len(), states, self.show_log)
+        let (mods_count, mods_expanded) = self.page_mods_state();
+        page_rows(
+            state,
+            install_platforms(game).len(),
+            states,
+            self.show_log,
+            mods_count,
+            mods_expanded,
+        )
     }
 
     pub(super) fn render_page(
@@ -499,6 +508,16 @@ impl BigPictureView {
             PageRow::Action(action) => (action.icon(), action.label()),
             PageRow::Continue(n) => (IconName::Play, self.continue_label(n)),
             PageRow::Platform => (IconName::Monitor, t("bigpicture.page.platform")),
+            PageRow::Mods => (IconName::Layers, t("bigpicture.page.mods")),
+            PageRow::ModItem(mod_ix) => {
+                let name = self
+                    .page
+                    .as_ref()
+                    .and_then(|p| p.extras.mods.items.get(mod_ix))
+                    .map(|m| SharedString::from(m.name.clone()))
+                    .unwrap_or_default();
+                (IconName::Check, name)
+            }
             PageRow::Favourite => (
                 if state.favourite {
                     IconName::StarFill
@@ -623,6 +642,88 @@ impl BigPictureView {
                         .into_any_element(),
                 )
             }
+            PageRow::Mods => {
+                let (vanilla, expanded, mods) = self
+                    .page
+                    .as_ref()
+                    .map(|p| (p.mods_vanilla, p.mods_expanded, &p.extras.mods))
+                    .map_or((false, false, None), |(v, e, m)| (v, e, Some(m)));
+                let can_expand = mods.is_some_and(|m| m.items.len() > 1);
+                let active = !vanilla && mods.is_some_and(|m| m.enabled_mods > 0);
+                let control: AnyElement = if mods.is_some_and(|m| m.profiles.len() > 1) {
+                    let value: SharedString = if vanilla {
+                        t("bigpicture.page.mods_vanilla")
+                    } else {
+                        mods.map(|m| m.active_profile_name().to_string())
+                            .unwrap_or_else(|| "Default".into())
+                            .into()
+                    };
+                    h_flex()
+                        .flex_shrink_0()
+                        .gap_2()
+                        .items_center()
+                        .text_sm()
+                        .child(Icon::new(IconName::ChevronLeft).small())
+                        .child(div().max_w(rems(8.0)).truncate().font_bold().child(value))
+                        .child(Icon::new(IconName::ChevronRight).small())
+                        .into_any_element()
+                } else {
+                    toggle(active)
+                };
+                if can_expand {
+                    let game_toggle = game.clone();
+                    Some(
+                        h_flex()
+                            .flex_shrink_0()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .id("bp-row-mods-toggle")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(
+                                        move |this, event: &ClickEvent, window, cx| {
+                                            cx.stop_propagation();
+                                            if !click_acts(event.click_count()) {
+                                                return;
+                                            }
+                                            if let Some(page) = &mut this.page {
+                                                page.ix = ix;
+                                            }
+                                            this.change_value(
+                                                PageRow::Mods,
+                                                &game_toggle,
+                                                true,
+                                                cx,
+                                            );
+                                            this.focus.focus(window, cx);
+                                        },
+                                    ))
+                                    .child(control),
+                            )
+                            .child(
+                                Icon::new(if expanded {
+                                    IconName::ChevronDown
+                                } else {
+                                    IconName::ChevronRight
+                                })
+                                .small()
+                                .text_color(ink.opacity(0.65)),
+                            )
+                            .into_any_element(),
+                    )
+                } else {
+                    Some(control)
+                }
+            }
+            PageRow::ModItem(mod_ix) => {
+                let enabled = self
+                    .page
+                    .as_ref()
+                    .and_then(|p| p.extras.mods.items.get(mod_ix))
+                    .is_some_and(|m| m.enabled);
+                Some(toggle(enabled))
+            }
             PageRow::Favourite => Some(toggle(state.favourite)),
             PageRow::Hidden => Some(toggle(state.hidden)),
             PageRow::Log => Some(toggle(self.show_log)),
@@ -645,11 +746,30 @@ impl BigPictureView {
         };
 
         let is_primary_cta = ix == 0 && matches!(row, PageRow::Action(_));
+        let mods_vanilla = self.page.as_ref().is_some_and(|p| p.mods_vanilla);
         let subtitle: Option<SharedString> = match row {
             PageRow::Action(GameAction::Play) if is_primary_cta => Some(t_args(
-                "bigpicture.page.ready_to_launch",
+                if mods_vanilla {
+                    "bigpicture.page.ready_to_launch_vanilla"
+                } else {
+                    "bigpicture.page.ready_to_launch"
+                },
                 &[("store", store_name(game.runner()).as_str())],
             )),
+            PageRow::Mods => {
+                if mods_vanilla {
+                    Some(t("bigpicture.page.mods_vanilla"))
+                } else {
+                    let count = self.page.as_ref().map_or(0, |p| p.extras.mods.enabled_mods);
+                    Some(match count {
+                        1 => t("bigpicture.page.mods_active_one"),
+                        other => t_args(
+                            "bigpicture.page.mods_active_other",
+                            &[("count", &other.to_string())],
+                        ),
+                    })
+                }
+            }
             PageRow::Action(GameAction::Install) if is_primary_cta && !disabled => {
                 let platform = self
                     .page
@@ -664,10 +784,19 @@ impl BigPictureView {
             _ => None,
         };
 
+        let is_mod_subrow = matches!(row, PageRow::ModItem(_));
+        let mod_subrow_enabled = match row {
+            PageRow::ModItem(mod_ix) => self
+                .page
+                .as_ref()
+                .and_then(|p| p.extras.mods.items.get(mod_ix))
+                .is_some_and(|m| m.enabled),
+            _ => false,
+        };
         let element = h_flex()
             .id(match row {
                 PageRow::Continue(n) => SharedString::from(format!("{}-{n}", row.id())),
-                _ => SharedString::from(row.id()),
+                _ => row.id(),
             })
             .role(Role::MenuItem)
             .aria_label(label.clone())
@@ -675,14 +804,13 @@ impl BigPictureView {
             .when(focused, |d| d.aria_active_descendant())
             .w_full()
             .h_full()
-            .px_3p5()
+            .when(is_mod_subrow, |d| d.pl_7().pr_3p5().text_sm().font_medium())
+            .when(!is_mod_subrow, |d| d.px_3p5().text_base().font_semibold())
             .gap_3()
             .items_center()
             .rounded(c.radius)
             .border_1()
             .cursor_pointer()
-            .text_base()
-            .font_semibold()
             .text_color(fg)
             .map(|d| {
                 if is_primary_cta && !focused {
@@ -695,7 +823,22 @@ impl BigPictureView {
                 }
             })
             .when(disabled, |d| d.opacity(0.5))
-            .child(Icon::new(icon))
+            .when(is_mod_subrow && mods_vanilla && !focused, |d| {
+                d.opacity(0.55)
+            })
+            .map(|d| {
+                if is_mod_subrow {
+                    d.child(div().flex_shrink_0().size_2().rounded_full().bg(
+                        if mod_subrow_enabled && !mods_vanilla {
+                            c.primary
+                        } else {
+                            ink.opacity(0.3)
+                        },
+                    ))
+                } else {
+                    d.child(Icon::new(icon))
+                }
+            })
             .child(
                 v_flex()
                     .flex_1()
