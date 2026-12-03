@@ -86,6 +86,8 @@ type GameViewFn = Arc<dyn Fn(GameId, &mut Window, &mut App) -> AnyView>;
 type PathFn = Arc<dyn Fn(PathBuf, &mut Window, &mut App)>;
 type SignInFn = Arc<dyn Fn(Runner, &mut Window, &mut App)>;
 type ViewFn = Arc<dyn Fn(&mut Window, &mut App) -> AnyView>;
+type EmulatedLibraryFn = Arc<dyn Fn(Option<String>, &mut App)>;
+type AddEmulatedGameFn = Arc<dyn Fn(String, &mut Window, &mut App)>;
 
 /// The library's suggestion to read the Steam library from the Steam client
 /// (the Steam store and its dialog live outside the UI layer).
@@ -170,6 +172,12 @@ pub struct Hooks {
     /// Open the tab a route names on a page that may already be showing
     /// (those pages are the management screens').
     pub show_route_tab: Option<RouteFn>,
+    /// Navigate to the Library screen on the `Emulated` tab, optionally
+    /// narrowed to one console/system id.
+    pub open_emulated_library: Option<EmulatedLibraryFn>,
+    /// Open the "Add game" dialog directly on the `Emulator` tab with
+    /// `system_id` pre-selected.
+    pub open_add_emulated_game: Option<AddEmulatedGameFn>,
 }
 
 impl Global for Hooks {}
@@ -231,6 +239,29 @@ pub fn open_library_look(window: &mut Window, cx: &mut App) {
     {
         Some(open) => open(window, cx),
         None => crate::navigate(crate::Route::Library, cx),
+    }
+}
+
+/// Navigate to the Library screen on the `Emulated` tab, optionally filtered
+/// to `system_id`; falls back to `Route::Library` when the hook is absent.
+pub fn open_emulated_library(system_id: Option<String>, cx: &mut App) {
+    match cx
+        .try_global::<Hooks>()
+        .and_then(|h| h.open_emulated_library.clone())
+    {
+        Some(open) => open(system_id, cx),
+        None => crate::navigate(crate::Route::Library, cx),
+    }
+}
+
+/// Open the "Add game" dialog directly in `Emulator` mode with `system_id`
+/// pre-selected.
+pub fn open_add_emulated_game(system_id: String, window: &mut Window, cx: &mut App) {
+    if let Some(open) = cx
+        .try_global::<Hooks>()
+        .and_then(|h| h.open_add_emulated_game.clone())
+    {
+        open(system_id, window, cx);
     }
 }
 

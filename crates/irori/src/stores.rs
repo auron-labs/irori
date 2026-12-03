@@ -244,6 +244,8 @@ pub fn hooks() -> Hooks {
                 irori_manage::request_stores_tab("stores", cx);
             }
         })),
+        open_emulated_library: Some(Arc::new(irori_library::open_emulated)),
+        open_add_emulated_game: Some(Arc::new(irori_library::open_add_emulated_game_dialog)),
     }
 }
 

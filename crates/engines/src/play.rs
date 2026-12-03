@@ -171,12 +171,22 @@ pub async fn launch_plan(
     let settings = request.settings.clone();
 
     // Checked first: no emulator download helps a game without its BIOS.
-    let bios_root = bios::folder(&app.bios_folder);
+    let bios_roots = bios::roots(&app);
+    let preferred_root = app
+        .system_bios_folders
+        .get(&game.system)
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| irori_core::paths::expand_home(s));
     let sys_id = game.system.clone();
     let index = tokio::task::spawn_blocking(move || -> Result<bios::BiosIndex> {
         let mut index = bios::cached_index();
-        if index.root != bios_root {
-            index = bios::scan(&bios_root, &index)?;
+        if index.all_roots() != bios_roots {
+            index = bios::scan_roots(&bios_roots, &index)?;
+        }
+        // Prefer files inside the system's own BIOS folder when both a
+        // per-system folder and the shared folder contain matching files.
+        if let Some(pref) = &preferred_root {
+            index.files.sort_by_key(|f| !f.path.starts_with(pref));
         }
         let system = crate::systems::get(&sys_id).context("unknown system")?;
         BiosMissing::check(system, &index)?;

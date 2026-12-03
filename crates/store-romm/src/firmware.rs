@@ -55,9 +55,10 @@ impl RommStore {
 
         let settings = (self.settings)();
         let root = bios::folder(&settings.bios_folder);
+        let roots = bios::roots(&settings);
         let index = {
-            let root = root.clone();
-            Self::blocking(move || bios::scan(&root, &bios::cached_index())).await??
+            let roots = roots.clone();
+            Self::blocking(move || bios::scan_roots(&roots, &bios::cached_index())).await??
         };
         let lacks = {
             let (root, index) = (root.clone(), index.clone());
@@ -144,7 +145,7 @@ impl RommStore {
         if finished == irori_depot::Finished::Cancelled {
             return Ok(());
         }
-        Self::blocking(move || bios::scan(&root, &bios::cached_index())).await??;
+        Self::blocking(move || bios::scan_roots(&roots, &bios::cached_index())).await??;
         self.bus.emit(Event::EnginesChanged);
         Ok(())
     }

@@ -223,6 +223,12 @@ pub mod dirs {
         Paths::get().data.join("bios")
     }
 
+    /// Managed folder for BIOS files imported directly by the user for one
+    /// console (`<data>/engines/bios/<system>/`).
+    pub fn managed_bios(system: &str) -> PathBuf {
+        Paths::get().data.join("engines").join("bios").join(system)
+    }
+
     /// Release lists and partial downloads.
     pub fn cache() -> PathBuf {
         Paths::get().cache.join("engines")

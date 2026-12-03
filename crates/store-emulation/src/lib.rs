@@ -16,11 +16,15 @@
 //! RetroArch core on the way, checks the system's BIOS files and hands back
 //! the emulator's command for the services layer to run like any game.
 
+mod cover;
 pub mod exo;
 pub mod launchbox;
 mod report;
 pub mod retro;
 mod scan;
+
+pub use cover::{CoverSlot, cover_slot_for_dimensions};
+use cover::{cached_cover_slot, ranked, thumbnail_url};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -153,6 +157,36 @@ impl EmulationStore {
     /// Whether a scan is running.
     pub fn is_scanning(&self) -> bool {
         self.scanning.load(Ordering::Relaxed)
+    }
+
+    /// Preview the ROMs and console games in `folder` without adding the
+    /// folder to the library. Also resolves LaunchBox covers when its index
+    /// is already downloaded. Blocking; call off the UI thread.
+    pub fn scan_folder_preview(&self, folder: &Path) -> Vec<RomEntry> {
+        let entries = scan::scan(
+            &[folder.to_path_buf()],
+            &scan::ScanCache::default(),
+            &self.playlists,
+            &|_| {},
+        )
+        .entries;
+        self.launchbox.match_entries(&entries);
+        entries
+    }
+
+    /// Preview the box-art URL Irori shows for `entry` (eXo local art,
+    /// LaunchBox box art when matched, else libretro thumbnail).
+    pub fn preview_cover(&self, entry: &RomEntry) -> Option<String> {
+        let local = entry
+            .exo
+            .as_ref()
+            .and_then(|x| x.local_cover.as_deref())
+            .map(exo::media::path_to_file_url);
+        local.or_else(|| self.launchbox.cover(entry)).or_else(|| {
+            systems::get(&entry.system)
+                .filter(|s| !s.libretro.is_empty())
+                .and_then(|s| thumbnail_url(&s.libretro, entry.stem.trim()))
+        })
     }
 
     /// The library entry of `app_name`.
@@ -540,57 +574,6 @@ impl EmulationStore {
     }
 }
 
-/// `game` with its boxes in the order a ROM with `tags` wants them.
-fn ranked(game: &launchbox::LaunchBoxGame, tags: &[String]) -> launchbox::LaunchBoxGame {
-    launchbox::LaunchBoxGame {
-        boxes: irori_extras::launchbox::rank(&game.boxes, tags)
-            .into_iter()
-            .cloned()
-            .collect(),
-        ..game.clone()
-    }
-}
-
-/// Which art slot fits a ROM box's aspect ratio.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CoverSlot {
-    /// Tall portrait cover (`width / height < 0.85`).
-    Cover,
-    /// Square or near-square case (`0.85 <= width / height < 1.33`).
-    Square,
-    /// Landscape horizontal box (`width / height >= 1.33`, such as US SNES/N64).
-    Wide,
-}
-
-/// Classify a box image's dimensions into a library art slot.
-pub fn cover_slot_for_dimensions(width: u32, height: u32) -> CoverSlot {
-    if height == 0 {
-        return CoverSlot::Cover;
-    }
-    let ratio = width as f32 / height as f32;
-    if ratio < 0.85 {
-        CoverSlot::Cover
-    } else if ratio < 1.33 {
-        CoverSlot::Square
-    } else {
-        CoverSlot::Wide
-    }
-}
-
-/// Read the cached original file's header (without network traffic) to
-/// classify a ROM cover by its real dimensions.
-fn cached_cover_slot(url: &str) -> Option<CoverSlot> {
-    use std::io::Read as _;
-    let path = Paths::get().art_original(url);
-    let file = std::fs::File::open(path).ok()?;
-    let mut head = Vec::new();
-    file.take(irori_extras::image_size::HEADER_BYTES as u64)
-        .read_to_end(&mut head)
-        .ok()?;
-    let (w, h) = irori_extras::image_size::from_header(&head)?;
-    Some(cover_slot_for_dimensions(w, h))
-}
-
 /// What the library shows for an entry; `cover` is LaunchBox's box, when
 /// its database has the game.
 fn game_info(e: &RomEntry, cover: Option<String>) -> GameInfo {
@@ -619,7 +602,7 @@ fn game_info(e: &RomEntry, cover: Option<String>) -> GameInfo {
     let box_art = local_cover.or(cover).or_else(|| {
         system
             .filter(|s| !s.libretro.is_empty())
-            .and_then(|s| thumbnail_url(&s.libretro, &e.stem))
+            .and_then(|s| thumbnail_url(&s.libretro, e.stem.trim()))
     });
     let slot = box_art
         .as_deref()
@@ -667,19 +650,6 @@ fn game_info(e: &RomEntry, cover: Option<String>) -> GameInfo {
         ..Default::default()
     }
     .finalize()
-}
-
-/// The libretro-thumbnails box art of a No-Intro/Redump named file. Fetched
-/// on demand by the art pipeline, like any cover; a miss shows the
-/// generated cover.
-fn thumbnail_url(system: &str, stem: &str) -> Option<String> {
-    let mut url = url::Url::parse("https://thumbnails.libretro.com/").ok()?;
-    url.path_segments_mut()
-        .ok()?
-        .push(system)
-        .push("Named_Boxarts")
-        .push(&format!("{}.png", names::thumbnail_name(stem)));
-    Some(url.to_string())
 }
 
 #[async_trait]
