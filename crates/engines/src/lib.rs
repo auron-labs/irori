@@ -44,6 +44,7 @@ pub mod launch;
 pub mod look;
 pub mod manifest;
 pub mod open;
+mod pcsx2_usb;
 pub mod play;
 pub mod releases;
 pub mod relink;

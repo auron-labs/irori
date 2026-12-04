@@ -95,7 +95,7 @@ pub fn set_ini(text: &str, section: &str, pairs: &[(&str, String)]) -> String {
 }
 
 /// The value of `key` in `[section]` of an INI text.
-fn ini_value<'a>(text: &'a str, section: &str, key: &str) -> Option<&'a str> {
+pub(crate) fn ini_value<'a>(text: &'a str, section: &str, key: &str) -> Option<&'a str> {
     let header = format!("[{section}]");
     text.lines()
         .skip_while(|l| l.trim() != header)

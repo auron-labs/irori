@@ -33,10 +33,27 @@ md-5.workspace = true
 hex.workspace = true
 crc32fast = "1"
 sevenz-rust2.workspace = true
+# Finds Buzz and SingStar hardware for PCSX2's USB ports.
+nusb = { version = "0.2", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 # Links game folders into converted games without developer mode.
 junction = "1"
+# Finds a SingStar adapter's WASAPI capture endpoint for PCSX2.
+windows = { version = "0.62", features = [
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Finds a SingStar adapter's CoreAudio device for PCSX2.
+objc2-core-audio = { version = "0.3", default-features = false, features = ["std", "AudioHardware", "objc2-core-audio-types"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFString"] }
 
 [dev-dependencies]
 irori-depot = { workspace = true, features = ["test-server"] }

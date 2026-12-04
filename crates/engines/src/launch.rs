@@ -394,6 +394,14 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                     }
                 }
             }
+            if !own_settings && manifest.id == "pcsx2" {
+                let ini =
+                    crate::settings_files::pcsx2_root(installation, roots).join("inis/PCSX2.ini");
+                // Like the Look: the game still starts without them.
+                if let Err(e) = crate::pcsx2_usb::configure(&ini) {
+                    tracing::warn!("PCSX2 USB accessories: {e:#}");
+                }
+            }
             sync_portable_marker(manifest, installation, &engine_dir, own_settings)?;
         }
     }
