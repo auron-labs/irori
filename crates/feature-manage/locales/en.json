@@ -9,6 +9,7 @@
   "manage.romm.folder.label": "Library folder",
   "manage.romm.folder.more": "More options",
   "manage.romm.folder.not_found": "Not found. Connect its drive or share, or choose the folder again.",
+  "manage.romm.folder.other_account": "Set up for another RomM account, and Irori still only reads it. Choosing a folder replaces it.",
   "manage.romm.folder.prompt": "Choose RomM's library folder",
   "manage.romm.folder.turn_off": "Stop using folder",
   "manage.romm.intro": "Enter your RomM server's address. Irori opens RomM in your browser so you can approve the sign-in.",

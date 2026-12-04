@@ -27,11 +27,19 @@ impl RommStore {
         if seconds == 0 {
             return Ok(());
         }
-        let Some(auth) = self.state.read().auth.clone() else {
+        let (auth, version) = {
+            let state = self.state.read();
+            (state.auth.clone(), state.version.clone())
+        };
+        let Some(auth) = auth else {
             return Ok(());
         };
-        if !auth.can_write_rom_user() {
-            return self.ask_to_allow_writes().await;
+        // The session that asks for the permission waits for the answer.
+        // RomM before 5.0 takes none, so nothing is asked there.
+        if !auth.can_write_rom_user()
+            && !(at_least(&version, (5, 0)) && self.ask_to_allow_writes().await?)
+        {
+            return Ok(());
         }
         let play = PendingPlay {
             rom_id: app
@@ -88,6 +96,7 @@ impl RommStore {
                 duration_ms: p.seconds.saturating_mul(1000),
             })
             .collect();
+        irori_core::net::ensure_online()?;
         let refused = match self
             .api()?
             .send_play_sessions(&auth.device_id, &sessions)
@@ -126,16 +135,18 @@ impl RommStore {
         let Some(auth) = auth else {
             return Ok(());
         };
-        if !auth.can_write_rom_user() {
-            return self.ask_to_allow_writes().await;
-        }
         // `PUT /api/roms/{id}/props` is checked from RomM 5.0.
         if !at_least(&version, (5, 0)) {
+            return Ok(());
+        }
+        if !auth.can_write_rom_user() {
+            self.ask_to_allow_writes().await?;
             return Ok(());
         }
         let rom_id = app
             .parse()
             .with_context(|| format!("{app} is not a RomM game"))?;
+        irori_core::net::ensure_online()?;
         self.api()?
             .set_rom_status(rom_id, &rom_status(status))
             .await
@@ -155,7 +166,8 @@ impl RommStore {
 
     /// A sign-in older than these writes gets one notice, remembered across
     /// runs; after that, and when the user declined, only the log says so.
-    async fn ask_to_allow_writes(&self) -> Result<()> {
+    /// Whether this call asked.
+    async fn ask_to_allow_writes(&self) -> Result<bool> {
         let unasked = {
             let mut state = self.state.write();
             state
@@ -171,11 +183,12 @@ impl RommStore {
             tracing::info!(
                 "the RomM sign-in doesn't allow writing playtime or play status; not sent"
             );
-            return Ok(());
+            return Ok(false);
         };
         self.tell_writes_denied();
         let layout = self.layout.clone();
-        Self::blocking(move || records::save_auth(&layout, &auth)).await?
+        Self::blocking(move || records::save_auth(&layout, &auth)).await??;
+        Ok(true)
     }
 
     fn tell_writes_denied(&self) {

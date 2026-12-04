@@ -8,13 +8,13 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
 use irori_core::fs_guard::{self, OtherLaunchers};
-use irori_core::{AppSettings, Event, OpContext, Outcome, Runner};
+use irori_core::{AppSettings, Event, LibraryFolderProblem, OpContext, Outcome, Runner};
 use irori_engines::saves::{Served, served_stat};
 use irori_romm_api::{Rom, RomFile};
 
@@ -38,6 +38,8 @@ const ARCHIVES: &[&str] = &[
 pub struct LibraryFolderStatus {
     /// `None` when the folder is off.
     pub path: Option<PathBuf>,
+    /// The folder was set up by another account. Irori still only reads it.
+    pub other_account: bool,
     pub found: bool,
     pub checking: bool,
     /// Games playing from the folder.
@@ -185,16 +187,57 @@ fn writes_beside(app: &AppSettings, system: &str, engine: &str) -> Option<String
         .then(|| manifest.name.clone())
 }
 
-/// `f` off the async threads, given up on a share that stopped answering.
-async fn answer<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T> {
-    tokio::time::timeout(ANSWER_TIMEOUT, RommStore::blocking(f))
+/// One look at a folder at a time.
+pub(crate) type Probe = parking_lot::Mutex<Option<(PathBuf, Arc<tokio::sync::Mutex<()>>)>>;
+
+/// Whether `folder` is there and holds something: an unmounted share often
+/// leaves its mount point behind, empty. Blocking.
+fn holds_files(folder: &Path) -> bool {
+    std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_some())
+}
+
+/// `look`, given up on a share that stopped answering.
+async fn within_timeout<T>(look: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::time::timeout(ANSWER_TIMEOUT, look)
         .await
-        .context(
-            "The RomM library folder isn't answering. Check its drive or network share, then try again.",
-        )?
+        .map_err(|_| LibraryFolderProblem::NotAnswering)?
 }
 
 impl RommStore {
+    /// `f`, reading `folder`, off the async threads. A share that stopped
+    /// answering keeps one thread waiting, not one per caller.
+    async fn on_folder<T: Send + 'static>(
+        &self,
+        folder: &Path,
+        f: impl FnOnce() -> T + Send + 'static,
+    ) -> Result<T> {
+        let turn = {
+            let mut probe = self.folder_probe.lock();
+            match &*probe {
+                Some((of, turn)) if of == folder => turn.clone(),
+                _ => {
+                    let turn = Arc::new(tokio::sync::Mutex::new(()));
+                    *probe = Some((folder.to_path_buf(), turn.clone()));
+                    turn
+                }
+            }
+        };
+        within_timeout(async move {
+            let turn = turn.lock_owned().await;
+            Self::blocking(move || {
+                let _turn = turn;
+                f()
+            })
+            .await
+        })
+        .await
+    }
+
+    async fn folder_there(&self, folder: &Path) -> Result<bool> {
+        let dir = folder.to_path_buf();
+        self.on_folder(folder, move || holds_files(&dir)).await
+    }
+
     /// The library folder of the signed-in account.
     fn library_path(&self) -> Option<PathBuf> {
         let state = self.state.read();
@@ -205,16 +248,17 @@ impl RommStore {
     }
 
     pub async fn library_folder_status(&self) -> LibraryFolderStatus {
-        let path = self.library_path();
-        let games = self
-            .state
-            .read()
-            .installed
-            .values()
-            .filter(|r| r.library)
-            .count();
-        let found = match path.clone() {
-            Some(path) => answer(move || path.is_dir()).await.unwrap_or(false),
+        let (path, games) = {
+            let state = self.state.read();
+            let path = &state.folder.path;
+            (
+                (!path.is_empty()).then(|| PathBuf::from(path)),
+                state.installed.values().filter(|r| r.library).count(),
+            )
+        };
+        let other_account = path.is_some() && self.library_path().is_none();
+        let found = match &path {
+            Some(path) => self.folder_there(path).await.unwrap_or(false),
             None => false,
         };
         LibraryFolderStatus {
@@ -222,6 +266,7 @@ impl RommStore {
             checking: self.checking_folder.load(Ordering::Relaxed),
             games,
             path,
+            other_account,
         }
     }
 
@@ -238,31 +283,39 @@ impl RommStore {
         let app = (self.settings)();
         let owner = format!("romm:{}", self.layout.config.display());
         let chosen = path.clone();
-        answer(move || -> Result<()> {
+        // Turning it off reads nothing there, so a hung share can't block it.
+        within_timeout(Self::blocking(move || -> Result<()> {
             if let Some(folder) = &chosen {
                 if !folder.is_absolute() || !folder.is_dir() {
-                    bail!("{} is not a folder on this computer", folder.display());
+                    bail!(LibraryFolderProblem::NotAFolder {
+                        folder: folder.clone()
+                    });
                 }
                 let resolved = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.clone());
                 let own = fs_guard::protected_dirs(&app)
                     .into_iter()
                     .chain([irori_engines::bios::folder(&app.bios_folder)])
+                    .chain(
+                        app.library_folders
+                            .iter()
+                            .filter(|f| !f.path.trim().is_empty())
+                            .map(|f| irori_core::paths::expand_home(&f.path)),
+                    )
                     .chain(std::env::home_dir());
                 for dir in own {
                     // As named and resolved: a folder not made yet has no
                     // resolved path (`/var` is a link on macOS).
                     let linked = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
                     if dir.starts_with(folder) || linked.starts_with(&resolved) {
-                        bail!(
-                            "Choose the folder RomM keeps its library in. {} also holds {}, which Irori writes to.",
-                            folder.display(),
-                            dir.display()
-                        );
+                        bail!(LibraryFolderProblem::HoldsOwnFolder {
+                            folder: folder.clone(),
+                            own: dir,
+                        });
                     }
                 }
             }
             OtherLaunchers::set_read_only(&owner, chosen.as_deref())
-        })
+        }))
         .await??;
         self.stop_library_check();
         let folder = LibraryFolder {
@@ -286,34 +339,52 @@ impl RommStore {
     /// Look in the library folder for the games not downloaded, and again for
     /// the ones playing from it.
     pub async fn check_library_folder(&self) -> Result<()> {
-        let _scan = self.folder_scan.lock().await;
-        if self.state.read().auth.is_none() {
+        Self::check_folder(self.this.clone()).await
+    }
+
+    /// [`Self::check_library_folder`] without keeping the store alive while
+    /// it waits: dropping the store stops it.
+    pub(crate) async fn check_folder(this: Weak<Self>) -> Result<()> {
+        let Some(turn) = this.upgrade().map(|s| s.folder_scan.clone()) else {
+            return Ok(());
+        };
+        let _scan = turn.lock_owned().await;
+        let Some(store) = this.upgrade() else {
+            return Ok(());
+        };
+        if store.state.read().auth.is_none() {
             return Ok(());
         }
-        let Some(folder) = self.library_path() else {
+        let Some(folder) = store.library_path() else {
             // Another account's folder: its games aren't this one's.
-            if self.state.read().installed.values().any(|r| r.library) {
-                self.update_installed(|m| m.retain(|_, r| !r.library))
+            if store.state.read().installed.values().any(|r| r.library) {
+                store
+                    .update_installed(|m| m.retain(|_, r| !r.library))
                     .await?;
             }
             return Ok(());
         };
-        self.checking_folder.store(true, Ordering::Relaxed);
-        let result = self.search_folder(folder).await;
-        self.checking_folder.store(false, Ordering::Relaxed);
-        self.bus.emit(Event::LibraryChanged(Runner::Romm));
+        store.checking_folder.store(true, Ordering::Relaxed);
+        drop(store);
+        let result = Self::search_folder(&this, folder).await;
+        if let Some(store) = this.upgrade() {
+            store.checking_folder.store(false, Ordering::Relaxed);
+            store.bus.emit(Event::LibraryChanged(Runner::Romm));
+        }
         result
     }
 
-    async fn search_folder(&self, folder: PathBuf) -> Result<()> {
-        let generation = self.folder_generation.load(Ordering::SeqCst);
-        let dir = folder.clone();
+    async fn search_folder(this: &Weak<Self>, folder: PathBuf) -> Result<()> {
+        let Some(store) = this.upgrade() else {
+            return Ok(());
+        };
+        let generation = store.folder_generation.load(Ordering::SeqCst);
         // A drive that isn't there keeps what was found on it.
-        if !answer(move || dir.is_dir()).await? {
+        if !store.folder_there(&folder).await? {
             return Ok(());
         }
         let (apps, checked) = {
-            let state = self.state.read();
+            let state = store.state.read();
             let mut apps: Vec<String> = state.roms.keys().cloned().collect();
             apps.extend(
                 state
@@ -325,14 +396,18 @@ impl RommStore {
             apps.sort();
             (apps, Arc::new(state.folder.checked.clone()))
         };
+        drop(store);
         let mut found = Vec::new();
         let mut published = Instant::now();
         for app in apps {
-            if self.folder_generation.load(Ordering::SeqCst) != generation {
+            let Some(store) = this.upgrade() else {
+                return Ok(());
+            };
+            if store.folder_generation.load(Ordering::SeqCst) != generation {
                 return Ok(());
             }
             let rom = {
-                let state = self.state.read();
+                let state = store.state.read();
                 let downloaded = state.installed.get(&app).is_some_and(|r| !r.library);
                 if downloaded
                     || state.folder.forgotten.contains(&app)
@@ -342,27 +417,35 @@ impl RommStore {
                 }
                 state.roms.get(&app).cloned()
             };
-            let search = self
-                .search_for(&folder, rom, checked.clone(), generation, None)
-                .await?;
-            found.push((app, search));
+            let search = store.search_for(&folder, rom, checked.clone(), generation, None);
+            drop(store);
+            found.push((app, search.await?));
             if published.elapsed() >= PUBLISH_EVERY {
-                self.publish(&folder, generation, std::mem::take(&mut found))
+                let Some(store) = this.upgrade() else {
+                    return Ok(());
+                };
+                store
+                    .publish(&folder, generation, std::mem::take(&mut found))
                     .await?;
                 published = Instant::now();
             }
         }
-        self.publish(&folder, generation, found).await
+        let Some(store) = this.upgrade() else {
+            return Ok(());
+        };
+        store.publish(&folder, generation, found).await
     }
 
-    async fn search_for(
+    /// Search `folder` for `rom`'s files. The future doesn't borrow the
+    /// store, so a long hash doesn't keep it alive.
+    fn search_for(
         &self,
         folder: &Path,
         rom: Option<Rom>,
         checked: Arc<BTreeMap<String, Checked>>,
         generation: u64,
         ctx: Option<&OpContext>,
-    ) -> Result<Search> {
+    ) -> impl Future<Output = Result<Search>> + use<> {
         let (folder, app) = (folder.to_path_buf(), (self.settings)());
         let current = self.folder_generation.clone();
         let cancel = ctx.map(|c| c.cancel.clone()).unwrap_or_default();
@@ -379,7 +462,6 @@ impl RommStore {
                 _ => Search::default(),
             }
         })
-        .await
     }
 
     /// Record what a check of `folder` found.
@@ -390,8 +472,7 @@ impl RommStore {
         found: Vec<(String, Search)>,
     ) -> Result<()> {
         // A drive pulled during the check isn't a library that emptied.
-        let dir = folder.to_path_buf();
-        if !answer(move || dir.is_dir()).await? {
+        if !self.folder_there(folder).await? {
             return Ok(());
         }
         let current = || self.folder_generation.load(Ordering::SeqCst) == generation;
@@ -420,10 +501,12 @@ impl RommStore {
         self.update_installed(|m| {
             for (app, search) in changed {
                 // Downloaded or uninstalled while the check ran.
-                if !current()
-                    || self.state.read().auth.is_none()
-                    || m.get(&app).is_some_and(|r| !r.library)
-                    || self.state.read().folder.forgotten.contains(&app)
+                // One guard: a second read behind a waiting writer deadlocks.
+                let signed_out_or_forgotten = {
+                    let state = self.state.read();
+                    state.auth.is_none() || state.folder.forgotten.contains(&app)
+                };
+                if !current() || signed_out_or_forgotten || m.get(&app).is_some_and(|r| !r.library)
                 {
                     continue;
                 }
@@ -467,8 +550,7 @@ impl RommStore {
             )
         };
         // A share that stopped answering falls back to the download.
-        let dir = folder.clone();
-        if copy || !answer(move || dir.is_dir()).await.unwrap_or(false) {
+        if copy || !self.folder_there(&folder).await.unwrap_or(false) {
             return Ok(false);
         }
         (ctx.step)("Checking the library folder");
@@ -495,9 +577,8 @@ impl RommStore {
         let folder = self
             .library_path()
             .context("The RomM library folder is off")?;
-        let dir = folder.clone();
-        if !answer(move || dir.is_dir()).await? {
-            return Ok(Outcome::Error(missing_folder()));
+        if !self.folder_there(&folder).await? {
+            return Ok(Outcome::Error(LibraryFolderProblem::Missing.to_string()));
         }
         let generation = self.folder_generation.load(Ordering::SeqCst);
         let rom = self.state.read().roms.get(app).cloned();
@@ -514,7 +595,7 @@ impl RommStore {
         Ok(if matches {
             Outcome::Done
         } else {
-            Outcome::Error(changed(&title))
+            Outcome::Error(LibraryFolderProblem::Changed { title }.to_string())
         })
     }
 
@@ -530,30 +611,32 @@ impl RommStore {
         let folder = PathBuf::from(&self.state.read().folder.path);
         let (settings, record_now, engine) =
             ((self.settings)(), record.clone(), engine.to_string());
-        let (emulator, there, same) = answer(move || {
-            let dir = Path::new(&record_now.install_path);
-            (
-                writes_beside(&settings, &record_now.system, &engine),
-                folder.is_dir(),
-                record_now.served.iter().all(|(place, stat)| {
-                    served_stat(&irori_depot::path::join(dir, place)).is_ok_and(|now| now == *stat)
-                }),
-            )
-        })
-        .await?;
-        let title = &record.title;
+        let dir = folder.clone();
+        let (emulator, there, same) = self
+            .on_folder(&folder, move || {
+                let game = Path::new(&record_now.install_path);
+                (
+                    writes_beside(&settings, &record_now.system, &engine),
+                    holds_files(&dir),
+                    record_now.served.iter().all(|(place, stat)| {
+                        served_stat(&irori_depot::path::join(game, place))
+                            .is_ok_and(|now| now == *stat)
+                    }),
+                )
+            })
+            .await?;
+        let title = record.title.clone();
         let refusal = if let Some(emulator) = emulator {
             self.update_folder(|f| {
                 f.copies.insert(app.to_string());
             })
             .await?;
-            format!(
-                "{emulator} saves next to the game, and Irori only reads your RomM library folder. Install {title} again to download a copy."
-            )
+            LibraryFolderProblem::SavesBeside { title, emulator }
         } else if !there {
-            bail!(missing_folder());
+            // The record stays for when the drive comes back.
+            bail!(LibraryFolderProblem::Missing);
         } else if !same {
-            changed(title)
+            LibraryFolderProblem::Changed { title }
         } else {
             return Ok(());
         };
@@ -574,15 +657,4 @@ impl RommStore {
         })
         .await
     }
-}
-
-fn missing_folder() -> String {
-    "The RomM library folder isn't there. Connect its drive or network share, then try again."
-        .to_string()
-}
-
-fn changed(title: &str) -> String {
-    format!(
-        "{title} changed or is gone from your RomM library folder. Install it again to use the folder's file or download a copy."
-    )
 }

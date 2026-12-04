@@ -44,6 +44,8 @@ struct LoginStore {
     asked: std::sync::atomic::AtomicUsize,
     /// The outcomes heard, and whether each installed.
     ended: parking_lot::Mutex<Vec<(String, bool)>>,
+    /// The requested apps that are installed.
+    installed: parking_lot::Mutex<Vec<String>>,
 }
 
 #[async_trait]
@@ -88,6 +90,7 @@ impl Store for LoginStore {
                     runner: Some(Runner::Gog),
                     app_name: app.into(),
                     title: app.into(),
+                    is_installed: self.installed.lock().iter().any(|a| a == app),
                     ..Default::default()
                 }
                 .finalize(),
@@ -128,7 +131,11 @@ impl Store for LoginStore {
     async fn repair(&self, _: &str, _: OpContext) -> Result<Outcome> {
         bail!("not supported")
     }
+    fn keeps_files(&self, app: &str) -> bool {
+        self.installed.lock().iter().any(|a| a == app)
+    }
     async fn uninstall(&self, app: &str, args: RemoveArgs) -> Result<()> {
+        self.installed.lock().retain(|a| a != app);
         self.removed
             .lock()
             .push((app.to_string(), args.delete_files));
@@ -263,6 +270,43 @@ fn a_refresh_queues_requested_installs_and_says_how_each_ended() {
             ("stopped".to_string(), false),
         ]
     );
+}
+
+#[test]
+fn a_requested_install_found_installed_meanwhile_counts_as_done() {
+    isolate_paths();
+    let store = sent(&["found"]);
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_for_tests(move |_, _| vec![dyn_store]).unwrap();
+    b.pause_downloads();
+    b.runtime()
+        .block_on(b.refresh_store(Runner::Gog, false))
+        .unwrap();
+    // A library folder check installs it while it waits.
+    store.installed.lock().push("found".into());
+    b.resume_downloads();
+
+    assert_eq!(
+        ends(&b, &store, &["found"], 1),
+        [("found".to_string(), true)]
+    );
+}
+
+#[test]
+fn downloading_a_copy_forgets_the_library_folder_game_and_queues_it() {
+    isolate_paths();
+    let store = sent(&["copied"]);
+    store.installed.lock().push("copied".into());
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
+    b.pause_downloads();
+    let id = irori_core::GameId::new(Runner::Gog, "copied");
+
+    b.runtime().block_on(b.download_copy(&id)).unwrap();
+
+    assert_eq!(*store.removed.lock(), [("copied".to_string(), false)]);
+    assert!(b.is_queued(&id));
+    b.cancel_download(&id, true);
 }
 
 #[test]

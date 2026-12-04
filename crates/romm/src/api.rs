@@ -151,7 +151,10 @@ impl Client {
             status: String,
         }
         let url = crate::join(&self.base, "/api/play-sessions");
-        let body = serde_json::json!({ "device_id": device_id, "sessions": sessions });
+        let mut body = serde_json::json!({ "sessions": sessions });
+        if !device_id.is_empty() {
+            body["device_id"] = device_id.into();
+        }
         let resp = self.send(self.http.post(url).json(&body)).await?;
         let answer: Answer = serde_json::from_slice(&small_body(resp).await?)
             .context("unexpected answer from RomM for play sessions")?;

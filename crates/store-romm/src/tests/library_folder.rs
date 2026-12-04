@@ -1,4 +1,4 @@
-use irori_core::GameSettings;
+use irori_core::{GameSettings, LibraryFolderProblem};
 
 use super::*;
 
@@ -269,7 +269,135 @@ async fn signed_out_its_games_are_still_checked_where_they_are() {
         .await
         .unwrap_err();
     assert!(
-        format!("{error:#}").contains("changed or is gone"),
+        matches!(
+            LibraryFolderProblem::of(&error),
+            Some(LibraryFolderProblem::Changed { .. })
+        ),
         "{error:#}"
     );
+}
+
+#[tokio::test]
+async fn an_unmounted_share_keeps_the_games_found_on_it() {
+    let (server, _) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    let library = library(dir.path(), b"SNES ROM v1");
+    use_folder(&s, &library).await;
+
+    // The mount point stays, empty.
+    std::fs::remove_dir_all(library.join("roms")).unwrap();
+    s.check_library_folder().await.unwrap();
+
+    assert!(installed(&s, "7"));
+    assert!(!s.library_folder_status().await.found);
+}
+
+#[tokio::test]
+async fn a_folder_holding_another_install_folder_is_refused() {
+    let (server, _) = start_server();
+    let dir = test_dir();
+    let library = library(dir.path(), b"SNES ROM v1");
+    let app = Arc::new(AppSettings {
+        default_install_path: dir.path().join("Games").display().to_string(),
+        library_folders: vec![irori_core::settings::LibraryFolder {
+            name: "Disc".into(),
+            path: library.join("games").display().to_string(),
+        }],
+        ..Default::default()
+    });
+    let s = RommStore::with_layout(
+        EventBus::new(),
+        Arc::new(move || app.clone()),
+        Layout {
+            config: dir.path().join("config"),
+            cache: dir.path().join("cache"),
+        },
+    );
+    std::sync::LazyLock::force(&ROOT);
+    s.init().await.unwrap();
+    s.login(&login_input(&server)).await.unwrap();
+
+    let error = s.set_library_folder(Some(library)).await.unwrap_err();
+
+    assert!(
+        matches!(
+            LibraryFolderProblem::of(&error),
+            Some(LibraryFolderProblem::HoldsOwnFolder { .. })
+        ),
+        "{error:#}"
+    );
+}
+
+#[tokio::test]
+async fn canceling_while_the_folder_is_checked_downloads_nothing() {
+    let (server, _) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    let library = library(dir.path(), b"SNES ROM v1");
+    // Set, with no check run: the install does the hashing.
+    s.set_library_folder(Some(library)).await.unwrap();
+    let ctx = OpContext::detached();
+    ctx.cancel.cancel();
+
+    let outcome = s.install("7", &InstallRequest::default(), ctx).await;
+
+    assert!(matches!(outcome, Ok(Outcome::Abort)), "{outcome:?}");
+    assert!(!dir.path().join("Games").exists());
+}
+
+#[tokio::test]
+async fn another_accounts_folder_stays_visible_until_released() {
+    let (server, _) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    let library = library(dir.path(), b"SNES ROM v1");
+    use_folder(&s, &library).await;
+
+    let (other, _) = start_server();
+    s.logout().await.unwrap();
+    s.login(&login_input(&other)).await.unwrap();
+
+    let status = s.library_folder_status().await;
+    assert_eq!(status.path.as_deref(), Some(library.as_path()));
+    assert!(status.other_account);
+    assert!(irori_core::fs_guard::ensure_writable(&library).is_err());
+
+    s.set_library_folder(None).await.unwrap();
+    assert_eq!(s.library_folder_status().await.path, None);
+    irori_core::fs_guard::ensure_writable(&library).unwrap();
+}
+
+#[tokio::test]
+async fn a_library_game_does_not_start_inside_the_folder() {
+    let (server, _) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    let library = dir.path().join("romm/library");
+    put(&library, "roms/psp/Patapon (USA).iso", &file_bytes(140));
+    use_folder(&s, &library).await;
+    assert!(installed(&s, "14"));
+    ppsspp_memory_stick();
+
+    let plan = s
+        .launch("14", &request("ppsspp"), OpContext::detached())
+        .await
+        .unwrap();
+
+    let cwd = plan.command.cwd.unwrap();
+    assert!(!cwd.starts_with(&library), "{}", cwd.display());
+    assert!(cwd.is_dir());
+}
+
+#[tokio::test]
+async fn the_background_check_does_not_keep_the_store_alive() {
+    let (server, _) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    s.refresh(false).await.unwrap();
+    let store = Arc::downgrade(&s);
+
+    drop(s);
+
+    assert!(store.upgrade().is_none());
 }

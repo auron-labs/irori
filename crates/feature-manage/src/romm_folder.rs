@@ -13,9 +13,10 @@ use gpui_kit::{
     ParentElement as _, PathPromptOptions, Render, SharedString, Styled as _, Subscription, Window,
     div,
 };
+use irori_core::LibraryFolderProblem;
 use irori_romm::{LibraryFolderStatus, RommStore};
 use irori_ui::i18n::{t, t_args};
-use irori_ui::models;
+use irori_ui::{library_folder_problem, models};
 
 use crate::common::notify_error;
 
@@ -96,14 +97,25 @@ impl RommFolder {
         cx.notify();
         let store = self.store.clone();
         let task = irori_ui::run(cx, async move {
+            let check = path.is_some();
             store.set_library_folder(path).await?;
-            store.check_library_folder().await
+            // Turning it off must not wait on a check of a hung share.
+            if check {
+                store.check_library_folder().await?;
+            }
+            Ok(())
         });
         cx.spawn_in(window, async move |this, cx| {
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.busy = false;
                 if let Err(e) = result {
+                    let e = match LibraryFolderProblem::of(&e) {
+                        Some(problem) => {
+                            anyhow::anyhow!("{}", library_folder_problem::text(problem))
+                        }
+                        None => e,
+                    };
                     notify_error(t("manage.romm.folder.failed"), &e, window, cx);
                 }
                 this.reload(cx);
@@ -118,7 +130,9 @@ impl RommFolder {
             return Some((t("manage.romm.folder.checking"), false));
         }
         self.status.path.as_ref()?;
-        Some(if !self.status.found {
+        Some(if self.status.other_account {
+            (t("manage.romm.folder.other_account"), true)
+        } else if !self.status.found {
             (t("manage.romm.folder.not_found"), true)
         } else if self.status.checking {
             (t("manage.romm.folder.checking"), false)

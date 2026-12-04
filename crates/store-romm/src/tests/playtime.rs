@@ -140,20 +140,77 @@ fn without_playtime_scope(server: &TestServer) -> signin::SignedIn {
     input
 }
 
+/// A store signed in as before playtime was sent: never asked for the scope.
+async fn older_sign_in(dir: &Path, server: &TestServer) -> Arc<RommStore> {
+    // `auth.json` as that sign-in left it.
+    let old = without_playtime_scope(server);
+    let auth = json!({
+        "server": irori_romm_api::server_url(&server.base()).unwrap().as_str(),
+        "token": old.token, "device_id": old.device_id,
+        "scopes": old.scopes, "user": {"id": 1, "username": "samus"},
+    });
+    std::sync::LazyLock::force(&ROOT);
+    irori_secrets::write_json(&dir.join("config/auth.json"), &auth).unwrap();
+    let s = store(dir);
+    s.init().await.unwrap();
+    s.refresh(false).await.unwrap();
+    s
+}
+
+#[tokio::test]
+async fn the_session_that_asked_is_sent_once_approved() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = older_sign_in(dir.path(), &server).await;
+    s.after_exit("7", 30).await.unwrap();
+    s.after_exit("7", 45).await.unwrap();
+
+    s.login(&login_input(&server)).await.unwrap();
+    s.refresh(false).await.unwrap();
+
+    // Sessions after the unanswered notice count as declined.
+    assert_eq!(seconds_in(&state.plays.lock()[0]), [30]);
+}
+
+#[tokio::test]
+async fn a_server_too_old_for_playtime_is_not_asked_about() {
+    let (server, state) = start_server();
+    *state.version.lock() = "4.9.2".into();
+    let dir = test_dir();
+    let s = older_sign_in(dir.path(), &server).await;
+    let mut events = s.bus.subscribe();
+
+    s.after_exit("7", 30).await.unwrap();
+    s.set_play_status("7", Some(PlayStatus::Beaten))
+        .await
+        .unwrap();
+
+    assert_eq!(notices(&mut events), 0);
+}
+
+#[tokio::test]
+async fn a_sign_in_without_a_device_id_sends_none() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = store(dir.path());
+    s.init().await.unwrap();
+    let mut input: signin::SignedIn = serde_json::from_str(&login_input(&server)).unwrap();
+    input.device_id.clear();
+    s.login(&serde_json::to_string(&input).unwrap())
+        .await
+        .unwrap();
+    s.refresh(false).await.unwrap();
+
+    s.after_exit("7", 30).await.unwrap();
+
+    assert!(state.plays.lock()[0].get("device_id").is_none());
+}
+
 #[tokio::test]
 async fn an_older_sign_in_is_asked_for_the_playtime_scope_once_ever() {
     let (server, state) = start_server();
     let dir = test_dir();
-    // `auth.json` as a sign-in before playtime left it.
-    let old = without_playtime_scope(&server);
-    let auth = json!({
-        "server": server.base(), "token": old.token, "device_id": old.device_id,
-        "scopes": old.scopes, "user": {"id": 1, "username": "samus"},
-    });
-    irori_secrets::write_json(&dir.path().join("config/auth.json"), &auth).unwrap();
-    let s = store(dir.path());
-    s.init().await.unwrap();
-    s.refresh(false).await.unwrap();
+    let s = older_sign_in(dir.path(), &server).await;
     let mut events = s.bus.subscribe();
 
     s.after_exit("7", 30).await.unwrap();

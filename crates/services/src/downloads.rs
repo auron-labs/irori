@@ -443,13 +443,12 @@ impl Backend {
             match self.store(id.runner) {
                 None => Err(anyhow::anyhow!("{} is not available", id.runner)),
                 Some(store) => match &item.kind {
+                    // Installed since it was queued (found in a library
+                    // folder): there is nothing left to do.
                     DownloadKind::Install(_)
                         if store.game(&id.app_name).is_some_and(|g| g.is_installed) =>
                     {
-                        Ok(Outcome::Error(format!(
-                            "{} is already installed",
-                            item.title
-                        )))
+                        Ok(Outcome::Done)
                     }
                     DownloadKind::Install(req) => store.install(&id.app_name, req, ctx).await,
                     DownloadKind::Update(req) => store.update(&id.app_name, req, ctx).await,

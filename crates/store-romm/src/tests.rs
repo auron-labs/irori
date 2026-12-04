@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use irori_core::{AppSettings, InstallRequest, OpContext, Outcome, RemoveArgs, SessionExpired};
+use irori_core::{
+    AppSettings, InstallInfoQuery, InstallRequest, LaunchRequest, OpContext, Outcome, RemoveArgs,
+    SessionExpired, Store, UpdateRequest,
+};
 use irori_depot::test_server::{Resp, TestServer, serve_bytes};
 use parking_lot::Mutex;
 use serde_json::json;
@@ -293,6 +296,7 @@ fn rom_json(server: &Server) -> serde_json::Value {
             "id": 14,
             "name": "Patapon",
             "fs_name_no_ext": "Patapon (USA)",
+            "full_path": "roms/psp/Patapon (USA).iso",
             "platform_slug": "psp",
             "platform_display_name": "PlayStation Portable",
             "files": [file_json(140, "roms/psp", "Patapon (USA).iso", None)]

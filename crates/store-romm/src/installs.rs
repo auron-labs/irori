@@ -141,6 +141,9 @@ impl RommStore {
             .filter(|p| p.server == auth.server && p.user_id == auth.user.id)
             .filter_map(|p| Some((p.request_id.clone(), p.end?)))
             .collect();
+        if !ended.is_empty() {
+            irori_core::net::ensure_online()?;
+        }
         let mut failed = Ok(());
         for (request_id, end) in ended {
             match api.report_install(&auth.device_id, &request_id, end).await {

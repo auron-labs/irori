@@ -553,6 +553,16 @@ impl LibraryView {
                 .to_string(),
             );
         }
+        // Games in a store's own library folder keep their files.
+        let b = backend(cx);
+        let kept = games.iter().filter(|g| b.keeps_files(&g.id())).count();
+        let description = if kept == 0 {
+            "library.bulk.uninstall_description"
+        } else if kept == count {
+            "library.bulk.uninstall_description_kept"
+        } else {
+            "library.bulk.uninstall_description_some_kept"
+        };
         let view = cx.entity().downgrade();
         window.open_dialog(cx, move |dialog, _, cx| {
             let muted = cx.theme().muted_foreground;
@@ -560,11 +570,7 @@ impl LibraryView {
             dialog.title(heading.clone()).child(
                 v_flex()
                     .gap_4()
-                    .child(
-                        div()
-                            .text_sm()
-                            .child(t("library.bulk.uninstall_description")),
-                    )
+                    .child(div().text_sm().child(t(description)))
                     .child(
                         v_flex()
                             .gap_1()

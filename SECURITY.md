@@ -90,7 +90,11 @@ With "own settings" on for a RetroArch game, Irori reads the user's `retroarch.c
 
 ### RomM's library folder
 
-A signed-in RomM user can point Irori at RomM's library folder on this computer or a mounted network share (outside `Paths`, chosen in a folder picker; off by default). Irori reads each ROM's files there to compare their size and SHA-1 with the server's, and hands them to the emulator. It never writes, renames, moves or deletes anything in the folder: it is recorded in `state/other-launchers.json`, and deletions, moves, imports and RomM downloads that touch it are refused. Emulators that keep saves beside the game (mGBA, melonDS, DOSBox) get a downloaded copy instead. An emulator set to use its own settings follows its own save and state folders. A folder holding the home folder or one of Irori's own folders can't be chosen.
+A signed-in RomM user can point Irori at RomM's library folder on this computer or a mounted network share (outside `Paths`, chosen in a folder picker; off by default). Irori reads each ROM's files there to compare their size and SHA-1 with the server's, and hands them to the emulator. It never writes, renames, moves or deletes anything in the folder: it is recorded in `state/other-launchers.json`, and deletions, moves, imports and RomM downloads that touch it are refused. Emulators that keep saves beside the game (mGBA, melonDS, DOSBox) get a downloaded copy instead. An emulator set to use its own settings follows its own save and state folders. A folder holding the home folder, an install folder or one of Irori's own folders can't be chosen. Emulators start in a folder of Irori's rather than beside such a game.
+
+### Playtime and play status sent to RomM
+
+A signed-in RomM user who allows it on RomM's approval page (`roms.user.write`) has Irori send their own server each RomM game's session times (start, end, duration and this device's id) when the game exits, and the play status they set on it. Nothing else about their activity is sent, and nothing is sent while working offline; unsent sessions (at most 100) wait in Irori's RomM folder.
 
 ### Installs queued in RomM
 

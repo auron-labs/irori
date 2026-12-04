@@ -146,8 +146,7 @@ impl RommStore {
             );
         }
         let staging = self.staging_dir(app, &base);
-        irori_core::fs_guard::ensure_writable(&staging)?;
-        irori_core::fs_guard::ensure_writable(install_dir)?;
+        crate::ensure_writable(vec![staging.clone(), install_dir.to_path_buf()]).await?;
         tokio::fs::create_dir_all(&staging)
             .await
             .with_context(|| format!("creating {}", staging.display()))?;
