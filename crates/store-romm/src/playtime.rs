@@ -36,8 +36,8 @@ impl RommStore {
         };
         // The session that asks for the permission waits for the answer.
         // RomM before 5.0 takes none, so nothing is asked there.
-        if !auth.can_write_rom_user()
-            && !(at_least(&version, (5, 0)) && self.ask_to_allow_writes().await?)
+        if !(auth.can_write_rom_user()
+            || at_least(&version, (5, 0)) && self.ask_to_allow_writes().await?)
         {
             return Ok(());
         }
