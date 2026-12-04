@@ -43,8 +43,10 @@ impl RomName {
     }
 }
 
+/// A round or square bracket; the other kind may sit inside it
+/// (`[T+Eng (Author)]`).
 static BRACKETS: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"\s*[\(\[]([^\)\]]*)[\)\]]").expect("valid regex"));
+    Lazy::new(|| Regex::new(r"\s*(?:\(([^\)]*)\)|\[([^\]]*)\])").expect("valid regex"));
 static DISC: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)^(?:disc|disk|cd)\s*([0-9]+|[a-d])(?:\s+of\s+[0-9]+)?$").expect("valid regex")
 });
@@ -83,6 +85,11 @@ const REGIONS: &[&str] = &[
     "Latin America",
 ];
 
+/// The badge of a fan translation.
+pub const TRANSLATION: &str = "Translation";
+/// The badge of a hacked ROM.
+pub const HACK: &str = "Hack";
+
 /// Release kinds worth a badge.
 const KINDS: &[&str] = &[
     "Beta",
@@ -91,8 +98,8 @@ const KINDS: &[&str] = &[
     "Sample",
     "Unl",
     "Pirate",
-    "Translation",
-    "Hack",
+    TRANSLATION,
+    HACK,
     "Update",
     "DLC",
 ];
@@ -119,13 +126,20 @@ fn kind(inner: &str) -> Option<&'static str> {
 }
 
 /// What a square bracket marks as patched: a translation (`[T+Eng1.0]`,
-/// `[T-Spa]`) or a hack (`[h]`, `[h1C]`; not a word such as `[homebrew]`).
+/// `[T-Spa]`) or a hack (`[h]`, `[h1C]`, `[Hack by X]`; not a word such as
+/// `[homebrew]`).
 fn patch_kind(inner: &str) -> Option<&'static str> {
     if inner.starts_with("T+") || inner.starts_with("T-") {
-        return Some("Translation");
+        return Some(TRANSLATION);
+    }
+    if inner
+        .get(..8)
+        .is_some_and(|start| start.eq_ignore_ascii_case("hack by "))
+    {
+        return Some(HACK);
     }
     let code = inner.strip_prefix('h')?;
-    (!code.starts_with(|c: char| c.is_ascii_lowercase())).then_some("Hack")
+    (!code.starts_with(|c: char| c.is_ascii_lowercase())).then_some(HACK)
 }
 
 /// Parse the stem of a ROM file name (no extension).
@@ -136,7 +150,10 @@ pub fn parse(stem: &str) -> RomName {
     let mut last = 0;
     for m in BRACKETS.captures_iter(stem) {
         let whole = m.get(0).expect("match");
-        let inner = m[1].trim();
+        let square = m.get(2);
+        let inner = square
+            .or_else(|| m.get(1))
+            .map_or("", |g| g.as_str().trim());
         if let Some(d) = DISC.captures(inner) {
             let n = &d[1];
             disc = n.parse().ok().or_else(|| {
@@ -148,6 +165,9 @@ pub fn parse(stem: &str) -> RomName {
             last = whole.end();
             continue;
         }
+        let classified = square
+            .and_then(|_| patch_kind(inner))
+            .or_else(|| kind(inner));
         if inner
             .split(',')
             .map(str::trim)
@@ -156,13 +176,7 @@ pub fn parse(stem: &str) -> RomName {
             tags.push(inner.to_string());
         } else if REVISION.is_match(inner) {
             tags.push(capitalize(inner));
-        } else if let Some(kind) = whole
-            .as_str()
-            .trim_start()
-            .starts_with('[')
-            .then(|| patch_kind(inner))
-            .flatten()
-            .or_else(|| kind(inner))
+        } else if let Some(kind) = classified
             && !tags.iter().any(|t| t == kind)
         {
             tags.push(kind.to_string());
@@ -257,6 +271,17 @@ mod tests {
         }
         assert_eq!(tags("Game [h1] [h2] (Hack)"), ["Hack"], "marked once");
         assert_eq!(tags("Game [T+Eng] [h1]"), ["Translation", "Hack"]);
+        assert_eq!(tags("Game [Hack by Author]"), ["Hack"]);
+        // Round brackets inside a square one stay inside it.
+        for stem in [
+            "Legend of Zelda, The [T+Eng(partial)]",
+            "Legend of Zelda, The [T+Eng1.0 (Author)]",
+            "Legend of Zelda, The [T+Eng (x)]",
+        ] {
+            let n = parse(stem);
+            assert_eq!(n.title, "The Legend of Zelda", "{stem}");
+            assert_eq!(n.tags, ["Translation"], "{stem}");
+        }
         // Trainers, other words and round brackets say neither.
         for other in ["[t1]", "[!]", "[homebrew]", "(h1)", "(T-En)"] {
             assert!(tags(&format!("Game {other}")).is_empty(), "{other}");

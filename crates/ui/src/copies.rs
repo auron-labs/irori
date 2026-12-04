@@ -17,6 +17,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::{App, Global, SharedString};
 use irori_core::{GameId, GameInfo, Runner};
+use irori_engines::rom_names::{HACK, TRANSLATION};
 
 use crate::components::BadgeMark;
 use crate::i18n::{t, t_args};
@@ -167,8 +168,8 @@ pub fn copy_label(copy: &GameInfo, group: &[Arc<GameInfo>], engine: Option<&str>
 /// A ROM badge as shown: the patch kinds are words to translate.
 pub fn badge_name(tag: &str) -> String {
     match tag {
-        "Translation" => t("ui.copies.version_translation").to_string(),
-        "Hack" => t("ui.copies.version_hack").to_string(),
+        TRANSLATION => t("ui.copies.version_translation").to_string(),
+        HACK => t("ui.copies.version_hack").to_string(),
         _ => tag.to_string(),
     }
 }

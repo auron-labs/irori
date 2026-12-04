@@ -427,8 +427,8 @@ with the engine's own settings on, RetroArch's saves aren't synced.
 
 - **Store** `irori-emulation`, `Runner::Emulation`, `LoginFlow::None`, no accounts. Its
   library is `<config>/stores/emulation/library.json`: one entry per game with the
-  system, the main file, the other files (discs, tracks), the clean title, region and
-  revision tags, and an optional DAT match.
+  system, the main file, the other files (discs, tracks), the clean title, region,
+  revision and release kind (such as translation or hack) tags, and an optional DAT match.
 - **Folders.** The user adds ROM folders (the setup guide, the Emulators page, the library's
   Add game flow or drag and drop). They are stored in `iroriRomFolders` and scanned in the
   background, incrementally: a file whose path, size and modification time are unchanged is
@@ -441,9 +441,10 @@ with the engine's own settings on, RetroArch's saves aren't synced.
   files named `(Disc 1)`, `(Disc 2)` become one entry with an `.m3u` written into Irori's
   cache when the engine needs one.
 - **Names.** Titles are cleaned locally (No-Intro/Redump naming): `(USA)`, `(Rev 1)`,
-  `[!]` become region and revision badges. DAT files (No-Intro, Redump) the user supplies
-  are matched by CRC-32 in the background; Irori does not bundle them because their
-  licence is unstated.
+  `[!]` become region and revision badges; `[T+Eng]`, `[T-Spa]`, `[h1]` and
+  `[Hack by X]` become translation and hack badges. DAT files (No-Intro, Redump) the
+  user supplies are matched by CRC-32 in the background; Irori does not bundle them
+  because their licence is unstated.
 - **Art.** In order: the user's override, libretro-thumbnails fetched on demand by clean
   title (never bundled), SteamGridDB when the user has a key, else a generated cover in
   the system's colours with its short name and the title.
@@ -512,7 +513,7 @@ Emulators page and Big Picture; every step skippable):
 5. Done: "Play" opens the library filtered to the new games.
 
 **Library.** A "System" filter beside the store filter, a system badge on tiles of
-emulated games, and region/revision badges on the game page. The one **Add game** dialog
+emulated games, and region, revision, translation and hack badges on the game page. The one **Add game** dialog
 detects what it is given: a ROM goes to its system; a Windows installer gets a prefix and
 Wine; an executable or folder is sideloaded; a lutris.net link or script opens the script
 installer; a `.desktop` file is read.

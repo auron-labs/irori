@@ -32,6 +32,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use irori_core::{GameId, GameInfo, Runner};
+use irori_engines::rom_names::{HACK, TRANSLATION};
 
 use crate::userdata::UserData;
 
@@ -55,10 +56,10 @@ fn has_tag(tags: &[String], any: &[&str]) -> bool {
 
 /// How far a ROM is from the official release: a translation, then a hack.
 fn patch_rank(tags: &[String]) -> u8 {
-    if has_tag(tags, &["Hack"]) {
+    if has_tag(tags, &[HACK]) {
         2
     } else {
-        u8::from(has_tag(tags, &["Translation"]))
+        u8::from(has_tag(tags, &[TRANSLATION]))
     }
 }
 
