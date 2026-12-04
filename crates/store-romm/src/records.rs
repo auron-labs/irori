@@ -1,8 +1,9 @@
 //! What the RomM store keeps on disk: the server and its token
 //! (`auth.json`, through `irori_secrets`), this installation's device id
 //! (`device-id`), the library last fetched (`library.json` in the cache),
-//! the downloaded ROMs (`installed.json`) and what each ROM's saves last
-//! synced as (`saves.json`, per computer).
+//! the downloaded ROMs (`installed.json`), what each ROM's saves last
+//! synced as (`saves.json`, per computer) and the play sessions RomM hasn't
+//! taken yet (`playtime.json`).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -37,6 +38,10 @@ impl Layout {
         self.config.join("saves.json")
     }
 
+    pub fn playtime_file(&self) -> PathBuf {
+        self.config.join("playtime.json")
+    }
+
     pub fn library_file(&self) -> PathBuf {
         self.cache.join("library.json")
     }
@@ -54,9 +59,20 @@ pub struct Auth {
     pub device_id: String,
     /// What the user allowed; empty in sign-ins saved before save sync.
     pub scopes: Vec<String>,
+    /// The user was asked for [`irori_romm_api::ROM_USER_WRITE_SCOPE`]: by
+    /// this sign-in, or by the one notice an older sign-in gets. Without the
+    /// scope after that, they declined.
+    pub rom_user_write_asked: bool,
 }
 
 impl Auth {
+    /// Whether the sign-in allows recording playtime.
+    pub fn can_write_rom_user(&self) -> bool {
+        self.scopes
+            .iter()
+            .any(|s| s == irori_romm_api::ROM_USER_WRITE_SCOPE)
+    }
+
     /// Whether the sign-in allows save sync: RomM named this device and
     /// granted every scope it needs.
     pub fn can_sync_saves(&self) -> bool {
@@ -81,6 +97,8 @@ impl std::fmt::Debug for Auth {
 #[serde(default)]
 pub struct LibraryCache {
     pub server: String,
+    /// The server's RomM version; empty when it couldn't be read.
+    pub version: String,
     pub roms: Vec<Rom>,
 }
 
@@ -196,6 +214,27 @@ pub fn load_saves(layout: &Layout) -> BTreeMap<String, SaveRecord> {
 
 pub fn save_saves(layout: &Layout, saves: &BTreeMap<String, SaveRecord>) -> Result<()> {
     json_store::write(&layout.saves_file(), saves).context("Could not save the save sync records")
+}
+
+/// A play session waiting for RomM, with the account it was played on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PendingPlay {
+    pub server: String,
+    pub user_id: u64,
+    pub rom_id: u64,
+    /// Unix time the session ended.
+    pub ended: u64,
+    pub seconds: u64,
+}
+
+pub fn load_playtime(layout: &Layout) -> Vec<PendingPlay> {
+    json_store::read_or_default(&layout.playtime_file())
+}
+
+pub fn save_playtime(layout: &Layout, pending: &Vec<PendingPlay>) -> Result<()> {
+    json_store::write(&layout.playtime_file(), pending)
+        .context("Could not save the RomM playtime waiting to be sent")
 }
 
 pub fn load_installed(layout: &Layout) -> BTreeMap<String, InstalledRecord> {

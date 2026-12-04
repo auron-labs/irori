@@ -18,9 +18,12 @@
 //!   ([`irori_engines::play`]).
 //! * Saves ([`saves`](mod@saves)): the emulator's saves of a ROM, synced
 //!   with the saves RomM keeps for it.
+//! * Playtime ([`playtime`](mod@playtime)): each session's seconds, sent when
+//!   the game exits.
 
 mod firmware;
 mod install;
+mod playtime;
 mod records;
 mod saves;
 pub mod signin;
@@ -215,6 +218,8 @@ fn nonempty(s: &str) -> Option<&str> {
 #[derive(Default)]
 struct State {
     auth: Option<Auth>,
+    /// The server's RomM version, as last read; empty when unknown.
+    version: String,
     roms: HashMap<String, Rom>,
     installed: BTreeMap<String, InstalledRecord>,
     games: Vec<Arc<GameInfo>>,
@@ -359,6 +364,10 @@ pub struct RommStore {
     state: RwLock<State>,
     /// Serialises changes of `installed.json`.
     files_lock: tokio::sync::Mutex<()>,
+    /// Held while `playtime.json` is changed or sent.
+    playtime_lock: tokio::sync::Mutex<()>,
+    /// The notice about RomM refusing playtime was shown this run.
+    playtime_refused_told: std::sync::atomic::AtomicBool,
     /// Systems whose firmware was looked for this run.
     firmware_checked: parking_lot::Mutex<std::collections::HashSet<String>>,
     /// The notice about RomM refusing firmware was shown this run.
@@ -392,6 +401,8 @@ impl RommStore {
             layout,
             state: RwLock::new(State::default()),
             files_lock: tokio::sync::Mutex::new(()),
+            playtime_lock: tokio::sync::Mutex::new(()),
+            playtime_refused_told: Default::default(),
             firmware_checked: Default::default(),
             firmware_denied_told: Default::default(),
             saves_denied_told: Default::default(),
@@ -489,6 +500,7 @@ impl Store for RommStore {
         // A library cached from another server isn't this account's.
         if auth.as_ref().is_some_and(|a| a.server == library.server) {
             state.roms = by_app(library.roms);
+            state.version = library.version;
         }
         state.auth = auth;
         state.installed = installed;
@@ -534,7 +546,10 @@ impl Store for RommStore {
             user,
             device_id: signed_in.device_id,
             scopes: signed_in.scopes,
+            // The sign-in asked for every scope of this version.
+            rom_user_write_asked: true,
         };
+        let version = read_version(&api).await;
         let layout = self.layout.clone();
         let saved = auth.clone();
         Self::blocking(move || records::save_auth(&layout, &saved)).await??;
@@ -542,6 +557,10 @@ impl Store for RommStore {
             let mut state = self.state.write();
             if state.auth.as_ref().is_some_and(|a| a.server != auth.server) {
                 state.roms.clear();
+                state.version.clear();
+            }
+            if let Some(version) = version {
+                state.version = version;
             }
             state.auth = Some(auth);
             state.recompose();
@@ -569,6 +588,7 @@ impl Store for RommStore {
         {
             let mut state = self.state.write();
             state.auth = None;
+            state.version.clear();
             state.roms.clear();
             state.recompose();
         }
@@ -587,8 +607,13 @@ impl Store for RommStore {
             .await
             .map_err(session_error)
             .context("Could not refresh the RomM library")?;
+        let version = match read_version(&api).await {
+            Some(version) => version,
+            None => self.state.read().version.clone(),
+        };
         let cache = LibraryCache {
             server: api.base().to_string(),
+            version,
             roms,
         };
         let layout = self.layout.clone();
@@ -596,10 +621,14 @@ impl Store for RommStore {
         Self::blocking(move || records::save_library(&layout, &saved)).await??;
         {
             let mut state = self.state.write();
+            state.version = cache.version;
             state.roms = by_app(cache.roms);
             state.recompose();
         }
         self.bus.emit(Event::LibraryChanged(Runner::Romm));
+        if let Err(e) = self.flush_playtime().await {
+            tracing::warn!("sending playtime to RomM: {e:#}");
+        }
         Ok(())
     }
 
@@ -867,9 +896,12 @@ impl Store for RommStore {
         Ok(plan)
     }
 
-    /// Learns which saves the session wrote, before services upload them.
-    async fn after_exit(&self, app_name: &str, _played_secs: u64) -> Result<()> {
-        self.end_session(app_name).await
+    /// Learns which saves the session wrote, before services upload them,
+    /// and sends the session's playtime.
+    async fn after_exit(&self, app_name: &str, played_secs: u64) -> Result<()> {
+        let saves = self.end_session(app_name).await;
+        let playtime = self.record_playtime(app_name, played_secs).await;
+        saves.and(playtime)
     }
 }
 
@@ -883,6 +915,14 @@ pub(crate) fn game_file(app: &str, record: &InstalledRecord) -> GameFile {
         // game's saves apart, so they sync.
         saves_key: Some(format!("romm-{app}")),
     }
+}
+
+/// The server's RomM version. What it can't be read for waits.
+async fn read_version(api: &Client) -> Option<String> {
+    api.server_version()
+        .await
+        .inspect_err(|e| tracing::warn!("reading the RomM server's version: {e:#}"))
+        .ok()
 }
 
 /// The ROMs Irori lists, by app name.

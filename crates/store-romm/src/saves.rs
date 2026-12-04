@@ -680,7 +680,7 @@ fn conflict(
     .into()
 }
 
-fn unix_now() -> u64 {
+pub(crate) fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -688,7 +688,7 @@ fn unix_now() -> u64 {
 }
 
 /// `t` as RFC 3339 in UTC, as RomM compares times.
-fn rfc3339(t: SystemTime) -> String {
+pub(crate) fn rfc3339(t: SystemTime) -> String {
     time::OffsetDateTime::from(t)
         .format(&time::format_description::well_known::Rfc3339)
         .unwrap_or_default()

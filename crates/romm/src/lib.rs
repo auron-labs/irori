@@ -14,21 +14,25 @@
 //!   keeps for a platform, downloaded the same way ([`Client::firmware_url`]).
 //! * Saves ([`saves`]): device-tracked save sync, compared by
 //!   [`content_hash`].
+//! * Playtime ([`Client::send_play_sessions`]).
+//!
+//! [`Client::server_version`] with [`at_least`] says what a server supports.
 
 mod api;
 pub mod device;
 mod model;
 pub mod saves;
 
-pub use api::{ApiError, Client};
+pub use api::{ApiError, Client, PlaySession};
 pub use model::{Firmware, Rom, RomFile, User};
 
 use anyhow::{Context as _, Result, bail};
 use url::Url;
 
 /// What Irori asks RomM to allow: the account (to name it), reading the
-/// library, its files and the platforms' firmware, and syncing saves
-/// ([`SAVE_SCOPES`]).
+/// library, its files and the platforms' firmware, syncing saves
+/// ([`SAVE_SCOPES`]) and writing the user's activity on ROMs
+/// ([`ROM_USER_WRITE_SCOPE`]).
 pub const SCOPES: &[&str] = &[
     "me.read",
     "roms.read",
@@ -38,7 +42,11 @@ pub const SCOPES: &[&str] = &[
     "assets.write",
     "devices.read",
     "devices.write",
+    ROM_USER_WRITE_SCOPE,
 ];
+
+/// The scope RomM requires to record playtime.
+pub const ROM_USER_WRITE_SCOPE: &str = "roms.user.write";
 
 /// The scopes save sync needs, all of them. The approval page lets the user
 /// untick scopes, so a token may lack some.
@@ -48,6 +56,19 @@ pub const SAVE_SCOPES: &[&str] = &[
     "devices.read",
     "devices.write",
 ];
+
+/// Whether RomM version `version` is `major.minor` or later. Development
+/// builds count as the newest; a version that can't be read counts as none.
+pub fn at_least(version: &str, (major, minor): (u32, u32)) -> bool {
+    if version == "development" {
+        return true;
+    }
+    let mut parts = version.split(['.', '-']).map(|p| p.parse::<u32>().ok());
+    matches!(
+        (parts.next().flatten(), parts.next().flatten()),
+        (Some(a), Some(b)) if (a, b) >= (major, minor)
+    )
+}
 
 /// RomM's content hash of a save: MD5 of the bytes, lower-case hex, except
 /// that a zip is hashed by its entries (sorted names, folders skipped,
@@ -139,6 +160,17 @@ mod tests {
         assert_eq!(content_hash(&stored), content_hash(&deflated));
         let text = format!("a:{}\nb:{}", content_hash(b"1"), content_hash(b"2"));
         assert_eq!(content_hash(&stored), content_hash(text.as_bytes()));
+    }
+
+    #[test]
+    fn compares_server_versions() {
+        for version in ["5.0.0", "5.4.1", "5.5.0-alpha.3", "10.0", "development"] {
+            assert!(at_least(version, (5, 0)), "{version}");
+        }
+        for version in ["4.9.2", "", "5", "nightly"] {
+            assert!(!at_least(version, (5, 0)), "{version}");
+        }
+        assert!(!at_least("5.3.0", (5, 4)));
     }
 
     #[test]

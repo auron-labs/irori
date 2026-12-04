@@ -132,20 +132,6 @@ impl Client {
         url
     }
 
-    async fn send(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
-        let resp = request
-            .header(reqwest::header::AUTHORIZATION, self.auth_header())
-            .send()
-            .await
-            .context("Could not reach the RomM server")?;
-        if resp.status().is_success() {
-            return Ok(resp);
-        }
-        let status = resp.status().as_u16();
-        let text = resp.text().await.unwrap_or_default();
-        Err(ApiError::from_answer(status, &text).into())
-    }
-
     /// Ask RomM what to do with `saves`, this device's saves of ROM `rom_id`
     /// made by `emulator`. Only the operations for that ROM, slot and
     /// emulator matter to the caller: before 5.3 RomM answers for the whole

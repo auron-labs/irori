@@ -8,6 +8,8 @@ use serde_json::json;
 
 use super::*;
 
+mod playtime;
+
 const TOKEN: &str = "rmm_test";
 
 /// The firmware RomM keeps for the PlayStation platform.
@@ -29,6 +31,13 @@ struct Server {
     saves: Mutex<SaveServer>,
     /// The server predates save sync.
     no_save_sync: Mutex<bool>,
+    version: Mutex<String>,
+    /// The status of the play session upload.
+    play_status: Mutex<u16>,
+    /// The play session uploads RomM stored.
+    plays: Mutex<Vec<serde_json::Value>>,
+    /// RomM answers each uploaded session with an error.
+    refuse_plays: Mutex<bool>,
 }
 
 /// RomM's saves of one device, with the rules of its negotiate and upload
@@ -348,6 +357,10 @@ fn start_server() -> (TestServer, Arc<Server>) {
         firmware_status: Mutex::new(200),
         saves: Mutex::new(SaveServer::default()),
         no_save_sync: Mutex::new(false),
+        version: Mutex::new("5.4.1".into()),
+        play_status: Mutex::new(201),
+        plays: Default::default(),
+        refuse_plays: Default::default(),
     });
     let s = state.clone();
     let server = TestServer::start(move |req| {
@@ -362,6 +375,33 @@ fn start_server() -> (TestServer, Arc<Server>) {
         let path = req.path.as_str();
         if path == "/api/users/me" {
             Resp::json(json!({"id": 1, "username": "samus"}))
+        } else if path == "/api/heartbeat" {
+            Resp::json(json!({"SYSTEM": {"VERSION": *s.version.lock()}}))
+        } else if path == "/api/play-sessions" {
+            match *s.play_status.lock() {
+                201 => {
+                    let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                    let results: Vec<_> = (0..body["sessions"].as_array().unwrap().len())
+                        .map(|index| {
+                            let status = if *s.refuse_plays.lock() {
+                                "error"
+                            } else {
+                                "created"
+                            };
+                            json!({"index": index, "status": status})
+                        })
+                        .collect();
+                    s.plays.lock().push(body);
+                    Resp {
+                        status: 201,
+                        ..Resp::json(json!({"results": results}))
+                    }
+                }
+                status => Resp {
+                    body: br#"{"detail":"Forbidden"}"#.to_vec(),
+                    ..Resp::status(status)
+                },
+            }
         } else if path.starts_with("/api/roms?") {
             Resp::json(json!({"items": rom_json(&s)}))
         } else if path == "/api/firmware?platform_id=5" {
