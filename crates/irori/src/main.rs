@@ -209,6 +209,9 @@ fn main() -> Result<()> {
         if let Some(xbox) = stores::XBOX.get() {
             irori_manage::install_xbox_store(xbox.clone(), cx);
         }
+        if let Some(romm) = stores::ROMM.get() {
+            irori_manage::install_romm_store(romm.clone(), cx);
+        }
         if let Some(recomp) = stores::RECOMP.get() {
             irori_manage::install_recomp_store(recomp.clone(), cx);
             irori_game::install_recomp_store(recomp.clone(), cx);

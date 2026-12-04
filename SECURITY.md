@@ -73,6 +73,7 @@ Earlier saves, including the cloud copy Irori keeps before a forced upload repla
 - System directories (`/bin`, `/boot`, `/dev`, `/etc`, `/lib`, `/lib32`, `/lib64`, `/proc`, `/root`, `/run`, `/sbin`, `/snap`, `/sys`, `/usr`, `/var`).
 - The user's home directory, its ancestors, or its direct children (such as `~/Games` or `~/Downloads`).
 - Protected folders, including directories managed by other game launchers.
+- Folders Irori only reads, anything inside them and any folder holding one (a RomM library folder, below).
 
 ### Community Install Script Interpreter
 
@@ -86,6 +87,18 @@ Earlier saves, including the cloud copy Irori keeps before a forced upload repla
 ### Reading the user's own RetroArch settings
 
 With "own settings" on for a RetroArch game, Irori reads the user's `retroarch.cfg` (native, Flatpak, or macOS/Windows application-data locations, outside `Paths`) and lists save states from the folder it names. Both are read-only: Irori never writes to the user's RetroArch settings or states folder, and never deletes files there. To pick a per-system Look preset, Irori also checks (existence only) RetroArch's bundled shader folders: `/usr/share/libretro/shaders`, `/usr/local/share/libretro/shaders`, `~/.config/retroarch/shaders`, the AppImage `.home`, and the macOS app bundle and Application Support. For a standalone emulator with a Look preset (PCSX2, DuckStation, PPSSPP, Dolphin), Irori sets only the preset's keys in the emulator's own settings INI at launch, keeping every other line, and writes nothing when "own settings" is on. To find that file it checks the emulator's known settings folders: native, Flatpak, portable markers beside the program, `~/.dolphin-emu`, and Documents and AppData on Windows.
+
+### RomM's library folder
+
+A signed-in RomM user can point Irori at RomM's library folder on this computer or a mounted network share (outside `Paths`, chosen in a folder picker; off by default). Irori reads each ROM's files there to compare their size and SHA-1 with the server's, and hands them to the emulator. It never writes, renames, moves or deletes anything in the folder: it is recorded in `state/other-launchers.json`, and deletions, moves, imports and RomM downloads that touch it are refused. Emulators that keep saves beside the game (mGBA, melonDS, DOSBox) get a downloaded copy instead. An emulator set to use its own settings follows its own save and state folders. A folder holding the home folder, an install folder or one of Irori's own folders can't be chosen. Emulators start in a folder of Irori's rather than beside such a game.
+
+### Playtime and play status sent to RomM
+
+A signed-in RomM user who allows it on RomM's approval page (`roms.user.write`) has Irori send their own server each RomM game's session times (start, end, duration and this device's id) when the game exits, and the play status they set on it. Nothing else about their activity is sent, and nothing is sent while working offline; unsent sessions (at most 100) wait in Irori's RomM folder.
+
+### Installs queued in RomM
+
+On RomM 5.4 or later, a sign-in that allows device changes declares this computer to the user's own RomM server as accepting installs. A library refresh in the app then takes the installs queued there for this device and downloads those games into the usual install folder without further confirmation, so whoever controls that RomM account or server can start such downloads. They wait for the hours and metered-connection rule of automatic updates. Irori sends back only each request's outcome (done, already installed or failed).
 
 ## Network and Privacy Policy
 

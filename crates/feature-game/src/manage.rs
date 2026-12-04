@@ -203,6 +203,8 @@ pub struct UninstallOptions {
     id: GameId,
     title: String,
     sideload: bool,
+    /// The files are not Irori's to delete (a RomM library folder).
+    keeps_files: bool,
     is_dlc: bool,
     is_recomp: bool,
     uses_wine: bool,
@@ -290,16 +292,23 @@ impl Render for UninstallOptions {
                 t("game.uninstall.delete_files_help"),
             )
         };
-        rows.push(option(
-            Checkbox::new("uninstall-delete-files")
-                .label(delete_label)
-                .checked(self.delete_files)
-                .on_change(cx.listener(|this, v: &bool, _, cx| {
-                    this.delete_files = *v;
-                    cx.notify();
-                })),
-            delete_help,
-        ));
+        rows.push(if self.keeps_files {
+            div()
+                .text_sm()
+                .child(t("game.uninstall.library_folder"))
+                .into_any_element()
+        } else {
+            option(
+                Checkbox::new("uninstall-delete-files")
+                    .label(delete_label)
+                    .checked(self.delete_files)
+                    .on_change(cx.listener(|this, v: &bool, _, cx| {
+                        this.delete_files = *v;
+                        cx.notify();
+                    })),
+                delete_help,
+            )
+        });
         if self.uses_wine && !self.is_dlc {
             let path = self
                 .prefix
@@ -482,10 +491,12 @@ pub fn open_uninstall_dialog(id: GameId, window: &mut Window, cx: &mut App) {
         }
     });
     let sideload = id.runner == Runner::Sideload;
+    let keeps_files = b.keeps_files(&id);
     let options = cx.new(|_| UninstallOptions {
         id: id.clone(),
         title: title.clone(),
         sideload,
+        keeps_files,
         is_dlc,
         is_recomp: id.runner == Runner::Recomp,
         uses_wine,
@@ -495,7 +506,7 @@ pub fn open_uninstall_dialog(id: GameId, window: &mut Window, cx: &mut App) {
         prefix_is_shared,
         sharing: Vec::new(),
         remove_prefix: false,
-        delete_files: true,
+        delete_files: !keeps_files,
         remove_settings: false,
         remove_user_data: false,
     });
@@ -667,6 +678,7 @@ mod tests {
             ),
             title: "Ship of Harkinian".into(),
             sideload: false,
+            keeps_files: false,
             is_dlc: false,
             is_recomp,
             uses_wine: false,

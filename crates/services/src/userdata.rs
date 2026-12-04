@@ -13,12 +13,13 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use irori_core::game::{GameOverrides, PlaytimeRecord};
 use irori_core::{Event, EventBus, GameId, GameInfo, Paths, json_store, util};
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
+use tokio::sync::mpsc;
 
 use crate::journal::{self, Journal, JournalEntry, LeftOff, LegacyJournal};
 use crate::play_status::{
@@ -843,7 +844,12 @@ pub struct UserDataService {
     /// Each copy's key → the keys of every copy of its entry, as the
     /// library last grouped them.
     copies: RwLock<Arc<HashMap<String, Arc<[String]>>>>,
+    /// Where each play status the user changes goes, to tell its store.
+    status_changes: OnceLock<mpsc::UnboundedSender<StatusSet>>,
 }
+
+/// A game's key and the play status the user gave it.
+pub(crate) type StatusSet = (String, Option<PlayStatus>);
 
 /// `keys` with every other copy of their entries (`groups`), each once,
 /// in order.
@@ -877,7 +883,41 @@ impl UserDataService {
             })),
             bus,
             copies: RwLock::default(),
+            status_changes: OnceLock::new(),
         }
+    }
+
+    /// Every play status the user changes from now on, in order. Only the
+    /// first caller hears them.
+    pub(crate) fn status_changes(&self) -> mpsc::UnboundedReceiver<StatusSet> {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let _ = self.status_changes.set(tx);
+        rx
+    }
+
+    /// [`UserDataService::update`] for a change that may set the play status
+    /// of `keys`.
+    fn update_statuses(
+        &self,
+        game: Option<&GameId>,
+        keys: &[String],
+        f: impl FnOnce(&mut UserData),
+    ) {
+        self.update(game, |d| {
+            let before: Vec<_> = keys.iter().map(|k| d.play_status(k)).collect();
+            f(d);
+            let Some(tx) = self.status_changes.get() else {
+                return;
+            };
+            // Sent under the data lock, so the order is the order of changes.
+            for (key, was) in keys.iter().zip(before) {
+                let now = d.play_status(key);
+                if now != was {
+                    // The receiver only goes when Irori quits.
+                    let _ = tx.send((key.clone(), now));
+                }
+            }
+        });
     }
 
     /// Follow how the library groups copies (each group the copies of one
@@ -1097,14 +1137,16 @@ impl UserDataService {
     pub fn set_play_status(&self, id: &GameId, status: Option<PlayStatus>) {
         let now = util::now_rfc3339();
         let keys = self.keys_with_copies(std::slice::from_ref(id));
-        self.update(Some(id), |d| apply_play_status(d, &keys, status, &now));
+        self.update_statuses(Some(id), &keys, |d| {
+            apply_play_status(d, &keys, status, &now)
+        });
     }
 
     /// Set or clear the play status of several games in one change.
     pub fn set_play_status_many(&self, ids: &[GameId], status: Option<PlayStatus>) {
         let now = util::now_rfc3339();
         let keys = self.keys_with_copies(ids);
-        self.update(None, |d| apply_play_status(d, &keys, status, &now));
+        self.update_statuses(None, &keys, |d| apply_play_status(d, &keys, status, &now));
     }
 
     /// Set how many games the user means to beat in `year`; `None` or zero
@@ -1128,7 +1170,7 @@ impl UserDataService {
     /// Put games back as [`Self::capture`] saw them.
     pub fn restore(&self, snap: &BulkSnapshot) {
         let mut overrides_changed = false;
-        self.update(None, |d| {
+        self.update_statuses(None, &snap.keys, |d| {
             let before = d.overrides.clone();
             d.restore(snap);
             overrides_changed = d.overrides != before;

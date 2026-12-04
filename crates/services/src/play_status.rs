@@ -10,29 +10,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// A play status the user picked for a game.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum PlayStatus {
-    NotPlayed,
-    PlanToPlay,
-    Playing,
-    OnHold,
-    Beaten,
-    Abandoned,
-}
-
-impl PlayStatus {
-    /// Every status, in the order menus list them.
-    pub const ALL: [PlayStatus; 6] = [
-        PlayStatus::NotPlayed,
-        PlayStatus::PlanToPlay,
-        PlayStatus::Playing,
-        PlayStatus::OnHold,
-        PlayStatus::Beaten,
-        PlayStatus::Abandoned,
-    ];
-}
+pub use irori_core::PlayStatus;
 
 /// A game's play status and when the user set it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

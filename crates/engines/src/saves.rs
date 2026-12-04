@@ -391,6 +391,16 @@ pub fn spec_for<'a>(manifest: &'a EngineManifest, core: Option<&str>) -> Option<
         .or(manifest.saves.as_ref())
 }
 
+/// Whether `manifest` played with `core` writes its saves into the folder
+/// holding the game.
+pub fn writes_beside_game(manifest: &EngineManifest, core: Option<&str>) -> bool {
+    match spec_for(manifest, core) {
+        Some(SaveSpec::GameFolder) => true,
+        Some(SaveSpec::Files { root, .. }) => root.starts_with("{rom_dir}"),
+        _ => false,
+    }
+}
+
 /// The saves `manifest` keeps for `game`, played with `core` (a RetroArch
 /// core) from `installation`.
 pub fn for_game(

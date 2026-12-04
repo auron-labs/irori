@@ -113,6 +113,7 @@ pub fn protected_dirs(app: &AppSettings) -> Vec<PathBuf> {
 /// [`check_deletable`] with the real home folder and [`protected_dirs`],
 /// then [`check_other_launchers`] with the folders other launchers keep,
 /// resolving symlinks first so a link cannot smuggle a protected folder in.
+/// Nothing in or holding a read-only folder ([`ensure_writable`]) goes.
 pub fn ensure_deletable(dir: &Path, app: &AppSettings) -> Result<()> {
     let resolved = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let home = dirs::home_dir().map(|h| std::fs::canonicalize(&h).unwrap_or(h));
@@ -121,7 +122,38 @@ pub fn ensure_deletable(dir: &Path, app: &AppSettings) -> Result<()> {
         .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
         .collect();
     check_deletable(&resolved, home.as_deref(), &protected)?;
-    check_other_launchers(&resolved, &OtherLaunchers::load().resolved())
+    let others = OtherLaunchers::load();
+    check_read_only(dir, &others.read_only)?;
+    check_read_only(&resolved, &others.read_only)?;
+    check_other_launchers(&resolved, &others.resolved())
+}
+
+/// Refuse to write, move or delete `path` when it is inside a folder Irori
+/// only reads ([`OtherLaunchers::set_read_only`]), or holds one.
+pub fn ensure_writable(path: &Path) -> Result<()> {
+    let others = OtherLaunchers::load();
+    check_read_only(path, &others.read_only)?;
+    match std::fs::canonicalize(path) {
+        Ok(resolved) => check_read_only(&resolved, &others.read_only),
+        Err(_) => Ok(()),
+    }
+}
+
+/// The folders themselves are not touched, so a share that stopped answering
+/// can't hang the check.
+fn check_read_only(path: &Path, read_only: &BTreeMap<String, Vec<PathBuf>>) -> Result<()> {
+    if let Some(folder) = read_only
+        .values()
+        .flatten()
+        .find(|f| path_contains(f, path) || path_contains(path, f))
+    {
+        bail!(
+            "{} is part of {}, a library folder Irori only reads.",
+            path.display(),
+            folder.display()
+        );
+    }
+    Ok(())
 }
 
 /// Folders other launchers (Lutris, Bottles, Faugus Launcher) keep games and
@@ -138,6 +170,10 @@ pub struct OtherLaunchers {
     /// later forgets them: the files are still the ones it installed.
     #[serde(default)]
     pub imported: BTreeMap<PathBuf, String>,
+    /// Folders Irori only reads, by who keeps them (a RomM library folder):
+    /// as the user named them, and with symlinks resolved.
+    #[serde(default)]
+    pub read_only: BTreeMap<String, Vec<PathBuf>>,
 }
 
 /// Serializes the file's read-modify-write.
@@ -174,6 +210,23 @@ impl OtherLaunchers {
         Self::change(|o| {
             for dir in dirs {
                 o.imported.insert(dir, launcher.to_string());
+            }
+        })
+    }
+
+    /// Make `folder` the one `owner` keeps read-only; `None` for none.
+    pub fn set_read_only(owner: &str, folder: Option<&Path>) -> Result<()> {
+        let folders = folder.map(|folder| {
+            let mut folders = vec![folder.to_path_buf()];
+            folders.extend(std::fs::canonicalize(folder).ok().filter(|c| c != folder));
+            folders
+        });
+        Self::change(|o| match folders {
+            Some(folders) => {
+                o.read_only.insert(owner.to_string(), folders);
+            }
+            None => {
+                o.read_only.remove(owner);
             }
         })
     }

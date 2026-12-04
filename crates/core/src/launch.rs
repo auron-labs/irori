@@ -150,6 +150,44 @@ impl GameFilesMissing {
     }
 }
 
+/// A store's own library folder, which Irori only reads (RomM's), can't be
+/// used as asked. The UI explains it with the way on: a downloaded copy or
+/// another folder.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum LibraryFolderProblem {
+    #[error(
+        "{title} changed or is gone from your RomM library folder. Install it again to use the folder's file or download a copy."
+    )]
+    Changed { title: String },
+    #[error(
+        "The RomM library folder isn't there. Connect its drive or network share, then try again."
+    )]
+    Missing,
+    #[error(
+        "{emulator} saves next to the game, and Irori only reads your RomM library folder. Install {title} again to download a copy."
+    )]
+    SavesBeside { title: String, emulator: String },
+    #[error(
+        "The RomM library folder isn't answering. Check its drive or network share, then try again."
+    )]
+    NotAnswering,
+    #[error("{} is not a folder on this computer", folder.display())]
+    NotAFolder { folder: PathBuf },
+    #[error(
+        "Choose the folder RomM keeps its library in. {} also holds {}, which Irori writes to.",
+        folder.display(),
+        own.display()
+    )]
+    HoldsOwnFolder { folder: PathBuf, own: PathBuf },
+}
+
+impl LibraryFolderProblem {
+    /// The library folder problem behind `error`, if that is what it is.
+    pub fn of(error: &anyhow::Error) -> Option<&LibraryFolderProblem> {
+        error.downcast_ref()
+    }
+}
+
 /// The game, or the Wine build it runs in, is built for Intel Macs and this
 /// Apple silicon Mac doesn't have Rosetta 2. Irori never installs it on its
 /// own: the UI asks, then runs Apple's `softwareupdate --install-rosetta`

@@ -64,6 +64,7 @@ mod programs;
 pub mod related;
 pub mod renodx;
 pub mod replay;
+mod requested_installs;
 pub mod reshade;
 mod running;
 pub mod save_snapshots;
@@ -258,6 +259,8 @@ pub struct Inner {
     /// Started for tests ([`Backend::start_for_tests`]): nothing reaches the
     /// network, the desktop or the system's settings.
     isolated: bool,
+    /// The app, not a one-shot command-line run.
+    interactive: bool,
     /// The queue was paused by [`Backend::pause_downloads_while_offline`].
     auto_paused: AtomicBool,
     /// Web downloads were paused by [`Backend::pause_downloads_while_offline`].
@@ -410,6 +413,7 @@ impl Backend {
             components: updates::ComponentUpdates::load(),
             online: AtomicBool::new(true),
             isolated,
+            interactive,
             auto_paused: AtomicBool::new(false),
             web_auto_paused: AtomicBool::new(false),
             screen_off_hold: AtomicBool::new(false),
@@ -643,6 +647,24 @@ impl Backend {
                 b.recover_mods().await;
             });
         }
+
+        // Tell each game's store the play status the user gave it, one at a
+        // time so the last choice lands last.
+        let mut statuses = self.userdata.status_changes();
+        let b = self.clone();
+        self.spawn(async move {
+            while let Some((key, status)) = statuses.recv().await {
+                let Some((runner, app)) = key.split_once(':') else {
+                    continue;
+                };
+                let store = b.stores.values().find(|s| s.runner().id() == runner);
+                if let Some(store) = store
+                    && let Err(e) = store.set_play_status(app, status).await
+                {
+                    tracing::warn!("play status of {key}: {e:#}");
+                }
+            }
+        });
 
         // A new version of Irori backs up what the old one wrote first.
         if interactive {
@@ -1229,9 +1251,10 @@ impl Backend {
                         tracing::warn!("refreshing {}: {e:#}", s.runner().store_name());
                     }
                     b.note_login(s.runner(), result.as_ref().err());
+                    result.is_ok().then(|| s.runner())
                 }
             });
-        futures::future::join_all(jobs).await;
+        let refreshed = futures::future::join_all(jobs).await;
         if offline {
             // Store playtime and updates are asked of the stores' servers.
             self.rebuild_library();
@@ -1239,6 +1262,11 @@ impl Backend {
         }
         self.sync_store_playtime().await;
         self.rebuild_library();
+        // From fresh lists only: a game missing from a stale one can't be
+        // queued.
+        for runner in refreshed.into_iter().flatten() {
+            self.queue_requested_installs(runner).await;
+        }
         self.refresh_updates().await;
     }
 
@@ -1335,6 +1363,7 @@ impl Backend {
         self.note_login(runner, result.as_ref().err());
         result?;
         self.rebuild_library();
+        self.queue_requested_installs(runner).await;
         Ok(())
     }
 
@@ -1353,6 +1382,7 @@ impl Backend {
         self.note_login(runner, result.as_ref().err());
         result?;
         self.rebuild_library();
+        self.queue_requested_installs(runner).await;
         Ok(())
     }
 

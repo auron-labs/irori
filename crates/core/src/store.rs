@@ -11,7 +11,9 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use async_trait::async_trait;
 
-use crate::game::{Achievement, CloudSaveLocation, ExtraInfo, GameInfo, LaunchOption, UserInfo};
+use crate::game::{
+    Achievement, CloudSaveLocation, ExtraInfo, GameInfo, LaunchOption, PlayStatus, UserInfo,
+};
 use crate::install::{
     ExtraFile, InstallInfo, InstallRequest, Outcome, ProgressSink, RemoveArgs, SyncDirection,
     UpdateRequest,
@@ -327,6 +329,12 @@ pub trait Store: Send + Sync + 'static {
 
     async fn uninstall(&self, app_name: &str, args: RemoveArgs) -> Result<()>;
 
+    /// Whether uninstalling `app_name` leaves its files where they are,
+    /// whatever [`RemoveArgs::delete_files`] says.
+    fn keeps_files(&self, _app_name: &str) -> bool {
+        false
+    }
+
     /// Register an existing installation found at `path`.
     async fn import(&self, app_name: &str, path: &Path, platform: InstallPlatform) -> Result<()>;
 
@@ -368,6 +376,23 @@ pub trait Store: Send + Sync + 'static {
         self.game(app_name)
             .and_then(|g| g.install_path())
             .is_some_and(|p| p.exists())
+    }
+
+    // ---- installs sent from elsewhere ----------------------------------
+
+    /// App names of the installs the user sent to this computer from
+    /// elsewhere (RomM's "Install on device") that are still to do. Services
+    /// asks after a library refresh, when downloads may start unattended, and
+    /// queues them.
+    async fn requested_installs(&self) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// An install of `app_name` finished, or failed or was canceled when not
+    /// `installed`. A store reports the ones it was sent
+    /// ([`Store::requested_installs`]) and ignores the rest.
+    async fn install_ended(&self, _app_name: &str, _installed: bool) -> Result<()> {
+        Ok(())
     }
 
     // ---- cloud saves ---------------------------------------------------
@@ -440,6 +465,12 @@ pub trait Store: Send + Sync + 'static {
 
     /// Called after the game process exits (playtime upload, presence…).
     async fn after_exit(&self, _app_name: &str, _played_secs: u64) -> Result<()> {
+        Ok(())
+    }
+
+    /// The user set `app_name`'s play status, or cleared it with `None`
+    /// (write it back to the store's own record…).
+    async fn set_play_status(&self, _app_name: &str, _status: Option<PlayStatus>) -> Result<()> {
         Ok(())
     }
 

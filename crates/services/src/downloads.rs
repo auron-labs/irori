@@ -308,6 +308,9 @@ impl Backend {
             drop(q);
             self.statuses.clear(id);
             self.bus.emit(Event::DownloadQueueChanged);
+            if install {
+                self.tell_install_ended(id, false);
+            }
             // A paused download, or one a restart left waiting, may have
             // written files already: they go as a running one's would.
             if install && !keep_files {
@@ -440,13 +443,12 @@ impl Backend {
             match self.store(id.runner) {
                 None => Err(anyhow::anyhow!("{} is not available", id.runner)),
                 Some(store) => match &item.kind {
+                    // Installed since it was queued (found in a library
+                    // folder): there is nothing left to do.
                     DownloadKind::Install(_)
                         if store.game(&id.app_name).is_some_and(|g| g.is_installed) =>
                     {
-                        Ok(Outcome::Error(format!(
-                            "{} is already installed",
-                            item.title
-                        )))
+                        Ok(Outcome::Done)
                     }
                     DownloadKind::Install(req) => store.install(&id.app_name, req, ctx).await,
                     DownloadKind::Update(req) => store.update(&id.app_name, req, ctx).await,
@@ -517,6 +519,10 @@ impl Backend {
             q.save();
             after
         };
+
+        if matches!(item.kind, DownloadKind::Install(_)) && !matches!(after, After::Paused) {
+            self.tell_install_ended(&id, matches!(after, After::Done));
+        }
 
         match after {
             After::Paused => self.statuses.set(&id, StatusKind::Queued),

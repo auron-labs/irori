@@ -106,6 +106,7 @@
   "bigpicture.hint.exit": "Exit",
   "bigpicture.uninstall.title": "Uninstall “{title}”?",
   "bigpicture.uninstall.description": "Game files are deleted. Saves and settings are kept.",
+  "bigpicture.uninstall.library_folder_description": "The files stay in your RomM library folder. Saves and settings are kept.",
   "bigpicture.uninstall.cancel": "Cancel",
   "bigpicture.uninstall.confirm": "Uninstall",
   "bigpicture.power.power_off_title": "Power off this computer?",
