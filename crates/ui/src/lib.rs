@@ -28,6 +28,7 @@ pub mod i18n;
 pub mod journal;
 mod kde;
 mod launcher_problem;
+pub mod library_folder_problem;
 pub mod library_folders;
 pub mod log_viewer;
 pub mod lutris_summary;

@@ -42,6 +42,14 @@ struct LoginStore {
     /// The games removed, and whether their files went too.
     removed: parking_lot::Mutex<Vec<(String, bool)>>,
     folders: parking_lot::Mutex<std::collections::BTreeMap<String, SourceState>>,
+    /// Installs sent to this computer. `"ok"` installs; any other fails.
+    requested: parking_lot::Mutex<Vec<String>>,
+    /// How often the requested installs were asked for.
+    asked: std::sync::atomic::AtomicUsize,
+    /// The outcomes heard, and whether each installed.
+    ended: parking_lot::Mutex<Vec<(String, bool)>>,
+    /// The requested apps that are installed.
+    installed: parking_lot::Mutex<Vec<String>>,
 }
 
 #[async_trait]
@@ -84,10 +92,31 @@ impl Store for LoginStore {
         self.folders.lock().clone()
     }
     fn games(&self) -> Vec<Arc<GameInfo>> {
-        Vec::new()
+        // Not held over `game`, which locks it too.
+        let apps = self.requested.lock().clone();
+        apps.iter().filter_map(|app| self.game(app)).collect()
     }
-    fn game(&self, _: &str) -> Option<Arc<GameInfo>> {
-        None
+    fn game(&self, app: &str) -> Option<Arc<GameInfo>> {
+        self.requested.lock().iter().any(|a| a == app).then(|| {
+            Arc::new(
+                GameInfo {
+                    runner: Some(Runner::Gog),
+                    app_name: app.into(),
+                    title: app.into(),
+                    is_installed: self.installed.lock().iter().any(|a| a == app),
+                    ..Default::default()
+                }
+                .finalize(),
+            )
+        })
+    }
+    async fn requested_installs(&self) -> Result<Vec<String>> {
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        Ok(self.requested.lock().clone())
+    }
+    async fn install_ended(&self, app: &str, installed: bool) -> Result<()> {
+        self.ended.lock().push((app.to_string(), installed));
+        Ok(())
     }
     async fn extra_info(&self, _: &str) -> Result<ExtraInfo> {
         Ok(ExtraInfo::default())
@@ -98,13 +127,16 @@ impl Store for LoginStore {
         _: InstallPlatform,
         _: &InstallInfoQuery,
     ) -> Result<InstallInfo> {
-        bail!("not supported")
+        Ok(InstallInfo::default())
     }
     async fn updatable_games(&self) -> Result<Vec<String>> {
         Ok(self.updates.lock().clone())
     }
-    async fn install(&self, _: &str, _: &InstallRequest, _: OpContext) -> Result<Outcome> {
-        bail!("not supported")
+    async fn install(&self, app: &str, _: &InstallRequest, _: OpContext) -> Result<Outcome> {
+        if app != "ok" {
+            bail!("not supported");
+        }
+        Ok(Outcome::Done)
     }
     async fn update(&self, _: &str, _: &UpdateRequest, _: OpContext) -> Result<Outcome> {
         bail!("not supported")
@@ -112,7 +144,11 @@ impl Store for LoginStore {
     async fn repair(&self, _: &str, _: OpContext) -> Result<Outcome> {
         bail!("not supported")
     }
+    fn keeps_files(&self, app: &str) -> bool {
+        self.installed.lock().iter().any(|a| a == app)
+    }
     async fn uninstall(&self, app: &str, args: RemoveArgs) -> Result<()> {
+        self.installed.lock().retain(|a| a != app);
         self.removed
             .lock()
             .push((app.to_string(), args.delete_files));
@@ -196,6 +232,131 @@ fn canceling_a_stopped_install_deletes_what_it_downloaded() {
     });
     assert_eq!(removed, [("deleted".to_string(), true)]);
     b.resume_downloads();
+}
+
+/// The outcomes `store` heard for `apps`, once `count` of them arrived.
+fn ends(b: &Backend, store: &LoginStore, apps: &[&str], count: usize) -> Vec<(String, bool)> {
+    b.runtime().block_on(async {
+        let mine = || {
+            let mut ended: Vec<_> = store.ended.lock().clone();
+            ended.retain(|(app, _)| apps.contains(&app.as_str()));
+            ended.sort_by(|a, b| a.0.cmp(&b.0));
+            ended
+        };
+        for _ in 0..500 {
+            if mine().len() >= count {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        mine()
+    })
+}
+
+fn sent(apps: &[&str]) -> Arc<LoginStore> {
+    let store = LoginStore::default();
+    *store.requested.lock() = apps.iter().map(|a| a.to_string()).collect();
+    Arc::new(store)
+}
+
+#[test]
+fn a_refresh_queues_requested_installs_and_says_how_each_ended() {
+    isolate_paths();
+    let apps = ["ok", "broken", "stopped"];
+    let store = sent(&apps);
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_for_tests(move |_, _| vec![dyn_store]).unwrap();
+    b.pause_downloads();
+    b.runtime()
+        .block_on(b.refresh_store(Runner::Gog, false))
+        .unwrap();
+    let id = |app: &str| irori_core::GameId::new(Runner::Gog, app);
+    assert!(b.is_queued(&id("ok")) && b.is_queued(&id("broken")));
+    b.cancel_download(&id("stopped"), true);
+    b.resume_downloads();
+
+    assert_eq!(
+        ends(&b, &store, &apps, 3),
+        [
+            ("broken".to_string(), false),
+            ("ok".to_string(), true),
+            ("stopped".to_string(), false),
+        ]
+    );
+}
+
+#[test]
+fn a_requested_install_found_installed_meanwhile_counts_as_done() {
+    isolate_paths();
+    let store = sent(&["found"]);
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_for_tests(move |_, _| vec![dyn_store]).unwrap();
+    b.pause_downloads();
+    b.runtime()
+        .block_on(b.refresh_store(Runner::Gog, false))
+        .unwrap();
+    // A library folder check installs it while it waits.
+    store.installed.lock().push("found".into());
+    b.resume_downloads();
+
+    assert_eq!(
+        ends(&b, &store, &["found"], 1),
+        [("found".to_string(), true)]
+    );
+}
+
+#[test]
+fn downloading_a_copy_forgets_the_library_folder_game_and_queues_it() {
+    isolate_paths();
+    let store = sent(&["copied"]);
+    store.installed.lock().push("copied".into());
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
+    b.pause_downloads();
+    let id = irori_core::GameId::new(Runner::Gog, "copied");
+
+    b.runtime().block_on(b.download_copy(&id)).unwrap();
+
+    assert_eq!(*store.removed.lock(), [("copied".to_string(), false)]);
+    assert!(b.is_queued(&id));
+    b.cancel_download(&id, true);
+}
+
+#[test]
+fn requested_installs_wait_outside_the_hours_for_unattended_downloads() {
+    use chrono::Timelike as _;
+    isolate_paths();
+    let store = sent(&["held"]);
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_for_tests(move |_, _| vec![dyn_store]).unwrap();
+    let hour = chrono::Local::now().hour();
+    let at = |ahead: u32| ((hour + ahead) % 24).to_string();
+    let hours = |from: String, until: String| {
+        b.settings.update_app(|s| {
+            s.auto_update_from = from;
+            s.auto_update_until = until;
+        });
+    };
+    hours(at(2), at(3));
+    b.runtime()
+        .block_on(b.refresh_store(Runner::Gog, false))
+        .unwrap();
+    hours(String::new(), String::new());
+
+    assert_eq!(store.asked.load(Ordering::SeqCst), 0);
+    assert!(!b.is_queued(&irori_core::GameId::new(Runner::Gog, "held")));
+}
+
+#[test]
+fn a_command_line_run_leaves_requested_installs_with_the_store() {
+    isolate_paths();
+    let store = sent(&["later"]);
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
+    b.runtime()
+        .block_on(b.refresh_store(Runner::Gog, false))
+        .unwrap();
+    assert_eq!(store.asked.load(Ordering::SeqCst), 0);
 }
 
 /// Title keys of the notices sent on `rx` so far.
@@ -507,6 +668,8 @@ pub(crate) struct PlayStore {
     pub(crate) saves_fail: bool,
     /// Has cloud saves that record each sync's direction and save path.
     pub(crate) synced: Option<parking_lot::Mutex<Vec<(irori_core::SyncDirection, String)>>>,
+    /// The play statuses services told the store.
+    pub(crate) statuses: parking_lot::Mutex<Vec<(String, Option<irori_core::PlayStatus>)>>,
 }
 
 #[cfg(unix)]
@@ -581,6 +744,14 @@ impl Store for PlayStore {
             |p| p.join("saves").display().to_string(),
         ))
     }
+    async fn set_play_status(
+        &self,
+        app: &str,
+        status: Option<irori_core::PlayStatus>,
+    ) -> Result<()> {
+        self.statuses.lock().push((app.to_string(), status));
+        Ok(())
+    }
     async fn sync_saves(
         &self,
         _: &str,
@@ -632,6 +803,7 @@ fn programs_alongside_start_and_stop_with_the_game() {
         command: irori_core::process::CommandSpec::new("sh").args(["-c", "sleep 2"]),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     // The first program writes its game's name and then lives on until it is
@@ -712,6 +884,7 @@ fn play_with(app: &str, script: &str, saves_fail: bool) -> (Backend, irori_core:
         command: irori_core::process::CommandSpec::new("sh").args(["-c", script]),
         saves_fail,
         synced: None,
+        statuses: Default::default(),
     });
     (
         Backend::start_headless(move |_, _| vec![store]).unwrap(),
@@ -769,6 +942,7 @@ fn a_rom_syncs_its_saves_around_a_session_without_a_save_path() {
         command: irori_core::process::CommandSpec::new("sh").args(["-c", "exit 0"]),
         saves_fail: false,
         synced: Some(Default::default()),
+        statuses: Default::default(),
     });
     let dyn_store: irori_core::DynStore = store.clone();
     let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
@@ -798,6 +972,54 @@ fn a_rom_syncs_its_saves_around_a_session_without_a_save_path() {
     assert!(
         !b.settings.overrides(&id).is_overridden("savesPath"),
         "no save folder is kept for a ROM"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_store_hears_each_play_status_the_user_sets() {
+    isolate_paths();
+    let game = Arc::new(
+        GameInfo {
+            runner: Some(Runner::Romm),
+            app_name: "rom-status".into(),
+            title: "ROM Status".into(),
+            ..Default::default()
+        }
+        .finalize(),
+    );
+    let id = game.id();
+    let store = Arc::new(PlayStore {
+        game,
+        command: irori_core::process::CommandSpec::new("sh"),
+        saves_fail: false,
+        synced: None,
+        statuses: Default::default(),
+    });
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
+    let ids = std::slice::from_ref(&id);
+    b.userdata.set_play_status(&id, None);
+    b.userdata
+        .set_play_status(&id, Some(crate::PlayStatus::Playing));
+    // The same status again is no change.
+    b.userdata
+        .set_play_status(&id, Some(crate::PlayStatus::Playing));
+    let before = b.userdata.capture(ids);
+    b.userdata
+        .set_play_status_many(ids, Some(crate::PlayStatus::Beaten));
+    // Undo is a change too.
+    b.userdata.restore(&before);
+
+    use irori_core::PlayStatus::*;
+    let told = |status| ("rom-status".to_string(), status);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while store.statuses.lock().len() < 3 && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(
+        *store.statuses.lock(),
+        [told(Some(Playing)), told(Some(Beaten)), told(Some(Playing))]
     );
 }
 
@@ -1838,6 +2060,7 @@ fn moves_games_into_a_library_folder_and_says_which_failed() {
         command: irori_core::process::CommandSpec::new("true"),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     let card = irori_core::settings::LibraryFolder {
@@ -1887,6 +2110,7 @@ fn removing_a_prefix_forgets_it() {
         command: irori_core::process::CommandSpec::new("true"),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     b.settings.set_game_value(
@@ -1937,6 +2161,7 @@ fn emulated_games_find_their_manifest_name_once() {
         command: irori_core::process::CommandSpec::new("true"),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     let calls = dir.path().join("calls");
@@ -2030,6 +2255,7 @@ fn uninstall_cleans_up_past_a_prefix_it_cannot_delete() {
         command: irori_core::process::CommandSpec::new("true"),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     b.settings.set_game_value(
@@ -2101,6 +2327,7 @@ fn missing_game_files_stop_the_launch_with_a_typed_error() {
         command: irori_core::process::CommandSpec::new("sh").args(["-c", "exit 0"]),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     let e = b

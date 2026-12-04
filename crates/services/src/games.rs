@@ -1286,6 +1286,12 @@ impl Backend {
         }
     }
 
+    /// Whether uninstalling `id` leaves its files where they are.
+    pub fn keeps_files(&self, id: &GameId) -> bool {
+        self.store(id.runner)
+            .is_some_and(|s| s.keeps_files(&id.app_name))
+    }
+
     pub async fn uninstall(&self, id: &GameId, args: RemoveArgs) -> Result<()> {
         Self::ensure_managed(id)?;
         // An added game whose program is gone is not installed, yet removing
@@ -1410,6 +1416,13 @@ impl Backend {
         if dst.exists() {
             bail!("{} already exists", dst.display());
         }
+        let ends = [src.clone(), dst.clone()];
+        tokio::task::spawn_blocking(move || {
+            ends.iter()
+                .try_for_each(|p| irori_core::fs_guard::ensure_writable(p))
+        })
+        .await
+        .context("checking the folders stopped")??;
         let _guard = self.statuses.guard(id, StatusKind::Moving);
         let statuses = self.statuses.clone();
         let pid = id.clone();
@@ -2000,6 +2013,17 @@ impl Backend {
         store.forget_install(&id.app_name).await?;
         self.bus.emit(Event::LibraryChanged(id.runner));
         Ok(())
+    }
+
+    /// A downloaded copy for a game that can't start from a store's own
+    /// library folder: forgets the folder's file, then installs as usual.
+    pub async fn download_copy(&self, id: &GameId) -> Result<()> {
+        if self.keeps_files(id) {
+            self.forget_install(id).await?;
+        }
+        // The queue refuses games the library still lists as installed.
+        self.rebuild_library();
+        self.install_with_defaults(id).await
     }
 
     /// Path of the last session log of a game.

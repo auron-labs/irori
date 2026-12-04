@@ -34,6 +34,7 @@ use crate::common::{
     store_source_line,
 };
 use crate::login::{open_account_login_dialog, open_login_dialog};
+use crate::romm_folder::RommFolder;
 
 /// Stores with a card on the accounts page, in display order. Steam is
 /// detected on this computer and also supports an optional account sign-in.
@@ -389,6 +390,8 @@ pub struct AccountsView {
     disconnecting: BTreeSet<Runner>,
     steam_ops: gpui_kit::Entity<crate::steam_library::SteamLibraryOps>,
     xbox_market: Entity<InputState>,
+    /// The library folder options on RomM's card.
+    romm_folder: Option<Entity<RommFolder>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -434,6 +437,7 @@ impl AccountsView {
             disconnecting: BTreeSet::new(),
             steam_ops,
             xbox_market,
+            romm_folder: RommFolder::create(cx),
             _subscriptions: subscriptions,
         };
         this.rebuild(cx);
@@ -1129,6 +1133,14 @@ impl AccountsView {
                 .into_any_element()
         } else {
             detail
+        };
+        let detail = match self.romm_folder.clone() {
+            Some(folder) if runner == Runner::Romm && signed_in => v_flex()
+                .gap_2p5()
+                .child(detail)
+                .child(folder)
+                .into_any_element(),
+            _ => detail,
         };
 
         let source = card_data.source.and_then(|status| {

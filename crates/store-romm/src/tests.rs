@@ -1,12 +1,19 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use irori_core::{AppSettings, InstallRequest, OpContext, Outcome, RemoveArgs, SessionExpired};
+use irori_core::{
+    AppSettings, InstallInfoQuery, InstallRequest, LaunchRequest, OpContext, Outcome, RemoveArgs,
+    SessionExpired, Store, UpdateRequest,
+};
 use irori_depot::test_server::{Resp, TestServer, serve_bytes};
 use parking_lot::Mutex;
 use serde_json::json;
 
 use super::*;
+
+mod installs;
+mod library_folder;
+mod playtime;
 
 const TOKEN: &str = "rmm_test";
 
@@ -29,6 +36,16 @@ struct Server {
     saves: Mutex<SaveServer>,
     /// The server predates save sync.
     no_save_sync: Mutex<bool>,
+    version: Mutex<String>,
+    /// The status of the play session upload.
+    play_status: Mutex<u16>,
+    /// The play session uploads RomM stored.
+    plays: Mutex<Vec<serde_json::Value>>,
+    /// RomM answers each uploaded session with an error.
+    refuse_plays: Mutex<bool>,
+    /// The ROM property writes RomM stored, with their path.
+    props: Mutex<Vec<(String, serde_json::Value)>>,
+    devices: Mutex<installs::DeviceServer>,
 }
 
 /// RomM's saves of one device, with the rules of its negotiate and upload
@@ -209,6 +226,7 @@ fn rom_json(server: &Server) -> serde_json::Value {
             "platform_slug": "snes",
             "platform_display_name": "Super Nintendo",
             "summary": "Samus returns.",
+            "full_path": "roms/snes/Super Metroid (Japan, USA).sfc",
             "path_cover_large": "/assets/romm/resources/roms/1/7/cover/big.png?ts=1",
             "regions": ["USA"],
             "files": [
@@ -216,6 +234,7 @@ fn rom_json(server: &Server) -> serde_json::Value {
                 {
                     "id": 71,
                     "file_name": "Super Metroid (Japan, USA).sfc",
+                    "full_path": "roms/snes/Super Metroid (Japan, USA).sfc",
                     "file_size_bytes": bytes.len(),
                     "sha1_hash": hex::encode(<sha1::Sha1 as sha1::Digest>::digest(&*bytes)),
                 }
@@ -277,6 +296,7 @@ fn rom_json(server: &Server) -> serde_json::Value {
             "id": 14,
             "name": "Patapon",
             "fs_name_no_ext": "Patapon (USA)",
+            "full_path": "roms/psp/Patapon (USA).iso",
             "platform_slug": "psp",
             "platform_display_name": "PlayStation Portable",
             "files": [file_json(140, "roms/psp", "Patapon (USA).iso", None)]
@@ -348,6 +368,12 @@ fn start_server() -> (TestServer, Arc<Server>) {
         firmware_status: Mutex::new(200),
         saves: Mutex::new(SaveServer::default()),
         no_save_sync: Mutex::new(false),
+        version: Mutex::new("5.4.1".into()),
+        play_status: Mutex::new(201),
+        plays: Default::default(),
+        refuse_plays: Default::default(),
+        props: Default::default(),
+        devices: Default::default(),
     });
     let s = state.clone();
     let server = TestServer::start(move |req| {
@@ -362,6 +388,48 @@ fn start_server() -> (TestServer, Arc<Server>) {
         let path = req.path.as_str();
         if path == "/api/users/me" {
             Resp::json(json!({"id": 1, "username": "samus"}))
+        } else if path.starts_with("/api/devices/") {
+            s.devices.lock().answer(req)
+        } else if path == "/api/heartbeat" {
+            Resp::json(json!({"SYSTEM": {"VERSION": *s.version.lock()}}))
+        } else if path == "/api/play-sessions" {
+            match *s.play_status.lock() {
+                201 => {
+                    let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+                    let results: Vec<_> = (0..body["sessions"].as_array().unwrap().len())
+                        .map(|index| {
+                            let status = if *s.refuse_plays.lock() {
+                                "error"
+                            } else {
+                                "created"
+                            };
+                            json!({"index": index, "status": status})
+                        })
+                        .collect();
+                    s.plays.lock().push(body);
+                    Resp {
+                        status: 201,
+                        ..Resp::json(json!({"results": results}))
+                    }
+                }
+                status => Resp {
+                    body: br#"{"detail":"Forbidden"}"#.to_vec(),
+                    ..Resp::status(status)
+                },
+            }
+        } else if req.method == "PUT" && path.ends_with("/props") {
+            // The same permission as play sessions.
+            match *s.play_status.lock() {
+                201 => {
+                    let body = serde_json::from_slice(&req.body).unwrap();
+                    s.props.lock().push((path.to_string(), body));
+                    Resp::json(json!({}))
+                }
+                status => Resp {
+                    body: br#"{"detail":"Forbidden"}"#.to_vec(),
+                    ..Resp::status(status)
+                },
+            }
         } else if path.starts_with("/api/roms?") {
             Resp::json(json!({"items": rom_json(&s)}))
         } else if path == "/api/firmware?platform_id=5" {

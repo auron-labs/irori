@@ -94,6 +94,8 @@
   "library.bulk.uninstall": "Uninstall ({count})",
   "library.bulk.uninstall_confirm": "Uninstall",
   "library.bulk.uninstall_description": "Their files are deleted. Saves inside Wine prefixes and per-game settings are kept.",
+  "library.bulk.uninstall_description_kept": "Their files stay in your RomM library folder. Saves and per-game settings are kept.",
+  "library.bulk.uninstall_description_some_kept": "Their files are deleted, except those in your RomM library folder, which stay. Saves inside Wine prefixes and per-game settings are kept.",
   "library.bulk.uninstall_failed": "Couldn’t uninstall {title}",
   "library.bulk.uninstall_title_one": "Uninstall “{title}”?",
   "library.bulk.uninstall_title_other": "Uninstall {count} games?",

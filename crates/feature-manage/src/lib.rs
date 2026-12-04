@@ -23,6 +23,7 @@ mod launchers;
 mod login;
 mod onboarding;
 mod recomps;
+mod romm_folder;
 mod steam_library;
 mod store_window;
 mod stores;
@@ -73,6 +74,7 @@ pub use onboarding::{
     OnboardingEvent, OnboardingView, mark_onboarding_done, should_show_onboarding,
 };
 pub use recomps::install_recomp_store;
+pub use romm_folder::install_romm_store;
 pub use steam_library::{
     dismiss_steam_client_library_hint, install_steam_library_store, open_steam_library_dialog,
     steam_client_library_state, suggest_steam_client_library,

@@ -8,9 +8,18 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result, bail};
 use irori_core::{InstallProgress, OpContext, Outcome, util};
+use irori_romm_api::RomFile;
 
 use crate::records::InstalledRecord;
 use crate::{RommStore, main_on_disk, session_error};
+
+/// The hash a download of `file` is checked against.
+pub(crate) fn sha1_of(file: &RomFile) -> Option<irori_depot::Digest> {
+    file.sha1_hash
+        .as_deref()
+        .filter(|h| h.len() == 40)
+        .and_then(|h| irori_depot::Digest::from_hex(irori_depot::Algorithm::Sha1, h).ok())
+}
 
 fn progress_sink(ctx: &OpContext) -> irori_depot::ProgressFn {
     let sink = ctx.progress.clone();
@@ -111,7 +120,8 @@ impl RommStore {
         ctx: &OpContext,
     ) -> Result<Outcome> {
         let (rom, download) = self.download_of(app)?;
-        let previous = self.record(app);
+        // A game of RomM's library folder is no download to build on.
+        let previous = self.record(app).filter(|r| !r.library);
         if previous.is_none()
             && std::fs::read_dir(install_dir).is_ok_and(|mut d| d.next().is_some())
         {
@@ -136,6 +146,7 @@ impl RommStore {
             );
         }
         let staging = self.staging_dir(app, &base);
+        crate::ensure_writable(vec![staging.clone(), install_dir.to_path_buf()]).await?;
         tokio::fs::create_dir_all(&staging)
             .await
             .with_context(|| format!("creating {}", staging.display()))?;
@@ -154,17 +165,10 @@ impl RommStore {
             .files
             .iter()
             .map(|(place, file)| {
-                let hash = file
-                    .sha1_hash
-                    .as_deref()
-                    .filter(|h| h.len() == 40)
-                    .and_then(|h| {
-                        irori_depot::Digest::from_hex(irori_depot::Algorithm::Sha1, h).ok()
-                    });
                 irori_depot::FileEntry::whole(
                     place.clone(),
                     file.file_size_bytes,
-                    hash,
+                    sha1_of(file),
                     vec![api.download_url(rom.id, file)],
                 )
             })
@@ -258,6 +262,7 @@ impl RommStore {
             size,
             pinned_version: previous.is_some_and(|p| p.pinned_version),
             content: download.content,
+            library: false,
         };
         self.update_installed(|m| {
             m.insert(app.to_string(), record);

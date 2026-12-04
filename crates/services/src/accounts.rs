@@ -25,9 +25,9 @@ use anyhow::{Context as _, Result, bail};
 use irori_core::{
     Achievement, CloudSaveLocation, Event, EventBus, ExtraFile, ExtraInfo, GameInfo, InstallInfo,
     InstallInfoQuery, InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest,
-    LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, RemoveArgs, Runner, SessionExpired,
-    SourceState, Store, StoreAccount, SyncDirection, UpdateRequest, UserInfo, async_trait,
-    json_store,
+    LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, PlayStatus, RemoveArgs, Runner,
+    SessionExpired, SourceState, Store, StoreAccount, SyncDirection, UpdateRequest, UserInfo,
+    async_trait, json_store,
 };
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
@@ -889,6 +889,12 @@ impl<S: Store> Store for MultiAccountStore<S> {
     async fn after_exit(&self, app_name: &str, played_secs: u64) -> Result<()> {
         self.store_for(app_name)
             .after_exit(app_name, played_secs)
+            .await
+    }
+
+    async fn set_play_status(&self, app_name: &str, status: Option<PlayStatus>) -> Result<()> {
+        self.store_for(app_name)
+            .set_play_status(app_name, status)
             .await
     }
 

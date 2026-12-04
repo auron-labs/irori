@@ -1,15 +1,19 @@
 //! What the RomM store keeps on disk: the server and its token
 //! (`auth.json`, through `irori_secrets`), this installation's device id
 //! (`device-id`), the library last fetched (`library.json` in the cache),
-//! the downloaded ROMs (`installed.json`) and what each ROM's saves last
-//! synced as (`saves.json`, per computer).
+//! the downloaded ROMs (`installed.json`), what each ROM's saves last
+//! synced as (`saves.json`, per computer), the play sessions RomM hasn't
+//! taken yet (`playtime.json`), the installs RomM queued for this device
+//! (`installs.json`) and RomM's library folder on this computer
+//! (`library-folder.json`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result};
 use irori_core::util::format_bytes;
 use irori_core::{HostPlatform, InstalledInfo, json_store};
+use irori_romm_api::installs::PushedEnd;
 use irori_romm_api::{Rom, User};
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +41,18 @@ impl Layout {
         self.config.join("saves.json")
     }
 
+    pub fn playtime_file(&self) -> PathBuf {
+        self.config.join("playtime.json")
+    }
+
+    pub fn installs_file(&self) -> PathBuf {
+        self.config.join("installs.json")
+    }
+
+    pub fn library_folder_file(&self) -> PathBuf {
+        self.config.join("library-folder.json")
+    }
+
     pub fn library_file(&self) -> PathBuf {
         self.cache.join("library.json")
     }
@@ -54,9 +70,20 @@ pub struct Auth {
     pub device_id: String,
     /// What the user allowed; empty in sign-ins saved before save sync.
     pub scopes: Vec<String>,
+    /// The user was asked for [`irori_romm_api::ROM_USER_WRITE_SCOPE`]: by
+    /// this sign-in, or by the one notice an older sign-in gets. Without the
+    /// scope after that, they declined.
+    pub rom_user_write_asked: bool,
 }
 
 impl Auth {
+    /// Whether the sign-in allows writing playtime and play status.
+    pub fn can_write_rom_user(&self) -> bool {
+        self.scopes
+            .iter()
+            .any(|s| s == irori_romm_api::ROM_USER_WRITE_SCOPE)
+    }
+
     /// Whether the sign-in allows save sync: RomM named this device and
     /// granted every scope it needs.
     pub fn can_sync_saves(&self) -> bool {
@@ -81,10 +108,48 @@ impl std::fmt::Debug for Auth {
 #[serde(default)]
 pub struct LibraryCache {
     pub server: String,
+    /// The server's RomM version; empty when it couldn't be read.
+    pub version: String,
     pub roms: Vec<Rom>,
 }
 
-/// A downloaded ROM.
+/// RomM's library folder as one account's user pointed Irori at it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LibraryFolder {
+    pub server: String,
+    pub user_id: u64,
+    /// Empty when the folder is off.
+    pub path: String,
+    /// What hashing each file found, by its place below `path`.
+    pub checked: BTreeMap<String, Checked>,
+    /// Games uninstalled here: not picked up again until installed.
+    pub forgotten: BTreeSet<String>,
+    /// Games that need a downloaded copy, as their emulator writes beside
+    /// them.
+    pub copies: BTreeSet<String>,
+}
+
+/// A file's hash check, which stands while its size, modified time and
+/// RomM revision do.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Checked {
+    pub stat: (u64, u64),
+    pub revision: String,
+    pub matches: bool,
+}
+
+pub fn load_library_folder(layout: &Layout) -> LibraryFolder {
+    json_store::read_or_default(&layout.library_folder_file())
+}
+
+pub fn save_library_folder(layout: &Layout, folder: &LibraryFolder) -> Result<()> {
+    json_store::write(&layout.library_folder_file(), folder)
+        .context("Could not save the RomM library folder")
+}
+
+/// A ROM on this computer: downloaded, or in RomM's library folder.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct InstalledRecord {
@@ -109,6 +174,9 @@ pub struct InstalledRecord {
     /// Size and modified time of each file as downloaded, by place, so the
     /// files a game changed or added in its folder can be told apart.
     pub served: irori_engines::saves::Served,
+    /// The files are RomM's own, in its library folder: Irori only reads
+    /// them.
+    pub library: bool,
 }
 
 impl InstalledRecord {
@@ -196,6 +264,48 @@ pub fn load_saves(layout: &Layout) -> BTreeMap<String, SaveRecord> {
 
 pub fn save_saves(layout: &Layout, saves: &BTreeMap<String, SaveRecord>) -> Result<()> {
     json_store::write(&layout.saves_file(), saves).context("Could not save the save sync records")
+}
+
+/// A play session waiting for RomM, with the account it was played on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PendingPlay {
+    pub server: String,
+    pub user_id: u64,
+    pub rom_id: u64,
+    /// Unix time the session ended.
+    pub ended: u64,
+    pub seconds: u64,
+}
+
+pub fn load_playtime(layout: &Layout) -> Vec<PendingPlay> {
+    json_store::read_or_default(&layout.playtime_file())
+}
+
+pub fn save_playtime(layout: &Layout, pending: &Vec<PendingPlay>) -> Result<()> {
+    json_store::write(&layout.playtime_file(), pending)
+        .context("Could not save the RomM playtime waiting to be sent")
+}
+
+/// An install RomM queued for this device, with the account it is of, kept
+/// until RomM has its outcome.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Pushed {
+    pub server: String,
+    pub user_id: u64,
+    pub request_id: String,
+    pub rom_id: u64,
+    /// `None` while the install is still to do.
+    pub end: Option<PushedEnd>,
+}
+
+pub fn load_installs(layout: &Layout) -> Vec<Pushed> {
+    json_store::read_or_default(&layout.installs_file())
+}
+
+pub fn save_installs(layout: &Layout, installs: &Vec<Pushed>) -> Result<()> {
+    json_store::write(&layout.installs_file(), installs)
+        .context("Could not save the installs RomM queued")
 }
 
 pub fn load_installed(layout: &Layout) -> BTreeMap<String, InstalledRecord> {

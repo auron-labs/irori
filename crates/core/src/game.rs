@@ -6,6 +6,30 @@ use serde::{Deserialize, Serialize};
 use crate::launch::SaveState;
 use crate::runner::{GameId, InstallPlatform, Runner};
 
+/// A play status the user picked for a game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlayStatus {
+    NotPlayed,
+    PlanToPlay,
+    Playing,
+    OnHold,
+    Beaten,
+    Abandoned,
+}
+
+impl PlayStatus {
+    /// Every status, in the order menus list them.
+    pub const ALL: [PlayStatus; 6] = [
+        PlayStatus::NotPlayed,
+        PlayStatus::PlanToPlay,
+        PlayStatus::Playing,
+        PlayStatus::OnHold,
+        PlayStatus::Beaten,
+        PlayStatus::Abandoned,
+    ];
+}
+
 /// Everything the launcher knows about one library entry. Built by a store and
 /// shared read-only (`Arc<GameInfo>`) with the UI; mutations go through the
 /// store, which publishes a fresh value.

@@ -11,6 +11,30 @@ use crate::model::{Firmware, Rom, User};
 /// ROMs asked for per page.
 const PER_PAGE: usize = 500;
 
+/// The longest answer read from the heartbeat, a play session upload or the
+/// queued installs.
+const MAX_ANSWER_BYTES: usize = 1024 * 1024;
+
+/// One play of a ROM, as RomM records it. Times are RFC 3339 in UTC, the end
+/// after the start.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct PlaySession {
+    pub rom_id: u64,
+    pub start_time: String,
+    pub end_time: String,
+    pub duration_ms: u64,
+}
+
+/// Where the user is with a ROM, as RomM keeps it.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+pub struct RomStatus {
+    pub backlogged: bool,
+    pub now_playing: bool,
+    /// `incomplete`, `finished`, `completed_100`, `retired` or
+    /// `never_playing`; `None` clears it.
+    pub status: Option<&'static str>,
+}
+
 /// RomM refused a request; `unauthorized` when the token itself was refused
 /// (revoked, expired or lacking a permission), which only a new sign-in fixes.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -89,6 +113,80 @@ impl Client {
         }
         serde_json::from_str(&text)
             .with_context(|| format!("unexpected answer from RomM for {path}"))
+    }
+
+    /// The server's RomM version (`5.4.1`; `development` for a dev build).
+    pub async fn server_version(&self) -> Result<String> {
+        #[derive(serde::Deserialize)]
+        struct Heartbeat {
+            #[serde(rename = "SYSTEM")]
+            system: System,
+        }
+        #[derive(serde::Deserialize)]
+        struct System {
+            #[serde(rename = "VERSION")]
+            version: String,
+        }
+        let url = crate::join(&self.base, "/api/heartbeat");
+        let resp = self.send(self.http.get(url)).await?;
+        let heartbeat: Heartbeat = serde_json::from_slice(&small_body(resp).await?)
+            .context("unexpected answer from RomM's heartbeat")?;
+        Ok(heartbeat.system.version)
+    }
+
+    /// Record up to 100 `sessions` this device played. RomM ignores one it
+    /// already has; the indices of those it refused are returned.
+    pub async fn send_play_sessions(
+        &self,
+        device_id: &str,
+        sessions: &[PlaySession],
+    ) -> Result<Vec<usize>> {
+        #[derive(serde::Deserialize)]
+        struct Answer {
+            results: Vec<Outcome>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Outcome {
+            index: usize,
+            status: String,
+        }
+        let url = crate::join(&self.base, "/api/play-sessions");
+        let mut body = serde_json::json!({ "sessions": sessions });
+        if !device_id.is_empty() {
+            body["device_id"] = device_id.into();
+        }
+        let resp = self.send(self.http.post(url).json(&body)).await?;
+        let answer: Answer = serde_json::from_slice(&small_body(resp).await?)
+            .context("unexpected answer from RomM for play sessions")?;
+        Ok(answer
+            .results
+            .into_iter()
+            .filter(|r| r.status == "error")
+            .map(|r| r.index)
+            .collect())
+    }
+
+    /// Set the account's status of a ROM, leaving its other properties.
+    pub async fn set_rom_status(&self, rom_id: u64, status: &RomStatus) -> Result<()> {
+        let url = crate::join(&self.base, &format!("/api/roms/{rom_id}/props"));
+        self.send(self.http.put(url).json(status)).await?;
+        Ok(())
+    }
+
+    /// Send `request` with the token; an unsuccessful answer is an
+    /// [`ApiError`].
+    pub(crate) async fn send(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
+        let resp = request
+            .header(reqwest::header::AUTHORIZATION, self.auth_header())
+            .send()
+            .await
+            .context("Could not reach the RomM server")?;
+        if resp.status().is_success() {
+            return Ok(resp);
+        }
+        let status = resp.status().as_u16();
+        let text = resp.text().await.unwrap_or_default();
+        Err(ApiError::from_answer(status, &text).into())
     }
 
     /// The account the token belongs to.
@@ -170,6 +268,18 @@ impl Client {
             .push(&firmware.file_name);
         url.into()
     }
+}
+
+/// `resp`'s body, refused beyond [`MAX_ANSWER_BYTES`].
+pub(crate) async fn small_body(mut resp: reqwest::Response) -> Result<Vec<u8>> {
+    let mut body = Vec::new();
+    while let Some(chunk) = resp.chunk().await.context("reading RomM's answer")? {
+        if body.len() + chunk.len() > MAX_ANSWER_BYTES {
+            anyhow::bail!("RomM sent an answer larger than {MAX_ANSWER_BYTES} bytes");
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
 }
 
 /// The client RomM calls use: Irori's user agent and timeouts.

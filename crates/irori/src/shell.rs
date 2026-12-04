@@ -361,6 +361,24 @@ impl AppShell {
                         }))
                 });
             }
+            if n.title_key == Some("shell.notice.romm_playtime_denied") {
+                // Said once ever, so it stays until answered.
+                note = note.autohide(false).action(|_, _, cx| {
+                    Button::new("romm-approve-again")
+                        .small()
+                        .primary()
+                        .label(t("shell.notice.romm_approve_again"))
+                        .on_click(cx.listener(|note, _, window, cx| {
+                            irori_manage::open_account_login_dialog(
+                                Runner::Romm,
+                                Some(irori_core::store::MAIN_ACCOUNT.into()),
+                                window,
+                                cx,
+                            );
+                            note.dismiss(window, cx);
+                        }))
+                });
+            }
             if is_power_countdown(&n) {
                 // Stays until the countdown ends or is cancelled, with the
                 // way to cancel it right there.
