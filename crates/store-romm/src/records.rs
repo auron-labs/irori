@@ -66,7 +66,7 @@ pub struct Auth {
 }
 
 impl Auth {
-    /// Whether the sign-in allows recording playtime.
+    /// Whether the sign-in allows writing playtime and play status.
     pub fn can_write_rom_user(&self) -> bool {
         self.scopes
             .iter()

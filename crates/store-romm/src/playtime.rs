@@ -1,12 +1,16 @@
-//! Playtime sent to RomM. A session waits in `playtime.json` until RomM takes
-//! it: sent when the game exits, else on a later library refresh.
+//! The user's activity on ROMs, written to RomM with one extra scope.
+//!
+//! * Playtime: a session waits in `playtime.json` until RomM takes it, sent
+//!   when the game exits, else on a later library refresh.
+//! * Play status: written when the user sets it. RomM's status is never read
+//!   back.
 
 use std::sync::atomic::Ordering;
 use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result};
-use irori_core::{Notice, NoticeLevel, Runner};
-use irori_romm_api::{ApiError, PlaySession, at_least};
+use irori_core::{Notice, NoticeLevel, PlayStatus, Runner};
+use irori_romm_api::{ApiError, PlaySession, RomStatus, at_least};
 
 use crate::RommStore;
 use crate::records::{self, PendingPlay};
@@ -27,7 +31,7 @@ impl RommStore {
             return Ok(());
         };
         if !auth.can_write_rom_user() {
-            return self.ask_to_allow_playtime().await;
+            return self.ask_to_allow_writes().await;
         }
         let play = PendingPlay {
             rom_id: app
@@ -91,13 +95,7 @@ impl RommStore {
         {
             Ok(refused) => refused,
             Err(e) => {
-                // Not a lost sign-in: only this permission is missing.
-                if e.downcast_ref::<ApiError>()
-                    .is_some_and(|a| a.status == 403)
-                    && !self.playtime_refused_told.swap(true, Ordering::Relaxed)
-                {
-                    self.tell_playtime_denied();
-                }
+                self.check_write_refused(&e);
                 return Err(e.context("Could not send playtime to RomM"));
             }
         };
@@ -113,9 +111,51 @@ impl RommStore {
         Self::blocking(move || records::save_playtime(&layout, &kept)).await?
     }
 
-    /// A sign-in older than playtime gets one notice, remembered across
+    /// Write the status the user gave `app` to RomM.
+    // shortcut: a write that fails (offline) is not retried; queue it as
+    // playtime is if offline changes should reach RomM.
+    pub(crate) async fn write_play_status(
+        &self,
+        app: &str,
+        status: Option<PlayStatus>,
+    ) -> Result<()> {
+        let (auth, version) = {
+            let state = self.state.read();
+            (state.auth.clone(), state.version.clone())
+        };
+        let Some(auth) = auth else {
+            return Ok(());
+        };
+        if !auth.can_write_rom_user() {
+            return self.ask_to_allow_writes().await;
+        }
+        // `PUT /api/roms/{id}/props` is checked from RomM 5.0.
+        if !at_least(&version, (5, 0)) {
+            return Ok(());
+        }
+        let rom_id = app
+            .parse()
+            .with_context(|| format!("{app} is not a RomM game"))?;
+        self.api()?
+            .set_rom_status(rom_id, &rom_status(status))
+            .await
+            .inspect_err(|e| self.check_write_refused(e))
+            .context("Could not send the play status to RomM")
+    }
+
+    /// A 403 is not a lost sign-in: only this permission is missing.
+    fn check_write_refused(&self, e: &anyhow::Error) {
+        if e.downcast_ref::<ApiError>()
+            .is_some_and(|a| a.status == 403)
+            && !self.writes_refused_told.swap(true, Ordering::Relaxed)
+        {
+            self.tell_writes_denied();
+        }
+    }
+
+    /// A sign-in older than these writes gets one notice, remembered across
     /// runs; after that, and when the user declined, only the log says so.
-    async fn ask_to_allow_playtime(&self) -> Result<()> {
+    async fn ask_to_allow_writes(&self) -> Result<()> {
         let unasked = {
             let mut state = self.state.write();
             state
@@ -128,22 +168,41 @@ impl RommStore {
                 })
         };
         let Some(auth) = unasked else {
-            tracing::info!("the RomM sign-in doesn't allow sending playtime; not sent");
+            tracing::info!(
+                "the RomM sign-in doesn't allow writing playtime or play status; not sent"
+            );
             return Ok(());
         };
-        self.tell_playtime_denied();
+        self.tell_writes_denied();
         let layout = self.layout.clone();
         Self::blocking(move || records::save_auth(&layout, &auth)).await?
     }
 
-    fn tell_playtime_denied(&self) {
+    fn tell_writes_denied(&self) {
         self.bus.notice(
             Notice::new(
                 NoticeLevel::Warning,
-                "RomM didn’t let Irori send your playtime. Sign in to RomM again to allow it.",
+                "RomM didn’t let Irori send your playtime or play status. Sign in to RomM again to allow it.",
             )
             .keys("shell.notice.romm_playtime_denied", None, &[])
             .account(Runner::Romm),
         );
+    }
+}
+
+/// RomM's nearest to Irori's status. RomM keeps backlog and now-playing
+/// flags beside its status, and has nothing for not played yet.
+fn rom_status(status: Option<PlayStatus>) -> RomStatus {
+    RomStatus {
+        backlogged: status == Some(PlayStatus::PlanToPlay),
+        now_playing: status == Some(PlayStatus::Playing),
+        status: match status {
+            Some(PlayStatus::OnHold) => Some("incomplete"),
+            Some(PlayStatus::Beaten) => Some("finished"),
+            Some(PlayStatus::Abandoned) => Some("retired"),
+            Some(PlayStatus::NotPlayed | PlayStatus::PlanToPlay | PlayStatus::Playing) | None => {
+                None
+            }
+        },
     }
 }

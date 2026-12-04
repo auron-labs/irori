@@ -18,8 +18,8 @@
 //!   ([`irori_engines::play`]).
 //! * Saves ([`saves`](mod@saves)): the emulator's saves of a ROM, synced
 //!   with the saves RomM keeps for it.
-//! * Playtime ([`playtime`](mod@playtime)): each session's seconds, sent when
-//!   the game exits.
+//! * Playtime and play status ([`playtime`](mod@playtime)): each session's
+//!   seconds, sent when the game exits, and the status the user sets.
 
 mod firmware;
 mod install;
@@ -39,7 +39,8 @@ use async_trait::async_trait;
 use irori_core::{
     Event, EventBus, ExtraInfo, GameInfo, HostPlatform, InstallInfo, InstallInfoQuery,
     InstallPlatform, InstallRequest, LaunchPlan, LaunchRequest, LoginFlow, OpContext, Outcome,
-    Paths, RemoveArgs, Runner, SessionExpired, SettingsFn, Store, UpdateRequest, UserInfo,
+    Paths, PlayStatus, RemoveArgs, Runner, SessionExpired, SettingsFn, Store, UpdateRequest,
+    UserInfo,
 };
 use irori_engines::GameFile;
 use irori_engines::rom_names;
@@ -366,8 +367,8 @@ pub struct RommStore {
     files_lock: tokio::sync::Mutex<()>,
     /// Held while `playtime.json` is changed or sent.
     playtime_lock: tokio::sync::Mutex<()>,
-    /// The notice about RomM refusing playtime was shown this run.
-    playtime_refused_told: std::sync::atomic::AtomicBool,
+    /// The notice about RomM refusing writes was shown this run.
+    writes_refused_told: std::sync::atomic::AtomicBool,
     /// Systems whose firmware was looked for this run.
     firmware_checked: parking_lot::Mutex<std::collections::HashSet<String>>,
     /// The notice about RomM refusing firmware was shown this run.
@@ -402,7 +403,7 @@ impl RommStore {
             state: RwLock::new(State::default()),
             files_lock: tokio::sync::Mutex::new(()),
             playtime_lock: tokio::sync::Mutex::new(()),
-            playtime_refused_told: Default::default(),
+            writes_refused_told: Default::default(),
             firmware_checked: Default::default(),
             firmware_denied_told: Default::default(),
             saves_denied_told: Default::default(),
@@ -902,6 +903,10 @@ impl Store for RommStore {
         let saves = self.end_session(app_name).await;
         let playtime = self.record_playtime(app_name, played_secs).await;
         saves.and(playtime)
+    }
+
+    async fn set_play_status(&self, app_name: &str, status: Option<PlayStatus>) -> Result<()> {
+        self.write_play_status(app_name, status).await
     }
 }
 

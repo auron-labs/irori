@@ -24,6 +24,16 @@ pub struct PlaySession {
     pub duration_ms: u64,
 }
 
+/// Where the user is with a ROM, as RomM keeps it.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+pub struct RomStatus {
+    pub backlogged: bool,
+    pub now_playing: bool,
+    /// `incomplete`, `finished`, `completed_100`, `retired` or
+    /// `never_playing`; `None` clears it.
+    pub status: Option<&'static str>,
+}
+
 /// RomM refused a request; `unauthorized` when the token itself was refused
 /// (revoked, expired or lacking a permission), which only a new sign-in fixes.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -150,6 +160,13 @@ impl Client {
             .filter(|r| r.status == "error")
             .map(|r| r.index)
             .collect())
+    }
+
+    /// Set the account's status of a ROM, leaving its other properties.
+    pub async fn set_rom_status(&self, rom_id: u64, status: &RomStatus) -> Result<()> {
+        let url = crate::join(&self.base, &format!("/api/roms/{rom_id}/props"));
+        self.send(self.http.put(url).json(status)).await?;
+        Ok(())
     }
 
     /// Send `request` with the token; an unsuccessful answer is an

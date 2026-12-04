@@ -23,7 +23,7 @@ pub mod device;
 mod model;
 pub mod saves;
 
-pub use api::{ApiError, Client, PlaySession};
+pub use api::{ApiError, Client, PlaySession, RomStatus};
 pub use model::{Firmware, Rom, RomFile, User};
 
 use anyhow::{Context as _, Result, bail};
@@ -45,7 +45,7 @@ pub const SCOPES: &[&str] = &[
     ROM_USER_WRITE_SCOPE,
 ];
 
-/// The scope RomM requires to record playtime.
+/// The scope RomM requires to record playtime and play status.
 pub const ROM_USER_WRITE_SCOPE: &str = "roms.user.write";
 
 /// The scopes save sync needs, all of them. The approval page lets the user

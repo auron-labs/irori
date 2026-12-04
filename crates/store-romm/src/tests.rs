@@ -38,6 +38,8 @@ struct Server {
     plays: Mutex<Vec<serde_json::Value>>,
     /// RomM answers each uploaded session with an error.
     refuse_plays: Mutex<bool>,
+    /// The ROM property writes RomM stored, with their path.
+    props: Mutex<Vec<(String, serde_json::Value)>>,
 }
 
 /// RomM's saves of one device, with the rules of its negotiate and upload
@@ -361,6 +363,7 @@ fn start_server() -> (TestServer, Arc<Server>) {
         play_status: Mutex::new(201),
         plays: Default::default(),
         refuse_plays: Default::default(),
+        props: Default::default(),
     });
     let s = state.clone();
     let server = TestServer::start(move |req| {
@@ -396,6 +399,19 @@ fn start_server() -> (TestServer, Arc<Server>) {
                         status: 201,
                         ..Resp::json(json!({"results": results}))
                     }
+                }
+                status => Resp {
+                    body: br#"{"detail":"Forbidden"}"#.to_vec(),
+                    ..Resp::status(status)
+                },
+            }
+        } else if req.method == "PUT" && path.ends_with("/props") {
+            // The same permission as play sessions.
+            match *s.play_status.lock() {
+                201 => {
+                    let body = serde_json::from_slice(&req.body).unwrap();
+                    s.props.lock().push((path.to_string(), body));
+                    Resp::json(json!({}))
                 }
                 status => Resp {
                     body: br#"{"detail":"Forbidden"}"#.to_vec(),

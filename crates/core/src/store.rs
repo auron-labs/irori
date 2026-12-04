@@ -11,7 +11,9 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use async_trait::async_trait;
 
-use crate::game::{Achievement, CloudSaveLocation, ExtraInfo, GameInfo, LaunchOption, UserInfo};
+use crate::game::{
+    Achievement, CloudSaveLocation, ExtraInfo, GameInfo, LaunchOption, PlayStatus, UserInfo,
+};
 use crate::install::{
     ExtraFile, InstallInfo, InstallRequest, Outcome, ProgressSink, RemoveArgs, SyncDirection,
     UpdateRequest,
@@ -440,6 +442,12 @@ pub trait Store: Send + Sync + 'static {
 
     /// Called after the game process exits (playtime upload, presence…).
     async fn after_exit(&self, _app_name: &str, _played_secs: u64) -> Result<()> {
+        Ok(())
+    }
+
+    /// The user set `app_name`'s play status, or cleared it with `None`
+    /// (write it back to the store's own record…).
+    async fn set_play_status(&self, _app_name: &str, _status: Option<PlayStatus>) -> Result<()> {
         Ok(())
     }
 

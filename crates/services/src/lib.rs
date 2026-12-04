@@ -644,6 +644,24 @@ impl Backend {
             });
         }
 
+        // Tell each game's store the play status the user gave it, one at a
+        // time so the last choice lands last.
+        let mut statuses = self.userdata.status_changes();
+        let b = self.clone();
+        self.spawn(async move {
+            while let Some((key, status)) = statuses.recv().await {
+                let Some((runner, app)) = key.split_once(':') else {
+                    continue;
+                };
+                let store = b.stores.values().find(|s| s.runner().id() == runner);
+                if let Some(store) = store
+                    && let Err(e) = store.set_play_status(app, status).await
+                {
+                    tracing::warn!("play status of {key}: {e:#}");
+                }
+            }
+        });
+
         // A new version of Irori backs up what the old one wrote first.
         if interactive {
             let b = self.clone();

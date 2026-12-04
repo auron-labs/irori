@@ -377,6 +377,8 @@ pub(crate) struct PlayStore {
     pub(crate) saves_fail: bool,
     /// Has cloud saves that record each sync's direction and save path.
     pub(crate) synced: Option<parking_lot::Mutex<Vec<(irori_core::SyncDirection, String)>>>,
+    /// The play statuses services told the store.
+    pub(crate) statuses: parking_lot::Mutex<Vec<(String, Option<irori_core::PlayStatus>)>>,
 }
 
 #[cfg(unix)]
@@ -451,6 +453,14 @@ impl Store for PlayStore {
             |p| p.join("saves").display().to_string(),
         ))
     }
+    async fn set_play_status(
+        &self,
+        app: &str,
+        status: Option<irori_core::PlayStatus>,
+    ) -> Result<()> {
+        self.statuses.lock().push((app.to_string(), status));
+        Ok(())
+    }
     async fn sync_saves(
         &self,
         _: &str,
@@ -502,6 +512,7 @@ fn programs_alongside_start_and_stop_with_the_game() {
         command: irori_core::process::CommandSpec::new("sh").args(["-c", "sleep 2"]),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     // The first program writes its game's name and then lives on until it is
@@ -582,6 +593,7 @@ fn play_with(app: &str, script: &str, saves_fail: bool) -> (Backend, irori_core:
         command: irori_core::process::CommandSpec::new("sh").args(["-c", script]),
         saves_fail,
         synced: None,
+        statuses: Default::default(),
     });
     (
         Backend::start_headless(move |_, _| vec![store]).unwrap(),
@@ -639,6 +651,7 @@ fn a_rom_syncs_its_saves_around_a_session_without_a_save_path() {
         command: irori_core::process::CommandSpec::new("sh").args(["-c", "exit 0"]),
         saves_fail: false,
         synced: Some(Default::default()),
+        statuses: Default::default(),
     });
     let dyn_store: irori_core::DynStore = store.clone();
     let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
@@ -668,6 +681,54 @@ fn a_rom_syncs_its_saves_around_a_session_without_a_save_path() {
     assert!(
         !b.settings.overrides(&id).is_overridden("savesPath"),
         "no save folder is kept for a ROM"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_store_hears_each_play_status_the_user_sets() {
+    isolate_paths();
+    let game = Arc::new(
+        GameInfo {
+            runner: Some(Runner::Romm),
+            app_name: "rom-status".into(),
+            title: "ROM Status".into(),
+            ..Default::default()
+        }
+        .finalize(),
+    );
+    let id = game.id();
+    let store = Arc::new(PlayStore {
+        game,
+        command: irori_core::process::CommandSpec::new("sh"),
+        saves_fail: false,
+        synced: None,
+        statuses: Default::default(),
+    });
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
+    let ids = std::slice::from_ref(&id);
+    b.userdata.set_play_status(&id, None);
+    b.userdata
+        .set_play_status(&id, Some(crate::PlayStatus::Playing));
+    // The same status again is no change.
+    b.userdata
+        .set_play_status(&id, Some(crate::PlayStatus::Playing));
+    let before = b.userdata.capture(ids);
+    b.userdata
+        .set_play_status_many(ids, Some(crate::PlayStatus::Beaten));
+    // Undo is a change too.
+    b.userdata.restore(&before);
+
+    use irori_core::PlayStatus::*;
+    let told = |status| ("rom-status".to_string(), status);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while store.statuses.lock().len() < 3 && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(
+        *store.statuses.lock(),
+        [told(Some(Playing)), told(Some(Beaten)), told(Some(Playing))]
     );
 }
 
@@ -1708,6 +1769,7 @@ fn moves_games_into_a_library_folder_and_says_which_failed() {
         command: irori_core::process::CommandSpec::new("true"),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     let card = irori_core::settings::LibraryFolder {
@@ -1757,6 +1819,7 @@ fn removing_a_prefix_forgets_it() {
         command: irori_core::process::CommandSpec::new("true"),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     b.settings.set_game_value(
@@ -1807,6 +1870,7 @@ fn emulated_games_find_their_manifest_name_once() {
         command: irori_core::process::CommandSpec::new("true"),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     let calls = dir.path().join("calls");
@@ -1900,6 +1964,7 @@ fn uninstall_cleans_up_past_a_prefix_it_cannot_delete() {
         command: irori_core::process::CommandSpec::new("true"),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     b.settings.set_game_value(
@@ -1971,6 +2036,7 @@ fn missing_game_files_stop_the_launch_with_a_typed_error() {
         command: irori_core::process::CommandSpec::new("sh").args(["-c", "exit 0"]),
         saves_fail: false,
         synced: None,
+        statuses: Default::default(),
     });
     let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
     let e = b

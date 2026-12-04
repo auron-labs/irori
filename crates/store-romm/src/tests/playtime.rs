@@ -1,3 +1,4 @@
+use irori_core::PlayStatus;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -203,4 +204,87 @@ async fn a_forbidden_upload_asks_to_sign_in_again_without_signing_out() {
 
     assert_eq!(notices(&mut events), 1);
     assert!(s.user().is_some());
+}
+
+#[tokio::test]
+async fn writes_each_play_status_to_romm() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+
+    // RomM's backlog and playing flags, and its status.
+    let cases = [
+        (Some(PlayStatus::NotPlayed), false, false, json!(null)),
+        (Some(PlayStatus::PlanToPlay), true, false, json!(null)),
+        (Some(PlayStatus::Playing), false, true, json!(null)),
+        (Some(PlayStatus::OnHold), false, false, json!("incomplete")),
+        (Some(PlayStatus::Beaten), false, false, json!("finished")),
+        (Some(PlayStatus::Abandoned), false, false, json!("retired")),
+        (None, false, false, json!(null)),
+    ];
+    for (status, ..) in &cases {
+        s.set_play_status("7", *status).await.unwrap();
+    }
+
+    let props = state.props.lock();
+    assert_eq!(props.len(), cases.len());
+    for ((path, body), (status, backlogged, now_playing, romm)) in props.iter().zip(cases) {
+        assert_eq!(path, "/api/roms/7/props");
+        let expected =
+            json!({"backlogged": backlogged, "now_playing": now_playing, "status": romm});
+        assert_eq!(body, &expected, "{status:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_declined_scope_writes_no_play_status() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = store(dir.path());
+    s.init().await.unwrap();
+    let declined = serde_json::to_string(&without_playtime_scope(&server)).unwrap();
+    s.login(&declined).await.unwrap();
+    s.refresh(false).await.unwrap();
+    let mut events = s.bus.subscribe();
+
+    s.set_play_status("7", Some(PlayStatus::Beaten))
+        .await
+        .unwrap();
+
+    assert_eq!(notices(&mut events), 0);
+    assert!(state.props.lock().is_empty());
+}
+
+#[tokio::test]
+async fn a_forbidden_play_status_asks_to_sign_in_again_without_signing_out() {
+    let (server, state) = start_server();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+    let mut events = s.bus.subscribe();
+    *state.play_status.lock() = 403;
+
+    for _ in 0..2 {
+        let e = s
+            .set_play_status("7", Some(PlayStatus::Beaten))
+            .await
+            .unwrap_err();
+        assert!(SessionExpired::of(&e).is_none(), "{e:#}");
+    }
+
+    assert_eq!(notices(&mut events), 1);
+    assert!(s.user().is_some());
+}
+
+#[tokio::test]
+async fn keeps_play_status_from_a_server_too_old_to_take_it() {
+    let (server, state) = start_server();
+    *state.version.lock() = "4.9.2".into();
+    let dir = test_dir();
+    let s = signed_in(dir.path(), &server).await;
+
+    s.set_play_status("7", Some(PlayStatus::Beaten))
+        .await
+        .unwrap();
+
+    assert!(state.props.lock().is_empty());
 }
