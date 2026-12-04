@@ -17,6 +17,7 @@ use irori_core::{Runner, SourceFix, SourceState, SourceStatus, StoreAccount};
 use irori_services::Backend;
 use irori_ui::backend;
 use irori_ui::components::source_warning;
+use irori_ui::source_problems::Source;
 use irori_ui::source_problems::{fix_label, store_message};
 
 use crate::accounts::StoreCard;
@@ -79,6 +80,7 @@ pub(crate) fn store_source_line(
             message,
             Some(status.checked_at),
             fix,
+            Some(Source::Store(runner)),
             cx,
         )
         .into_any_element(),

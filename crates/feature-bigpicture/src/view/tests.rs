@@ -1719,12 +1719,24 @@ fn a_controller_reaches_failed_sources_and_retries_them(cx: &mut TestAppContext)
     });
     assert_eq!(cx.update(problems), 2);
 
-    // Start, then the first entry, opens the sources.
+    // The entry is last, so the rows above it never move.
     cx.dispatch_action(handle, gamepad::Commands);
+    let items = cx.read(|cx| view.read(cx).menu(cx));
+    assert_eq!(items.last(), Some(&MenuItem::Sources));
+    for _ in 1..items.len() {
+        cx.dispatch_action(handle, gamepad::Down);
+    }
     cx.dispatch_action(handle, gamepad::Confirm);
-    cx.read(|cx| {
-        assert_eq!(view.read(cx).overlay, Some(Overlay::Sources { ix: 0 }));
+    let rows: Vec<_> = cx.update(|cx| {
+        let list = source_problems(cx).read(cx).list().to_vec();
+        list.into_iter().map(|p| p.source).collect()
     });
+    let focused = |row: usize| {
+        Some(Overlay::Sources {
+            focused: Some(rows[row].clone()),
+        })
+    };
+    cx.read(|cx| assert_eq!(view.read(cx).overlay, focused(0)));
     cx.update_window(handle, |_, window, cx| {
         window.refresh();
         let _ = window.draw(cx);
@@ -1734,9 +1746,7 @@ fn a_controller_reaches_failed_sources_and_retries_them(cx: &mut TestAppContext)
     // Down reaches the second source; Confirm is its "Try again".
     refusing.store(false, Ordering::SeqCst);
     cx.dispatch_action(handle, gamepad::Down);
-    cx.read(|cx| {
-        assert_eq!(view.read(cx).overlay, Some(Overlay::Sources { ix: 1 }));
-    });
+    cx.read(|cx| assert_eq!(view.read(cx).overlay, focused(1)));
     cx.dispatch_action(handle, gamepad::Confirm);
     wait_for(cx, |cx| {
         let sources = &models(cx).accounts.read(cx).sources;

@@ -60,7 +60,7 @@ use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, Role, ScrollWheelEvent, SharedString,
+    IntoElement, ParentElement as _, Render, Role, ScrollHandle, ScrollWheelEvent, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div,
 };
 use irori_core::{GameId, GameInfo, InstallPlatform};
@@ -164,9 +164,10 @@ enum Overlay {
     PowerMode {
         choice: usize,
     },
-    /// The sources whose games may be missing, `ix` focused.
+    /// The sources whose games may be missing. Focus follows the source, as
+    /// the list changes under it.
     Sources {
-        ix: usize,
+        focused: Option<irori_ui::source_problems::Source>,
     },
 }
 
@@ -235,6 +236,8 @@ pub struct BigPictureView {
     _battery_task: Task<()>,
     /// The sound outputs, read when the menu opens.
     outputs: sound::Outputs,
+    /// Keeps the quick menu's focused row on screen.
+    menu_scroll: ScrollHandle,
     sources: sources::SourcesState,
     /// A switch of the sound output is under way.
     switching_output: bool,
@@ -444,6 +447,7 @@ impl BigPictureView {
             system_battery: None,
             _battery_task: Self::follow_system_battery(cx),
             outputs: Default::default(),
+            menu_scroll: ScrollHandle::new(),
             sources,
             switching_output: false,
             image_cache: LruImageCache::new(IMAGE_CACHE, cx),
@@ -789,6 +793,7 @@ impl BigPictureView {
     /// sound outputs there are.
     fn open_menu(&mut self, cx: &mut Context<Self>) {
         self.overlay = Some(Overlay::Menu { ix: 0 });
+        self.menu_scroll.scroll_to_item(0);
         self.refresh_power(cx);
         self.refresh_outputs(cx);
         cx.notify();
@@ -1259,7 +1264,7 @@ impl BigPictureView {
                 _ => {}
             },
             Overlay::PowerMode { choice } => self.power_mode_input(choice, input, window, cx),
-            Overlay::Sources { ix } => self.sources_input(ix, input, window, cx),
+            Overlay::Sources { focused } => self.sources_input(focused, input, window, cx),
             Overlay::DeleteTheme { id, choice } => match input {
                 GamepadInput::Up
                 | GamepadInput::Down
@@ -1306,15 +1311,14 @@ impl BigPictureView {
                 let items = self.menu(cx);
                 let last = items.len().saturating_sub(1);
                 match input {
-                    GamepadInput::Up => {
-                        self.overlay = Some(Overlay::Menu {
-                            ix: ix.saturating_sub(1),
-                        })
-                    }
-                    GamepadInput::Down => {
-                        self.overlay = Some(Overlay::Menu {
-                            ix: (ix + 1).min(last),
-                        })
+                    GamepadInput::Up | GamepadInput::Down => {
+                        let ix = if input == GamepadInput::Up {
+                            ix.saturating_sub(1)
+                        } else {
+                            (ix + 1).min(last)
+                        };
+                        self.menu_scroll.scroll_to_item(ix);
+                        self.overlay = Some(Overlay::Menu { ix });
                     }
                     GamepadInput::Confirm | GamepadInput::Alt => {
                         if let Some(item) = items.get(ix) {

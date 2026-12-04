@@ -589,6 +589,8 @@ impl LaunchersSection {
                 message,
                 checked_at,
                 Some(retry),
+                // The launchers' warnings are in the log only.
+                None,
                 cx,
             )
             .into_any_element(),

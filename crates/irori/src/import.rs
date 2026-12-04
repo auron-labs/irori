@@ -146,6 +146,28 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn games_that_could_not_be_added_leave_the_import_partial(cx: &mut TestAppContext) {
+        let (backend, _) = crate::shell::title_bar_tests::start(cx);
+        let skip = |reason: &str| irori_ui::hooks::LutrisSkip {
+            title: reason.into(),
+            reason: reason.into(),
+            detail: None,
+        };
+        let mut summary = irori_ui::hooks::LutrisSummary {
+            skipped: vec![skip("notInstalled")],
+            ..Default::default()
+        };
+        let note = |summary: &irori_ui::hooks::LutrisSummary| {
+            crate::lutris::note(&backend, ImportSource::Lutris, &Ok(summary.clone()));
+            state(&backend, ImportSource::Lutris)
+        };
+
+        assert_eq!(note(&summary), Some(SourceState::Complete));
+        summary.skipped.push(skip("failed"));
+        assert_eq!(note(&summary), partial(1));
+    }
+
+    #[gpui_kit::test]
     fn unreadable_launcher_files_leave_its_import_partial(cx: &mut TestAppContext) {
         let (backend, _) = crate::shell::title_bar_tests::start(cx);
         let mut rx = backend.subscribe();

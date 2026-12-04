@@ -165,7 +165,9 @@ fn scan_dir(
     let mut dirs = Vec::new();
     for entry in read.flatten() {
         let name = entry.file_name();
-        if name.to_string_lossy().starts_with('.') {
+        let name = name.to_string_lossy();
+        // The system's own folders at a drive's top, closed to everyone else.
+        if name.starts_with('.') || name == "lost+found" || name == "System Volume Information" {
             continue;
         }
         let Ok(meta) = entry.metadata() else { continue };
@@ -672,6 +674,24 @@ mod tests {
             ]
         );
         assert_eq!(found.unrecognized, 0);
+    }
+
+    #[test]
+    fn a_drives_system_folders_are_not_unreadable_roms() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["lost+found", "System Volume Information", "snes"] {
+            std::fs::create_dir(dir.path().join(name)).unwrap();
+        }
+        touch(&dir.path().join("lost+found/Game.sfc"), b"rom");
+        touch(&dir.path().join("snes/Game.sfc"), b"rom");
+        let scanned = scan(
+            &[dir.path().to_path_buf()],
+            &ScanCache::default(),
+            &dir.path().join("playlists"),
+            &|_| {},
+        );
+        assert_eq!(scanned.entries.len(), 1);
+        assert_eq!(scanned.reports[0].unreadable, 0);
     }
 
     #[test]

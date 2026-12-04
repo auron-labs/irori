@@ -374,7 +374,7 @@ fn notices(rx: &mut tokio::sync::broadcast::Receiver<Event>) -> Vec<&'static str
 
 /// Held by tests that switch "Work offline" in the shared settings file, or
 /// that start a backend a switched file would stop from reaching its store.
-static NETWORK_MODE: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+pub(crate) static NETWORK_MODE: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
 #[test]
 fn asks_once_to_log_in_again_and_forgets_after_a_good_refresh() {
@@ -428,8 +428,18 @@ fn a_folder_is_told_once_followed_between_refreshes_and_forgotten_when_removed()
     let state = || b.folder_statuses().get("/roms").map(|s| s.state);
     let partial = SourceState::Partial {
         skipped: 2,
+        reason: SourceReason::UnreadableFolders,
+    };
+    let stray = SourceState::Partial {
+        skipped: 2,
         reason: SourceReason::Unrecognized,
     };
+
+    // Stray files show on the row without a notice.
+    store.folders.lock().insert("/roms".into(), stray);
+    refresh();
+    assert_eq!(state(), Some(stray));
+    assert!(notices(&mut rx).is_empty());
 
     store.folders.lock().insert("/roms".into(), partial);
     refresh();
@@ -477,6 +487,13 @@ fn a_failed_refresh_is_told_once_until_the_source_recovers() {
     refresh();
     refresh();
     assert_eq!(source(&b), failed);
+    let detail = b.source_detail(&irori_core::SourceId::Store(Runner::Gog));
+    assert!(
+        detail
+            .as_deref()
+            .is_some_and(|d| d.starts_with("Could not refresh the GOG library: ")),
+        "{detail:?}"
+    );
     assert_eq!(
         b.source_statuses()[&Runner::Gog].fix(),
         Some(SourceFix::TryAgain)

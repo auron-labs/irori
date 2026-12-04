@@ -75,6 +75,7 @@ type GamePanelFn = Arc<dyn Fn(GameId, GamePanel, &mut Window, &mut App) -> AnyVi
 type GameSettingsFn = Arc<dyn Fn(GameId, CloseFn, &mut Window, &mut App) -> AnyView>;
 type LutrisFn = Arc<dyn Fn(&mut App) -> Task<Result<LutrisSummary>>>;
 type OpenFn = Arc<dyn Fn(&mut Window, &mut App)>;
+type RouteFn = Arc<dyn Fn(&crate::Route, &mut App)>;
 type StorePageFn = Arc<dyn Fn(Runner, String, &mut Window, &mut App)>;
 type UnlocksFn = Arc<dyn Fn(GameId, Vec<irori_core::Achievement>, &mut App) -> bool>;
 type GameFn = Arc<dyn Fn(GameId, &mut Window, &mut App)>;
@@ -166,6 +167,9 @@ pub struct Hooks {
     /// Open the login dialog for a store whose saved login was refused (the
     /// management screens, which Big Picture doesn't depend on).
     pub sign_in_again: Option<SignInFn>,
+    /// Open the tab a route names on a page that may already be showing
+    /// (those pages are the management screens').
+    pub show_route_tab: Option<RouteFn>,
 }
 
 impl Global for Hooks {}
@@ -194,6 +198,16 @@ pub fn import_from_heroic(cx: &mut App) -> Task<Result<ImportSummary>> {
     match hook {
         Some(f) => f(cx),
         None => Task::ready(Err(anyhow::anyhow!("import is not available"))),
+    }
+}
+
+/// Have the page of `route` show the tab it names.
+pub fn show_route_tab(route: &crate::Route, cx: &mut App) {
+    if let Some(show) = cx
+        .try_global::<Hooks>()
+        .and_then(|h| h.show_route_tab.clone())
+    {
+        show(route, cx);
     }
 }
 

@@ -21,6 +21,7 @@ struct FakeStore {
     user: RwLock<Option<UserInfo>>,
     installed: RwLock<BTreeSet<String>>,
     refused: AtomicBool,
+    down: AtomicBool,
 }
 
 impl FakeStore {
@@ -30,6 +31,7 @@ impl FakeStore {
             user: RwLock::new(None),
             installed: RwLock::new(BTreeSet::new()),
             refused: AtomicBool::new(false),
+            down: AtomicBool::new(false),
         })
     }
 
@@ -78,6 +80,9 @@ impl Store for FakeStore {
     async fn refresh(&self, _: bool) -> Result<()> {
         if self.refused.load(Ordering::SeqCst) {
             bail!(SessionExpired::new(Runner::Gog, "token revoked"));
+        }
+        if self.down.load(Ordering::SeqCst) {
+            bail!(std::io::Error::from(std::io::ErrorKind::ConnectionRefused));
         }
         Ok(())
     }
@@ -436,4 +441,60 @@ async fn lists_owners_and_installs_with_the_chosen_account() {
         .unwrap();
     let alices: Vec<String> = json_store::read_or_default(&setup.config.join("installed.json"));
     assert_eq!(alices, ["only-a"]);
+}
+
+#[test]
+fn refreshing_one_account_keeps_another_accounts_problem() {
+    crate::tests::isolate_paths();
+    let _network = crate::tests::NETWORK_MODE.lock();
+    let setup = Setup::new();
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let store = rt.block_on(async {
+        let store = setup.open().await;
+        store.account_login(None, "a:Alice").await.unwrap();
+        store.account_login(None, "b:Bob").await.unwrap();
+        store
+    });
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = crate::Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
+    let mut rx = b.subscribe();
+    let mut titles = move || {
+        std::iter::from_fn(|| rx.try_recv().ok())
+            .filter_map(|event| match event {
+                Event::Notice(notice) => notice.title_key,
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let bob = store.slot("2").unwrap().store.clone();
+    let all = || b.runtime().block_on(b.refresh_all(false));
+    let alice = || {
+        b.runtime()
+            .block_on(b.refresh_account(Runner::Gog, MAIN_ACCOUNT, false))
+            .unwrap();
+    };
+    let state = || b.source_statuses()[&Runner::Gog].state;
+
+    bob.down.store(true, Ordering::SeqCst);
+    all();
+    alice();
+    assert_eq!(state(), SourceState::Failed(SourceReason::Unreachable));
+    all();
+    assert_eq!(titles(), ["shell.notice.refresh_failed"]);
+
+    bob.refused.store(true, Ordering::SeqCst);
+    all();
+    alice();
+    assert_eq!(state(), SourceState::Failed(SourceReason::SignedOut));
+    assert!(b.expired_logins().contains_key(&Runner::Gog));
+    all();
+    assert_eq!(titles(), ["shell.notice.login_expired"]);
+
+    bob.refused.store(false, Ordering::SeqCst);
+    bob.down.store(false, Ordering::SeqCst);
+    b.runtime()
+        .block_on(b.refresh_account(Runner::Gog, "2", false))
+        .unwrap();
+    assert_eq!(state(), SourceState::Complete);
+    assert!(b.expired_logins().is_empty());
 }

@@ -5,8 +5,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use irori_core::{
-    DynStore, Event, ImportSource, Notice, NoticeLevel, Runner, SessionExpired, SourceReason,
-    SourceState, SourceStatus,
+    DynStore, Event, ImportSource, Notice, NoticeLevel, Runner, SessionExpired, SourceId,
+    SourceReason, SourceState, SourceStatus,
 };
 use parking_lot::RwLock;
 
@@ -23,9 +23,10 @@ enum Key {
     Import(ImportSource),
 }
 
-#[derive(Clone, Copy)]
 struct Source {
     status: SourceStatus,
+    /// The error behind it, for a bug report; free of credentials.
+    detail: Option<String>,
     /// The failure was told and the source hasn't read cleanly since.
     failing: bool,
 }
@@ -38,12 +39,27 @@ struct Change {
 }
 
 impl Sources {
-    fn keep(&self, key: Key, state: SourceState) -> Change {
+    fn keep(&self, key: Key, state: SourceState, detail: Option<String>) -> Change {
+        let home = irori_core::crash::current_home_dir();
+        let detail = detail.map(|d| irori_core::redact_detail(&d, home.as_deref()));
         let mut sources = self.0.write();
-        let old = sources.get(&key).copied();
+        let old = sources.get(&key);
         let was_failing = old.is_some_and(|s| s.failing);
+        let before = old.map_or(SourceState::Complete, |s| s.status.state);
+        // Reading one account of several leaves the same problem, and its
+        // error, behind.
+        let detail = detail.or_else(|| {
+            old.filter(|s| s.status.state == state)
+                .and_then(|s| s.detail.clone())
+        });
         let failing = match state {
-            SourceState::Complete => false,
+            // Stray files are only shown on their folder's row: they are
+            // found again on every start.
+            SourceState::Complete
+            | SourceState::Partial {
+                reason: SourceReason::Unrecognized,
+                ..
+            } => false,
             SourceState::NotChecked => was_failing,
             SourceState::Partial { .. } | SourceState::Failed(_) => true,
         };
@@ -51,9 +67,16 @@ impl Sources {
             state,
             checked_at: irori_core::util::unix_now(),
         };
-        sources.insert(key, Source { status, failing });
+        sources.insert(
+            key,
+            Source {
+                status,
+                detail,
+                failing,
+            },
+        );
         Change {
-            before: old.map_or(SourceState::Complete, |s| s.status.state),
+            before,
             was_failing,
         }
     }
@@ -104,10 +127,30 @@ impl Backend {
             .collect()
     }
 
+    /// The error behind `source`'s last read, safe to paste into a bug
+    /// report.
+    pub fn source_detail(&self, source: &SourceId) -> Option<String> {
+        let sources = self.sources.0.read();
+        sources.iter().find_map(|(key, s)| {
+            let same = match (key, source) {
+                (Key::Store(a), SourceId::Store(b)) => a == b,
+                (Key::Folder(_, a), SourceId::Folder(b)) => a == b,
+                (Key::Import(a), SourceId::Import(b)) => a == b,
+                _ => false,
+            };
+            s.detail.clone().filter(|_| same)
+        })
+    }
+
     /// Record how an import or sync from `source` ended: what it couldn't
     /// bring over, or why it couldn't be read at all.
     pub fn note_import(&self, source: ImportSource, result: Result<&[String], &anyhow::Error>) {
         let launcher = source.name();
+        let detail = match result {
+            Ok([]) => None,
+            Ok(warnings) => Some(warnings.join("\n")),
+            Err(e) => Some(format!("{e:#}")),
+        };
         let (state, title) = match result {
             Ok([]) => (SourceState::Complete, None),
             Ok(warnings) => {
@@ -128,7 +171,7 @@ impl Backend {
                 (state, Some("shell.notice.import_failed"))
             }
         };
-        let change = self.sources.keep(Key::Import(source), state);
+        let change = self.sources.keep(Key::Import(source), state, detail);
         if state != change.before || state != SourceState::Complete {
             self.bus.emit(Event::ImportsChanged);
         }
@@ -191,9 +234,13 @@ impl Backend {
     /// Record how a refresh of `store` ended.
     pub(crate) fn note_refresh(&self, store: &DynStore, result: &anyhow::Result<()>) {
         let runner = store.runner();
+        let mut state = store.refresh_status(result);
         let newly_expired = match result {
             Ok(()) => {
-                if self.expired_logins.write().remove(&runner).is_some() {
+                // Another of the store's accounts may still be refused.
+                if state != SourceState::Failed(SourceReason::SignedOut)
+                    && self.expired_logins.write().remove(&runner).is_some()
+                {
                     self.bus.emit(Event::AccountChanged(runner));
                 }
                 false
@@ -208,12 +255,12 @@ impl Backend {
                 })
             }
         };
-        let mut state = store.refresh_status(result);
         // A dropped connection is being offline, not this source failing.
         if state == SourceState::Failed(SourceReason::Unreachable) && !self.is_online() {
             state = SourceState::NotChecked;
         }
-        self.record_source(runner, state, newly_expired);
+        let detail = result.as_ref().err().map(|e| format!("{e:#}"));
+        self.record_source(runner, state, detail, newly_expired);
         if result.is_ok() {
             self.record_folders(runner, store.folder_statuses());
         }
@@ -232,11 +279,22 @@ impl Backend {
             before != sources.len()
         };
         for (folder, state) in folders {
+            let detail = match state {
+                SourceState::Failed(reason) => Some(format!("{folder}: {reason:?}")),
+                SourceState::Partial { skipped, reason } => {
+                    Some(format!("{folder}: {reason:?}, {skipped} skipped"))
+                }
+                SourceState::Complete | SourceState::NotChecked => None,
+            };
             let change = self
                 .sources
-                .keep(Key::Folder(runner, folder.clone()), state);
+                .keep(Key::Folder(runner, folder.clone()), state, detail);
             changed |= state != change.before || state != SourceState::Complete;
             let title = match state {
+                SourceState::Partial {
+                    reason: SourceReason::Unrecognized,
+                    ..
+                } => continue,
                 SourceState::Failed(_) => "shell.notice.folder_failed",
                 SourceState::Partial { .. } => "shell.notice.folder_partial",
                 SourceState::Complete | SourceState::NotChecked => continue,
@@ -264,11 +322,17 @@ impl Backend {
 
     /// Keep `runner`'s new state and tell the user if it started failing. A
     /// refused login is told once, even after another failure was.
-    pub(crate) fn record_source(&self, runner: Runner, state: SourceState, newly_expired: bool) {
+    pub(crate) fn record_source(
+        &self,
+        runner: Runner,
+        state: SourceState,
+        detail: Option<String>,
+        newly_expired: bool,
+    ) {
         let Change {
             before,
             was_failing,
-        } = self.sources.keep(Key::Store(runner), state);
+        } = self.sources.keep(Key::Store(runner), state, detail);
         if state != before || state != SourceState::Complete {
             self.bus.emit(Event::AccountChanged(runner));
         }
@@ -278,6 +342,14 @@ impl Backend {
                 reason: reason @ SourceReason::GamePassCatalog,
                 ..
             } => ("shell.notice.game_pass_catalog", reason),
+            SourceState::Partial {
+                reason: reason @ SourceReason::SteamLibrary,
+                ..
+            } => ("shell.notice.steam_library", reason),
+            SourceState::Partial {
+                reason: reason @ SourceReason::GamePassMembership,
+                ..
+            } => ("shell.notice.game_pass_membership", reason),
             // "Other launchers" is a heading, not a name to put in a sentence.
             SourceState::Partial { reason, .. } if runner == Runner::Launchers => {
                 ("shell.notice.launchers_partial", reason)
@@ -304,6 +376,8 @@ impl Backend {
             | SourceReason::Unrecognized
             | SourceReason::ExoCollection => "shell.notice.refresh_unreadable_message",
             SourceReason::GamePassCatalog => "shell.notice.game_pass_catalog_message",
+            SourceReason::GamePassMembership => "shell.notice.game_pass_catalog_message",
+            SourceReason::SteamLibrary => "shell.notice.steam_library_message",
         };
         // RomM's card is on the Accounts page.
         if was_failing || !(has_store_card(runner) || runner == Runner::Romm) {

@@ -9,6 +9,7 @@ use gpui_kit::{
 };
 use irori_core::SourceFix;
 use irori_ui::components::source_warning;
+use irori_ui::source_problems::Source;
 use irori_ui::source_problems::{choose_folder, fix_label, folder_message};
 use irori_ui::{backend, models};
 
@@ -72,7 +73,8 @@ impl EmulatorsView {
             .mb_2();
         let id = ElementId::Name(format!("rom-folder-alert-{ix}").into());
         let checked = Some(status.checked_at);
-        Some(source_warning(line, id, message, checked, fix, cx).into_any_element())
+        let source = Some(Source::Folder(folder.to_string()));
+        Some(source_warning(line, id, message, checked, fix, source, cx).into_any_element())
     }
 
     fn fix_folder(

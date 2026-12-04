@@ -17,13 +17,7 @@ use crate::i18n::{t, t_args};
 use crate::models::{AccountsModel, models};
 use crate::nav::Route;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Source {
-    Store(Runner),
-    /// A ROM folder, as the settings name it.
-    Folder(String),
-    Import(ImportSource),
-}
+pub use irori_core::SourceId as Source;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceProblem {
@@ -82,6 +76,21 @@ pub fn store_message(runner: Runner, state: SourceState) -> Option<SharedString>
             reason: SourceReason::GamePassCatalog,
             ..
         } => t("ui.source.store.game_pass_catalog"),
+        SourceState::Partial {
+            reason: SourceReason::GamePassMembership,
+            ..
+        } => t("ui.source.store.game_pass_membership"),
+        SourceState::Partial {
+            reason: SourceReason::SteamLibrary,
+            skipped: 1,
+        } => t("ui.source.store.steam_library_one"),
+        SourceState::Partial {
+            reason: SourceReason::SteamLibrary,
+            skipped,
+        } => t_args(
+            "ui.source.store.steam_library_other",
+            &[("count", &skipped.to_string())],
+        ),
         SourceState::Partial { skipped: 1, .. } => t("ui.source.store.skipped_one"),
         SourceState::Partial { skipped, .. } => t_args(
             "ui.source.store.skipped_other",
@@ -113,7 +122,9 @@ pub fn folder_message(state: SourceState) -> Option<SharedString> {
         SourceReason::Unreadable
         | SourceReason::Unreachable
         | SourceReason::SignedOut
-        | SourceReason::GamePassCatalog => t("ui.source.folder.unreadable"),
+        | SourceReason::GamePassCatalog
+        | SourceReason::GamePassMembership
+        | SourceReason::SteamLibrary => t("ui.source.folder.unreadable"),
     })
 }
 

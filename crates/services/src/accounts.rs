@@ -26,8 +26,8 @@ use irori_core::{
     Achievement, CloudSaveLocation, Event, EventBus, ExtraFile, ExtraInfo, GameInfo, InstallInfo,
     InstallInfoQuery, InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest,
     LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, PlayStatus, RemoveArgs, Runner,
-    SessionExpired, SourceState, Store, StoreAccount, SyncDirection, UpdateRequest, UserInfo,
-    async_trait, json_store,
+    SessionExpired, SourceReason, SourceState, Store, StoreAccount, SyncDirection, UpdateRequest,
+    UserInfo, async_trait, json_store,
 };
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
@@ -80,6 +80,9 @@ pub struct MultiAccountStore<S: Store> {
     index: Mutex<Index>,
     /// Slots whose saved login the store refused, with its reason.
     expired: RwLock<BTreeMap<String, String>>,
+    /// How each slot's last refresh went, so refreshing one account does not
+    /// clear another's problem.
+    refreshed: RwLock<BTreeMap<String, SourceState>>,
     /// Serialises adding, removing and rediscovering slots.
     ops: tokio::sync::Mutex<()>,
 }
@@ -145,6 +148,7 @@ impl<S: Store> MultiAccountStore<S> {
             pending: Mutex::new(None),
             index: Mutex::new(Index::default()),
             expired: RwLock::new(BTreeMap::new()),
+            refreshed: RwLock::new(BTreeMap::new()),
             ops: tokio::sync::Mutex::new(()),
         })
     }
@@ -322,6 +326,13 @@ impl<S: Store> MultiAccountStore<S> {
                 }
             }
         }
+    }
+
+    /// [`Self::track`] for a refresh, keeping how it left the account.
+    fn track_refresh(&self, slot: &Slot<S>, result: Result<()>) -> Result<()> {
+        let state = slot.store.refresh_status(&result);
+        self.refreshed.write().insert(slot.id.clone(), state);
+        self.track(slot, result)
     }
 
     fn changed(&self) {
@@ -549,6 +560,7 @@ impl<S: Store> Store for MultiAccountStore<S> {
             *self.slots.write() = Arc::new(slots);
         }
         self.expired.write().remove(&target.id);
+        self.refreshed.write().remove(&target.id);
         self.remember_signed_in().await;
         self.changed();
         Ok(user)
@@ -568,6 +580,7 @@ impl<S: Store> Store for MultiAccountStore<S> {
         let user = target.store.user();
         target.store.logout().await?;
         self.expired.write().remove(slot);
+        self.refreshed.write().remove(slot);
         if installed > 0 {
             let mut index = self.index.lock();
             let entry = index.accounts.entry(slot.to_string()).or_default();
@@ -597,7 +610,7 @@ impl<S: Store> Store for MultiAccountStore<S> {
     async fn refresh_account(&self, slot: &str, full: bool) -> Result<()> {
         let target = self.slot(slot)?;
         let result = target.store.refresh(full).await;
-        self.track(&target, result)
+        self.track_refresh(&target, result)
     }
 
     fn game_account(&self, app_name: &str) -> Option<UserInfo> {
@@ -641,7 +654,7 @@ impl<S: Store> Store for MultiAccountStore<S> {
         let results = futures::future::join_all(slots.iter().map(|s| s.store.refresh(full))).await;
         let mut first_error: Option<anyhow::Error> = None;
         for (slot, result) in slots.iter().zip(results) {
-            let Err(e) = self.track(slot, result) else {
+            let Err(e) = self.track_refresh(slot, result) else {
                 continue;
             };
             let e = match self.name_of(slot).filter(|_| self.several()) {
@@ -663,12 +676,22 @@ impl<S: Store> Store for MultiAccountStore<S> {
         first_error.map_or(Ok(()), Err)
     }
 
+    /// The worst of every account's last refresh, a refused login first.
     fn refresh_status(&self, result: &Result<()>) -> SourceState {
-        self.signed_in()
-            .iter()
-            .map(|s| s.store.refresh_status(result))
-            .find(|state| *state != SourceState::Complete)
-            .unwrap_or_else(|| SourceState::of(result))
+        let signed_out = SourceState::Failed(SourceReason::SignedOut);
+        let overall = SourceState::of(result);
+        let refreshed = self.refreshed.read();
+        let mut short = self
+            .signed_in()
+            .into_iter()
+            .filter_map(|s| refreshed.get(&s.id).copied())
+            .filter(|state| *state != SourceState::Complete)
+            .peekable();
+        let first = short.peek().copied();
+        if overall == signed_out || short.any(|state| state == signed_out) {
+            return signed_out;
+        }
+        first.unwrap_or(overall)
     }
 
     fn games(&self) -> Vec<Arc<GameInfo>> {

@@ -1263,7 +1263,7 @@ impl Backend {
         if offline {
             for store in self.stores.values().filter(|s| s.is_logged_in()) {
                 if !refreshes_offline(store.runner()) {
-                    self.record_source(store.runner(), SourceState::NotChecked, false);
+                    self.record_source(store.runner(), SourceState::NotChecked, None, false);
                 }
             }
             // Store playtime and updates are asked of the stores' servers.
@@ -1369,7 +1369,7 @@ impl Backend {
             .ok_or_else(|| anyhow::anyhow!("{runner} is not available"))?;
         if !refreshes_offline(runner) {
             self.ensure_online().inspect_err(|_| {
-                self.record_source(runner, SourceState::NotChecked, false);
+                self.record_source(runner, SourceState::NotChecked, None, false);
             })?;
         }
         let result = store.refresh(full).await;
@@ -1391,7 +1391,7 @@ impl Backend {
             .store(runner)
             .ok_or_else(|| anyhow::anyhow!("{runner} is not available"))?;
         self.ensure_online().inspect_err(|_| {
-            self.record_source(runner, SourceState::NotChecked, false);
+            self.record_source(runner, SourceState::NotChecked, None, false);
         })?;
         let result = store.refresh_account(slot, full).await;
         self.note_refresh(&store, &result);

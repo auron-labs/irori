@@ -281,7 +281,8 @@ impl BigPictureView {
             (self.power_modes.as_ref(), &self.power),
         );
         if !self.sources.problems.read(cx).list().is_empty() {
-            items.insert(0, MenuItem::Sources);
+            // Last, so a background refresh never shifts the focused row.
+            items.push(MenuItem::Sources);
         }
         items
     }
@@ -349,7 +350,7 @@ impl BigPictureView {
             MenuItem::SoundOutput => self.switch_output(1, window, cx),
             MenuItem::QuitIrori => cx.quit(),
             MenuItem::PowerMode(_) => self.open_power_mode_chooser(),
-            MenuItem::Sources => self.open_sources(),
+            MenuItem::Sources => self.open_sources(cx),
             MenuItem::Power(action) => self.overlay = Some(Overlay::Power { action, choice: 0 }),
         }
         cx.notify();

@@ -2872,7 +2872,11 @@ fn rom_folder_rows_say_what_could_not_be_read(cx: &mut TestAppContext) {
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(told.len(), 3, "once per folder: {told:?}");
+    assert_eq!(
+        told.len(),
+        2,
+        "once per folder, none for stray files: {told:?}"
+    );
     assert!(told.iter().all(|n| n.source == Some(Runner::Emulation)));
 
     let (handle, _view) = cx.update(|cx| {

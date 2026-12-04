@@ -263,6 +263,24 @@ pub(crate) fn libraries(installs: &[PathBuf]) -> Vec<PathBuf> {
         .collect()
 }
 
+/// How many library folders Steam lists whose games can't be read, such as
+/// one on a drive that isn't connected.
+pub(crate) fn unreadable_libraries(installs: &[PathBuf]) -> usize {
+    let unread: HashSet<PathBuf> = installs
+        .iter()
+        .filter_map(|dir| {
+            std::fs::read_to_string(dir.join("steamapps").join("libraryfolders.vdf")).ok()
+        })
+        .flat_map(|text| vdf::library_folders(&vdf::parse(&text)))
+        .filter(|library| {
+            std::fs::read_dir(library.join("steamapps"))
+                .inspect_err(|e| tracing::warn!("Steam library {}: {e}", library.display()))
+                .is_err()
+        })
+        .collect();
+    unread.len()
+}
+
 /// Every game installed in the Steam libraries of `installs`, sorted by app
 /// ID. An app installed in two libraries is listed once: from the first
 /// library whose copy has its folder (a move to another drive that stopped

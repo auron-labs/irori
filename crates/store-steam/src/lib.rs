@@ -38,6 +38,7 @@ mod watch;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
@@ -45,7 +46,8 @@ use async_trait::async_trait;
 use irori_core::{
     ClientAction, Event, EventBus, ExtraInfo, GameInfo, InstallInfo, InstallInfoQuery,
     InstallPlatform, InstallRequest, LaunchPlan, LaunchRequest, LoginFlow, MAIN_ACCOUNT, OpContext,
-    Outcome, Paths, RemoveArgs, Runner, SettingsFn, Store, StoreAccount, UpdateRequest, UserInfo,
+    Outcome, Paths, RemoveArgs, Runner, SettingsFn, SourceReason, SourceState, Store, StoreAccount,
+    UpdateRequest, UserInfo,
 };
 use irori_steam_api::{Client, Endpoints};
 use parking_lot::{Mutex, RwLock};
@@ -128,6 +130,8 @@ pub struct SteamStore {
     refreshing: tokio::sync::Mutex<()>,
     me: std::sync::Weak<SteamStore>,
     achievement_cache: irori_core::achievement_cache::AchievementCache,
+    /// Library folders the last scan couldn't read.
+    unread_libraries: AtomicUsize,
     /// Watches Steam's library folders (the ones in the key).
     watcher: Mutex<Option<(Vec<PathBuf>, notify::RecommendedWatcher)>>,
     runtime: Mutex<Option<tokio::runtime::Handle>>,
@@ -213,6 +217,7 @@ impl SteamStore {
             details: Mutex::new(HashMap::new()),
             refreshing: tokio::sync::Mutex::new(()),
             me: me.clone(),
+            unread_libraries: AtomicUsize::new(0),
             watcher: Mutex::new(None),
             runtime: Mutex::new(None),
             friends: tokio::sync::Mutex::new(Friends::default()),
@@ -288,6 +293,7 @@ impl SteamStore {
     /// the account's. Reports whether the library changed.
     async fn scan(&self) -> Result<bool> {
         if !self.local_enabled() {
+            self.unread_libraries.store(0, Ordering::Relaxed);
             return Ok(self.publish(false, &[], &HashMap::new(), None));
         }
         let dir = self.steam_dir();
@@ -295,11 +301,12 @@ impl SteamStore {
         let account = self.account_library.read().clone();
         let client = self.client_games();
         let steamid = self.session.read().as_ref().map(|s| s.steamid.clone());
-        let (found, apps, art, hidden) = tokio::task::spawn_blocking(move || {
+        let (found, apps, art, hidden, unread) = tokio::task::spawn_blocking(move || {
             let found = dir.join("steamapps").is_dir();
             let hidden =
                 hidden::user_dir(&dir, steamid.as_deref()).and_then(|u| hidden::hidden_apps(&u));
             let apps = scan::installed_apps(&installs);
+            let unread = scan::unreadable_libraries(&installs);
             let ids = apps
                 .iter()
                 .map(|a| a.app_id.as_str())
@@ -308,9 +315,10 @@ impl SteamStore {
             let art: HashMap<String, LocalArt> = ids
                 .map(|id| (id.to_string(), scan::local_art(&dir, id)))
                 .collect();
-            (found, apps, art, hidden)
+            (found, apps, art, hidden, unread)
         })
         .await?;
+        self.unread_libraries.store(unread, Ordering::Relaxed);
         Ok(self.publish(found, &apps, &art, hidden.as_ref()))
     }
 
@@ -832,6 +840,7 @@ impl Store for SteamStore {
         let _one = self.refreshing.lock().await;
         if !self.local_enabled() && self.session.read().is_none() {
             *self.watcher.lock() = None;
+            self.unread_libraries.store(0, Ordering::Relaxed);
             return Ok(());
         }
         let found = self.library.read().found;
@@ -855,6 +864,16 @@ impl Store for SteamStore {
         // A library added or removed in Steam changes what is watched.
         self.watch_libraries();
         account.map(|_| ())
+    }
+
+    fn refresh_status(&self, result: &Result<()>) -> SourceState {
+        match self.unread_libraries.load(Ordering::Relaxed) {
+            skipped @ 1.. if result.is_ok() => SourceState::Partial {
+                skipped,
+                reason: SourceReason::SteamLibrary,
+            },
+            _ => SourceState::of(result),
+        }
     }
 
     fn games(&self) -> Vec<Arc<GameInfo>> {
@@ -1821,5 +1840,40 @@ mod tests {
             steam.join("steamapps/appmanifest_620.acf").is_file(),
             "disconnect never deletes installed game files on disk"
         );
+    }
+
+    #[tokio::test]
+    async fn a_library_on_a_missing_drive_leaves_the_scan_partial() {
+        let dir = tempfile::tempdir().unwrap();
+        let steam = dir.path().join("Steam");
+        let drive = dir.path().join("drive");
+        write_manifest(&steam, "620", "Portal 2");
+        let escaped = |p: &Path| p.display().to_string().replace('\\', "\\\\");
+        std::fs::write(
+            steam.join("steamapps/libraryfolders.vdf"),
+            format!(
+                "\"libraryfolders\" {{ \"0\" {{ \"path\" \"{}\" }} \"1\" {{ \"path\" \"{}\" }} }}",
+                escaped(&steam),
+                escaped(&drive)
+            ),
+        )
+        .unwrap();
+        let store = store(&steam, AppSettings::default());
+        let scanned = async || {
+            let result = store.refresh(false).await;
+            store.refresh_status(&result)
+        };
+
+        assert_eq!(
+            scanned().await,
+            SourceState::Partial {
+                skipped: 1,
+                reason: SourceReason::SteamLibrary,
+            }
+        );
+        assert!(store.game("620").is_some(), "what could be read is kept");
+
+        write_manifest(&drive, "400", "Portal");
+        assert_eq!(scanned().await, SourceState::Complete);
     }
 }

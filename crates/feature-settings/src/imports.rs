@@ -22,6 +22,7 @@ use irori_core::settings::LauncherImports;
 use irori_core::{ImportSource, SourceFix};
 use irori_ui::components::{EmptyState, source_warning};
 use irori_ui::i18n::{t, t_args};
+use irori_ui::source_problems::Source;
 use irori_ui::source_problems::{fix_label, import_message};
 use irori_ui::{backend, models};
 
@@ -333,6 +334,7 @@ impl ImportsPanel {
             message,
             Some(status.checked_at),
             Some(retry),
+            launcher.source().map(Source::Import),
             cx,
         ))
     }

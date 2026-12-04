@@ -78,8 +78,24 @@ pub(crate) async fn import_lutris(
 }
 
 /// Record how an import from `source` ended on its launcher.
-fn note(backend: &Backend, source: ImportSource, result: &Result<LutrisSummary>) {
-    backend.note_import(source, result.as_ref().map(|s| s.warnings.as_slice()));
+pub(crate) fn note(backend: &Backend, source: ImportSource, result: &Result<LutrisSummary>) {
+    match result {
+        Ok(summary) => {
+            // Games that couldn't be added; the ones left out on purpose
+            // (not installed, unsupported) aren't problems with the import.
+            let failed = summary
+                .skipped
+                .iter()
+                .filter(|game| game.reason == "failed")
+                .map(|game| {
+                    let error = game.detail.as_deref().unwrap_or_default();
+                    format!("adding {}: {error}", game.title)
+                });
+            let problems: Vec<String> = summary.warnings.iter().cloned().chain(failed).collect();
+            backend.note_import(source, Ok(&problems));
+        }
+        Err(e) => backend.note_import(source, Err(e)),
+    }
 }
 
 pub(crate) async fn read_lutris(

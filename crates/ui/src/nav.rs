@@ -186,6 +186,7 @@ pub fn navigator(cx: &App) -> Entity<Navigator> {
 
 /// Navigate to a route.
 pub fn navigate(route: Route, cx: &mut App) {
+    crate::hooks::show_route_tab(&route, cx);
     navigator(cx).update(cx, |n, cx| n.go(route, cx));
 }
 

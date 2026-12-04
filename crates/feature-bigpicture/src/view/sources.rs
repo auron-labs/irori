@@ -43,22 +43,24 @@ impl SourcesState {
 }
 
 impl BigPictureView {
-    pub(super) fn open_sources(&mut self) {
+    pub(super) fn open_sources(&mut self, cx: &App) {
         self.sources.scroll.scroll_to_item(0);
-        self.overlay = Some(Overlay::Sources { ix: 0 });
+        let first = self.sources.problems.read(cx).list().first();
+        self.overlay = Some(Overlay::Sources {
+            focused: first.map(|p| p.source.clone()),
+        });
     }
 
     pub(super) fn sources_input(
         &mut self,
-        ix: usize,
+        focused: Option<Source>,
         input: GamepadInput,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let problems = self.sources.problems.read(cx).list();
         let last = problems.len().saturating_sub(1);
-        // The list may have shrunk under the focus.
-        let ix = ix.min(last);
+        let ix = row_of(problems, focused.as_ref());
         let focused = problems.get(ix).cloned();
         let next = match input {
             GamepadInput::Up => ix.saturating_sub(1),
@@ -76,7 +78,9 @@ impl BigPictureView {
             _ => return,
         };
         self.sources.scroll.scroll_to_item(next);
-        self.overlay = Some(Overlay::Sources { ix: next });
+        self.overlay = Some(Overlay::Sources {
+            focused: problems.get(next).map(|p| p.source.clone()),
+        });
     }
 
     fn fix_source(&mut self, problem: SourceProblem, window: &mut Window, cx: &mut Context<Self>) {
@@ -162,13 +166,13 @@ impl BigPictureView {
 
     pub(super) fn sources_dialog(
         &self,
-        ix: usize,
+        focused: Option<Source>,
         c: Colors,
         m: Metrics,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let problems = self.sources.problems.read(cx).list().to_vec();
-        let ix = ix.min(problems.len().saturating_sub(1));
+        let ix = row_of(&problems, focused.as_ref());
         let rows: Vec<AnyElement> = problems
             .into_iter()
             .enumerate()
@@ -276,13 +280,23 @@ impl BigPictureView {
             .when(busy, |d| d.child(Spinner::new()))
             .children(fix.map(|fix| div().flex_shrink_0().font_bold().child(fix)))
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.overlay = Some(Overlay::Sources { ix: i });
+                this.overlay = Some(Overlay::Sources {
+                    focused: Some(problem.source.clone()),
+                });
                 this.focus.focus(window, cx);
                 this.fix_source(problem.clone(), window, cx);
                 cx.notify();
             }))
             .into_any_element()
     }
+}
+
+/// The focused source's row; the first once it has nothing left to show.
+fn row_of(problems: &[SourceProblem], focused: Option<&Source>) -> usize {
+    problems
+        .iter()
+        .position(|p| Some(&p.source) == focused)
+        .unwrap_or(0)
 }
 
 fn refresh(runner: Runner, full: bool, cx: &App) -> Task<Result<()>> {
