@@ -51,6 +51,7 @@ pub use downloads::{
     download_command_keywords, download_commands, keep_on, open_add_download_dialog,
     run_download_command,
 };
+pub use emulators::request_rom_folders;
 pub use emulators::{
     EmulatorsView, InstallTarget, OpenableEngine, choice_name, open_custom_engine_dialog,
     open_emulation_setup, open_engine, open_engine_settings, open_rom_sources_dialog,

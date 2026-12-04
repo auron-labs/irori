@@ -498,6 +498,7 @@ mod tests {
             disabled: false,
             steam_local: true,
             expired: None,
+            source: None,
             local: false,
             accounts: Vec::new(),
             can_add: false,

@@ -16,6 +16,18 @@ pub enum SourceReason {
     /// The Game Pass catalog couldn't be loaded, so the games it adds are
     /// missing.
     GamePassCatalog,
+    /// The folder isn't there: moved, deleted or on an unplugged drive.
+    FolderMissing,
+    /// The system doesn't let Irori read it.
+    NoAccess,
+    /// The folder is outside what Irori's Flatpak sandbox sees.
+    Sandboxed,
+    /// Folders inside it couldn't be opened.
+    UnreadableFolders,
+    /// Files that look like games but no system claims.
+    Unrecognized,
+    /// An eXo collection's catalog or game folders couldn't be read.
+    ExoCollection,
     /// Anything else: what it holds couldn't be read.
     Unreadable,
 }
@@ -25,6 +37,10 @@ pub enum SourceReason {
 pub enum SourceFix {
     SignInAgain,
     TryAgain,
+    ChooseFolder,
+    /// Pick the folder again, which lets Irori into it.
+    GrantAccess,
+    OpenFolder,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,15 +113,21 @@ pub struct SourceStatus {
 
 impl SourceStatus {
     pub fn fix(&self) -> Option<SourceFix> {
-        match self.state {
-            SourceState::Complete | SourceState::NotChecked => None,
-            SourceState::Failed(SourceReason::SignedOut)
-            | SourceState::Partial {
-                reason: SourceReason::SignedOut,
-                ..
-            } => Some(SourceFix::SignInAgain),
-            SourceState::Failed(_) | SourceState::Partial { .. } => Some(SourceFix::TryAgain),
-        }
+        let (SourceState::Failed(reason) | SourceState::Partial { reason, .. }) = self.state else {
+            return None;
+        };
+        Some(match reason {
+            SourceReason::SignedOut => SourceFix::SignInAgain,
+            SourceReason::FolderMissing => SourceFix::ChooseFolder,
+            SourceReason::Sandboxed => SourceFix::GrantAccess,
+            SourceReason::UnreadableFolders
+            | SourceReason::Unrecognized
+            | SourceReason::ExoCollection => SourceFix::OpenFolder,
+            SourceReason::Unreachable
+            | SourceReason::GamePassCatalog
+            | SourceReason::NoAccess
+            | SourceReason::Unreadable => SourceFix::TryAgain,
+        })
     }
 }
 
@@ -148,6 +170,18 @@ mod tests {
             let got = state(error);
             assert_eq!(got, expected);
             assert_eq!(fix(got), offered, "{expected:?}");
+        }
+        for (reason, offered) in [
+            (SourceReason::FolderMissing, SourceFix::ChooseFolder),
+            (SourceReason::Sandboxed, SourceFix::GrantAccess),
+            (SourceReason::Unrecognized, SourceFix::OpenFolder),
+            (SourceReason::NoAccess, SourceFix::TryAgain),
+        ] {
+            assert_eq!(
+                fix(SourceState::Failed(reason)),
+                Some(offered),
+                "{reason:?}"
+            );
         }
         assert_eq!(SourceState::of(&Ok(())), SourceState::Complete);
         assert_eq!(fix(SourceState::Complete), None);

@@ -23,13 +23,14 @@ use gpui_kit::{
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px, rems,
 };
-use irori_core::{Runner, StoreAccount};
+use irori_core::{Runner, SourceStatus, StoreAccount};
 use irori_ui::components::{PageHeader, SectionTitle};
 use irori_ui::i18n::{t, t_args};
 use irori_ui::{backend, models};
 
 use crate::common::{
     backend_op, card, card_grid_capped, info_tip, notify_error, notify_success, plain_tooltip,
+    store_source_line,
 };
 use crate::login::{open_account_login_dialog, open_login_dialog};
 
@@ -224,6 +225,8 @@ pub(crate) struct StoreCard {
     pub steam_local: bool,
     /// The store refused the saved login, with its reason.
     pub expired: Option<String>,
+    /// How the last refresh went, for RomM, whose card is on this page only.
+    pub source: Option<SourceStatus>,
     /// The store reads games installed on this computer; it has no login.
     pub local: bool,
     /// Every account of a store with accounts.
@@ -302,6 +305,9 @@ pub(crate) fn store_cards(cx: &App) -> Vec<StoreCard> {
                 disabled: !store_enabled(app, runner),
                 steam_local: app.steam_local,
                 expired: accounts.login_expired(runner).map(str::to_string),
+                source: (runner == Runner::Romm)
+                    .then(|| accounts.sources.get(&runner).copied())
+                    .flatten(),
                 local: !runner.has_account(),
                 accounts: accounts.accounts(runner).to_vec(),
                 can_add: b.store(runner).is_some_and(|s| s.can_add_account()),
@@ -1132,6 +1138,22 @@ impl AccountsView {
                 .into_any_element()
         } else {
             detail
+        };
+
+        let source = card_data.source.and_then(|status| {
+            let retrying = self.refreshing.contains(&(runner, STORE_WIDE.to_string()));
+            let retry = cx.listener(move |this, _, window, cx| {
+                this.refresh(runner, STORE_WIDE.to_string(), window, cx)
+            });
+            store_source_line(card_data, status, retrying, retry, cx)
+        });
+        let detail = match source {
+            Some(source) => v_flex()
+                .gap_2p5()
+                .child(detail)
+                .child(source)
+                .into_any_element(),
+            None => detail,
         };
 
         let multi_summary = (card_data.accounts.len() > 1).then(|| {
@@ -2179,6 +2201,7 @@ mod tests {
             disabled: false,
             steam_local: true,
             expired: None,
+            source: None,
             local: !runner.has_account(),
             accounts: Vec::new(),
             can_add: false,

@@ -113,6 +113,8 @@ pub enum Event {
     StatusCleared(GameId),
     /// Login state or user info of a store changed.
     AccountChanged(Runner),
+    /// A store read its sources again on its own (a watched folder changed).
+    SourcesScanned(Runner),
     DownloadQueueChanged,
     WineVersionsChanged,
     /// An emulator, core or BIOS folder was installed, removed or rescanned.

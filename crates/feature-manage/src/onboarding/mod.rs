@@ -916,6 +916,7 @@ mod tests {
                 disabled: false,
                 steam_local: true,
                 expired: None,
+                source: None,
                 local: !runner.has_account(),
                 accounts,
                 can_add: false,

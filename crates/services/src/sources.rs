@@ -1,5 +1,5 @@
-//! How each store's last refresh went, kept in memory, and the one notice
-//! raised when a store starts failing.
+//! How each source's last read went (stores and ROM folders), kept in
+//! memory, and the one notice raised when a source starts failing.
 
 use std::collections::BTreeMap;
 
@@ -12,13 +12,49 @@ use parking_lot::RwLock;
 use crate::Backend;
 
 #[derive(Default)]
-pub(crate) struct Sources(RwLock<BTreeMap<Runner, Source>>);
+pub(crate) struct Sources(RwLock<BTreeMap<Key, Source>>);
+
+/// A store, or one of the folders it scans.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Key {
+    Store(Runner),
+    Folder(Runner, String),
+}
 
 #[derive(Clone, Copy)]
 struct Source {
     status: SourceStatus,
     /// The failure was told and the source hasn't read cleanly since.
     failing: bool,
+}
+
+/// A source's state before and after a read, and whether it was already
+/// told as failing.
+struct Change {
+    before: SourceState,
+    was_failing: bool,
+}
+
+impl Sources {
+    fn keep(&self, key: Key, state: SourceState) -> Change {
+        let mut sources = self.0.write();
+        let old = sources.get(&key).copied();
+        let was_failing = old.is_some_and(|s| s.failing);
+        let failing = match state {
+            SourceState::Complete => false,
+            SourceState::NotChecked => was_failing,
+            SourceState::Partial { .. } | SourceState::Failed(_) => true,
+        };
+        let status = SourceStatus {
+            state,
+            checked_at: irori_core::util::unix_now(),
+        };
+        sources.insert(key, Source { status, failing });
+        Change {
+            before: old.map_or(SourceState::Complete, |s| s.status.state),
+            was_failing,
+        }
+    }
 }
 
 /// Whether the Stores page has a card for `runner`.
@@ -32,7 +68,42 @@ impl Backend {
     /// signed in to or out of since, has no entry.
     pub fn source_statuses(&self) -> BTreeMap<Runner, SourceStatus> {
         let sources = self.sources.0.read();
-        sources.iter().map(|(r, s)| (*r, s.status)).collect()
+        sources
+            .iter()
+            .filter_map(|(key, s)| match key {
+                Key::Store(runner) => Some((*runner, s.status)),
+                Key::Folder(..) => None,
+            })
+            .collect()
+    }
+
+    /// How the last scan read each ROM folder or eXo collection, keyed as the
+    /// settings name it.
+    pub fn folder_statuses(&self) -> BTreeMap<String, SourceStatus> {
+        let sources = self.sources.0.read();
+        sources
+            .iter()
+            .filter_map(|(key, s)| match key {
+                Key::Folder(_, folder) => Some((folder.clone(), s.status)),
+                Key::Store(_) => None,
+            })
+            .collect()
+    }
+
+    /// Record the scans stores run by themselves (watched folders).
+    pub(crate) fn follow_store_scans(&self) {
+        let mut rx = self.subscribe();
+        let b = self.clone();
+        self.spawn(async move {
+            use tokio::sync::broadcast::error::RecvError;
+            loop {
+                match rx.recv().await {
+                    Ok(Event::SourcesScanned(runner)) => b.note_scan(runner),
+                    Err(RecvError::Closed) => break,
+                    Ok(_) | Err(RecvError::Lagged(_)) => {}
+                }
+            }
+        });
     }
 
     /// Stores whose saved login was refused and needs logging in again, with
@@ -45,7 +116,7 @@ impl Backend {
     /// again, logged out or disconnected it).
     pub fn forget_expired_login(&self, runner: Runner) {
         let expired = self.expired_logins.write().remove(&runner).is_some();
-        let status = self.sources.0.write().remove(&runner).is_some();
+        let status = self.sources.0.write().remove(&Key::Store(runner)).is_some();
         if expired || status {
             self.bus.emit(Event::AccountChanged(runner));
         }
@@ -84,28 +155,61 @@ impl Backend {
             state = SourceState::NotChecked;
         }
         self.record_source(runner, state, newly_expired);
+        if result.is_ok() {
+            self.record_folders(runner, store.folder_statuses());
+        }
+    }
+
+    /// Keep each scanned folder's state, drop folders no longer scanned and
+    /// tell the user about the ones that started failing.
+    fn record_folders(&self, runner: Runner, folders: BTreeMap<String, SourceState>) {
+        let mut changed = {
+            let mut sources = self.sources.0.write();
+            let before = sources.len();
+            sources.retain(|key, _| match key {
+                Key::Folder(r, folder) => *r != runner || folders.contains_key(folder),
+                Key::Store(_) => true,
+            });
+            before != sources.len()
+        };
+        for (folder, state) in folders {
+            let change = self
+                .sources
+                .keep(Key::Folder(runner, folder.clone()), state);
+            changed |= state != change.before || state != SourceState::Complete;
+            let title = match state {
+                SourceState::Failed(_) => "shell.notice.folder_failed",
+                SourceState::Partial { .. } => "shell.notice.folder_partial",
+                SourceState::Complete | SourceState::NotChecked => continue,
+            };
+            if change.was_failing {
+                continue;
+            }
+            self.bus.notice(
+                Notice::new(
+                    NoticeLevel::Warning,
+                    format!("Couldn't read all of {folder}"),
+                )
+                .keys(
+                    title,
+                    Some("shell.notice.folder_message"),
+                    &[("folder", &folder)],
+                )
+                .source(runner),
+            );
+        }
+        if changed {
+            self.bus.emit(Event::AccountChanged(runner));
+        }
     }
 
     /// Keep `runner`'s new state and tell the user if it started failing. A
     /// refused login is told once, even after another failure was.
     pub(crate) fn record_source(&self, runner: Runner, state: SourceState, newly_expired: bool) {
-        let (before, was_failing) = {
-            let mut sources = self.sources.0.write();
-            let old = sources.get(&runner).copied();
-            let was_failing = old.is_some_and(|s| s.failing);
-            let failing = match state {
-                SourceState::Complete => false,
-                SourceState::NotChecked => was_failing,
-                SourceState::Partial { .. } | SourceState::Failed(_) => true,
-            };
-            let status = SourceStatus {
-                state,
-                checked_at: irori_core::util::unix_now(),
-            };
-            sources.insert(runner, Source { status, failing });
-            let before = old.map_or(SourceState::Complete, |s| s.status.state);
-            (before, was_failing)
-        };
+        let Change {
+            before,
+            was_failing,
+        } = self.sources.keep(Key::Store(runner), state);
         if state != before || state != SourceState::Complete {
             self.bus.emit(Event::AccountChanged(runner));
         }
@@ -132,10 +236,18 @@ impl Backend {
                 return;
             }
             SourceReason::Unreachable => "shell.notice.refresh_unreachable_message",
-            SourceReason::Unreadable => "shell.notice.refresh_unreadable_message",
+            // Folder reasons are told per folder, by `record_folders`.
+            SourceReason::Unreadable
+            | SourceReason::FolderMissing
+            | SourceReason::NoAccess
+            | SourceReason::Sandboxed
+            | SourceReason::UnreadableFolders
+            | SourceReason::Unrecognized
+            | SourceReason::ExoCollection => "shell.notice.refresh_unreadable_message",
             SourceReason::GamePassCatalog => "shell.notice.game_pass_catalog_message",
         };
-        if was_failing || !has_store_card(runner) {
+        // RomM's card is on the Accounts page.
+        if was_failing || !(has_store_card(runner) || runner == Runner::Romm) {
             return;
         }
         self.bus.notice(

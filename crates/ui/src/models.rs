@@ -132,6 +132,8 @@ pub struct AccountsModel {
     pub expired: BTreeMap<Runner, String>,
     /// How each store's last refresh went.
     pub sources: BTreeMap<Runner, SourceStatus>,
+    /// How the last scan read each ROM folder.
+    pub folders: BTreeMap<String, SourceStatus>,
     pub online: bool,
 }
 
@@ -292,6 +294,7 @@ pub(crate) fn install(cx: &mut App) {
         accounts,
         expired: b.expired_logins(),
         sources: b.source_statuses(),
+        folders: b.folder_statuses(),
         online: b.is_online(),
     });
     let settings = cx.new(|_| SettingsModel {
@@ -424,6 +427,8 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
                 });
             }
             Event::WineVersionsChanged | Event::EnginesChanged => settings = true,
+            // Services record it; screens wait for `AccountChanged`.
+            Event::SourcesScanned(_) => {}
             // The mods tab listens on the bus itself.
             Event::ModsChanged(_) => {}
             // Services follow it; screens wait for what it unlocked.
@@ -509,16 +514,19 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
         let (users, accounts) = accounts_now(cx);
         let expired = b.expired_logins();
         let sources = b.source_statuses();
+        let folders = b.folder_statuses();
         m.accounts.update(cx, |a, cx| {
             if a.users != users
                 || a.accounts != accounts
                 || a.expired != expired
                 || a.sources != sources
+                || a.folders != folders
             {
                 a.users = users;
                 a.accounts = accounts;
                 a.expired = expired;
                 a.sources = sources;
+                a.folders = folders;
                 cx.notify();
             }
         });
@@ -614,6 +622,7 @@ mod tests {
             accounts: BTreeMap::new(),
             expired: BTreeMap::new(),
             sources: BTreeMap::new(),
+            folders: BTreeMap::new(),
             online: true,
         }
     }

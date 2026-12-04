@@ -10,19 +10,107 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AnyView, App, Div, ElementId, InteractiveElement as _, IntoElement as _,
-    ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    canvas, div, px, rems,
+    AnyElement, AnyView, App, ClickEvent, Div, ElementId, InteractiveElement as _,
+    IntoElement as _, ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, canvas, div, px, rems,
 };
+use irori_core::{SourceFix, SourceReason, SourceState, SourceStatus};
 use irori_services::Backend;
 use irori_ui::backend;
 use irori_ui::dates::relative_time;
-use irori_ui::i18n::t_args;
+use irori_ui::i18n::{t, t_args};
+
+use crate::accounts::StoreCard;
+use crate::login::open_account_login_dialog;
 
 /// Gap between cards in a [`card_grid`] (`gap_4`), in rem.
 const CARD_GAP_REM: f32 = 1.;
 /// Columns a [`card_grid`] uses before its width is known.
 const DEFAULT_COLUMNS: u16 = 3;
+
+/// Why a store's last refresh left games out, with the one-click fix, for its
+/// card. Nothing for a store that read cleanly.
+pub(crate) fn store_source_line(
+    data: &StoreCard,
+    status: SourceStatus,
+    retrying: bool,
+    retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Option<AnyElement> {
+    let runner = data.runner;
+    let args = [("store", runner.store_name())];
+    let id = move |part: &str| format!("store-{part}-{}", runner.id());
+    let line = v_flex().debug_selector(move || id("source")).gap_2();
+    let message = match status.state {
+        SourceState::Complete => return None,
+        SourceState::NotChecked => {
+            return Some(
+                line.text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(t("manage.stores.source.offline"))
+                    .into_any_element(),
+            );
+        }
+        SourceState::Failed(SourceReason::SignedOut) => {
+            t_args("manage.stores.source.signed_out", &args)
+        }
+        SourceState::Failed(SourceReason::Unreachable) => {
+            t_args("manage.stores.source.unreachable", &args)
+        }
+        SourceState::Failed(SourceReason::GamePassCatalog)
+        | SourceState::Partial {
+            reason: SourceReason::GamePassCatalog,
+            ..
+        } => t("manage.stores.source.game_pass_catalog"),
+        SourceState::Partial { skipped: 1, .. } => t("manage.stores.source.skipped_one"),
+        SourceState::Partial { skipped, .. } => t_args(
+            "manage.stores.source.skipped_other",
+            &[("count", &skipped.to_string())],
+        ),
+        // The folder reasons are shown on their folder's row.
+        SourceState::Failed(_) => t_args("manage.stores.source.unreadable", &args),
+    };
+    let fix = status.fix().and_then(|fix| match fix {
+        SourceFix::SignInAgain => {
+            let slot = data
+                .accounts
+                .iter()
+                .find(|a| a.expired.is_some())
+                .or_else(|| data.accounts.iter().find(|a| a.signed_in))
+                .map(|a| a.slot.clone());
+            Some(
+                Button::new("source-sign-in")
+                    .debug_selector(move || id("sign-in"))
+                    .small()
+                    .label(t("manage.stores.source.sign_in"))
+                    .on_click(move |_, window, cx| {
+                        open_account_login_dialog(runner, slot.clone(), window, cx);
+                    }),
+            )
+        }
+        SourceFix::TryAgain => Some(
+            Button::new("source-retry")
+                .debug_selector(move || id("retry"))
+                .small()
+                .outline()
+                .label(t("manage.stores.source.try_again"))
+                .loading(retrying)
+                .on_click(retry),
+        ),
+        SourceFix::ChooseFolder | SourceFix::GrantAccess | SourceFix::OpenFolder => None,
+    });
+    Some(
+        source_warning(
+            line,
+            ElementId::Name(format!("store-alert-{}", runner.id()).into()),
+            message,
+            Some(status.checked_at),
+            fix,
+            cx,
+        )
+        .into_any_element(),
+    )
+}
 
 /// Fill `line` with why a source's games are missing, when it was last
 /// read and the one-click fix.

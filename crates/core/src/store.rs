@@ -5,6 +5,7 @@
 //! and process tracking, playtime, shortcuts and settings. Stores never touch
 //! the UI; they report through [`OpContext`] and the [`EventBus`](crate::EventBus).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -292,6 +293,12 @@ pub trait Store: Send + Sync + 'static {
     /// store that keeps what it read despite some items failing says so here.
     fn refresh_status(&self, result: &Result<()>) -> SourceState {
         SourceState::of(result)
+    }
+
+    /// How the last refresh read each folder the store scans, keyed by the
+    /// folder as the settings name it.
+    fn folder_statuses(&self) -> BTreeMap<String, SourceState> {
+        BTreeMap::new()
     }
 
     /// All library entries (DLCs included, flagged with `is_dlc`).

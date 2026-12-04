@@ -145,6 +145,14 @@ pub(crate) fn setup(cx: &mut TestAppContext) {
 }
 
 fn setup_with(cx: &mut TestAppContext, stores: impl FnOnce() -> Vec<DynStore>) {
+    setup_with_bus(cx, |_, _| stores());
+}
+
+/// [`setup_with`] for stores that use the backend's own bus and settings.
+fn setup_with_bus(
+    cx: &mut TestAppContext,
+    stores: impl FnOnce(irori_core::EventBus, irori_core::SettingsFn) -> Vec<DynStore>,
+) {
     // This integration test receives events from the real Tokio backend.
     cx.executor().allow_parking();
     static PATHS: Once = Once::new();
@@ -156,7 +164,7 @@ fn setup_with(cx: &mut TestAppContext, stores: impl FnOnce() -> Vec<DynStore>) {
         let _guard = SHARED_SETTINGS_LOCK
             .read()
             .unwrap_or_else(|e| e.into_inner());
-        Backend::start_for_tests(|_, _| stores()).expect("backend starts")
+        Backend::start_for_tests(stores).expect("backend starts")
     };
     // Never probe the host's real power manager (`logind`/D-Bus) asynchronously
     // during UI tests, which would race header layout and click assertions.
@@ -2799,6 +2807,202 @@ fn a_launcher_card_says_what_could_not_be_read(cx: &mut TestAppContext) {
         backend.source_statuses()[&Runner::Launchers].state,
         SourceState::Complete
     );
+}
+
+/// A ROM folder partly read, one that is gone and a stray file each show on
+/// their row, are told once, and clear on a clean rescan.
+#[cfg(unix)]
+#[gpui_kit::test]
+fn rom_folder_rows_say_what_could_not_be_read(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use irori_core::{Event, SourceFix, SourceReason, SourceState};
+    use irori_emulation::EmulationStore;
+
+    let dir = tempfile::tempdir().expect("temp dir");
+    let roms = dir.path().join("roms");
+    let locked = roms.join("locked");
+    std::fs::create_dir_all(&locked).expect("mkdir");
+    std::fs::write(roms.join("Golden Sun (USA).gba"), b"x").expect("write");
+    let gone = dir.path().join("gone").display().to_string();
+    let strays = dir.path().join("strays");
+    std::fs::create_dir_all(&strays).expect("mkdir");
+    std::fs::write(strays.join("mystery.rom"), b"x").expect("write");
+    let (read, stray) = (roms.display().to_string(), strays.display().to_string());
+    let folders = vec![read.clone(), gone.clone(), stray.clone()];
+    let (config, cache) = (dir.path().join("config"), dir.path().join("cache"));
+    setup_with_bus(cx, move |bus, settings| {
+        vec![EmulationStore::with_dirs(bus, settings, config, cache) as DynStore]
+    });
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    backend.settings.update_app(|s| s.rom_folders = folders);
+    let mode = |m| std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(m));
+    mode(0o000).expect("lock");
+    let mut events = backend.bus.subscribe();
+    for _ in 0..2 {
+        backend.runtime().block_on(backend.refresh_all(false));
+    }
+    let statuses = backend.folder_statuses();
+    mode(0o755).expect("unlock");
+
+    assert_eq!(
+        statuses[&read].state,
+        SourceState::Partial {
+            skipped: 1,
+            reason: SourceReason::UnreadableFolders
+        }
+    );
+    assert_eq!(statuses[&read].fix(), Some(SourceFix::OpenFolder));
+    assert_eq!(
+        statuses[&gone].state,
+        SourceState::Failed(SourceReason::FolderMissing)
+    );
+    assert_eq!(statuses[&gone].fix(), Some(SourceFix::ChooseFolder));
+    assert_eq!(
+        statuses[&stray].state,
+        SourceState::Partial {
+            skipped: 1,
+            reason: SourceReason::Unrecognized
+        }
+    );
+    assert_eq!(backend.library().all_games().count(), 1, "the rest is kept");
+    let told = std::iter::from_fn(|| events.try_recv().ok())
+        .filter_map(|e| match e {
+            Event::Notice(notice) => Some(notice),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(told.len(), 3, "once per folder: {told:?}");
+    assert!(told.iter().all(|n| n.source == Some(Runner::Emulation)));
+
+    let (handle, _view) = cx.update(|cx| {
+        gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+            cx.new(|cx| crate::EmulatorsView::new(window, cx))
+        })
+        .expect("window opens")
+    });
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.simulate_resize(size(px(1400.), px(1400.)));
+    click(&mut vcx, "emulators-tab-systems");
+    until(&mut vcx, |cx| {
+        cx.debug_bounds("rom-folder-source-0").is_some()
+    });
+    for selector in [
+        "rom-folder-open-0",
+        "rom-folder-choose-1",
+        "rom-folder-open-2",
+    ] {
+        assert!(vcx.debug_bounds(selector).is_some(), "{selector}");
+    }
+
+    // A clean read clears the problem.
+    std::fs::remove_file(strays.join("mystery.rom")).expect("remove");
+    backend
+        .runtime()
+        .block_on(backend.refresh_store(Runner::Emulation, false))
+        .expect("rescans");
+    assert_eq!(
+        backend.folder_statuses()[&stray].state,
+        SourceState::Complete
+    );
+    until(&mut vcx, |cx| {
+        cx.debug_bounds("rom-folder-source-2").is_none()
+    });
+
+    // Choosing the folder again replaces the missing one in place.
+    let found = dir.path().join("found");
+    std::fs::create_dir_all(&found).expect("mkdir");
+    backend
+        .runtime()
+        .block_on(backend.replace_rom_folder(&gone, found.clone()))
+        .expect("scans");
+    let found = found.display().to_string();
+    assert_eq!(
+        backend.settings.app().rom_folders,
+        [read.clone(), found.clone(), stray.clone()]
+    );
+    let statuses = backend.folder_statuses();
+    assert!(!statuses.contains_key(&gone));
+    assert_eq!(statuses[&found].state, SourceState::Complete);
+}
+
+/// The RomM card says when the server couldn't be reached or refused the
+/// sign-in, and a clean refresh clears it.
+#[gpui_kit::test]
+fn the_romm_card_says_why_a_refresh_failed(cx: &mut TestAppContext) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use irori_core::{Event, SourceReason, SourceState, Store as _};
+    use irori_depot::test_server::{Resp, TestServer};
+    use serde_json::json;
+
+    let rt = tokio::runtime::Runtime::new().expect("runtime");
+    let _rt = rt.enter();
+    let answer = Arc::new(AtomicUsize::new(500));
+    let seen = answer.clone();
+    let server = TestServer::start(move |req| match req.path.as_str() {
+        "/api/users/me" => Resp::json(json!({"id": 1, "username": "samus"})),
+        path if path.starts_with("/api/roms") => match seen.load(Ordering::SeqCst) {
+            200 => Resp::json(json!({"items": []})),
+            status => Resp::status(status as u16),
+        },
+        _ => Resp::status(404),
+    });
+    let dir = tempfile::tempdir().expect("temp dir");
+    let store = irori_romm::RommStore::with_layout(
+        irori_core::EventBus::new(),
+        Arc::new(|| Arc::new(irori_core::AppSettings::default())),
+        irori_romm::Layout {
+            config: dir.path().join("config"),
+            cache: dir.path().join("cache"),
+        },
+    );
+    let shared: DynStore = store.clone();
+    setup_with(cx, move || vec![shared]);
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    let input = json!({"server": server.base(), "token": "rmm_ui", "device_id": "d", "scopes": []});
+    backend
+        .runtime()
+        .block_on(store.login(&input.to_string()))
+        .expect("signs in");
+    let mut events = backend.bus.subscribe();
+    let refresh = || {
+        backend.runtime().block_on(backend.refresh_all(false));
+        backend.source_statuses()[&Runner::Romm].state
+    };
+    let unreachable = SourceState::Failed(SourceReason::Unreachable);
+    assert_eq!(refresh(), unreachable);
+    assert_eq!(refresh(), unreachable);
+    let told = std::iter::from_fn(|| events.try_recv().ok())
+        .filter_map(|e| match e {
+            Event::Notice(notice) => Some(notice),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(told[0].source, Some(Runner::Romm), "opens the card");
+
+    let (handle, _view) = cx.update(|cx| {
+        gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+            cx.new(|cx| AccountsView::new(window, cx))
+        })
+        .expect("window opens")
+    });
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.simulate_resize(size(px(1400.), px(900.)));
+    until(&mut vcx, |cx| cx.debug_bounds("store-retry-romm").is_some());
+
+    answer.store(401, Ordering::SeqCst);
+    assert_eq!(refresh(), SourceState::Failed(SourceReason::SignedOut));
+    until(&mut vcx, |cx| {
+        cx.debug_bounds("store-sign-in-romm").is_some()
+    });
+
+    answer.store(200, Ordering::SeqCst);
+    assert_eq!(refresh(), SourceState::Complete);
+    until(&mut vcx, |cx| {
+        cx.debug_bounds("store-source-romm").is_none()
+    });
 }
 
 /// Wait for backend events to reach what is on screen.

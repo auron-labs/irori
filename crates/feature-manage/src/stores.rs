@@ -17,15 +17,15 @@ use gpui_kit::{
     ParentElement as _, Pixels, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
     Subscription, Window, div, px,
 };
-use irori_core::{Runner, SourceFix, SourceReason, SourceState, SourceStatus};
+use irori_core::{Runner, SourceFix, SourceStatus};
 use irori_ui::components::PageHeader;
-use irori_ui::i18n::{t, t_args};
+use irori_ui::i18n::t;
 use irori_ui::{backend, models};
 
 use crate::accounts::{ACCOUNT_STORES, StoreCard, store_cards, store_icon};
-use crate::common::{card, card_grid_capped, source_warning};
+use crate::common::{card, card_grid_capped, store_source_line};
 use crate::deals::DealsSection;
-use crate::login::{open_account_login_dialog, open_login_dialog};
+use crate::login::open_login_dialog;
 use crate::recomps::RecompsSection;
 use crate::store_window::open_store_window;
 
@@ -331,74 +331,8 @@ impl StoresView {
     fn render_source(&self, data: &StoreCard, cx: &mut Context<Self>) -> Option<AnyElement> {
         let runner = data.runner;
         let status = *self.sources.get(&runner).filter(|_| !data.disabled)?;
-        let args = [("store", runner.store_name())];
-        let id = |part: &str| format!("store-{part}-{}", runner.id());
-        let line = v_flex().debug_selector(move || id("source")).gap_2();
-        let message = match status.state {
-            SourceState::Complete => return None,
-            SourceState::NotChecked => {
-                return Some(
-                    line.text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(t("manage.stores.source.offline"))
-                        .into_any_element(),
-                );
-            }
-            SourceState::Failed(SourceReason::SignedOut) => {
-                t_args("manage.stores.source.signed_out", &args)
-            }
-            SourceState::Failed(SourceReason::Unreachable) => {
-                t_args("manage.stores.source.unreachable", &args)
-            }
-            SourceState::Failed(SourceReason::Unreadable) => {
-                t_args("manage.stores.source.unreadable", &args)
-            }
-            SourceState::Failed(SourceReason::GamePassCatalog)
-            | SourceState::Partial {
-                reason: SourceReason::GamePassCatalog,
-                ..
-            } => t("manage.stores.source.game_pass_catalog"),
-            SourceState::Partial { skipped: 1, .. } => t("manage.stores.source.skipped_one"),
-            SourceState::Partial { skipped, .. } => t_args(
-                "manage.stores.source.skipped_other",
-                &[("count", &skipped.to_string())],
-            ),
-        };
-        let fix = status.fix().map(|fix| match fix {
-            SourceFix::SignInAgain => {
-                let slot = data
-                    .accounts
-                    .iter()
-                    .find(|a| a.expired.is_some())
-                    .or_else(|| data.accounts.iter().find(|a| a.signed_in))
-                    .map(|a| a.slot.clone());
-                Button::new("source-sign-in")
-                    .debug_selector(move || id("sign-in"))
-                    .small()
-                    .label(t("manage.stores.source.sign_in"))
-                    .on_click(move |_, window, cx| {
-                        open_account_login_dialog(runner, slot.clone(), window, cx);
-                    })
-            }
-            SourceFix::TryAgain => Button::new("source-retry")
-                .debug_selector(move || id("retry"))
-                .small()
-                .outline()
-                .label(t("manage.stores.source.try_again"))
-                .loading(self.retrying.contains(&runner))
-                .on_click(cx.listener(move |this, _, _, cx| this.retry(runner, cx))),
-        });
-        Some(
-            source_warning(
-                line,
-                ElementId::Name(format!("store-alert-{}", runner.id()).into()),
-                message,
-                Some(status.checked_at),
-                fix,
-                cx,
-            )
-            .into_any_element(),
-        )
+        let retry = cx.listener(move |this, _, _, cx| this.retry(runner, cx));
+        store_source_line(data, status, self.retrying.contains(&runner), retry, cx)
     }
 
     fn tabs(&self, cx: &gpui_kit::App) -> Vec<StoresTab> {

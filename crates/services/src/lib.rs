@@ -737,6 +737,8 @@ impl Backend {
             b.run_automatic_updates().await;
         });
 
+        self.follow_store_scans();
+
         // Rebuild the aggregated library when stores or user data change, an
         // opt-in store or local Steam integration is toggled, or grouping
         // copies / preferred ROM regions / program icons change.

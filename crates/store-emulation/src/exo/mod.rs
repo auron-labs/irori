@@ -197,11 +197,14 @@ pub fn platform_xml_files(root: &Path) -> Vec<PathBuf> {
 /// Only titles with local files on disk (either an extracted game directory or
 /// a local `.zip` archive ready for extraction) are included; un-downloaded
 /// Lite catalog stubs are skipped cleanly.
-pub fn scan_root(exo_root: &Path, rom_root: &Path) -> Vec<RomEntry> {
+pub fn scan_root(exo_root: &Path, rom_root: &Path, unread: &mut usize) -> Vec<RomEntry> {
     let xml_files = platform_xml_files(exo_root);
     if xml_files.is_empty() {
+        tracing::warn!("no readable eXo catalog in {}", exo_root.display());
+        *unread += 1;
         return Vec::new();
     }
+    let mut checked_dirs: HashSet<PathBuf> = HashSet::new();
 
     let mut media_cache: HashMap<String, MediaIndex> = HashMap::new();
     let mut zip_cache: HashMap<PathBuf, HashMap<String, (PathBuf, u64)>> = HashMap::new();
@@ -218,6 +221,7 @@ pub fn scan_root(exo_root: &Path, rom_root: &Path) -> Vec<RomEntry> {
             Ok(g) => g,
             Err(e) => {
                 tracing::warn!("reading eXo catalog {}: {e:#}", xml_path.display());
+                *unread += 1;
                 continue;
             }
         };
@@ -246,6 +250,13 @@ pub fn scan_root(exo_root: &Path, rom_root: &Path) -> Vec<RomEntry> {
             };
 
             let base_dir = exo_root.join(kind.game_subpath());
+            if checked_dirs.insert(base_dir.clone())
+                && let Err(e) = std::fs::read_dir(&base_dir)
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::warn!("reading {}: {e}", base_dir.display());
+                *unread += 1;
+            }
             let config_dir = match &lang_dir {
                 Some(lang) => base_dir
                     .join(kind.config_segment())

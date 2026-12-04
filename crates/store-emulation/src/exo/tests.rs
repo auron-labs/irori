@@ -9,6 +9,8 @@ use crate::exo::xml::{
     MAX_XML_BYTES, extract_language, extract_shortcode_and_lang, normalize_release_date,
     parse_reader,
 };
+use irori_core::{SourceReason, SourceState};
+
 use crate::exo::{ExoCollectionKind, is_exo_root, scan_root};
 use crate::scan::{ScanCache, scan};
 
@@ -203,7 +205,7 @@ fn scans_extracted_zipped_and_skips_lite_stubs() {
     touch(&exo.join("eXo/eXoScummVM/tentacle/TENTACLE.000"), b"data");
 
     assert!(is_exo_root(&exo));
-    let found = scan_root(&exo, &exo);
+    let found = scan_root(&exo, &exo, &mut 0);
     assert_eq!(found.len(), 4);
 
     let doom = found.iter().find(|e| e.title == "DOOM").unwrap();
@@ -247,6 +249,26 @@ fn scans_extracted_zipped_and_skips_lite_stubs() {
     );
     assert_eq!(via_parent.entries.len(), 4);
     assert_eq!(via_parent.unrecognized, 0);
+}
+
+#[test]
+fn an_unreadable_exo_catalog_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let exo = dir.path().join("eXoDOS");
+    touch(&exo.join("eXo/eXoDOS/keen/KEEN.EXE"), b"MZ");
+    touch(
+        &exo.join("Data/Platforms/MS-DOS.xml"),
+        b"<LaunchBox><Game></Wrong></LaunchBox>",
+    );
+
+    let found = scan(
+        std::slice::from_ref(&exo),
+        &ScanCache::new(),
+        &dir.path().join("playlists"),
+        &|_| {},
+    );
+    let state = found.reports[0].state(&exo, None);
+    assert_eq!(state, SourceState::Failed(SourceReason::ExoCollection));
 }
 
 #[tokio::test]

@@ -23,6 +23,8 @@ pub enum Route {
     Stores,
     /// The Stores page on its store cards, where a source's problem shows.
     StoreCards,
+    /// The Emulators page's ROM folders.
+    RomFolders,
     /// Deals, on the watched game with this price watch key.
     Deal(String),
     /// Play time per week, store and game, and streaks.
@@ -42,9 +44,11 @@ impl Route {
         match self {
             Route::Library | Route::Game(_) | Route::GameSettings(..) => "library",
             Route::Downloads => "downloads",
-            Route::Settings(_) | Route::WineManager | Route::Emulators | Route::Accounts => {
-                "settings"
-            }
+            Route::Settings(_)
+            | Route::WineManager
+            | Route::Emulators
+            | Route::RomFolders
+            | Route::Accounts => "settings",
             Route::Stores | Route::StoreCards | Route::Deal(_) => "stores",
             Route::Stats | Route::YearInReview(_) => "stats",
             Route::BigPicture => "big-picture",

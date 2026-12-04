@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use gpui_kit::{App, BorrowAppContext as _, Global, SharedString, SystemNotification};
-use irori_core::{GameId, Notice};
+use irori_core::{GameId, Notice, Runner};
 
 use crate::i18n::{t, t_args};
 use crate::nav::Route;
@@ -75,7 +75,7 @@ fn in_background(cx: &App) -> bool {
 }
 
 /// The page a click on `notice` opens: its game, Deals on its watched deal,
-/// the Stores page's cards for a store that couldn't be read, or Accounts for
+/// the card of a source that couldn't be read, or Accounts for
 /// a notice about a store account.
 pub fn notice_route(notice: &Notice) -> Option<Route> {
     if let Some(id) = &notice.game {
@@ -84,8 +84,12 @@ pub fn notice_route(notice: &Notice) -> Option<Route> {
     if let Some(key) = &notice.deal {
         return Some(Route::Deal(key.clone()));
     }
-    if notice.source.is_some() {
-        return Some(Route::StoreCards);
+    if let Some(runner) = notice.source {
+        return Some(match runner {
+            Runner::Emulation => Route::RomFolders,
+            Runner::Romm => Route::Accounts,
+            _ => Route::StoreCards,
+        });
     }
     notice.account.map(|_| Route::Accounts)
 }
@@ -134,7 +138,7 @@ pub(crate) fn failed_start(id: &GameId, title: &str, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use irori_core::{GameId, NoticeLevel, Runner};
+    use irori_core::{GameId, NoticeLevel};
 
     use super::*;
 
@@ -151,11 +155,14 @@ mod tests {
     }
 
     #[test]
-    fn a_source_notice_opens_the_store_cards() {
-        assert_eq!(
-            notice_route(&notice().source(Runner::Gog)),
-            Some(Route::StoreCards)
-        );
+    fn a_source_notice_opens_that_sources_card() {
+        for (runner, page) in [
+            (Runner::Gog, Route::StoreCards),
+            (Runner::Emulation, Route::RomFolders),
+            (Runner::Romm, Route::Accounts),
+        ] {
+            assert_eq!(notice_route(&notice().source(runner)), Some(page));
+        }
     }
 
     #[test]
