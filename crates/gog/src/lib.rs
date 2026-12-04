@@ -7,6 +7,7 @@
 //! * [`plan`]: download plans for [`irori_depot`] (v1 and v2 depots,
 //!   updates that reuse unchanged chunks, Linux installers via [`linux`]).
 //! * [`saves`]: cloud saves.
+//! * [`wishlist`]: the account's wishlist.
 
 #![forbid(unsafe_code)]
 
@@ -16,6 +17,7 @@ pub mod languages;
 pub mod linux;
 pub mod plan;
 pub mod saves;
+pub mod wishlist;
 
 /// User agent of GOG Galaxy's communication service, which GOG's APIs expect.
 pub(crate) const USER_AGENT: &str =

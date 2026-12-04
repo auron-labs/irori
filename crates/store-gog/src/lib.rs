@@ -31,8 +31,9 @@ mod presence;
 mod redist;
 mod saves;
 mod wine;
+mod wishlist;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Weak};
 
@@ -46,7 +47,7 @@ use irori_core::{
     Achievement, CloudSaveLocation, Event, EventBus, ExtraInfo, GameInfo, InstallInfo,
     InstallInfoQuery, InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest,
     LoginFlow, OpContext, Outcome, RemoveArgs, Runner, SessionExpired, SettingsFn, Store,
-    SyncDirection, UpdateRequest, UserInfo, json_store,
+    SyncDirection, UpdateRequest, UserInfo, WishlistGame, json_store,
 };
 
 pub use heroic_import::import_from_heroic;
@@ -660,6 +661,10 @@ impl Store for GogStore {
         self.release_galaxy(app_name).await;
         self.presence_set_game(None).await;
         self.record_playtime(app_name, played_secs).await
+    }
+
+    async fn wishlist(&self, known: &HashSet<String>) -> Result<Vec<WishlistGame>> {
+        self.read_wishlist(known).await.map_err(expired_login)
     }
 
     async fn remote_playtime(&self) -> Result<HashMap<String, u64>> {

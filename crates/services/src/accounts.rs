@@ -17,7 +17,7 @@
 //! account. An account that logs out while games installed with it remain
 //! stays listed, signed out, so logging in to it again brings them back.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -27,7 +27,7 @@ use irori_core::{
     InstallInfoQuery, InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest,
     LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, PlayStatus, RemoveArgs, Runner,
     SessionExpired, SourceReason, SourceState, Store, StoreAccount, SyncDirection, UpdateRequest,
-    UserInfo, async_trait, json_store,
+    UserInfo, WishlistGame, async_trait, json_store,
 };
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
@@ -933,6 +933,31 @@ impl<S: Store> Store for MultiAccountStore<S> {
 
     async fn achievement_signal(&self, app_name: &str) -> irori_core::AchievementSignal {
         self.store_for(app_name).achievement_signal(app_name).await
+    }
+
+    /// Every signed-in account's wishlist.
+    async fn wishlist(&self, known: &HashSet<String>) -> Result<Vec<WishlistGame>> {
+        let slots = self.signed_in();
+        let results =
+            futures::future::join_all(slots.iter().map(|s| s.store.wishlist(known))).await;
+        let mut games = std::collections::BTreeMap::new();
+        let mut first_error = None;
+        for (slot, result) in slots.iter().zip(results) {
+            match self.track(slot, result) {
+                Ok(found) => games.extend(found.into_iter().map(|g| (g.app_name.clone(), g))),
+                Err(e) => {
+                    first_error.get_or_insert(e);
+                }
+            }
+        }
+        match first_error {
+            Some(e) if games.is_empty() => Err(e),
+            Some(e) => {
+                tracing::warn!("wishlist of {}: {e:#}", self.runner);
+                Ok(games.into_values().collect())
+            }
+            None => Ok(games.into_values().collect()),
+        }
     }
 
     /// Each game's longest total across the accounts.
