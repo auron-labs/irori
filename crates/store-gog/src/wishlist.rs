@@ -14,8 +14,11 @@ const LOOKUPS_AT_ONCE: usize = 4;
 
 impl GogStore {
     /// The wishlisted games not in `known`. One that can't be looked up is
-    /// left out for next time; fails when none of several could be.
-    pub(crate) async fn read_wishlist(&self, known: &HashSet<String>) -> Result<Vec<WishlistGame>> {
+    /// left out for next time and counted; fails when none could be.
+    pub(crate) async fn read_wishlist(
+        &self,
+        known: &HashSet<String>,
+    ) -> Result<(Vec<WishlistGame>, usize)> {
         let ids = self.content().await?.wishlist().await?;
         let lookups: Vec<_> = ids
             .into_iter()
@@ -23,19 +26,20 @@ impl GogStore {
             .map(|id| look_up(self.content.clone(), id))
             .collect();
         let mut found = futures::stream::iter(lookups).buffer_unordered(LOOKUPS_AT_ONCE);
-        let (mut games, mut failure) = (Vec::new(), None);
+        let (mut games, mut failure, mut skipped) = (Vec::new(), None, 0);
         while let Some(looked_up) = found.next().await {
             match looked_up {
                 Ok(game) => games.push(game),
                 Err(e) => {
                     tracing::warn!("looking up a wishlisted GOG game: {e:#}");
                     failure = Some(e);
+                    skipped += 1;
                 }
             }
         }
         match failure {
             Some(e) if games.is_empty() => Err(e),
-            _ => Ok(games),
+            _ => Ok((games, skipped)),
         }
     }
 }
@@ -115,7 +119,7 @@ mod tests {
 
     async fn read(store: &GogStore, known: &[&str]) -> Result<Vec<WishlistGame>> {
         let known = known.iter().map(|k| k.to_string()).collect();
-        let mut games = store.wishlist(&known).await?;
+        let (mut games, _) = store.wishlist(&known).await?;
         games.sort_by(|a, b| a.app_name.cmp(&b.app_name));
         Ok(games)
     }
@@ -138,6 +142,7 @@ mod tests {
             steam_app_id: None,
         };
         assert_eq!(read(&store, &[]).await.unwrap(), [hades(), celeste]);
+        assert_eq!(store.wishlist(&HashSet::new()).await.unwrap().1, 1);
     }
 
     #[tokio::test]

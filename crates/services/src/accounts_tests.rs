@@ -96,16 +96,17 @@ impl Store for FakeStore {
             .collect()
     }
     /// Each account wishes for what it owns on the fake server.
-    async fn wishlist(&self, known: &HashSet<String>) -> Result<Vec<WishlistGame>> {
+    async fn wishlist(&self, known: &HashSet<String>) -> Result<(Vec<WishlistGame>, usize)> {
         let user = self.user().context("signed out")?;
-        Ok(owned_by(&user.account_id)
+        let games = owned_by(&user.account_id)
             .iter()
             .filter(|app| !known.contains(**app))
             .map(|app| WishlistGame {
                 app_name: app.to_string(),
                 ..Default::default()
             })
-            .collect())
+            .collect();
+        Ok((games, 1))
     }
     fn game(&self, app_name: &str) -> Option<Arc<GameInfo>> {
         let user = self.user()?;
@@ -264,13 +265,9 @@ async fn the_wishlists_of_every_account_are_one() {
     store.account_login(None, "b:Bob").await.unwrap();
 
     let known = HashSet::from(["only-a".to_string()]);
-    let wished: Vec<String> = store
-        .wishlist(&known)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|g| g.app_name)
-        .collect();
+    let (games, skipped) = store.wishlist(&known).await.unwrap();
+    assert_eq!(skipped, 2);
+    let wished: Vec<String> = games.into_iter().map(|g| g.app_name).collect();
     assert_eq!(wished, ["only-b", "shared"]);
 }
 

@@ -33,7 +33,7 @@ use super::{
 };
 use crate::common::backend_op;
 
-/// Watched games shown before "Show all".
+/// Watched games shown before "Show more".
 const COLLAPSED_ROWS: usize = 6;
 
 /// A watched game as the Watched section lists it.
@@ -65,7 +65,8 @@ impl WatchedRow {
 pub(super) struct WatchList {
     entries: BTreeMap<String, WatchEntry>,
     rows: Vec<WatchedRow>,
-    expanded: bool,
+    /// Rows asked for beyond the first [`COLLAPSED_ROWS`], a page at a time.
+    extra: usize,
     /// Signed in to GOG, so its wishlist can be imported.
     gog: bool,
     keep_gog_wishlist: bool,
@@ -307,11 +308,7 @@ impl DealsSection {
         let (key_saved, region) = (self.cache.read(cx).ggdeals_key_saved, active_region(cx));
         let cache_entity = self.cache.clone();
         let total = self.watch.rows.len();
-        let shown = if self.watch.expanded {
-            total
-        } else {
-            COLLAPSED_ROWS.min(total)
-        };
+        let shown = total.min(COLLAPSED_ROWS + self.watch.extra);
         let needs_key = !key_saved && self.watch.rows.iter().any(WatchedRow::needs_key);
         let rows = self.watch.rows.iter().take(shown).map(|row| {
             let key = row.key.clone();
@@ -424,23 +421,36 @@ impl DealsSection {
                 .child(v_flex().gap_2().children(rows))
                 .when(total > COLLAPSED_ROWS, |col| {
                     col.child(
-                        div().child(
-                            Button::new("watched-toggle-all")
-                                .ghost()
-                                .small()
-                                .label(if self.watch.expanded {
-                                    t("manage.deals.watch.show_fewer")
-                                } else {
-                                    t_args(
-                                        "manage.deals.watch.show_all",
-                                        &[("count", &total.to_string())],
-                                    )
-                                })
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.watch.expanded = !this.watch.expanded;
-                                    cx.notify();
-                                })),
-                        ),
+                        h_flex()
+                            .gap_2()
+                            .flex_wrap()
+                            .when(total > shown, |row| {
+                                row.child(
+                                    Button::new("watched-more")
+                                        .ghost()
+                                        .small()
+                                        .label(t_args(
+                                            "manage.deals.show_more",
+                                            &[("count", &(total - shown).to_string())],
+                                        ))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.watch.extra += PAGE;
+                                            cx.notify();
+                                        })),
+                                )
+                            })
+                            .when(self.watch.extra > 0, |row| {
+                                row.child(
+                                    Button::new("watched-fewer")
+                                        .ghost()
+                                        .small()
+                                        .label(t("manage.deals.watch.show_fewer"))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.watch.extra = 0;
+                                            cx.notify();
+                                        })),
+                                )
+                            }),
                     )
                 })
                 .into_any_element(),

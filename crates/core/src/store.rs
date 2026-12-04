@@ -499,9 +499,9 @@ pub trait Store: Send + Sync + 'static {
 
     /// The games on the account's wishlist, leaving out the app names in
     /// `known` (nothing is looked up for those). Empty for stores without a
-    /// wishlist Irori reads.
-    async fn wishlist(&self, _known: &HashSet<String>) -> Result<Vec<WishlistGame>> {
-        Ok(Vec::new())
+    /// wishlist Irori reads. With them, how many could not be looked up.
+    async fn wishlist(&self, _known: &HashSet<String>) -> Result<(Vec<WishlistGame>, usize)> {
+        Ok((Vec::new(), 0))
     }
 
     /// The game's achievements in `language`, with the player's unlocks.

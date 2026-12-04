@@ -1477,6 +1477,8 @@ pub(crate) struct ListStore {
 pub(crate) struct Wishlist {
     pub games: parking_lot::Mutex<Vec<irori_core::WishlistGame>>,
     pub reads: std::sync::atomic::AtomicUsize,
+    /// Games the read reports as not looked up.
+    pub skipped: std::sync::atomic::AtomicUsize,
 }
 
 impl ListStore {
@@ -1520,16 +1522,19 @@ impl Store for ListStore {
     async fn wishlist(
         &self,
         known: &std::collections::HashSet<String>,
-    ) -> Result<Vec<irori_core::WishlistGame>> {
+    ) -> Result<(Vec<irori_core::WishlistGame>, usize)> {
         self.wishlist.reads.fetch_add(1, Ordering::SeqCst);
-        Ok(self
+        // A real read waits on GOG; let whatever else is running go first.
+        tokio::task::yield_now().await;
+        let games = self
             .wishlist
             .games
             .lock()
             .iter()
             .filter(|g| !known.contains(&g.app_name))
             .cloned()
-            .collect())
+            .collect();
+        Ok((games, self.wishlist.skipped.load(Ordering::SeqCst)))
     }
     async fn init(&self) -> Result<()> {
         Ok(())

@@ -26,7 +26,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context as _, Result, bail};
 use futures::StreamExt as _;
-use irori_core::{DynStore, Notice, NoticeLevel, Runner, WishlistGame, json_store, sort_key};
+use irori_core::{DynStore, Notice, NoticeLevel, Runner, json_store, sort_key};
 use irori_extras::discounts::{self, GgDealsPrice, StorePrice};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -95,6 +95,9 @@ pub(crate) struct PriceWatchState {
     saved: Mutex<Saved>,
     /// GG.deals' address (a test server's in tests).
     endpoints: Mutex<discounts::Endpoints>,
+    /// Held by the check that is running: `checked_at` is only written once
+    /// the wishlist has been read, which can outlast the periodic tick.
+    checking: tokio::sync::Mutex<()>,
 }
 
 /// Saved in `state/price-check.json`.
@@ -116,6 +119,7 @@ impl PriceWatchState {
             file,
             saved: Mutex::new(saved),
             endpoints: Mutex::default(),
+            checking: tokio::sync::Mutex::default(),
         }
     }
 
@@ -189,6 +193,9 @@ impl Backend {
     /// Check the watched prices at `now` (Unix seconds) if a day has passed
     /// since the last check, and tell the user of those that call for it.
     pub(crate) async fn check_prices(&self, now: u64) {
+        let Ok(_checking) = self.price_watch.checking.try_lock() else {
+            return;
+        };
         if !self.price_watch.due(now) || !self.is_online() {
             return;
         }
@@ -224,8 +231,9 @@ impl Backend {
     }
 
     /// Watch the games on the user's GOG wishlist that are neither watched
-    /// nor owned. Returns how many were added.
-    pub async fn import_gog_wishlist(&self) -> Result<usize> {
+    /// nor owned. Returns how many were added, and how many could not be
+    /// looked up.
+    pub async fn import_gog_wishlist(&self) -> Result<(usize, usize)> {
         if !self.is_online() {
             bail!("Irori is offline");
         }
@@ -239,19 +247,54 @@ impl Backend {
     }
 
     /// Reads the wishlist, passing over `seen`, and watches what is new.
-    async fn watch_wishlist(&self, store: &DynStore, seen: &BTreeSet<String>) -> Result<usize> {
+    /// Returns as [`Self::import_gog_wishlist`] does.
+    async fn watch_wishlist(
+        &self,
+        store: &DynStore,
+        seen: &BTreeSet<String>,
+    ) -> Result<(usize, usize)> {
         let known = seen.iter().cloned().collect();
-        let games = store.wishlist(&known).await?;
+        let (games, skipped) = store.wishlist(&known).await?;
         if games.is_empty() {
-            return Ok(0);
+            return Ok((0, skipped));
         }
         let owned = self.owned_titles();
         let mut added = 0;
         self.userdata.update_if(None, |d| {
+            // The watches by the other things a wishlisted game may be
+            // watched by than its own id.
+            let mut titles = HashMap::new();
+            let mut steam_ids = HashSet::new();
+            for (key, w) in &d.watches {
+                titles.insert(sort_key(&w.title), key.clone());
+                steam_ids.extend(w.steam_app_id.clone());
+            }
+            let mut filled = false;
             for game in &games {
                 if discounts::is_owned_base_game(&game.title, &owned)
-                    || is_watched(&d.watches, game)
+                    || game
+                        .steam_app_id
+                        .as_ref()
+                        .is_some_and(|id| steam_ids.contains(id))
                 {
+                    continue;
+                }
+                let title = sort_key(&game.title);
+                let own = discounts::watch_key(None, Some(&game.app_name), &game.title);
+                let watched_as = if d.watches.contains_key(&own) {
+                    Some(&own)
+                } else {
+                    titles.get(&title)
+                };
+                if let Some(watched_as) = watched_as {
+                    if let Some(entry) = d.watches.get_mut(watched_as)
+                        && entry.steam_app_id.is_none()
+                        && game.steam_app_id.is_some()
+                    {
+                        entry.steam_app_id.clone_from(&game.steam_app_id);
+                        steam_ids.extend(game.steam_app_id.clone());
+                        filled = true;
+                    }
                     continue;
                 }
                 let key = discounts::watch_key(
@@ -259,6 +302,8 @@ impl Backend {
                     Some(&game.app_name),
                     &game.title,
                 );
+                titles.insert(title, key.clone());
+                steam_ids.extend(game.steam_app_id.clone());
                 d.watches.insert(
                     key,
                     WatchEntry {
@@ -271,13 +316,13 @@ impl Backend {
                 );
                 added += 1;
             }
-            added > 0
+            added > 0 || filled
         });
         self.price_watch.change(|s| {
             s.gog_wishlist_seen
                 .extend(games.into_iter().map(|g| g.app_name));
         });
-        Ok(added)
+        Ok((added, skipped))
     }
 
     fn owned_titles(&self) -> HashSet<String> {
@@ -371,20 +416,6 @@ impl Backend {
             self.bus.startup_notice(notice);
         }
     }
-}
-
-/// Whether `game` is watched already, under any of the ids it may have been
-/// watched by.
-fn is_watched(watches: &BTreeMap<String, WatchEntry>, game: &WishlistGame) -> bool {
-    let title = sort_key(&game.title);
-    watches.contains_key(&discounts::watch_key(
-        None,
-        Some(&game.app_name),
-        &game.title,
-    )) || watches.values().any(|w| {
-        sort_key(&w.title) == title
-            || (game.steam_app_id.is_some() && w.steam_app_id == game.steam_app_id)
-    })
 }
 
 /// What the Steam and GOG stores list for the watched game `key` now. Owns

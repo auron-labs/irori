@@ -663,7 +663,7 @@ impl Store for GogStore {
         self.record_playtime(app_name, played_secs).await
     }
 
-    async fn wishlist(&self, known: &HashSet<String>) -> Result<Vec<WishlistGame>> {
+    async fn wishlist(&self, known: &HashSet<String>) -> Result<(Vec<WishlistGame>, usize)> {
         self.read_wishlist(known).await.map_err(expired_login)
     }
 

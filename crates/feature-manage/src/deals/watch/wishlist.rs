@@ -3,8 +3,9 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::notification::Notification;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{Sizable as _, h_flex};
+use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex};
 use gpui_kit::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window};
 use irori_ui::backend;
 use irori_ui::i18n::{t, t_args};
@@ -24,16 +25,30 @@ impl DealsSection {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.watch.importing = false;
                 match result {
-                    Ok(0) => notify_success(t("manage.deals.watch.imported_none"), window, cx),
-                    Ok(added) => {
-                        let count = added.to_string();
-                        let args = [("count", count.as_str())];
-                        let message = if added == 1 {
-                            t_args("manage.deals.watch.imported_one", &args)
-                        } else {
-                            t_args("manage.deals.watch.imported_other", &args)
-                        };
-                        notify_success(message, window, cx);
+                    Ok((0, 0)) => {
+                        notify_success(t("manage.deals.watch.imported_none"), window, cx);
+                    }
+                    Ok((added, skipped)) => {
+                        if added > 0 {
+                            let count = added.to_string();
+                            let args = [("count", count.as_str())];
+                            let message = if added == 1 {
+                                t_args("manage.deals.watch.imported_one", &args)
+                            } else {
+                                t_args("manage.deals.watch.imported_other", &args)
+                            };
+                            notify_success(message, window, cx);
+                        }
+                        if skipped > 0 {
+                            let count = skipped.to_string();
+                            let args = [("count", count.as_str())];
+                            let message = if skipped == 1 {
+                                t_args("manage.deals.watch.skipped_one", &args)
+                            } else {
+                                t_args("manage.deals.watch.skipped_other", &args)
+                            };
+                            window.push_notification(Notification::warning(message), cx);
+                        }
                     }
                     Err(e) => {
                         tracing::warn!("importing the GOG wishlist: {e:#}");

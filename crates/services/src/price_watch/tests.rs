@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use irori_core::{Event, Notice, Runner};
+use irori_core::{Event, Notice, Runner, WishlistGame};
 use irori_depot::test_server::{Resp, TestServer};
 use irori_extras::discounts::Endpoints;
 use parking_lot::Mutex;
@@ -505,6 +505,11 @@ impl Fixture {
     }
 
     fn import(&self) -> usize {
+        self.import_counts().0
+    }
+
+    /// How many an import added, and how many it could not look up.
+    fn import_counts(&self) -> (usize, usize) {
         self.b
             .runtime()
             .block_on(self.b.import_gog_wishlist())
@@ -618,4 +623,40 @@ fn offline_or_with_deals_off_the_wishlist_is_left_alone() {
     f.b.settings.update_app(|app| app.deals = false);
     f.check(START);
     assert_eq!(f.wishlist_reads(), 0);
+}
+
+#[test]
+fn a_check_still_running_is_not_started_again() {
+    let f = fixture(&[]);
+    f.keep_wishlist_watched();
+    f.wish(&[wished("1", "Hades", Some("1145360"))]);
+    f.b.runtime().block_on(async {
+        tokio::join!(f.b.check_prices(START), f.b.check_prices(START + 60));
+    });
+    assert_eq!(f.wishlist_reads(), 1);
+    assert_eq!(f.requests(), 1);
+}
+
+#[test]
+fn a_later_import_fills_in_a_steam_id_that_was_missing() {
+    let f = fixture(&[]);
+    f.wish(&[wished("3", "Tunic", None)]);
+    assert_eq!(f.import(), 1);
+
+    f.wish(&[wished("3", "Tunic", Some("553420"))]);
+    assert_eq!(f.import(), 0);
+    assert_eq!(f.watched(), ["gog:3"]);
+    assert_eq!(
+        f.b.price_watches()["gog:3"].steam_app_id.as_deref(),
+        Some("553420")
+    );
+}
+
+#[test]
+fn an_import_says_how_many_games_it_could_not_look_up() {
+    let f = fixture(&[]);
+    f.wishlist.skipped.store(2, Ordering::SeqCst);
+    assert_eq!(f.import_counts(), (0, 2));
+    f.wish(&[wished("3", "Tunic", None)]);
+    assert_eq!(f.import_counts(), (1, 2));
 }

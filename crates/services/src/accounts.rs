@@ -936,15 +936,19 @@ impl<S: Store> Store for MultiAccountStore<S> {
     }
 
     /// Every signed-in account's wishlist.
-    async fn wishlist(&self, known: &HashSet<String>) -> Result<Vec<WishlistGame>> {
+    async fn wishlist(&self, known: &HashSet<String>) -> Result<(Vec<WishlistGame>, usize)> {
         let slots = self.signed_in();
         let results =
             futures::future::join_all(slots.iter().map(|s| s.store.wishlist(known))).await;
         let mut games = std::collections::BTreeMap::new();
+        let mut skipped = 0;
         let mut first_error = None;
         for (slot, result) in slots.iter().zip(results) {
             match self.track(slot, result) {
-                Ok(found) => games.extend(found.into_iter().map(|g| (g.app_name.clone(), g))),
+                Ok((found, left_out)) => {
+                    games.extend(found.into_iter().map(|g| (g.app_name.clone(), g)));
+                    skipped += left_out;
+                }
                 Err(e) => {
                     first_error.get_or_insert(e);
                 }
@@ -954,9 +958,9 @@ impl<S: Store> Store for MultiAccountStore<S> {
             Some(e) if games.is_empty() => Err(e),
             Some(e) => {
                 tracing::warn!("wishlist of {}: {e:#}", self.runner);
-                Ok(games.into_values().collect())
+                Ok((games.into_values().collect(), skipped))
             }
-            None => Ok(games.into_values().collect()),
+            None => Ok((games.into_values().collect(), skipped)),
         }
     }
 
