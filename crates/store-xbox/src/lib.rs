@@ -50,7 +50,8 @@ use irori_core::{
     Event, EventBus, ExtraInfo, GameInfo, GameSettings, InstallInfo, InstallInfoQuery,
     InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest, LoginApproval,
     LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, RemoveArgs, Runner, SessionExpired,
-    SettingsFn, Store, StoreAccount, UpdateRequest, UserInfo, XboxProblem, XboxUnavailable,
+    SettingsFn, SourceReason, SourceState, Store, StoreAccount, UpdateRequest, UserInfo,
+    XboxProblem, XboxUnavailable,
 };
 use irori_msstore_api::catalog::Product;
 use irori_msstore_api::http::StoreApi;
@@ -120,6 +121,8 @@ struct State {
     store_user: Option<User>,
     player_user: Option<User>,
     expired: bool,
+    /// Why the last fetch may have left out Game Pass games.
+    game_pass_missing: Option<SourceReason>,
 }
 
 impl State {
@@ -438,6 +441,8 @@ impl XboxStore {
             let membership =
                 irori_msstore_api::ops::subscription::lookup(&self.tokens, &user.username).await;
             has_cloud = library::has_cloud_gaming(&membership);
+            let gap = self.membership_gap(&membership);
+            self.state.write().game_pass_missing = gap;
             if has_cloud == Some(true) {
                 match self
                     .api
@@ -445,22 +450,11 @@ impl XboxStore {
                     .await
                 {
                     Ok(ids) => cloud_fetched = Some(ids),
-                    Err(e) => tracing::warn!("Xbox Cloud Gaming catalog unavailable: {e}"),
+                    Err(e) => tracing::warn!("Xbox Cloud Gaming catalog unavailable: {e:#}"),
                 }
             }
             if library::has_pc_game_pass(&membership) {
-                match self
-                    .api
-                    .game_pass(irori_msstore_api::catalog::GamePassList::AllPc, market)
-                    .await
-                {
-                    Ok(ids) => {
-                        for id in ids {
-                            access.entry(id).or_insert(Access::GamePass);
-                        }
-                    }
-                    Err(e) => tracing::warn!("PC Game Pass catalog unavailable: {e}"),
-                }
+                self.add_pc_game_pass(&mut access, market).await;
             }
         }
         let ids: Vec<String> = access.keys().cloned().collect();
@@ -494,6 +488,39 @@ impl XboxStore {
                 ))
             })
             .collect())
+    }
+
+    /// A membership that couldn't be checked leaves out the Game Pass games
+    /// the library had.
+    fn membership_gap(&self, membership: &serde_json::Value) -> Option<SourceReason> {
+        let state = self.state.read();
+        // Still missing since an earlier fetch dropped them from the library.
+        let expected = state.game_pass_missing.is_some()
+            || state
+                .library
+                .entries
+                .values()
+                .any(|e| e.access == Access::GamePass);
+        (membership["status"] == "unknown" && expected).then_some(SourceReason::GamePassMembership)
+    }
+
+    /// Add every PC Game Pass game to `access`. A catalog that fails keeps
+    /// the owned games and is remembered for the refresh status.
+    async fn add_pc_game_pass(&self, access: &mut BTreeMap<String, Access>, market: &str) {
+        let list = irori_msstore_api::catalog::GamePassList::AllPc;
+        let missing = match self.api.game_pass(list, market).await {
+            Ok(ids) => {
+                for id in ids {
+                    access.entry(id).or_insert(Access::GamePass);
+                }
+                None
+            }
+            Err(e) => {
+                tracing::warn!("PC Game Pass catalog unavailable: {e:#}");
+                Some(SourceReason::GamePassCatalog)
+            }
+        };
+        self.state.write().game_pass_missing = missing;
     }
 
     /// The Xbox title of a game: its package's, else the catalog's.
@@ -913,6 +940,7 @@ impl Store for XboxStore {
 
     async fn refresh(&self, _full: bool) -> Result<()> {
         if !self.enabled() || self.state.read().store_user.is_none() {
+            self.state.write().game_pass_missing = None;
             return Ok(());
         }
         let market = self.market();
@@ -936,6 +964,14 @@ impl Store for XboxStore {
         }
         self.bus.emit(Event::LibraryChanged(Runner::Xbox));
         Ok(())
+    }
+
+    fn refresh_status(&self, result: &Result<()>) -> SourceState {
+        let missing = self.state.read().game_pass_missing;
+        if let Some(reason) = missing.filter(|_| result.is_ok()) {
+            return SourceState::Partial { skipped: 0, reason };
+        }
+        SourceState::of(result)
     }
 
     fn games(&self) -> Vec<Arc<GameInfo>> {
@@ -1532,6 +1568,98 @@ fn account_hash(puid: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An unchecked membership is only a gap when Game Pass games were
+    /// there to lose, and stays one until it is checked.
+    #[test]
+    fn an_unchecked_membership_leaves_a_game_pass_library_partial() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = XboxStore::with_layout(
+            EventBus::new(),
+            Arc::new(|| Arc::new(irori_core::AppSettings::default())),
+            Layout {
+                config: dir.path().join("config"),
+                cache: dir.path().join("cache"),
+            },
+        );
+        let unknown = serde_json::json!({"status": "unknown"});
+        assert_eq!(store.membership_gap(&unknown), None);
+
+        store.state.write().library.entries.insert(
+            "9AAAAAAAAAAA".into(),
+            Entry {
+                product: serde_json::from_value(serde_json::json!({"productId": "9AAAAAAAAAAA"}))
+                    .unwrap(),
+                access: Access::GamePass,
+                cloud: false,
+            },
+        );
+        let gap = store.membership_gap(&unknown);
+        store.state.write().game_pass_missing = gap;
+        assert_eq!(
+            store.refresh_status(&Ok(())),
+            SourceState::Partial {
+                skipped: 0,
+                reason: SourceReason::GamePassMembership
+            }
+        );
+        // The fetch that reported it also dropped those games.
+        store.state.write().library.entries.clear();
+        assert_eq!(store.membership_gap(&unknown), gap);
+        assert_eq!(
+            store.membership_gap(&serde_json::json!({"status": "expired"})),
+            None
+        );
+    }
+
+    /// A Game Pass catalog that fails leaves the read partial instead of
+    /// passing for complete; the next good one clears it.
+    #[tokio::test]
+    async fn a_failed_game_pass_catalog_leaves_the_library_partial() {
+        use irori_depot::test_server::{Resp, TestServer};
+        use irori_msstore_api::http::{Endpoints, StoreApi};
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let up = Arc::new(AtomicBool::new(false));
+        let server_up = up.clone();
+        let server = TestServer::start(move |_| {
+            if server_up.load(Ordering::SeqCst) {
+                Resp::json(serde_json::json!([
+                    { "siglId": "fdd9e2a7-0fee-49f6-ad69-4354098401ff" },
+                    { "id": "9AAAAAAAAAAA" }
+                ]))
+            } else {
+                Resp::status(500)
+            }
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = XboxStore::with_layout(
+            EventBus::new(),
+            Arc::new(|| Arc::new(irori_core::AppSettings::default())),
+            Layout {
+                config: dir.path().join("config"),
+                cache: dir.path().join("cache"),
+            },
+        );
+        Arc::get_mut(&mut store).unwrap().api =
+            StoreApi::with_endpoints(reqwest::Client::new(), Endpoints::local(&server.base()));
+
+        let mut access = BTreeMap::new();
+        store.add_pc_game_pass(&mut access, "US").await;
+        assert!(access.is_empty());
+        assert_eq!(
+            store.refresh_status(&Ok(())),
+            SourceState::Partial {
+                skipped: 0,
+                reason: SourceReason::GamePassCatalog
+            }
+        );
+
+        up.store(true, Ordering::SeqCst);
+        store.add_pc_game_pass(&mut access, "US").await;
+        assert_eq!(access.len(), 1);
+        assert_eq!(store.refresh_status(&Ok(())), SourceState::Complete);
+    }
 
     #[test]
     fn markets_are_countries_not_languages() {

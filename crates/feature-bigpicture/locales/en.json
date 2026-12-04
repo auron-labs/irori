@@ -47,6 +47,8 @@
   "bigpicture.error.third_party": "{title} is installed through {launcher}. Install it from the library.",
   "bigpicture.error.store_unavailable": "{store} is not available",
   "bigpicture.error.install_options": "Couldn't read the install options",
+  "bigpicture.error.import": "Couldn't import from {launcher}",
+  "bigpicture.sources.title": "Sources with problems",
   "bigpicture.badge.playing": "Playing",
   "bigpicture.badge.update": "Update",
   "bigpicture.tile.not_installed": "{title}, not installed",

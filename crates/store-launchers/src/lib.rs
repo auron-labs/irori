@@ -38,8 +38,8 @@ use irori_core::{
     Achievement, ClientAction, EnvVar, Event, EventBus, ExtraInfo, GameId, GameInfo, GameSettings,
     GameWatch, InstallInfo, InstallInfoQuery, InstallPlatform, InstallRequest, InstalledInfo,
     LaunchPlan, LaunchRequest, LoginFlow, Notice, NoticeLevel, OpContext, Outcome, Paths,
-    RemoveArgs, Runner, SessionExpired, SettingsFn, Store, StoreAccount, UpdateRequest, UserInfo,
-    WineInstallation, WineKind, json_store, util,
+    RemoveArgs, Runner, SessionExpired, SettingsFn, SourceReason, SourceState, Store, StoreAccount,
+    UpdateRequest, UserInfo, WineInstallation, WineKind, json_store, util,
 };
 use irori_launchers_data::xbox::{self, XboxGame};
 use irori_launchers_data::{InstalledGame, Launcher, Registry, ScanReport, SignIn, rockstar};
@@ -107,7 +107,9 @@ struct State {
     found: Vec<InstalledGame>,
     games: Vec<Arc<GameInfo>>,
     sign_in: BTreeMap<Launcher, SignIn>,
-    warnings: Vec<String>,
+    /// Records the last scan couldn't read, per launcher and for the Xbox app.
+    skipped: BTreeMap<Launcher, usize>,
+    xbox_skipped: usize,
     xbox: Vec<XboxGame>,
     xbox_app: bool,
     /// Xbox games' sizes in bytes, by package folder and version.
@@ -125,6 +127,8 @@ pub struct XboxStatus {
     pub app_installed: bool,
     /// Games found.
     pub games: usize,
+    /// Records the last scan couldn't read.
+    pub skipped: usize,
 }
 
 /// What the launchers page shows for one launcher.
@@ -138,6 +142,8 @@ pub struct LauncherStatus {
     pub games: usize,
     /// Whether someone is signed in to it, as of the last scan.
     pub sign_in: SignIn,
+    /// Records the last scan couldn't read.
+    pub skipped: usize,
 }
 
 pub struct LaunchersStore {
@@ -239,6 +245,7 @@ impl LaunchersStore {
                         .is_some_and(|p| p.exists()),
                     games: s.found.iter().filter(|g| g.launcher == launcher).count(),
                     sign_in: s.sign_in.get(&launcher).copied().unwrap_or_default(),
+                    skipped: s.skipped.get(&launcher).copied().unwrap_or_default(),
                     setup,
                 }
             })
@@ -252,6 +259,7 @@ impl LaunchersStore {
             supported: cfg!(windows),
             app_installed: s.xbox_app,
             games: s.xbox.len(),
+            skipped: s.xbox_skipped,
         }
     }
 
@@ -324,11 +332,6 @@ impl LaunchersStore {
             None,
         )?;
         Ok(())
-    }
-
-    /// Files Irori couldn't read during the last scan.
-    pub fn warnings(&self) -> Vec<String> {
-        self.state.read().warnings.clone()
     }
 
     async fn save(&self) -> Result<()> {
@@ -725,7 +728,8 @@ impl LaunchersStore {
             let mut s = self.state.write();
             s.found = report.games;
             s.sign_in = report.sign_in;
-            s.warnings = report.warnings;
+            s.skipped = report.skipped;
+            s.xbox_skipped = report.xbox_skipped;
             s.xbox = report.xbox;
             s.xbox_app = report.xbox_app;
             s.games = library(&s);
@@ -1029,7 +1033,8 @@ fn launcher_program(launcher: Launcher, setup: Option<&Setup>) -> Option<PathBuf
 struct Scan {
     games: Vec<InstalledGame>,
     sign_in: BTreeMap<Launcher, SignIn>,
-    warnings: Vec<String>,
+    skipped: BTreeMap<Launcher, usize>,
+    xbox_skipped: usize,
     xbox: Vec<XboxGame>,
     xbox_app: bool,
 }
@@ -1039,32 +1044,40 @@ impl Scan {
     fn run(setups: &BTreeMap<Launcher, Setup>) -> Scan {
         let mut report = ScanReport::default();
         let mut sign_in = BTreeMap::new();
+        let mut skipped = BTreeMap::new();
         let mut xbox = xbox::XboxScan::default();
+        let mut keep = |launcher: Launcher, found: ScanReport| {
+            skipped.insert(launcher, found.warnings.len());
+            report.merge(found);
+        };
         if cfg!(windows) {
             xbox = xbox::scan_windows();
-            report.warnings.append(&mut xbox.warnings);
             let registry = windows_registry();
             let documents: Vec<PathBuf> = std::env::var_os("USERPROFILE")
                 .map(|home| PathBuf::from(home).join("Documents"))
                 .into_iter()
                 .collect();
             for launcher in Launcher::ALL {
-                report.merge(launcher.scan_drive(Path::new("C:\\"), &registry));
+                keep(launcher, launcher.scan_drive(Path::new("C:\\"), &registry));
                 sign_in.insert(launcher, launcher.sign_in(&documents));
             }
         } else {
             for (launcher, setup) in setups {
                 let root = wine_root(&setup.prefix);
-                report.merge(launcher.scan_prefix(&root));
+                keep(*launcher, launcher.scan_prefix(&root));
                 let documents =
                     irori_launchers_data::user_documents(&irori_launchers_data::drive_c(&root));
                 sign_in.insert(*launcher, launcher.sign_in(&documents));
             }
         }
+        for warning in report.warnings.iter().chain(&xbox.warnings) {
+            tracing::warn!("reading the launchers' games: {warning}");
+        }
         Scan {
             games: report.games,
             sign_in,
-            warnings: report.warnings,
+            skipped,
+            xbox_skipped: xbox.warnings.len(),
             xbox: xbox.games,
             xbox_app: xbox.xbox_app,
         }
@@ -1332,6 +1345,20 @@ impl Store for LaunchersStore {
             tracing::warn!("Xbox titles: {e:#}");
         }
         Ok(())
+    }
+
+    fn refresh_status(&self, result: &Result<()>) -> SourceState {
+        let skipped = {
+            let s = self.state.read();
+            s.skipped.values().sum::<usize>() + s.xbox_skipped
+        };
+        if result.is_ok() && skipped > 0 && self.enabled() {
+            return SourceState::Partial {
+                skipped,
+                reason: SourceReason::Unreadable,
+            };
+        }
+        SourceState::of(result)
     }
 
     async fn achievements(&self, app_name: &str, language: &str) -> Result<Vec<Achievement>> {
@@ -1704,12 +1731,8 @@ mod tests {
         assert!(status.installed);
         assert_eq!(status.games, 1);
         assert_eq!(status.sign_in, SignIn::SignedIn);
-        assert_eq!(
-            store.games()[0].title,
-            "Grand Theft Auto V Legacy",
-            "{:?}",
-            store.warnings()
-        );
+        assert_eq!(status.skipped, 0);
+        assert_eq!(store.games()[0].title, "Grand Theft Auto V Legacy");
 
         // Removing it from Irori leaves the prefix alone.
         store.forget(Launcher::Rockstar).await.unwrap();

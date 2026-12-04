@@ -5,6 +5,7 @@
 //! and process tracking, playtime, shortcuts and settings. Stores never touch
 //! the UI; they report through [`OpContext`] and the [`EventBus`](crate::EventBus).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -22,6 +23,7 @@ use crate::launch::{LaunchPlan, LaunchRequest, SaveState};
 use crate::process::CancellationToken;
 use crate::runner::{InstallPlatform, Runner};
 use crate::settings::GameSettings;
+use crate::source_status::SourceState;
 
 /// A store refused the saved login: the token was revoked or ran out, or the
 /// account needs attention on the store's website. Logging in again fixes
@@ -288,6 +290,18 @@ pub trait Store: Send + Sync + 'static {
     /// Re-fetch the owned games. `full` also refreshes per-game metadata that
     /// is otherwise cached.
     async fn refresh(&self, full: bool) -> Result<()>;
+
+    /// How the last [`Store::refresh`], which returned `result`, went. A
+    /// store that keeps what it read despite some items failing says so here.
+    fn refresh_status(&self, result: &Result<()>) -> SourceState {
+        SourceState::of(result)
+    }
+
+    /// How the last refresh read each folder the store scans, keyed by the
+    /// folder as the settings name it.
+    fn folder_statuses(&self) -> BTreeMap<String, SourceState> {
+        BTreeMap::new()
+    }
 
     /// All library entries (DLCs included, flagged with `is_dlc`).
     fn games(&self) -> Vec<Arc<GameInfo>>;

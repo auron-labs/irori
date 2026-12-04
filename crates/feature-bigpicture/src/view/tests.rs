@@ -5,6 +5,7 @@
 //! so the power menu never asks the real one.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Once};
 use std::time::{Duration, Instant};
 
@@ -24,6 +25,7 @@ use irori_services::{
     PowerSystem, SystemBattery,
 };
 use irori_ui::models;
+use irori_ui::source_problems::source_problems;
 
 use super::tile::CoverSlot;
 use super::{BigPictureView, LibraryFocus, Overlay, Tab};
@@ -33,6 +35,8 @@ use crate::model::{GameAction, MenuItem, PagePaneTab, PageRow, RowKind, Sort, St
 struct FakeStore {
     runner: Runner,
     games: Vec<Arc<GameInfo>>,
+    /// Refreshing fails while set.
+    refusing: Arc<AtomicBool>,
 }
 
 #[async_trait]
@@ -56,6 +60,9 @@ impl Store for FakeStore {
         Ok(())
     }
     async fn refresh(&self, _: bool) -> Result<()> {
+        if self.refusing.load(Ordering::SeqCst) {
+            bail!("unexpected answer");
+        }
         Ok(())
     }
     fn games(&self) -> Vec<Arc<GameInfo>> {
@@ -224,17 +231,23 @@ fn init_test_paths() {
 }
 
 pub(crate) fn start_backend() -> Backend {
+    start_backend_refusing(Arc::default())
+}
+
+/// [`start_backend`], whose store refreshes fail while `refusing` is set.
+fn start_backend_refusing(refusing: Arc<AtomicBool>) -> Backend {
     init_test_paths();
     // Existing Home/Library tests open Big Picture directly into the shelves.
     {
         let _welcome = WELCOME_MARKER_LOCK.read();
         let _ = super::welcome::mark_welcome_done();
     }
-    let backend = Backend::start_for_tests(|_, _| {
+    let backend = Backend::start_for_tests(move |_, _| {
         let games = library();
         let store = |runner: Runner| -> DynStore {
             Arc::new(FakeStore {
                 runner,
+                refusing: refusing.clone(),
                 games: games
                     .iter()
                     .filter(|g| g.runner() == runner)
@@ -292,10 +305,17 @@ fn open_on(
     cx: &mut TestAppContext,
     prepare: impl FnOnce(&Backend),
 ) -> (AnyWindowHandle, Entity<BigPictureView>) {
-    // This integration test receives events from the real Tokio backend.
-    cx.executor().allow_parking();
     let backend = start_backend();
     prepare(&backend);
+    open_over(cx, backend)
+}
+
+fn open_over(
+    cx: &mut TestAppContext,
+    backend: Backend,
+) -> (AnyWindowHandle, Entity<BigPictureView>) {
+    // This integration test receives events from the real Tokio backend.
+    cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
         irori_ui::init(backend, cx);
@@ -1667,4 +1687,78 @@ fn the_page_lists_save_states_as_rows_a_controller_reaches(cx: &mut TestAppConte
     cx.dispatch_action(handle, gamepad::Down);
     cx.dispatch_action(handle, gamepad::Down);
     cx.read(|cx| assert_eq!(view.read(cx).page.as_ref().map(|p| p.ix), Some(2)));
+}
+
+#[gpui_kit::test]
+fn a_controller_reaches_failed_sources_and_retries_them(cx: &mut TestAppContext) {
+    let refusing = Arc::new(AtomicBool::new(false));
+    let backend = start_backend_refusing(refusing.clone());
+    let (handle, view) = open_over(cx, backend.clone());
+    let problems = |cx: &mut gpui_kit::App| source_problems(cx).read(cx).list().len();
+
+    cx.dispatch_action(handle, gamepad::Commands);
+    cx.read(|cx| {
+        let items = view.read(cx).menu(cx);
+        assert!(!items.contains(&MenuItem::Sources), "nothing is wrong");
+    });
+    cx.dispatch_action(handle, gamepad::Back);
+
+    refusing.store(true, Ordering::SeqCst);
+    for runner in [Runner::Gog, Runner::Legendary] {
+        let b = backend.clone();
+        backend.spawn(async move { b.refresh_store(runner, false).await });
+    }
+    wait_for(cx, |cx| {
+        models(cx).accounts.read(cx).sources.len() == 2
+            && models(cx)
+                .accounts
+                .read(cx)
+                .sources
+                .values()
+                .all(|s| s.state != irori_core::SourceState::Complete)
+    });
+    assert_eq!(cx.update(problems), 2);
+
+    // The entry is last, so the rows above it never move.
+    cx.dispatch_action(handle, gamepad::Commands);
+    let items = cx.read(|cx| view.read(cx).menu(cx));
+    assert_eq!(items.last(), Some(&MenuItem::Sources));
+    for _ in 1..items.len() {
+        cx.dispatch_action(handle, gamepad::Down);
+    }
+    cx.dispatch_action(handle, gamepad::Confirm);
+    let rows: Vec<_> = cx.update(|cx| {
+        let list = source_problems(cx).read(cx).list().to_vec();
+        list.into_iter().map(|p| p.source).collect()
+    });
+    let focused = |row: usize| {
+        Some(Overlay::Sources {
+            focused: Some(rows[row].clone()),
+        })
+    };
+    cx.read(|cx| assert_eq!(view.read(cx).overlay, focused(0)));
+    cx.update_window(handle, |_, window, cx| {
+        window.refresh();
+        let _ = window.draw(cx);
+    })
+    .unwrap();
+
+    // Down reaches the second source; Confirm is its "Try again".
+    refusing.store(false, Ordering::SeqCst);
+    cx.dispatch_action(handle, gamepad::Down);
+    cx.read(|cx| assert_eq!(view.read(cx).overlay, focused(1)));
+    cx.dispatch_action(handle, gamepad::Confirm);
+    wait_for(cx, |cx| {
+        let sources = &models(cx).accounts.read(cx).sources;
+        sources
+            .values()
+            .filter(|s| s.state == irori_core::SourceState::Complete)
+            .count()
+            == 1
+    });
+    assert_eq!(cx.update(problems), 1);
+
+    // Once the last one reads cleanly there is nothing left to show.
+    cx.dispatch_action(handle, gamepad::Confirm);
+    wait_for(cx, |cx| view.read(cx).overlay.is_none());
 }

@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use irori_core::{
     Event, ExtraInfo, GameInfo, HostPlatform, InstallInfo, InstallInfoQuery, InstallPlatform,
     InstallRequest, LaunchPlan, LaunchRequest, LoginFlow, OpContext, Outcome, PlayStatus,
-    RemoveArgs, Runner, Store, UpdateRequest, UserInfo,
+    RemoveArgs, Runner, SourceReason, SourceState, Store, UpdateRequest, UserInfo,
 };
 use irori_engines::systems;
 use irori_romm_api::{ApiError, Client};
@@ -148,6 +148,19 @@ impl Store for RommStore {
         self.bus.emit(Event::AccountChanged(Runner::Romm));
         self.bus.emit(Event::LibraryChanged(Runner::Romm));
         Ok(())
+    }
+
+    /// A server answering with an error of its own couldn't be reached.
+    fn refresh_status(&self, result: &Result<()>) -> SourceState {
+        let server_error = result.as_ref().is_err_and(|e| {
+            e.downcast_ref::<ApiError>()
+                .is_some_and(|api| api.status >= 500)
+        });
+        if server_error {
+            SourceState::Failed(SourceReason::Unreachable)
+        } else {
+            SourceState::of(result)
+        }
     }
 
     async fn refresh(&self, _full: bool) -> Result<()> {

@@ -3,6 +3,7 @@
 //! and Deals (Free to claim, regional deals, global search).
 
 use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
@@ -16,13 +17,13 @@ use gpui_kit::{
     ParentElement as _, Pixels, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
     Subscription, Window, div, px,
 };
-use irori_core::Runner;
+use irori_core::{Runner, SourceFix, SourceStatus};
 use irori_ui::components::PageHeader;
 use irori_ui::i18n::t;
-use irori_ui::models;
+use irori_ui::{backend, models};
 
 use crate::accounts::{ACCOUNT_STORES, StoreCard, store_cards, store_icon};
-use crate::common::{card, card_grid_capped};
+use crate::common::{card, card_grid_capped, store_source_line};
 use crate::deals::DealsSection;
 use crate::login::open_login_dialog;
 use crate::recomps::RecompsSection;
@@ -173,6 +174,10 @@ pub fn request_deal(key: &str, cx: &mut gpui_kit::App) {
 pub struct StoresView {
     tab: StoresTab,
     cards: Vec<StoreCard>,
+    /// How each store's last refresh went.
+    sources: BTreeMap<Runner, SourceStatus>,
+    /// Stores being tried again.
+    retrying: BTreeSet<Runner>,
     /// Width of the store cards' grid at the last layout.
     grid_width: Rc<Cell<Pixels>>,
     /// Built only while `iroriDeals` is on, so nothing is asked for while
@@ -214,6 +219,8 @@ impl StoresView {
         let mut this = Self {
             tab: StoresTab::Stores,
             cards: store_cards(cx),
+            sources: m.accounts.read(cx).sources.clone(),
+            retrying: BTreeSet::new(),
             grid_width: Rc::new(Cell::new(px(0.))),
             deals,
             recomps: None,
@@ -291,10 +298,41 @@ impl StoresView {
 
     fn rebuild(&mut self, cx: &mut Context<Self>) {
         let cards = store_cards(cx);
-        if cards != self.cards {
+        let sources = models(cx).accounts.read(cx).sources.clone();
+        if cards != self.cards || sources != self.sources {
             self.cards = cards;
+            self.sources = sources;
             cx.notify();
         }
+    }
+
+    fn retry(&mut self, runner: Runner, cx: &mut Context<Self>) {
+        if !self.retrying.insert(runner) {
+            return;
+        }
+        cx.notify();
+        let b = backend(cx);
+        let task = irori_ui::run(cx, async move { b.refresh_store(runner, true).await });
+        cx.spawn(async move |this, cx| {
+            // The card shows how it went, from the status the backend kept.
+            if let Err(e) = task.await {
+                tracing::debug!("refreshing {}: {e:#}", runner.store_name());
+            }
+            let _ = this.update(cx, |this, cx| {
+                this.retrying.remove(&runner);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Why a store's last refresh left games out, with the one-click fix.
+    /// Nothing for a store that read cleanly.
+    fn render_source(&self, data: &StoreCard, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let runner = data.runner;
+        let status = *self.sources.get(&runner).filter(|_| !data.disabled)?;
+        let retry = cx.listener(move |this, _, _, cx| this.retry(runner, cx));
+        store_source_line(data, status, self.retrying.contains(&runner), retry, cx)
     }
 
     fn tabs(&self, cx: &gpui_kit::App) -> Vec<StoresTab> {
@@ -311,6 +349,11 @@ impl StoresView {
 
     fn render_store(&self, data: &StoreCard, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (url, blurb) = website_url_and_blurb(data.runner)?;
+        let source = self.render_source(data, cx);
+        let refused = self
+            .sources
+            .get(&data.runner)
+            .is_some_and(|s| s.fix() == Some(SourceFix::SignInAgain));
         let theme = cx.theme();
         let runner = data.runner;
         let is_steam = runner == Runner::Steam;
@@ -352,7 +395,7 @@ impl StoresView {
                                 .truncate()
                                 .child(runner.store_name()),
                         )
-                        .when(connected, |hdr| {
+                        .when(connected && !refused, |hdr| {
                             hdr.child(
                                 div()
                                     .debug_selector(move || {
@@ -371,6 +414,7 @@ impl StoresView {
                         .text_color(theme.muted_foreground)
                         .child(blurb),
                 )
+                .children(source)
                 .child(
                     h_flex()
                         .gap_2()

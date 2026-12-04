@@ -277,18 +277,22 @@ async fn import_heroic(backend: &Backend) -> Result<i32> {
         irori_core::paths::heroic_config_dir().context("No Heroic configuration was found")?;
     println!("Importing from {}", dir.display());
     let imports = crate::stores::HEROIC_IMPORTS;
+    let mut failed = Vec::new();
     for (name, import) in imports {
         let d = dir.clone();
         match tokio::task::spawn_blocking(move || import(&d)).await? {
             Ok(()) => println!("✓ {name}"),
-            Err(e) => println!("✗ {name}: {e:#}"),
+            Err(e) => {
+                println!("✗ {name}: {e:#}");
+                failed.push(format!("{name}: {e:#}"));
+            }
         }
     }
     for store in backend.stores() {
         store.init().await?;
     }
     let mut summary = irori_ui::hooks::ImportSummary::default();
-    crate::import::apply_launcher_data(backend, &dir, &mut summary).await?;
+    crate::import::apply_launcher_data(backend, &dir, &mut summary, failed).await?;
     println!(
         "Settings for {} games, {} favourites, {} categories",
         summary.games_with_settings, summary.favourites, summary.categories

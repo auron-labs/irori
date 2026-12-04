@@ -7,6 +7,7 @@ pub mod color_wheel;
 mod cover;
 mod empty;
 mod page;
+mod source_warning;
 mod status;
 mod store_badge;
 mod store_logo;
@@ -27,6 +28,7 @@ pub use cover::{
 };
 pub use empty::EmptyState;
 pub use page::{PageHeader, SectionTitle};
+pub use source_warning::source_warning;
 pub use status::{ProgressSummary, progress_text};
 pub use store_badge::{BadgeMark, BadgeRow, MAX_BADGES, StoreBadge, badge_row};
 pub use store_logo::{StoreLogo, runner_icon};

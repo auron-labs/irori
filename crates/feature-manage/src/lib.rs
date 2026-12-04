@@ -46,12 +46,14 @@ mod xbox {
 }
 
 pub use accounts::AccountsView;
+pub use common::sign_in_again;
 pub use deals::set_deals_shown;
 pub use downloads::{
     DownloadCommand, DownloadsBadge, DownloadsPanel, DownloadsPill, DownloadsView,
     download_command_keywords, download_commands, keep_on, open_add_download_dialog,
     run_download_command,
 };
+pub use emulators::request_rom_folders;
 pub use emulators::{
     EmulatorsView, InstallTarget, OpenableEngine, choice_name, open_custom_engine_dialog,
     open_emulation_setup, open_engine, open_engine_settings, open_rom_sources_dialog,

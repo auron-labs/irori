@@ -476,6 +476,24 @@ impl Backend {
             .await
     }
 
+    /// Scan `folder` where the ROM folder `old` was, and scan again.
+    pub async fn replace_rom_folder(&self, old: &str, folder: PathBuf) -> Result<()> {
+        anyhow::ensure!(folder.is_dir(), "{} is not a folder", folder.display());
+        let (old, new) = (old.to_string(), folder.display().to_string());
+        self.settings.update_app(|s| {
+            let Some(at) = s.rom_folders.iter().position(|f| *f == old) else {
+                return;
+            };
+            if new != old && s.rom_folders.contains(&new) {
+                s.rom_folders.remove(at);
+            } else if let Some(slot) = s.rom_folders.get_mut(at) {
+                *slot = new;
+            }
+        });
+        self.refresh_store(irori_core::Runner::Emulation, false)
+            .await
+    }
+
     /// Use `folder` for BIOS files and index it.
     pub async fn set_bios_folder(&self, folder: PathBuf) -> Result<BiosIndex> {
         anyhow::ensure!(folder.is_dir(), "{} is not a folder", folder.display());
