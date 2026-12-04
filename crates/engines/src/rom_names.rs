@@ -1,8 +1,8 @@
 //! Clean titles from ROM file names, locally. No-Intro and Redump names
 //! carry their details in brackets — `Chrono Trigger (USA) (Rev 1) [!]` —
-//! which become a clean title plus badges: the region and the revision. Disc
-//! numbers group the discs of one game, and Switch title ids tell updates and
-//! DLC from the game.
+//! which become a clean title plus badges: the region, the revision and the
+//! release kind, such as a translation or a hack. Disc numbers group the discs
+//! of one game, and Switch title ids tell updates and DLC from the game.
 
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -85,7 +85,16 @@ const REGIONS: &[&str] = &[
 
 /// Release kinds worth a badge.
 const KINDS: &[&str] = &[
-    "Beta", "Proto", "Demo", "Sample", "Unl", "Pirate", "Hack", "Update", "DLC",
+    "Beta",
+    "Proto",
+    "Demo",
+    "Sample",
+    "Unl",
+    "Pirate",
+    "Translation",
+    "Hack",
+    "Update",
+    "DLC",
 ];
 
 /// What a Switch title id marks: the game's own ends in `000`, its update's
@@ -107,6 +116,16 @@ fn kind(inner: &str) -> Option<&'static str> {
         .trim_end_matches(|c: char| c.is_ascii_digit())
         .trim_end();
     KINDS.iter().find(|k| word.eq_ignore_ascii_case(k)).copied()
+}
+
+/// What a square bracket marks as patched: a translation (`[T+Eng1.0]`,
+/// `[T-Spa]`) or a hack (`[h]`, `[h1C]`; not a word such as `[homebrew]`).
+fn patch_kind(inner: &str) -> Option<&'static str> {
+    if inner.starts_with("T+") || inner.starts_with("T-") {
+        return Some("Translation");
+    }
+    let code = inner.strip_prefix('h')?;
+    (!code.starts_with(|c: char| c.is_ascii_lowercase())).then_some("Hack")
 }
 
 /// Parse the stem of a ROM file name (no extension).
@@ -137,7 +156,13 @@ pub fn parse(stem: &str) -> RomName {
             tags.push(inner.to_string());
         } else if REVISION.is_match(inner) {
             tags.push(capitalize(inner));
-        } else if let Some(kind) = kind(inner)
+        } else if let Some(kind) = whole
+            .as_str()
+            .trim_start()
+            .starts_with('[')
+            .then(|| patch_kind(inner))
+            .flatten()
+            .or_else(|| kind(inner))
             && !tags.iter().any(|t| t == kind)
         {
             tags.push(kind.to_string());
@@ -216,6 +241,26 @@ mod tests {
         assert_eq!(n.title, "Pokemon - Red Version");
         let n = parse("Star Fox 2 (Japan) (Proto)");
         assert_eq!(n.tags, ["Japan", "Proto"]);
+    }
+
+    #[test]
+    fn marks_translations_and_hacks() {
+        let n = parse("Chrono Trigger (Japan) [T+Eng1.0_Author]");
+        assert_eq!(n.title, "Chrono Trigger");
+        assert_eq!(n.tags, ["Japan", "Translation"]);
+        assert_eq!(n.kinds().collect::<Vec<_>>(), ["Translation"]);
+
+        let tags = |stem: &str| parse(stem).tags;
+        assert_eq!(tags("Game [T-Spa]"), ["Translation"]);
+        for hack in ["[h]", "[h1]", "[h1C]", "[hM04]"] {
+            assert_eq!(tags(&format!("Game (USA) {hack}")), ["USA", "Hack"]);
+        }
+        assert_eq!(tags("Game [h1] [h2] (Hack)"), ["Hack"], "marked once");
+        assert_eq!(tags("Game [T+Eng] [h1]"), ["Translation", "Hack"]);
+        // Trainers, other words and round brackets say neither.
+        for other in ["[t1]", "[!]", "[homebrew]", "(h1)", "(T-En)"] {
+            assert!(tags(&format!("Game {other}")).is_empty(), "{other}");
+        }
     }
 
     #[test]

@@ -156,11 +156,21 @@ pub fn copy_label(copy: &GameInfo, group: &[Arc<GameInfo>], engine: Option<&str>
         && !copy.tags.is_empty()
         && group.iter().filter(|other| other.tags == copy.tags).count() == 1;
     let detail = if own_badges {
-        Some(copy.tags.join(" · "))
+        let badges: Vec<String> = copy.tags.iter().map(|tag| badge_name(tag)).collect();
+        Some(badges.join(" · "))
     } else {
         (rom || shared_store).then(|| file_name(copy)).flatten()
     };
     CopyLabel { source, detail }
+}
+
+/// A ROM badge as shown: the patch kinds are words to translate.
+pub fn badge_name(tag: &str) -> String {
+    match tag {
+        "Translation" => t("ui.copies.version_translation").to_string(),
+        "Hack" => t("ui.copies.version_hack").to_string(),
+        _ => tag.to_string(),
+    }
 }
 
 /// The file a copy is: a ROM's file, else its install folder's name.
@@ -461,9 +471,9 @@ mod tests {
         assert_eq!(copy_label(&eu, &group, None).text(), "Emulated · Europe");
         // Badges two copies share, or none at all, leave the file to tell
         // them apart.
-        let hack = rom("c", "Chrono Trigger (Europe) [h].sfc", &["Europe"]);
+        let same = rom("c", "Chrono Trigger (Europe) (En).sfc", &["Europe"]);
         let plain = rom("d", "Chrono Trigger.sfc", &[]);
-        let group = [eu.clone(), hack, plain.clone()];
+        let group = [eu.clone(), same, plain.clone()];
         assert_eq!(
             copy_label(&eu, &group, None).detail.as_deref(),
             Some("Chrono Trigger (Europe).sfc")

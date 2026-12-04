@@ -345,6 +345,8 @@
   "ui.cloud.metered_title": "Cloud play uses a lot of data",
   "ui.cloud.metered_body": "Streaming a game uses a lot of data and you’re on a metered connection. Choose Play in the cloud again to start.",
   "ui.copies.title": "Copies",
+  "ui.copies.version_hack": "Hack",
+  "ui.copies.version_translation": "Translation",
   "ui.copies.open": "Open the {store} copy",
   "ui.copies.play": "Play with {copy}",
   "ui.copies.install": "Install with {copy}",
