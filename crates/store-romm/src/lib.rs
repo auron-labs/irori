@@ -22,9 +22,12 @@
 //!   with the saves RomM keeps for it.
 //! * Playtime and play status ([`playtime`](mod@playtime)): each session's
 //!   seconds, sent when the game exits, and the status the user sets.
+//! * Installs pushed from RomM ([`installs`](mod@installs)): what the user
+//!   queued for this device in RomM's web interface.
 
 mod firmware;
 mod install;
+mod installs;
 mod library;
 mod playtime;
 mod records;
@@ -36,6 +39,7 @@ mod tests;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use anyhow::{Context as _, Result, bail};
 use async_trait::async_trait;
@@ -372,6 +376,10 @@ pub struct RommStore {
     files_lock: tokio::sync::Mutex<()>,
     /// Held while `playtime.json` is changed or sent.
     playtime_lock: tokio::sync::Mutex<()>,
+    /// Held while `installs.json` is changed or sent.
+    installs_lock: tokio::sync::Mutex<()>,
+    /// RomM was told this run that this device takes pushed installs.
+    installs_accepted: std::sync::atomic::AtomicBool,
     /// The notice about RomM refusing writes was shown this run.
     writes_refused_told: std::sync::atomic::AtomicBool,
     /// Systems whose firmware was looked for this run.
@@ -420,6 +428,8 @@ impl RommStore {
             state: RwLock::new(State::default()),
             files_lock: tokio::sync::Mutex::new(()),
             playtime_lock: tokio::sync::Mutex::new(()),
+            installs_lock: tokio::sync::Mutex::new(()),
+            installs_accepted: Default::default(),
             writes_refused_told: Default::default(),
             firmware_checked: Default::default(),
             firmware_denied_told: Default::default(),
@@ -585,6 +595,7 @@ impl Store for RommStore {
             state.auth = Some(auth);
             state.recompose();
         }
+        self.installs_accepted.store(false, Ordering::Relaxed);
         self.stop_library_check();
         self.bus.emit(Event::AccountChanged(Runner::Romm));
         self.user().context("the sign-in was not kept")
@@ -650,6 +661,9 @@ impl Store for RommStore {
         self.bus.emit(Event::LibraryChanged(Runner::Romm));
         if let Err(e) = self.flush_playtime().await {
             tracing::warn!("sending playtime to RomM: {e:#}");
+        }
+        if let Err(e) = self.accept_installs().await {
+            tracing::warn!("offering RomM installs to this device: {e:#}");
         }
         // Hashing a large library takes long: the refresh doesn't wait.
         if let Some(store) = self.this.upgrade() {
@@ -874,6 +888,14 @@ impl Store for RommStore {
         )
         .await
         .is_ok_and(|found| found.unwrap_or(false))
+    }
+
+    async fn requested_installs(&self) -> Result<Vec<String>> {
+        self.claim_pushed_installs().await
+    }
+
+    async fn install_ended(&self, app_name: &str, installed: bool) -> Result<()> {
+        self.end_pushed_install(app_name, installed).await
     }
 
     fn supports_cloud_saves(&self) -> bool {

@@ -15,11 +15,13 @@
 //! * Saves ([`saves`]): device-tracked save sync, compared by
 //!   [`content_hash`].
 //! * Playtime ([`Client::send_play_sessions`]).
+//! * Installs pushed to this device ([`installs`]).
 //!
 //! [`Client::server_version`] with [`at_least`] says what a server supports.
 
 mod api;
 pub mod device;
+pub mod installs;
 mod model;
 pub mod saves;
 

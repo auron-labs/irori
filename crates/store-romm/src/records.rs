@@ -3,7 +3,8 @@
 //! (`device-id`), the library last fetched (`library.json` in the cache),
 //! the downloaded ROMs (`installed.json`), what each ROM's saves last
 //! synced as (`saves.json`, per computer), the play sessions RomM hasn't
-//! taken yet (`playtime.json`) and RomM's library folder on this computer
+//! taken yet (`playtime.json`), the installs RomM queued for this device
+//! (`installs.json`) and RomM's library folder on this computer
 //! (`library-folder.json`).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,6 +13,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result};
 use irori_core::util::format_bytes;
 use irori_core::{HostPlatform, InstalledInfo, json_store};
+use irori_romm_api::installs::PushedEnd;
 use irori_romm_api::{Rom, User};
 use serde::{Deserialize, Serialize};
 
@@ -41,6 +43,10 @@ impl Layout {
 
     pub fn playtime_file(&self) -> PathBuf {
         self.config.join("playtime.json")
+    }
+
+    pub fn installs_file(&self) -> PathBuf {
+        self.config.join("installs.json")
     }
 
     pub fn library_folder_file(&self) -> PathBuf {
@@ -279,6 +285,27 @@ pub fn load_playtime(layout: &Layout) -> Vec<PendingPlay> {
 pub fn save_playtime(layout: &Layout, pending: &Vec<PendingPlay>) -> Result<()> {
     json_store::write(&layout.playtime_file(), pending)
         .context("Could not save the RomM playtime waiting to be sent")
+}
+
+/// An install RomM queued for this device, with the account it is of, kept
+/// until RomM has its outcome.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Pushed {
+    pub server: String,
+    pub user_id: u64,
+    pub request_id: String,
+    pub rom_id: u64,
+    /// `None` while the install is still to do.
+    pub end: Option<PushedEnd>,
+}
+
+pub fn load_installs(layout: &Layout) -> Vec<Pushed> {
+    json_store::read_or_default(&layout.installs_file())
+}
+
+pub fn save_installs(layout: &Layout, installs: &Vec<Pushed>) -> Result<()> {
+    json_store::write(&layout.installs_file(), installs)
+        .context("Could not save the installs RomM queued")
 }
 
 pub fn load_installed(layout: &Layout) -> BTreeMap<String, InstalledRecord> {

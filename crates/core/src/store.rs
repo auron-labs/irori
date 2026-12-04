@@ -378,6 +378,23 @@ pub trait Store: Send + Sync + 'static {
             .is_some_and(|p| p.exists())
     }
 
+    // ---- installs sent from elsewhere ----------------------------------
+
+    /// App names of the installs the user sent to this computer from
+    /// elsewhere (RomM's "Install on device") that are still to do. Services
+    /// asks after a library refresh, when downloads may start unattended, and
+    /// queues them.
+    async fn requested_installs(&self) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// An install of `app_name` finished, or failed or was canceled when not
+    /// `installed`. A store reports the ones it was sent
+    /// ([`Store::requested_installs`]) and ignores the rest.
+    async fn install_ended(&self, _app_name: &str, _installed: bool) -> Result<()> {
+        Ok(())
+    }
+
     // ---- cloud saves ---------------------------------------------------
 
     fn supports_cloud_saves(&self) -> bool {

@@ -308,6 +308,9 @@ impl Backend {
             drop(q);
             self.statuses.clear(id);
             self.bus.emit(Event::DownloadQueueChanged);
+            if install {
+                self.tell_install_ended(id, false);
+            }
             // A paused download, or one a restart left waiting, may have
             // written files already: they go as a running one's would.
             if install && !keep_files {
@@ -517,6 +520,10 @@ impl Backend {
             q.save();
             after
         };
+
+        if matches!(item.kind, DownloadKind::Install(_)) && !matches!(after, After::Paused) {
+            self.tell_install_ended(&id, matches!(after, After::Done));
+        }
 
         match after {
             After::Paused => self.statuses.set(&id, StatusKind::Queued),

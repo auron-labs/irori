@@ -11,7 +11,8 @@ use crate::model::{Firmware, Rom, User};
 /// ROMs asked for per page.
 const PER_PAGE: usize = 500;
 
-/// The longest answer read from the heartbeat or a play session upload.
+/// The longest answer read from the heartbeat, a play session upload or the
+/// queued installs.
 const MAX_ANSWER_BYTES: usize = 1024 * 1024;
 
 /// One play of a ROM, as RomM records it. Times are RFC 3339 in UTC, the end
@@ -267,7 +268,7 @@ impl Client {
 }
 
 /// `resp`'s body, refused beyond [`MAX_ANSWER_BYTES`].
-async fn small_body(mut resp: reqwest::Response) -> Result<Vec<u8>> {
+pub(crate) async fn small_body(mut resp: reqwest::Response) -> Result<Vec<u8>> {
     let mut body = Vec::new();
     while let Some(chunk) = resp.chunk().await.context("reading RomM's answer")? {
         if body.len() + chunk.len() > MAX_ANSWER_BYTES {

@@ -38,6 +38,12 @@ struct LoginStore {
     updates: parking_lot::Mutex<Vec<String>>,
     /// The games removed, and whether their files went too.
     removed: parking_lot::Mutex<Vec<(String, bool)>>,
+    /// Installs sent to this computer. `"ok"` installs; any other fails.
+    requested: parking_lot::Mutex<Vec<String>>,
+    /// How often the requested installs were asked for.
+    asked: std::sync::atomic::AtomicUsize,
+    /// The outcomes heard, and whether each installed.
+    ended: parking_lot::Mutex<Vec<(String, bool)>>,
 }
 
 #[async_trait]
@@ -71,10 +77,30 @@ impl Store for LoginStore {
         Ok(())
     }
     fn games(&self) -> Vec<Arc<GameInfo>> {
-        Vec::new()
+        // Not held over `game`, which locks it too.
+        let apps = self.requested.lock().clone();
+        apps.iter().filter_map(|app| self.game(app)).collect()
     }
-    fn game(&self, _: &str) -> Option<Arc<GameInfo>> {
-        None
+    fn game(&self, app: &str) -> Option<Arc<GameInfo>> {
+        self.requested.lock().iter().any(|a| a == app).then(|| {
+            Arc::new(
+                GameInfo {
+                    runner: Some(Runner::Gog),
+                    app_name: app.into(),
+                    title: app.into(),
+                    ..Default::default()
+                }
+                .finalize(),
+            )
+        })
+    }
+    async fn requested_installs(&self) -> Result<Vec<String>> {
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        Ok(self.requested.lock().clone())
+    }
+    async fn install_ended(&self, app: &str, installed: bool) -> Result<()> {
+        self.ended.lock().push((app.to_string(), installed));
+        Ok(())
     }
     async fn extra_info(&self, _: &str) -> Result<ExtraInfo> {
         Ok(ExtraInfo::default())
@@ -85,13 +111,16 @@ impl Store for LoginStore {
         _: InstallPlatform,
         _: &InstallInfoQuery,
     ) -> Result<InstallInfo> {
-        bail!("not supported")
+        Ok(InstallInfo::default())
     }
     async fn updatable_games(&self) -> Result<Vec<String>> {
         Ok(self.updates.lock().clone())
     }
-    async fn install(&self, _: &str, _: &InstallRequest, _: OpContext) -> Result<Outcome> {
-        bail!("not supported")
+    async fn install(&self, app: &str, _: &InstallRequest, _: OpContext) -> Result<Outcome> {
+        if app != "ok" {
+            bail!("not supported");
+        }
+        Ok(Outcome::Done)
     }
     async fn update(&self, _: &str, _: &UpdateRequest, _: OpContext) -> Result<Outcome> {
         bail!("not supported")
@@ -183,6 +212,94 @@ fn canceling_a_stopped_install_deletes_what_it_downloaded() {
     });
     assert_eq!(removed, [("deleted".to_string(), true)]);
     b.resume_downloads();
+}
+
+/// The outcomes `store` heard for `apps`, once `count` of them arrived.
+fn ends(b: &Backend, store: &LoginStore, apps: &[&str], count: usize) -> Vec<(String, bool)> {
+    b.runtime().block_on(async {
+        let mine = || {
+            let mut ended: Vec<_> = store.ended.lock().clone();
+            ended.retain(|(app, _)| apps.contains(&app.as_str()));
+            ended.sort_by(|a, b| a.0.cmp(&b.0));
+            ended
+        };
+        for _ in 0..500 {
+            if mine().len() >= count {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        mine()
+    })
+}
+
+fn sent(apps: &[&str]) -> Arc<LoginStore> {
+    let store = LoginStore::default();
+    *store.requested.lock() = apps.iter().map(|a| a.to_string()).collect();
+    Arc::new(store)
+}
+
+#[test]
+fn a_refresh_queues_requested_installs_and_says_how_each_ended() {
+    isolate_paths();
+    let apps = ["ok", "broken", "stopped"];
+    let store = sent(&apps);
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_for_tests(move |_, _| vec![dyn_store]).unwrap();
+    b.pause_downloads();
+    b.runtime()
+        .block_on(b.refresh_store(Runner::Gog, false))
+        .unwrap();
+    let id = |app: &str| irori_core::GameId::new(Runner::Gog, app);
+    assert!(b.is_queued(&id("ok")) && b.is_queued(&id("broken")));
+    b.cancel_download(&id("stopped"), true);
+    b.resume_downloads();
+
+    assert_eq!(
+        ends(&b, &store, &apps, 3),
+        [
+            ("broken".to_string(), false),
+            ("ok".to_string(), true),
+            ("stopped".to_string(), false),
+        ]
+    );
+}
+
+#[test]
+fn requested_installs_wait_outside_the_hours_for_unattended_downloads() {
+    use chrono::Timelike as _;
+    isolate_paths();
+    let store = sent(&["held"]);
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_for_tests(move |_, _| vec![dyn_store]).unwrap();
+    let hour = chrono::Local::now().hour();
+    let at = |ahead: u32| ((hour + ahead) % 24).to_string();
+    let hours = |from: String, until: String| {
+        b.settings.update_app(|s| {
+            s.auto_update_from = from;
+            s.auto_update_until = until;
+        });
+    };
+    hours(at(2), at(3));
+    b.runtime()
+        .block_on(b.refresh_store(Runner::Gog, false))
+        .unwrap();
+    hours(String::new(), String::new());
+
+    assert_eq!(store.asked.load(Ordering::SeqCst), 0);
+    assert!(!b.is_queued(&irori_core::GameId::new(Runner::Gog, "held")));
+}
+
+#[test]
+fn a_command_line_run_leaves_requested_installs_with_the_store() {
+    isolate_paths();
+    let store = sent(&["later"]);
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
+    b.runtime()
+        .block_on(b.refresh_store(Runner::Gog, false))
+        .unwrap();
+    assert_eq!(store.asked.load(Ordering::SeqCst), 0);
 }
 
 /// Title keys of the notices sent on `rx` so far.

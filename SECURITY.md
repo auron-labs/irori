@@ -92,6 +92,10 @@ With "own settings" on for a RetroArch game, Irori reads the user's `retroarch.c
 
 A signed-in RomM user can point Irori at RomM's library folder on this computer or a mounted network share (outside `Paths`, chosen in a folder picker; off by default). Irori reads each ROM's files there to compare their size and SHA-1 with the server's, and hands them to the emulator. It never writes, renames, moves or deletes anything in the folder: it is recorded in `state/other-launchers.json`, and deletions, moves, imports and RomM downloads that touch it are refused. Emulators that keep saves beside the game (mGBA, melonDS, DOSBox) get a downloaded copy instead. An emulator set to use its own settings follows its own save and state folders. A folder holding the home folder or one of Irori's own folders can't be chosen.
 
+### Installs queued in RomM
+
+On RomM 5.4 or later, a sign-in that allows device changes declares this computer to the user's own RomM server as accepting installs. A library refresh in the app then takes the installs queued there for this device and downloads those games into the usual install folder without further confirmation, so whoever controls that RomM account or server can start such downloads. They wait for the hours and metered-connection rule of automatic updates. Irori sends back only each request's outcome (done, already installed or failed).
+
 ## Network and Privacy Policy
 
 Irori collects zero telemetry, embeds no analytics SDKs, and does not upload crash dumps automatically.

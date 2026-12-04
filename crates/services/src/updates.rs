@@ -588,7 +588,7 @@ impl Backend {
     }
 
     /// What holds automatic updates back right now.
-    async fn auto_update_hold(&self, app: &AppSettings) -> Option<AutoUpdateHold> {
+    pub(crate) async fn auto_update_hold(&self, app: &AppSettings) -> Option<AutoUpdateHold> {
         use chrono::Timelike as _;
         let (from, until) = (
             update_hour(&app.auto_update_from),

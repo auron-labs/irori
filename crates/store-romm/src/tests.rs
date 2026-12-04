@@ -8,6 +8,7 @@ use serde_json::json;
 
 use super::*;
 
+mod installs;
 mod library_folder;
 mod playtime;
 
@@ -41,6 +42,7 @@ struct Server {
     refuse_plays: Mutex<bool>,
     /// The ROM property writes RomM stored, with their path.
     props: Mutex<Vec<(String, serde_json::Value)>>,
+    devices: Mutex<installs::DeviceServer>,
 }
 
 /// RomM's saves of one device, with the rules of its negotiate and upload
@@ -367,6 +369,7 @@ fn start_server() -> (TestServer, Arc<Server>) {
         plays: Default::default(),
         refuse_plays: Default::default(),
         props: Default::default(),
+        devices: Default::default(),
     });
     let s = state.clone();
     let server = TestServer::start(move |req| {
@@ -381,6 +384,8 @@ fn start_server() -> (TestServer, Arc<Server>) {
         let path = req.path.as_str();
         if path == "/api/users/me" {
             Resp::json(json!({"id": 1, "username": "samus"}))
+        } else if path.starts_with("/api/devices/") {
+            s.devices.lock().answer(req)
         } else if path == "/api/heartbeat" {
             Resp::json(json!({"SYSTEM": {"VERSION": *s.version.lock()}}))
         } else if path == "/api/play-sessions" {
