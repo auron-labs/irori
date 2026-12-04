@@ -234,6 +234,7 @@ pub fn hooks() -> Hooks {
         })),
         troubleshoot: Some(Arc::new(irori_game::open_troubleshooter)),
         add_to_library: Some(Arc::new(irori_library::open_sideload_dialog_for_path)),
+        sign_in_again: Some(Arc::new(irori_manage::sign_in_again)),
     }
 }
 

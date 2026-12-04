@@ -575,7 +575,9 @@ impl LaunchersSection {
             .debug_selector(move || format!("launcher-{id}-retry"))
             .small()
             .outline()
-            .label(t("manage.stores.source.try_again"))
+            .label(irori_ui::source_problems::fix_label(
+                irori_core::SourceFix::TryAgain,
+            ))
             .loading(self.scanning)
             .on_click(cx.listener(|this, _, _, cx| this.retry(cx)));
         Some(

@@ -45,6 +45,7 @@ mod xbox {
 }
 
 pub use accounts::AccountsView;
+pub use common::sign_in_again;
 pub use deals::set_deals_shown;
 pub use downloads::{
     DownloadCommand, DownloadsBadge, DownloadsPanel, DownloadsPill, DownloadsView,

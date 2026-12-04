@@ -19,9 +19,10 @@ use gpui_kit::{
     SharedString, Styled as _, Subscription, Task, Window, div,
 };
 use irori_core::settings::LauncherImports;
-use irori_core::{ImportSource, SourceState};
+use irori_core::{ImportSource, SourceFix};
 use irori_ui::components::{EmptyState, source_warning};
 use irori_ui::i18n::{t, t_args};
+use irori_ui::source_problems::{fix_label, import_message};
 use irori_ui::{backend, models};
 
 use crate::widgets::{group_header, group_panel};
@@ -311,25 +312,13 @@ impl ImportsPanel {
             .read(cx)
             .imports
             .get(&launcher.source()?)?;
-        let message = match status.state {
-            SourceState::Complete | SourceState::NotChecked => return None,
-            SourceState::Failed(_) => {
-                t_args("settings.imports.status.failed", &[("launcher", name)])
-            }
-            SourceState::Partial { skipped: 1, .. } => {
-                t_args("settings.imports.status.partial_one", &[("launcher", name)])
-            }
-            SourceState::Partial { skipped, .. } => t_args(
-                "settings.imports.status.partial_other",
-                &[("launcher", name), ("count", &skipped.to_string())],
-            ),
-        };
+        let message = import_message(name, status.state)?;
         let busy = self.busy.contains(&launcher);
         let retry = Button::new(ElementId::Name(format!("import-retry-{id}").into()))
             .debug_selector(move || format!("import-retry-{id}"))
             .outline()
             .small()
-            .label(t("settings.imports.status.try_again"))
+            .label(fix_label(SourceFix::TryAgain))
             .loading(busy)
             .disabled(busy)
             .on_click(cx.listener(move |this, _, window, cx| {

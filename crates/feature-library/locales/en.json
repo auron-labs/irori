@@ -647,6 +647,8 @@
   "library.stats.library.games_one": "{count} game",
   "library.stats.library.games_other": "{count} games",
   "library.stats.versus_so_far": "{change} vs {period} at this point",
+  "library.sources.hint_one": "Some games from {source} may be missing",
+  "library.sources.hint_other": "Some games may be missing from several sources",
   "library.status.canceled": "Canceled",
   "library.status.done": "Done",
   "library.status.error": "Error",

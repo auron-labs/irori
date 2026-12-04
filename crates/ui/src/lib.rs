@@ -42,6 +42,7 @@ mod rosetta_problem;
 mod sandbox_problem;
 pub mod save_backups;
 pub mod save_conflict;
+pub mod source_problems;
 pub mod state;
 pub mod style;
 pub mod system_notify;

@@ -271,7 +271,7 @@ impl BigPictureView {
             (false, false) => false,
         };
         let app = &m.settings.read(cx).app;
-        menu_items(
+        let mut items = menu_items(
             active,
             paused,
             app.ui.big_picture_scale,
@@ -279,7 +279,11 @@ impl BigPictureView {
             self.system_layout(),
             app.big_picture.sounds,
             (self.power_modes.as_ref(), &self.power),
-        )
+        );
+        if !self.sources.problems.read(cx).list().is_empty() {
+            items.insert(0, MenuItem::Sources);
+        }
+        items
     }
 
     pub(super) fn activate_menu_item(
@@ -345,6 +349,7 @@ impl BigPictureView {
             MenuItem::SoundOutput => self.switch_output(1, window, cx),
             MenuItem::QuitIrori => cx.quit(),
             MenuItem::PowerMode(_) => self.open_power_mode_chooser(),
+            MenuItem::Sources => self.open_sources(),
             MenuItem::Power(action) => self.overlay = Some(Overlay::Power { action, choice: 0 }),
         }
         cx.notify();

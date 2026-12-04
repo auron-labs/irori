@@ -13,6 +13,7 @@ pub(crate) mod remove;
 mod render_grid;
 mod render_list;
 mod sort;
+mod sources;
 mod tabs_manager;
 mod toolbar;
 
@@ -184,6 +185,7 @@ impl LibraryView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         crate::init(cx);
         let m = models(cx).clone();
+        let problems = irori_ui::source_problems::source_problems(cx);
         let ui = m.settings.read(cx).app.ui.clone();
 
         let search =
@@ -244,6 +246,7 @@ impl LibraryView {
             // A reordered queue moves the places queued covers show.
             cx.observe(&m.downloads, |_, _, cx| cx.notify()),
             cx.observe(&m.accounts, |_, _, cx| cx.notify()),
+            cx.observe(&problems, |_, _, cx| cx.notify()),
             cx.observe(&art, |_, _, cx| cx.notify()),
             cx.observe(&filters, |this, filters, cx| {
                 this.sync_tab_from_filter(filters, cx);
@@ -993,6 +996,7 @@ impl LibraryView {
         let actions = h_flex()
             .gap_2()
             .flex_shrink_0()
+            .children(sources::entry(cx))
             .child(
                 Button::new("library-refresh")
                     .outline()

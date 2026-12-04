@@ -37,6 +37,7 @@ mod page;
 mod power_mode;
 mod settings;
 mod sound;
+mod sources;
 mod spotlight;
 mod system;
 mod system_battery;
@@ -163,6 +164,10 @@ enum Overlay {
     PowerMode {
         choice: usize,
     },
+    /// The sources whose games may be missing, `ix` focused.
+    Sources {
+        ix: usize,
+    },
 }
 
 /// Where the Library tab's focus is.
@@ -230,6 +235,7 @@ pub struct BigPictureView {
     _battery_task: Task<()>,
     /// The sound outputs, read when the menu opens.
     outputs: sound::Outputs,
+    sources: sources::SourcesState,
     /// A switch of the sound output is under way.
     switching_output: bool,
     image_cache: Entity<LruImageCache>,
@@ -308,7 +314,17 @@ impl BigPictureView {
         let m = models(cx).clone();
         let search = cx
             .new(|cx| InputState::new(window, cx).placeholder(t("bigpicture.search.placeholder")));
+        let sources = sources::SourcesState::new(cx);
         let mut subscriptions = vec![
+            cx.observe(&sources.problems, |this: &mut Self, problems, cx| {
+                // Everything reads cleanly again: nothing left to list.
+                if problems.read(cx).list().is_empty()
+                    && matches!(this.overlay, Some(Overlay::Sources { .. }))
+                {
+                    this.overlay = None;
+                }
+                cx.notify();
+            }),
             cx.observe(&m.library, |this, _, cx| {
                 this.refresh(cx);
                 cx.notify();
@@ -428,6 +444,7 @@ impl BigPictureView {
             system_battery: None,
             _battery_task: Self::follow_system_battery(cx),
             outputs: Default::default(),
+            sources,
             switching_output: false,
             image_cache: LruImageCache::new(IMAGE_CACHE, cx),
             hero: None,
@@ -1242,6 +1259,7 @@ impl BigPictureView {
                 _ => {}
             },
             Overlay::PowerMode { choice } => self.power_mode_input(choice, input, window, cx),
+            Overlay::Sources { ix } => self.sources_input(ix, input, window, cx),
             Overlay::DeleteTheme { id, choice } => match input {
                 GamepadInput::Up
                 | GamepadInput::Down

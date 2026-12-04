@@ -26,6 +26,7 @@ use gpui_kit::{
 use irori_core::{Runner, SourceStatus, StoreAccount};
 use irori_ui::components::{PageHeader, SectionTitle};
 use irori_ui::i18n::{t, t_args};
+pub(crate) use irori_ui::source_problems::store_enabled;
 use irori_ui::{backend, models};
 
 use crate::common::{
@@ -192,16 +193,6 @@ pub(crate) fn store_icon(runner: Runner) -> Icon {
 /// Whether a store is opt-in (turned on or off rather than shown or hidden).
 fn store_is_opt_in(runner: Runner) -> bool {
     matches!(runner, Runner::Zoom | Runner::Itch | Runner::Xbox)
-}
-
-/// Whether an opt-in store is turned on (stores without a switch always are).
-pub(crate) fn store_enabled(app: &irori_core::AppSettings, runner: Runner) -> bool {
-    match runner {
-        Runner::Zoom => app.zoom_platform,
-        Runner::Itch => app.itch_io,
-        Runner::Xbox => app.xbox,
-        _ => true,
-    }
 }
 
 pub(crate) fn set_store_enabled(app: &mut irori_core::AppSettings, runner: Runner, on: bool) {

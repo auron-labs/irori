@@ -13,11 +13,11 @@ use gpui_kit::{
     IntoElement as _, ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _,
     Styled as _, Window, canvas, div, px, rems,
 };
-use irori_core::{SourceFix, SourceReason, SourceState, SourceStatus};
+use irori_core::{Runner, SourceFix, SourceState, SourceStatus, StoreAccount};
 use irori_services::Backend;
 use irori_ui::backend;
 use irori_ui::components::source_warning;
-use irori_ui::i18n::{t, t_args};
+use irori_ui::source_problems::{fix_label, store_message};
 
 use crate::accounts::StoreCard;
 use crate::login::open_account_login_dialog;
@@ -37,51 +37,25 @@ pub(crate) fn store_source_line(
     cx: &App,
 ) -> Option<AnyElement> {
     let runner = data.runner;
-    let args = [("store", runner.store_name())];
     let id = move |part: &str| format!("store-{part}-{}", runner.id());
     let line = v_flex().debug_selector(move || id("source")).gap_2();
-    let message = match status.state {
-        SourceState::Complete => return None,
-        SourceState::NotChecked => {
-            return Some(
-                line.text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(t("manage.stores.source.offline"))
-                    .into_any_element(),
-            );
-        }
-        SourceState::Failed(SourceReason::SignedOut) => {
-            t_args("manage.stores.source.signed_out", &args)
-        }
-        SourceState::Failed(SourceReason::Unreachable) => {
-            t_args("manage.stores.source.unreachable", &args)
-        }
-        SourceState::Failed(SourceReason::GamePassCatalog)
-        | SourceState::Partial {
-            reason: SourceReason::GamePassCatalog,
-            ..
-        } => t("manage.stores.source.game_pass_catalog"),
-        SourceState::Partial { skipped: 1, .. } => t("manage.stores.source.skipped_one"),
-        SourceState::Partial { skipped, .. } => t_args(
-            "manage.stores.source.skipped_other",
-            &[("count", &skipped.to_string())],
-        ),
-        // The folder reasons are shown on their folder's row.
-        SourceState::Failed(_) => t_args("manage.stores.source.unreadable", &args),
-    };
+    let message = store_message(runner, status.state)?;
+    if status.state == SourceState::NotChecked {
+        return Some(
+            line.text_sm()
+                .text_color(cx.theme().muted_foreground)
+                .child(message)
+                .into_any_element(),
+        );
+    }
     let fix = status.fix().and_then(|fix| match fix {
         SourceFix::SignInAgain => {
-            let slot = data
-                .accounts
-                .iter()
-                .find(|a| a.expired.is_some())
-                .or_else(|| data.accounts.iter().find(|a| a.signed_in))
-                .map(|a| a.slot.clone());
+            let slot = expired_slot(&data.accounts);
             Some(
                 Button::new("source-sign-in")
                     .debug_selector(move || id("sign-in"))
                     .small()
-                    .label(t("manage.stores.source.sign_in"))
+                    .label(fix_label(SourceFix::SignInAgain))
                     .on_click(move |_, window, cx| {
                         open_account_login_dialog(runner, slot.clone(), window, cx);
                     }),
@@ -92,7 +66,7 @@ pub(crate) fn store_source_line(
                 .debug_selector(move || id("retry"))
                 .small()
                 .outline()
-                .label(t("manage.stores.source.try_again"))
+                .label(fix_label(SourceFix::TryAgain))
                 .loading(retrying)
                 .on_click(retry),
         ),
@@ -109,6 +83,22 @@ pub(crate) fn store_source_line(
         )
         .into_any_element(),
     )
+}
+
+/// The account "Sign in again" logs in to: the refused one, else the one in
+/// use.
+fn expired_slot(accounts: &[StoreAccount]) -> Option<String> {
+    accounts
+        .iter()
+        .find(|a| a.expired.is_some())
+        .or_else(|| accounts.iter().find(|a| a.signed_in))
+        .map(|a| a.slot.clone())
+}
+
+/// Open the login dialog for a store whose saved login was refused.
+pub fn sign_in_again(runner: Runner, window: &mut Window, cx: &mut App) {
+    let slot = expired_slot(irori_ui::models(cx).accounts.read(cx).accounts(runner));
+    open_account_login_dialog(runner, slot, window, cx);
 }
 
 /// Run a synchronous queue/settings mutation of the backend on its blocking

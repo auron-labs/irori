@@ -85,16 +85,21 @@ pub fn notice_route(notice: &Notice) -> Option<Route> {
         return Some(Route::Deal(key.clone()));
     }
     if let Some(runner) = notice.source {
-        return Some(match runner {
-            Runner::Emulation => Route::RomFolders,
-            Runner::Romm => Route::Accounts,
-            _ => Route::StoreCards,
-        });
+        return Some(source_route(runner));
     }
     if notice.imports {
         return Some(Route::Settings("advanced/imports".into()));
     }
     notice.account.map(|_| Route::Accounts)
+}
+
+/// The page holding a source's card.
+pub(crate) fn source_route(runner: Runner) -> Route {
+    match runner {
+        Runner::Emulation => Route::RomFolders,
+        Runner::Romm => Route::Accounts,
+        _ => Route::StoreCards,
+    }
 }
 
 fn post(title: SharedString, body: SharedString, route: Option<Route>, cx: &mut App) {

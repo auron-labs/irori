@@ -2,6 +2,7 @@
 //! real backend with an in-memory store.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Once};
 use std::time::{Duration, Instant};
 
@@ -25,6 +26,8 @@ use crate::view::LibraryView;
 
 struct MemoryStore {
     games: Vec<Arc<GameInfo>>,
+    /// Refreshing fails while set.
+    refusing: AtomicBool,
 }
 
 impl MemoryStore {
@@ -54,6 +57,7 @@ impl MemoryStore {
             )
         };
         Arc::new(Self {
+            refusing: AtomicBool::new(false),
             games: vec![
                 game("1", "Alan Wake", false),
                 game("2", "Celeste", true),
@@ -89,6 +93,9 @@ impl Store for MemoryStore {
         Ok(())
     }
     async fn refresh(&self, _: bool) -> Result<()> {
+        if self.refusing.load(Ordering::SeqCst) {
+            bail!("unexpected answer");
+        }
         Ok(())
     }
     fn games(&self) -> Vec<Arc<GameInfo>> {
@@ -167,11 +174,15 @@ fn isolate_paths() -> std::path::PathBuf {
 /// Start a backend over the in-memory store, install the UI layer and wait
 /// until the library model holds the store's games.
 fn start(cx: &mut TestAppContext) -> TestBackend {
+    start_over(cx, MemoryStore::new())
+}
+
+fn start_over(cx: &mut TestAppContext, store: Arc<MemoryStore>) -> TestBackend {
     let guard = UI_TEST_LOCK.lock();
     let root = isolate_paths();
     let _ = std::fs::remove_dir_all(&root);
     cx.executor().allow_parking();
-    let store: DynStore = MemoryStore::new();
+    let store: DynStore = store;
     let backend = Backend::start_for_tests(move |_, _| vec![store]).expect("backend starts");
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -3883,4 +3894,64 @@ fn look_popover_categories_pill_and_open_look_helper(cx: &mut TestAppContext) {
         settle(cx);
     }
     assert!(!backend.settings.app().ui.cover_categories);
+}
+
+#[gpui_kit::test]
+fn a_source_that_failed_gets_one_entry_that_opens_its_card(cx: &mut TestAppContext) {
+    let store = MemoryStore::new();
+    let backend = start_over(cx, store.clone());
+    let (window, _view) = cx
+        .update(|cx| {
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        Default::default(),
+                        size(px(1280.), px(800.)),
+                    ))),
+                    ..Default::default()
+                },
+                cx,
+                |window, cx| cx.new(|cx| LibraryView::new(window, cx)),
+            )
+        })
+        .expect("window opens");
+    let mut vcx = gpui_kit::VisualTestContext::from_window(window, cx);
+    let entry = |vcx: &mut gpui_kit::VisualTestContext| {
+        vcx.run_until_parked();
+        vcx.update(|window, cx| {
+            window.refresh();
+            let _ = window.draw(cx);
+        });
+        vcx.debug_bounds("library-source-problems")
+    };
+    assert!(entry(&mut vcx).is_none(), "nothing while all reads well");
+
+    let refresh = |refusing: bool| {
+        store.refusing.store(refusing, Ordering::SeqCst);
+        let b = backend.clone();
+        backend.spawn(async move { b.refresh_store(Runner::Gog, false).await });
+    };
+    let wait_until = |vcx: &mut gpui_kit::VisualTestContext, shown: bool| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let bounds = entry(vcx);
+            if bounds.is_some() == shown {
+                return bounds;
+            }
+            assert!(Instant::now() < deadline, "entry shown: {}", !shown);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    refresh(true);
+    let bounds = wait_until(&mut vcx, true).expect("entry is shown");
+    vcx.simulate_click(bounds.center(), Default::default());
+    vcx.update(|_, cx| {
+        assert_eq!(
+            irori_ui::nav::navigator(cx).read(cx).current(),
+            &irori_ui::Route::StoreCards
+        );
+    });
+
+    refresh(false);
+    wait_until(&mut vcx, false);
 }
