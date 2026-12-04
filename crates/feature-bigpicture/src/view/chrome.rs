@@ -370,6 +370,13 @@ impl BigPictureView {
             ];
         }
         match &self.overlay {
+            Some(Overlay::Sources { .. }) => {
+                return vec![
+                    (vec![Up, Down], t("bigpicture.hint.choose")),
+                    one(Confirm, "bigpicture.hint.select"),
+                    one(Back, "bigpicture.hint.close"),
+                ];
+            }
             Some(Overlay::PowerMode { .. }) => {
                 return vec![
                     (vec![Up, Down], t("bigpicture.hint.choose")),

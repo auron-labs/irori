@@ -45,6 +45,7 @@ use irori_launchers::{
     LauncherKind as Launcher, LauncherSignIn, LauncherStatus, LaunchersStore, XboxAccountStatus,
     XboxStatus,
 };
+use irori_ui::components::source_warning;
 use irori_ui::i18n::{t, t_args};
 use irori_ui::{backend, models};
 
@@ -191,6 +192,8 @@ pub struct LaunchersSection {
     xbox: Option<XboxStatus>,
     xbox_account: XboxAccountStatus,
     signing_out: bool,
+    /// Looking for games again.
+    scanning: bool,
     wines: Vec<WineInstallation>,
     wine_select: Entity<SelectState<Vec<WineChoice>>>,
     running: HashMap<Launcher, Arc<Mutex<Live>>>,
@@ -215,6 +218,7 @@ impl LaunchersSection {
             xbox: None,
             xbox_account: XboxAccountStatus::default(),
             signing_out: false,
+            scanning: false,
             wines: Vec::new(),
             wine_select,
             running: HashMap::new(),
@@ -308,6 +312,9 @@ impl LaunchersSection {
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.running.remove(&launcher);
+                if result.is_ok() {
+                    backend(cx).note_scan(Runner::Launchers);
+                }
                 if let Err(e) = result {
                     notify_error(
                         t_args(
@@ -358,10 +365,11 @@ impl LaunchersSection {
         let Some(store) = launchers_store(cx) else {
             return;
         };
+        let b = backend(cx);
         let task = irori_ui::run(cx, async move {
             match action {
                 Action::Open => store.open(launcher).await,
-                Action::Scan => irori_core::Store::refresh(store.as_ref(), false).await,
+                Action::Scan => b.refresh_store(Runner::Launchers, false).await,
                 Action::Close => store.close(launcher).await,
                 Action::Forget => store.forget(launcher).await,
             }
@@ -377,6 +385,9 @@ impl LaunchersSection {
         cx.spawn_in(window, async move |this, cx| {
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| {
+                if action == Action::Forget && result.is_ok() {
+                    backend(cx).note_scan(Runner::Launchers);
+                }
                 if let Err(e) = result {
                     notify_error(failed(), &e, window, cx);
                 }
@@ -456,6 +467,9 @@ impl LaunchersSection {
             };
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| {
+                if result.is_ok() {
+                    backend(cx).note_scan(Runner::Launchers);
+                }
                 if let Err(e) = result {
                     notify_error(
                         t_args(
@@ -479,11 +493,12 @@ impl LaunchersSection {
             return;
         };
         ensure_third_party_launchers_enabled(cx);
+        let b = backend(cx);
         let task = irori_ui::run(cx, async move {
             if open {
                 store.open_xbox_app().await
             } else {
-                irori_core::Store::refresh(store.as_ref(), false).await
+                b.refresh_store(Runner::Launchers, false).await
             }
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -504,6 +519,82 @@ impl LaunchersSection {
             });
         })
         .detach();
+    }
+
+    /// Read the launchers' games again from a card's warning.
+    fn retry(&mut self, cx: &mut Context<Self>) {
+        if self.scanning {
+            return;
+        }
+        self.scanning = true;
+        cx.notify();
+        let b = backend(cx);
+        let task = irori_ui::run(cx, async move {
+            b.refresh_store(Runner::Launchers, false).await
+        });
+        cx.spawn(async move |this, cx| {
+            // The card shows how it went, from the status the backend kept.
+            if let Err(e) = task.await {
+                tracing::debug!("scanning the launchers: {e:#}");
+            }
+            let _ = this.update(cx, |this, cx| {
+                this.scanning = false;
+                this.refresh_statuses(cx);
+            });
+        })
+        .detach();
+    }
+
+    /// What the last scan couldn't read for a card, with the fix. Nothing
+    /// while the launchers' games aren't shown.
+    fn render_skipped(
+        &self,
+        id: &'static str,
+        name: &str,
+        skipped: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let m = models(cx);
+        if skipped == 0 || !m.settings.read(cx).app.third_party_launchers {
+            return None;
+        }
+        let checked_at = m
+            .accounts
+            .read(cx)
+            .sources
+            .get(&Runner::Launchers)
+            .map(|s| s.checked_at);
+        let message = match skipped {
+            1 => t_args("manage.launchers.skipped_one", &[("launcher", name)]),
+            n => t_args(
+                "manage.launchers.skipped_other",
+                &[("count", &n.to_string()), ("launcher", name)],
+            ),
+        };
+        let retry = Button::new("source-retry")
+            .debug_selector(move || format!("launcher-{id}-retry"))
+            .small()
+            .outline()
+            .label(irori_ui::source_problems::fix_label(
+                irori_core::SourceFix::TryAgain,
+            ))
+            .loading(self.scanning)
+            .on_click(cx.listener(|this, _, _, cx| this.retry(cx)));
+        Some(
+            source_warning(
+                v_flex()
+                    .debug_selector(move || format!("launcher-{id}-source"))
+                    .gap_2(),
+                ElementId::Name(format!("launcher-alert-{id}").into()),
+                message,
+                checked_at,
+                Some(retry),
+                // The launchers' warnings are in the log only.
+                None,
+                cx,
+            )
+            .into_any_element(),
+        )
     }
 
     /// Sign out of the Xbox account.
@@ -651,6 +742,7 @@ impl LaunchersSection {
 
     /// The Xbox app's card: its games on Windows, a note elsewhere.
     fn render_xbox_card(&self, status: XboxStatus, cx: &mut Context<Self>) -> AnyElement {
+        let skipped = self.render_skipped("xbox", irori_launchers::XBOX_APP, status.skipped, cx);
         let muted = cx.theme().muted_foreground;
         let name = irori_launchers::XBOX_APP;
         let state = match (status.supported, status.app_installed, status.games) {
@@ -744,12 +836,19 @@ impl LaunchersSection {
                     .text_color(muted)
                     .child(t("manage.launchers.about.xbox")),
             )
+            .children(skipped)
             .child(footer)
             .children(self.render_xbox_account(cx))
             .into_any_element()
     }
 
     fn render_card(&self, status: &LauncherStatus, cx: &mut Context<Self>) -> AnyElement {
+        let skipped = self.render_skipped(
+            status.launcher.id(),
+            status.launcher.display_name(),
+            status.skipped,
+            cx,
+        );
         let muted = cx.theme().muted_foreground;
         let launcher = status.launcher;
         let name = launcher.display_name();
@@ -1001,6 +1100,7 @@ impl LaunchersSection {
                         )
                     }),
             )
+            .children(skipped)
             .child(h_flex().justify_end().child(actions))
             .into_any_element()
     }

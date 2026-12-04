@@ -75,6 +75,7 @@ type GamePanelFn = Arc<dyn Fn(GameId, GamePanel, &mut Window, &mut App) -> AnyVi
 type GameSettingsFn = Arc<dyn Fn(GameId, CloseFn, &mut Window, &mut App) -> AnyView>;
 type LutrisFn = Arc<dyn Fn(&mut App) -> Task<Result<LutrisSummary>>>;
 type OpenFn = Arc<dyn Fn(&mut Window, &mut App)>;
+type RouteFn = Arc<dyn Fn(&crate::Route, &mut App)>;
 type StorePageFn = Arc<dyn Fn(Runner, String, &mut Window, &mut App)>;
 type UnlocksFn = Arc<dyn Fn(GameId, Vec<irori_core::Achievement>, &mut App) -> bool>;
 type GameFn = Arc<dyn Fn(GameId, &mut Window, &mut App)>;
@@ -83,6 +84,7 @@ type ResolveLaunchErrorFn =
     Arc<dyn Fn(&GameId, LaunchParams, &anyhow::Error, &mut Window, &mut App) -> bool>;
 type GameViewFn = Arc<dyn Fn(GameId, &mut Window, &mut App) -> AnyView>;
 type PathFn = Arc<dyn Fn(PathBuf, &mut Window, &mut App)>;
+type SignInFn = Arc<dyn Fn(Runner, &mut Window, &mut App)>;
 type ViewFn = Arc<dyn Fn(&mut Window, &mut App) -> AnyView>;
 
 /// The library's suggestion to read the Steam library from the Steam client
@@ -162,12 +164,30 @@ pub struct Hooks {
     /// Open the "Add game" dialog pre-filled for a local file or folder
     /// (lives in the library feature, which the manage feature doesn't depend on).
     pub add_to_library: Option<PathFn>,
+    /// Open the login dialog for a store whose saved login was refused (the
+    /// management screens, which Big Picture doesn't depend on).
+    pub sign_in_again: Option<SignInFn>,
+    /// Open the tab a route names on a page that may already be showing
+    /// (those pages are the management screens').
+    pub show_route_tab: Option<RouteFn>,
 }
 
 impl Global for Hooks {}
 
 pub fn install(hooks: Hooks, cx: &mut App) {
     cx.set_global(hooks);
+}
+
+/// Log in again to a store whose saved login was refused; without the hook,
+/// open its card, where the button is.
+pub fn sign_in_again(runner: Runner, window: &mut Window, cx: &mut App) {
+    match cx
+        .try_global::<Hooks>()
+        .and_then(|h| h.sign_in_again.clone())
+    {
+        Some(open) => open(runner, window, cx),
+        None => crate::navigate(crate::system_notify::source_route(runner), cx),
+    }
 }
 
 /// Import accounts, installs, settings and library data from Heroic.
@@ -178,6 +198,16 @@ pub fn import_from_heroic(cx: &mut App) -> Task<Result<ImportSummary>> {
     match hook {
         Some(f) => f(cx),
         None => Task::ready(Err(anyhow::anyhow!("import is not available"))),
+    }
+}
+
+/// Have the page of `route` show the tab it names.
+pub fn show_route_tab(route: &crate::Route, cx: &mut App) {
+    if let Some(show) = cx
+        .try_global::<Hooks>()
+        .and_then(|h| h.show_route_tab.clone())
+    {
+        show(route, cx);
     }
 }
 

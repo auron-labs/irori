@@ -18,7 +18,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
-use irori_core::{GameId, GameOverrides, Runner, Store as _};
+use irori_core::{GameId, GameOverrides, ImportSource, Runner, Store as _};
 use irori_extras::lutris_import::{self, ImportKind, LutrisDirs, LutrisPlan, PlannedGame};
 use irori_extras::wine_launchers::{bottles, faugus};
 use irori_services::Backend;
@@ -74,6 +74,49 @@ pub(crate) async fn import_lutris(
         !installs.is_empty(),
         "No Lutris library was found on this computer"
     );
+    read_lutris(backend, sideload, emulation, installs, only_new).await
+}
+
+/// Record how an import from `source` ended on its launcher.
+pub(crate) fn note(backend: &Backend, source: ImportSource, result: &Result<LutrisSummary>) {
+    match result {
+        Ok(summary) => {
+            // Games that couldn't be added; the ones left out on purpose
+            // (not installed, unsupported) aren't problems with the import.
+            let failed = summary
+                .skipped
+                .iter()
+                .filter(|game| game.reason == "failed")
+                .map(|game| {
+                    let error = game.detail.as_deref().unwrap_or_default();
+                    format!("adding {}: {error}", game.title)
+                });
+            let problems: Vec<String> = summary.warnings.iter().cloned().chain(failed).collect();
+            backend.note_import(source, Ok(&problems));
+        }
+        Err(e) => backend.note_import(source, Err(e)),
+    }
+}
+
+pub(crate) async fn read_lutris(
+    backend: &Backend,
+    sideload: Option<Arc<SideloadStore>>,
+    emulation: Option<Arc<irori_emulation::EmulationStore>>,
+    installs: Vec<LutrisDirs>,
+    only_new: bool,
+) -> Result<LutrisSummary> {
+    let result = lutris_installs(backend, sideload, emulation, installs, only_new).await;
+    note(backend, ImportSource::Lutris, &result);
+    result
+}
+
+async fn lutris_installs(
+    backend: &Backend,
+    sideload: Option<Arc<SideloadStore>>,
+    emulation: Option<Arc<irori_emulation::EmulationStore>>,
+    installs: Vec<LutrisDirs>,
+    only_new: bool,
+) -> Result<LutrisSummary> {
     let mut summary = LutrisSummary::default();
     let mut folders = Vec::new();
     for dirs in installs {
@@ -162,6 +205,26 @@ pub(crate) async fn import_bottles_with(
         !installs.is_empty(),
         "No Bottles bottles were found on this computer"
     );
+    read_bottles(backend, sideload, installs, only_new).await
+}
+
+pub(crate) async fn read_bottles(
+    backend: &Backend,
+    sideload: Option<Arc<SideloadStore>>,
+    installs: Vec<bottles::BottlesDirs>,
+    only_new: bool,
+) -> Result<LutrisSummary> {
+    let result = bottles_installs(backend, sideload, installs, only_new).await;
+    note(backend, ImportSource::Bottles, &result);
+    result
+}
+
+async fn bottles_installs(
+    backend: &Backend,
+    sideload: Option<Arc<SideloadStore>>,
+    installs: Vec<bottles::BottlesDirs>,
+    only_new: bool,
+) -> Result<LutrisSummary> {
     let mut summary = LutrisSummary {
         launcher: Some(BOTTLES.into()),
         ..Default::default()
@@ -209,6 +272,26 @@ pub(crate) async fn import_faugus_with(
         !files.is_empty(),
         "No Faugus Launcher game list was found on this computer"
     );
+    read_faugus(backend, sideload, files, only_new).await
+}
+
+pub(crate) async fn read_faugus(
+    backend: &Backend,
+    sideload: Option<Arc<SideloadStore>>,
+    files: Vec<std::path::PathBuf>,
+    only_new: bool,
+) -> Result<LutrisSummary> {
+    let result = faugus_files(backend, sideload, files, only_new).await;
+    note(backend, ImportSource::Faugus, &result);
+    result
+}
+
+async fn faugus_files(
+    backend: &Backend,
+    sideload: Option<Arc<SideloadStore>>,
+    files: Vec<std::path::PathBuf>,
+    only_new: bool,
+) -> Result<LutrisSummary> {
     let mut summary = LutrisSummary {
         launcher: Some(FAUGUS.into()),
         ..Default::default()

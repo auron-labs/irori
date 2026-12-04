@@ -1017,6 +1017,9 @@ pub fn install_platforms(game: &GameInfo) -> Vec<InstallPlatform> {
 /// Entries of the quick menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuItem {
+    /// Opens the sources whose games may be missing; listed only while there
+    /// are some.
+    Sources,
     PauseDownloads,
     ResumeDownloads,
     /// Switches the sound output (Left and Right too); its label names the
@@ -1094,6 +1097,7 @@ impl MenuItem {
                 unreachable!("handled above")
             }
             MenuItem::Themes => "bigpicture.menu.themes",
+            MenuItem::Sources => "bigpicture.sources.title",
             MenuItem::PowerMode(_) => "bigpicture.menu.power_mode_choose",
             MenuItem::SoundOutput => "bigpicture.overlay.output",
             MenuItem::PauseDownloads => "bigpicture.menu.pause_downloads",
@@ -1108,6 +1112,7 @@ impl MenuItem {
 
     pub fn icon(self) -> IconName {
         match self {
+            MenuItem::Sources => IconName::TriangleAlert,
             MenuItem::PauseDownloads => IconName::CircleStop,
             MenuItem::ResumeDownloads => IconName::Play,
             MenuItem::SoundOutput => IconName::Volume2,
@@ -1131,6 +1136,7 @@ impl MenuItem {
 
     pub fn id(self) -> &'static str {
         match self {
+            MenuItem::Sources => "bp-menu-sources",
             MenuItem::PauseDownloads => "bp-menu-pause",
             MenuItem::ResumeDownloads => "bp-menu-resume",
             MenuItem::SoundOutput => "bp-menu-sound-output",

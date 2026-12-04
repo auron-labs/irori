@@ -6,6 +6,7 @@ use std::sync::Arc;
 use gpui_kit::{App, AppContext as _};
 use irori_core::{DynStore, EventBus, SettingsFn, Store};
 use irori_services::{MultiAccountStore, SlotDirs};
+use irori_ui::Route;
 use irori_ui::hooks::{Hooks, ImportSummary};
 
 /// A store crate's constructor for one more account (`for_account`).
@@ -234,6 +235,12 @@ pub fn hooks() -> Hooks {
         })),
         troubleshoot: Some(Arc::new(irori_game::open_troubleshooter)),
         add_to_library: Some(Arc::new(irori_library::open_sideload_dialog_for_path)),
+        sign_in_again: Some(Arc::new(irori_manage::sign_in_again)),
+        show_route_tab: Some(Arc::new(|route, cx| match route {
+            Route::StoreCards => irori_manage::request_stores_tab("stores", cx),
+            Route::RomFolders => irori_manage::request_rom_folders(cx),
+            _ => {}
+        })),
     }
 }
 
@@ -359,11 +366,16 @@ fn import_from_heroic(cx: &mut App) -> gpui_kit::Task<anyhow::Result<ImportSumma
         tracing::info!("importing from Heroic's folder {}", dir.display());
         let mut summary = ImportSummary::default();
         let imports = HEROIC_IMPORTS;
+        let mut failed = Vec::new();
         for (name, import) in imports {
             let d = dir.clone();
             match tokio::task::spawn_blocking(move || import(&d)).await? {
                 Ok(()) => summary.stores.push(name.to_string()),
-                Err(e) => tracing::warn!("importing {name} from Heroic: {e:#}"),
+                Err(e) => {
+                    // A later step may fail before the import is recorded.
+                    tracing::warn!("importing {name} from Heroic: {e:#}");
+                    failed.push(format!("{name}: {e:#}"));
+                }
             }
         }
         for store in backend.stores() {
@@ -371,7 +383,7 @@ fn import_from_heroic(cx: &mut App) -> gpui_kit::Task<anyhow::Result<ImportSumma
                 tracing::warn!("re-initialising {}: {e:#}", store.runner().store_name());
             }
         }
-        crate::import::apply_launcher_data(&backend, &dir, &mut summary).await?;
+        crate::import::apply_launcher_data(&backend, &dir, &mut summary, failed).await?;
         backend.refresh_all(false).await;
         Ok(summary)
     })

@@ -74,11 +74,22 @@ impl Pages {
             },
             Route::WineManager => self.settings_view("wine-manager", window, cx),
             Route::Emulators => self.settings_view("emulators", window, cx),
+            Route::RomFolders => {
+                irori_manage::request_rom_folders(cx);
+                self.settings_view("emulators", window, cx)
+            }
             Route::Accounts => self.settings_view("accounts", window, cx),
             Route::Stores => cached(&mut self.stores, || {
                 cx.new(|cx| irori_manage::StoresView::new(window, cx))
                     .into()
             }),
+            Route::StoreCards => {
+                irori_manage::request_stores_tab("stores", cx);
+                cached(&mut self.stores, || {
+                    cx.new(|cx| irori_manage::StoresView::new(window, cx))
+                        .into()
+                })
+            }
             Route::Deal(key) => {
                 irori_manage::request_deal(key, cx);
                 cached(&mut self.stores, || {

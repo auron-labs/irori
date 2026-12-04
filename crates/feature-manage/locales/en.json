@@ -717,6 +717,8 @@
   "manage.onboarding.bottles.description": "Irori can add the programs set up in your bottles, each with its bottle as its Wine prefix. Bottles stays as it is.",
   "manage.onboarding.faugus.description": "Irori can add your Faugus Launcher games with their prefixes, Proton or Wine builds and launch options. Faugus Launcher stays as it is.",
   "manage.onboarding.playnite.description": "Irori can bring over Playnite’s games, art and playtime. Playnite must be closed while it reads; Playnite stays as it is.",
+  "manage.launchers.skipped_one": "1 item from {launcher} couldn’t be read, so games may be missing",
+  "manage.launchers.skipped_other": "{count} items from {launcher} couldn’t be read, so games may be missing",
   "manage.launchers.title": "Other launchers",
   "manage.launchers.description": "Set up third-party launchers in isolated Wine prefixes.",
   "manage.launchers.description_windows": "Show games from third-party launchers in your library.",

@@ -220,7 +220,15 @@ impl BigPictureView {
                                     .unwrap_or_else(|| t("bigpicture.menu.no_downloads")),
                             ),
                     )
-                    .children(rows)
+                    .child(
+                        v_flex()
+                            .id("bp-menu-rows")
+                            .min_h_0()
+                            .gap_2()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.menu_scroll)
+                            .children(rows),
+                    )
                     .with_animation(
                         "bp-menu-in",
                         Animation::new(STANDARD).with_easing(gpui_kit::ease_out_quint()),
@@ -270,6 +278,7 @@ impl BigPictureView {
                 cx,
             ),
             Overlay::PowerMode { choice } => self.power_mode_dialog(choice, c, m, cx),
+            Overlay::Sources { focused } => self.sources_dialog(focused, c, m, cx),
             Overlay::DeleteTheme { id, choice } => {
                 let name = self
                     .look

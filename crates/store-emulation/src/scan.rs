@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
+use crate::report::FolderReport;
 use irori_engines::rom_names::{self as names, RomName};
 use irori_engines::systems::{self, System, dos_program, is_dos_program};
 use serde::{Deserialize, Serialize};
@@ -78,6 +79,10 @@ pub struct Scanned {
     pub cache: ScanCache,
     /// Game-like files no system claims.
     pub unrecognized: usize,
+    /// What each of the roots held that wasn't read, in their order.
+    pub reports: Vec<FolderReport>,
+    /// The root being scanned.
+    report: FolderReport,
 }
 
 /// A stable id for the game at `source` (its first disc or folder).
@@ -100,21 +105,26 @@ pub fn scan(
 ) -> Scanned {
     let mut out = Scanned::default();
     for root in roots {
+        let before = out.entries.len();
         if crate::exo::is_exo_root(root) {
-            out.entries.extend(crate::exo::scan_root(root, root));
+            let entries = crate::exo::scan_root(root, root, &mut out.report.exo_unread);
+            out.entries.extend(entries);
             progress(out.entries.len());
-            continue;
+        } else {
+            let hint = root
+                .file_name()
+                .and_then(|n| systems::by_folder(&n.to_string_lossy()));
+            let mut stack = vec![(root.clone(), hint, 0usize)];
+            while let Some((dir, hint, depth)) = stack.pop() {
+                scan_dir(
+                    &dir, root, hint, depth, previous, playlists, &mut out, &mut stack,
+                );
+                progress(out.entries.len());
+            }
         }
-        let hint = root
-            .file_name()
-            .and_then(|n| systems::by_folder(&n.to_string_lossy()));
-        let mut stack = vec![(root.clone(), hint, 0usize)];
-        while let Some((dir, hint, depth)) = stack.pop() {
-            scan_dir(
-                &dir, root, hint, depth, previous, playlists, &mut out, &mut stack,
-            );
-            progress(out.entries.len());
-        }
+        out.report.games = out.entries.len() - before;
+        out.unrecognized += out.report.unrecognized;
+        out.reports.push(std::mem::take(&mut out.report));
     }
     out.entries.sort_by_key(|e| e.title.to_lowercase());
     out
@@ -139,14 +149,25 @@ fn scan_dir(
     out: &mut Scanned,
     stack: &mut Vec<(PathBuf, Option<&'static System>, usize)>,
 ) {
-    let Ok(read) = std::fs::read_dir(dir) else {
-        return;
+    let read = match std::fs::read_dir(dir) {
+        Ok(read) => read,
+        Err(e) => {
+            tracing::warn!("reading {}: {e}", dir.display());
+            if depth == 0 {
+                out.report.failed = Some(e.kind());
+            } else {
+                out.report.unreadable += 1;
+            }
+            return;
+        }
     };
     let mut files = Vec::new();
     let mut dirs = Vec::new();
     for entry in read.flatten() {
         let name = entry.file_name();
-        if name.to_string_lossy().starts_with('.') {
+        let name = name.to_string_lossy();
+        // The system's own folders at a drive's top, closed to everyone else.
+        if name.starts_with('.') || name == "lost+found" || name == "System Volume Information" {
             continue;
         }
         let Ok(meta) = entry.metadata() else { continue };
@@ -167,7 +188,7 @@ fn scan_dir(
     // Folder games: each subfolder of a DOS or ScummVM folder is one game.
     if let Some(system) = hint.filter(|s| s.folder_games) {
         for game in &dirs {
-            folder_games(system, game, dir, root, 0, &mut out.entries);
+            folder_games(system, game, dir, root, 0, out);
         }
         // Disc images of a system whose games are otherwise folders
         // (PlayStation 3 `.iso` files) are games of their own; nothing
@@ -209,7 +230,8 @@ fn scan_dir(
     let mut rest = Vec::with_capacity(dirs.len());
     for sub in dirs {
         if crate::exo::is_exo_root(&sub) {
-            out.entries.extend(crate::exo::scan_root(&sub, root));
+            let entries = crate::exo::scan_root(&sub, root, &mut out.report.exo_unread);
+            out.entries.extend(entries);
             continue;
         }
         match marked_disc_folder(&sub) {
@@ -286,7 +308,7 @@ fn scan_files(
         );
         let Some(system) = system else {
             if is_game_like(&path) {
-                out.unrecognized += 1;
+                out.report.unrecognized += 1;
             }
             continue;
         };
@@ -404,22 +426,27 @@ fn folder_games(
     top: &Path,
     root: &Path,
     depth: usize,
-    out: &mut Vec<RomEntry>,
+    out: &mut Scanned,
 ) {
     if let Some(entry) = folder_game(system, folder, top, root) {
         // A patch or add-on beside the games (RPCS3's `dev_hdd0/game`) is
         // not a game.
         if !systems::folder_is_game_data(system, folder) {
-            out.push(entry);
+            out.entries.push(entry);
         }
         return;
     }
+    let read = match std::fs::read_dir(folder) {
+        Ok(read) => read,
+        Err(e) => {
+            tracing::warn!("reading {}: {e}", folder.display());
+            out.report.unreadable += 1;
+            return;
+        }
+    };
     if system.folder_main.is_empty() || depth >= NESTED_DEPTH {
         return;
     }
-    let Ok(read) = std::fs::read_dir(folder) else {
-        return;
-    };
     let mut subs = Vec::new();
     let mut images = Vec::new();
     for e in read.flatten() {
@@ -439,7 +466,7 @@ fn folder_games(
     for (path, size) in images {
         let system = systems::disc_system(&path).unwrap_or(system);
         let (name, stem) = image_name(system, &path);
-        out.push(RomEntry {
+        out.entries.push(RomEntry {
             app_name: app_name_of(&system.id, &path),
             system: system.id.clone(),
             tags: name.lone_tags(),
@@ -647,6 +674,24 @@ mod tests {
             ]
         );
         assert_eq!(found.unrecognized, 0);
+    }
+
+    #[test]
+    fn a_drives_system_folders_are_not_unreadable_roms() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["lost+found", "System Volume Information", "snes"] {
+            std::fs::create_dir(dir.path().join(name)).unwrap();
+        }
+        touch(&dir.path().join("lost+found/Game.sfc"), b"rom");
+        touch(&dir.path().join("snes/Game.sfc"), b"rom");
+        let scanned = scan(
+            &[dir.path().to_path_buf()],
+            &ScanCache::default(),
+            &dir.path().join("playlists"),
+            &|_| {},
+        );
+        assert_eq!(scanned.entries.len(), 1);
+        assert_eq!(scanned.reports[0].unreadable, 0);
     }
 
     #[test]

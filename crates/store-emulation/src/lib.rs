@@ -18,10 +18,11 @@
 
 pub mod exo;
 pub mod launchbox;
+mod report;
 pub mod retro;
 mod scan;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -32,8 +33,8 @@ use async_trait::async_trait;
 use irori_core::{
     Event, EventBus, ExtraInfo, GameInfo, HostPlatform, InstallInfo, InstallInfoQuery,
     InstallPlatform, InstallRequest, InstalledInfo, LaunchPlan, LaunchRequest, LoginFlow,
-    OpContext, Outcome, Paths, RemoveArgs, Runner, SettingsFn, Store, UpdateRequest, UserInfo,
-    json_store,
+    OpContext, Outcome, Paths, RemoveArgs, Runner, SettingsFn, SourceState, Store, UpdateRequest,
+    UserInfo, json_store,
 };
 use irori_engines::launch::GameFile;
 use irori_engines::rom_names as names;
@@ -88,6 +89,8 @@ pub struct EmulationStore {
     /// One scan at a time.
     scan_lock: tokio::sync::Mutex<()>,
     scanning: AtomicBool,
+    /// How the last scan read each ROM folder.
+    folder_statuses: RwLock<BTreeMap<String, SourceState>>,
     watcher: Mutex<Option<(Vec<PathBuf>, notify::RecommendedWatcher)>>,
     runtime: Mutex<Option<tokio::runtime::Handle>>,
     retro: retro::Retro,
@@ -141,6 +144,7 @@ impl EmulationStore {
             state: RwLock::new(State::default()),
             scan_lock: tokio::sync::Mutex::new(()),
             scanning: AtomicBool::new(false),
+            folder_statuses: Default::default(),
             watcher: Mutex::new(None),
             runtime: Mutex::new(None),
         })
@@ -261,13 +265,19 @@ impl EmulationStore {
         Ok(id)
     }
 
-    fn folders(&self) -> Vec<PathBuf> {
+    /// The ROM folders, as the settings name them and where they are.
+    fn configured_folders(&self) -> Vec<(String, PathBuf)> {
         (self.settings)()
             .rom_folders
             .iter()
             .filter(|f| !f.trim().is_empty())
-            .map(|f| irori_core::paths::expand_home(f))
+            .map(|f| (f.clone(), irori_core::paths::expand_home(f)))
             .collect()
+    }
+
+    fn folders(&self) -> Vec<PathBuf> {
+        let folders = self.configured_folders();
+        folders.into_iter().map(|(_, path)| path).collect()
     }
 
     fn publish(&self, entries: Vec<RomEntry>, added: Vec<RomEntry>, removed: BTreeSet<PathBuf>) {
@@ -307,7 +317,7 @@ impl EmulationStore {
     async fn rescan(&self) -> Result<()> {
         let _one = self.scan_lock.lock().await;
         self.scanning.store(true, Ordering::Relaxed);
-        let folders = self.folders();
+        let (names, folders): (Vec<_>, Vec<_>) = self.configured_folders().into_iter().unzip();
         let cache_file = self.cache_file.clone();
         let playlists = self.playlists.clone();
         let result = tokio::task::spawn_blocking(move || {
@@ -316,11 +326,20 @@ impl EmulationStore {
             if let Err(e) = json_store::write(&cache_file, &scanned.cache) {
                 tracing::warn!("saving the ROM scan cache: {e:#}");
             }
-            scanned
+            let home = irori_core::host::is_flatpak()
+                .then(dirs::home_dir)
+                .flatten();
+            let statuses: BTreeMap<String, SourceState> = names
+                .into_iter()
+                .zip(folders.iter().zip(&scanned.reports))
+                .map(|(name, (path, report))| (name, report.state(path, home.as_deref())))
+                .collect();
+            (scanned, statuses)
         })
         .await;
         self.scanning.store(false, Ordering::Relaxed);
-        let scanned = result.context("scanning stopped")?;
+        let (scanned, statuses) = result.context("scanning stopped")?;
+        *self.folder_statuses.write() = statuses;
         tracing::info!(
             "ROM library: {} games, {} files not recognised",
             scanned.entries.len(),
@@ -511,8 +530,9 @@ impl EmulationStore {
                     }
                 }
                 let Some(store) = me.upgrade() else { return };
-                if let Err(e) = store.rescan().await {
-                    tracing::warn!("rescanning ROM folders: {e:#}");
+                match store.rescan().await {
+                    Ok(()) => store.bus.emit(Event::SourcesScanned(Runner::Emulation)),
+                    Err(e) => tracing::warn!("rescanning ROM folders: {e:#}"),
                 }
             }
         });
@@ -754,6 +774,10 @@ impl Store for EmulationStore {
     /// Rescan the ROM folders.
     async fn refresh(&self, _full: bool) -> Result<()> {
         self.rescan().await
+    }
+
+    fn folder_statuses(&self) -> BTreeMap<String, SourceState> {
+        self.folder_statuses.read().clone()
     }
 
     fn games(&self) -> Vec<Arc<GameInfo>> {

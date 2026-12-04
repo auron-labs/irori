@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use gpui_kit::{App, BorrowAppContext as _, Global, SharedString, SystemNotification};
-use irori_core::{GameId, Notice};
+use irori_core::{GameId, Notice, Runner};
 
 use crate::i18n::{t, t_args};
 use crate::nav::Route;
@@ -75,7 +75,8 @@ fn in_background(cx: &App) -> bool {
 }
 
 /// The page a click on `notice` opens: its game, Deals on its watched deal,
-/// or Accounts for a notice about a store account.
+/// the card of a source that couldn't be read, Settings → Imports, or
+/// Accounts for a notice about a store account.
 pub fn notice_route(notice: &Notice) -> Option<Route> {
     if let Some(id) = &notice.game {
         return Some(Route::Game(id.clone()));
@@ -83,7 +84,22 @@ pub fn notice_route(notice: &Notice) -> Option<Route> {
     if let Some(key) = &notice.deal {
         return Some(Route::Deal(key.clone()));
     }
+    if let Some(runner) = notice.source {
+        return Some(source_route(runner));
+    }
+    if notice.imports {
+        return Some(Route::Settings("advanced/imports".into()));
+    }
     notice.account.map(|_| Route::Accounts)
+}
+
+/// The page holding a source's card.
+pub(crate) fn source_route(runner: Runner) -> Route {
+    match runner {
+        Runner::Emulation => Route::RomFolders,
+        Runner::Romm => Route::Accounts,
+        _ => Route::StoreCards,
+    }
 }
 
 fn post(title: SharedString, body: SharedString, route: Option<Route>, cx: &mut App) {
@@ -130,7 +146,7 @@ pub(crate) fn failed_start(id: &GameId, title: &str, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use irori_core::{GameId, NoticeLevel, Runner};
+    use irori_core::{GameId, NoticeLevel};
 
     use super::*;
 
@@ -143,6 +159,21 @@ mod tests {
         assert_eq!(
             notice_route(&notice().deal("steam:1145360")),
             Some(Route::Deal("steam:1145360".into()))
+        );
+    }
+
+    #[test]
+    fn a_source_notice_opens_that_sources_card() {
+        for (runner, page) in [
+            (Runner::Gog, Route::StoreCards),
+            (Runner::Emulation, Route::RomFolders),
+            (Runner::Romm, Route::Accounts),
+        ] {
+            assert_eq!(notice_route(&notice().source(runner)), Some(page));
+        }
+        assert_eq!(
+            notice_route(&notice().imports()),
+            Some(Route::Settings("advanced/imports".into()))
         );
     }
 

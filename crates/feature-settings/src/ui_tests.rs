@@ -2569,6 +2569,50 @@ fn advanced_subtabs_order_igdb_and_render_imports_panel(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
+fn an_import_row_says_why_games_are_missing(cx: &mut TestAppContext) {
+    use crate::imports::DetectedLaunchers;
+    use gpui_kit::VisualTestContext;
+    use irori_core::ImportSource;
+
+    let (handle, view) = open(cx, |window, cx| {
+        SettingsView::new("advanced/imports".into(), window, cx)
+    });
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    cx.update(|cx| {
+        view.update(cx, |v, cx| {
+            v.imports_panel().update(cx, |p, cx| {
+                let detected = DetectedLaunchers {
+                    lutris: true,
+                    ..Default::default()
+                };
+                p.set_detected_for_test(detected, cx)
+            })
+        })
+    });
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    let mut shown = |recorded: &[String], selector: &'static str| {
+        backend.note_import(ImportSource::Lutris, Ok(recorded));
+        wait_for(&mut vcx.cx, |cx| {
+            irori_ui::models(cx)
+                .accounts
+                .read(cx)
+                .imports
+                .get(&ImportSource::Lutris)
+                .is_some_and(|s| s.fix().is_some() != recorded.is_empty())
+        });
+        vcx.update(|window, cx| {
+            window.refresh();
+            drop(window.draw(cx));
+        });
+        vcx.debug_bounds(selector).is_some()
+    };
+
+    assert!(shown(&["games/x.yml".into()], "import-status-lutris"));
+    assert!(shown(&["games/x.yml".into()], "import-retry-lutris"));
+    assert!(!shown(&[], "import-status-lutris"));
+}
+
+#[gpui_kit::test]
 fn field_row_help_wraps_within_card_without_overlapping_control(cx: &mut TestAppContext) {
     use crate::widgets::{RowState, field_row};
     use gpui_kit::{

@@ -37,6 +37,7 @@ mod page;
 mod power_mode;
 mod settings;
 mod sound;
+mod sources;
 mod spotlight;
 mod system;
 mod system_battery;
@@ -59,7 +60,7 @@ use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, Role, ScrollWheelEvent, SharedString,
+    IntoElement, ParentElement as _, Render, Role, ScrollHandle, ScrollWheelEvent, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div,
 };
 use irori_core::{GameId, GameInfo, InstallPlatform};
@@ -163,6 +164,11 @@ enum Overlay {
     PowerMode {
         choice: usize,
     },
+    /// The sources whose games may be missing. Focus follows the source, as
+    /// the list changes under it.
+    Sources {
+        focused: Option<irori_ui::source_problems::Source>,
+    },
 }
 
 /// Where the Library tab's focus is.
@@ -232,6 +238,9 @@ pub struct BigPictureView {
     _battery_task: Task<()>,
     /// The sound outputs, read when the menu opens.
     outputs: sound::Outputs,
+    /// Keeps the quick menu's focused row on screen.
+    menu_scroll: ScrollHandle,
+    sources: sources::SourcesState,
     /// A switch of the sound output is under way.
     switching_output: bool,
     image_cache: Entity<LruImageCache>,
@@ -310,7 +319,17 @@ impl BigPictureView {
         let m = models(cx).clone();
         let search = cx
             .new(|cx| InputState::new(window, cx).placeholder(t("bigpicture.search.placeholder")));
+        let sources = sources::SourcesState::new(cx);
         let mut subscriptions = vec![
+            cx.observe(&sources.problems, |this: &mut Self, problems, cx| {
+                // Everything reads cleanly again: nothing left to list.
+                if problems.read(cx).list().is_empty()
+                    && matches!(this.overlay, Some(Overlay::Sources { .. }))
+                {
+                    this.overlay = None;
+                }
+                cx.notify();
+            }),
             cx.observe(&m.library, |this, _, cx| {
                 this.refresh(cx);
                 cx.notify();
@@ -431,6 +450,8 @@ impl BigPictureView {
             system_battery: None,
             _battery_task: Self::follow_system_battery(cx),
             outputs: Default::default(),
+            menu_scroll: ScrollHandle::new(),
+            sources,
             switching_output: false,
             image_cache: LruImageCache::new(IMAGE_CACHE, cx),
             hero: None,
@@ -775,6 +796,7 @@ impl BigPictureView {
     /// sound outputs there are.
     fn open_menu(&mut self, cx: &mut Context<Self>) {
         self.overlay = Some(Overlay::Menu { ix: 0 });
+        self.menu_scroll.scroll_to_item(0);
         self.refresh_power(cx);
         self.refresh_outputs(cx);
         cx.notify();
@@ -1245,6 +1267,7 @@ impl BigPictureView {
                 _ => {}
             },
             Overlay::PowerMode { choice } => self.power_mode_input(choice, input, window, cx),
+            Overlay::Sources { focused } => self.sources_input(focused, input, window, cx),
             Overlay::DeleteTheme { id, choice } => match input {
                 GamepadInput::Up
                 | GamepadInput::Down
@@ -1291,15 +1314,14 @@ impl BigPictureView {
                 let items = self.menu(cx);
                 let last = items.len().saturating_sub(1);
                 match input {
-                    GamepadInput::Up => {
-                        self.overlay = Some(Overlay::Menu {
-                            ix: ix.saturating_sub(1),
-                        })
-                    }
-                    GamepadInput::Down => {
-                        self.overlay = Some(Overlay::Menu {
-                            ix: (ix + 1).min(last),
-                        })
+                    GamepadInput::Up | GamepadInput::Down => {
+                        let ix = if input == GamepadInput::Up {
+                            ix.saturating_sub(1)
+                        } else {
+                            (ix + 1).min(last)
+                        };
+                        self.menu_scroll.scroll_to_item(ix);
+                        self.overlay = Some(Overlay::Menu { ix });
                     }
                     GamepadInput::Confirm | GamepadInput::Alt => {
                         if let Some(item) = items.get(ix) {

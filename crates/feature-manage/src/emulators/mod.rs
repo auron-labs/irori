@@ -11,12 +11,15 @@
 mod configure;
 mod cores;
 mod custom;
+mod folder_status;
 mod found;
 mod look;
 mod open;
 mod ops;
 mod retro;
 mod setup;
+
+pub use folder_status::request_rom_folders;
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -307,6 +310,9 @@ pub fn choice_name(choice: &EngineRef) -> String {
     }
 }
 
+/// The tab that lists the ROM folders.
+const SYSTEMS_TAB: usize = 1;
+
 /// Every emulator with its installs, and each system's default emulator.
 pub struct EmulatorsView {
     tab_ix: usize,
@@ -355,6 +361,7 @@ impl EmulatorsView {
         let settings = models(cx).settings.clone();
         let openable = open::openable(cx);
         let retro = cx.new(|cx| retro::RetroView::new(window, cx));
+        let asked = folder_status::signal(cx);
         let subscriptions = vec![
             cx.subscribe(&search, |_, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -381,6 +388,13 @@ impl EmulatorsView {
             }),
             cx.observe(&openable, |_, _, cx| cx.notify()),
             cx.observe(&retro, |_, _, cx| cx.notify()),
+            cx.observe(&models(cx).accounts.clone(), |_, _, cx| cx.notify()),
+            cx.observe(&asked, |this, signal, cx| {
+                if signal.update(cx, |asked, _| std::mem::take(asked)) {
+                    this.tab_ix = SYSTEMS_TAB;
+                    cx.notify();
+                }
+            }),
         ];
         let seen_revision = ops.read(cx).revision;
         let mut this = Self {
@@ -414,6 +428,9 @@ impl EmulatorsView {
             _ticker: None,
             _subscriptions: subscriptions,
         };
+        if asked.update(cx, |asked, _| std::mem::take(asked)) {
+            this.tab_ix = SYSTEMS_TAB;
+        }
         this.load(window, cx);
         this.load_releases(false, window, cx);
         this.ensure_ticker(window, cx);
@@ -781,7 +798,7 @@ impl EmulatorsView {
             .enumerate()
             .map(|(ix, folder)| {
                 let remove = folder.clone();
-                inset_row(cx)
+                let row = inset_row(cx)
                     .id(ElementId::Name(format!("rom-folder-{ix}").into()))
                     .child(Icon::new(IconName::Folder).small().text_color(muted))
                     .child(
@@ -803,7 +820,11 @@ impl EmulatorsView {
                                     b.remove_rom_folder(&folder).await
                                 });
                             })),
-                    )
+                    );
+                v_flex()
+                    .gap_2()
+                    .child(row)
+                    .children(self.render_folder_status(ix, folder, cx))
                     .into_any_element()
             })
             .collect();

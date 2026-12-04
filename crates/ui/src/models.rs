@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use irori_core::{
-    AppSettings, Event, GameId, GameStatus, Notice, Runner, StatusKind, StoreAccount, UserInfo,
+    AppSettings, Event, GameId, GameStatus, ImportSource, Notice, Runner, SourceStatus, StatusKind,
+    StoreAccount, UserInfo,
 };
 use irori_services::{
     AppUpdateStatus, CategoryIndex, ComponentReport, DownloadQueueSnapshot, EngineIcons,
@@ -129,6 +130,12 @@ pub struct AccountsModel {
     pub accounts: BTreeMap<Runner, Vec<StoreAccount>>,
     /// Stores whose saved login was refused, with the store's reason.
     pub expired: BTreeMap<Runner, String>,
+    /// How each store's last refresh went.
+    pub sources: BTreeMap<Runner, SourceStatus>,
+    /// How the last scan read each ROM folder.
+    pub folders: BTreeMap<String, SourceStatus>,
+    /// How the last import or sync from each other launcher went.
+    pub imports: BTreeMap<ImportSource, SourceStatus>,
     pub online: bool,
 }
 
@@ -288,6 +295,9 @@ pub(crate) fn install(cx: &mut App) {
         users,
         accounts,
         expired: b.expired_logins(),
+        sources: b.source_statuses(),
+        folders: b.folder_statuses(),
+        imports: b.import_statuses(),
         online: b.is_online(),
     });
     let settings = cx.new(|_| SettingsModel {
@@ -420,6 +430,9 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
                 });
             }
             Event::WineVersionsChanged | Event::EnginesChanged => settings = true,
+            // Services record it; screens wait for `AccountChanged`.
+            Event::SourcesScanned(_) => {}
+            Event::ImportsChanged => accounts = true,
             // The mods tab listens on the bus itself.
             Event::ModsChanged(_) => {}
             // Services follow it; screens wait for what it unlocked.
@@ -504,11 +517,23 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
     if accounts {
         let (users, accounts) = accounts_now(cx);
         let expired = b.expired_logins();
+        let sources = b.source_statuses();
+        let folders = b.folder_statuses();
+        let imports = b.import_statuses();
         m.accounts.update(cx, |a, cx| {
-            if a.users != users || a.accounts != accounts || a.expired != expired {
+            if a.users != users
+                || a.accounts != accounts
+                || a.expired != expired
+                || a.sources != sources
+                || a.folders != folders
+                || a.imports != imports
+            {
                 a.users = users;
                 a.accounts = accounts;
                 a.expired = expired;
+                a.sources = sources;
+                a.folders = folders;
+                a.imports = imports;
                 cx.notify();
             }
         });
@@ -603,6 +628,9 @@ mod tests {
                 .collect(),
             accounts: BTreeMap::new(),
             expired: BTreeMap::new(),
+            sources: BTreeMap::new(),
+            folders: BTreeMap::new(),
+            imports: BTreeMap::new(),
             online: true,
         }
     }
