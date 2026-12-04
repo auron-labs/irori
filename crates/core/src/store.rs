@@ -5,7 +5,7 @@
 //! and process tracking, playtime, shortcuts and settings. Stores never touch
 //! the UI; they report through [`OpContext`] and the [`EventBus`](crate::EventBus).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -189,6 +189,15 @@ pub enum ClientAction {
     Verify,
     /// Show the game in the client.
     Show,
+}
+
+/// A game on the user's wishlist at a store.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WishlistGame {
+    pub app_name: String,
+    pub title: String,
+    /// The same game on Steam, which price lookups go by.
+    pub steam_app_id: Option<String>,
 }
 
 #[async_trait]
@@ -486,6 +495,13 @@ pub trait Store: Send + Sync + 'static {
     /// (write it back to the store's own record…).
     async fn set_play_status(&self, _app_name: &str, _status: Option<PlayStatus>) -> Result<()> {
         Ok(())
+    }
+
+    /// The games on the account's wishlist, leaving out the app names in
+    /// `known` (nothing is looked up for those). Empty for stores without a
+    /// wishlist Irori reads. With them, how many could not be looked up.
+    async fn wishlist(&self, _known: &HashSet<String>) -> Result<(Vec<WishlistGame>, usize)> {
+        Ok((Vec::new(), 0))
     }
 
     /// The game's achievements in `language`, with the player's unlocks.

@@ -1,6 +1,8 @@
 //! Deals: watching a game's price. The "Watch price" toggle on deal rows and
 //! the "Watched" section above the deals.
 
+mod wishlist;
+
 use std::collections::{BTreeMap, HashMap};
 
 use gpui_kit::assets::IconName;
@@ -16,14 +18,14 @@ use gpui_kit::{
     AnyElement, App, AppContext as _, Context, ElementId, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, Styled as _, Window, div,
 };
-use irori_core::sort_key;
+use irori_core::{Runner, sort_key};
 use irori_extras::discounts::{
     CatalogProduct, DealStore, format_money, gg_deals_browse_url, watch_key,
 };
 use irori_services::price_watch::{WatchCondition, WatchEntry, parse_target_amount};
-use irori_ui::backend;
 use irori_ui::components::SectionTitle;
 use irori_ui::i18n::{t, t_args};
+use irori_ui::{backend, models};
 
 use super::{
     DealsCache, DealsSection, DealsState, PAGE, SearchState, active_region,
@@ -31,7 +33,7 @@ use super::{
 };
 use crate::common::backend_op;
 
-/// Watched games shown before "Show all".
+/// Watched games shown before "Show more".
 const COLLAPSED_ROWS: usize = 6;
 
 /// A watched game as the Watched section lists it.
@@ -63,7 +65,12 @@ impl WatchedRow {
 pub(super) struct WatchList {
     entries: BTreeMap<String, WatchEntry>,
     rows: Vec<WatchedRow>,
-    expanded: bool,
+    /// Rows asked for beyond the first [`COLLAPSED_ROWS`], a page at a time.
+    extra: usize,
+    /// Signed in to GOG, so its wishlist can be imported.
+    gog: bool,
+    keep_gog_wishlist: bool,
+    importing: bool,
 }
 
 impl WatchList {
@@ -174,8 +181,17 @@ fn loaded_lists(cache: &DealsCache) -> Vec<&[CatalogProduct]> {
 }
 
 impl DealsSection {
-    /// Reads the watched games again (after user data changed).
+    /// Reads the watched games again (after user data, settings or accounts
+    /// changed).
     pub(super) fn refresh_watch(&mut self, cx: &mut Context<Self>) {
+        let models = models(cx);
+        self.watch.gog = models
+            .accounts
+            .read(cx)
+            .users
+            .get(&Runner::Gog)
+            .is_some_and(Option::is_some);
+        self.watch.keep_gog_wishlist = models.settings.read(cx).app.watch_gog_wishlist;
         self.watch.entries = backend(cx).price_watches();
         self.rebuild_watch_rows(cx);
     }
@@ -274,9 +290,10 @@ impl DealsSection {
             .into_any_element()
     }
 
-    /// The Watched section; nothing while no game is watched.
+    /// The Watched section; nothing while no game is watched and there is no
+    /// GOG wishlist to import.
     pub(super) fn render_watched(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.watch.rows.is_empty() {
+        if self.watch.rows.is_empty() && !self.watch.gog {
             return None;
         }
         let (muted, border, group_box, radius) = {
@@ -291,11 +308,7 @@ impl DealsSection {
         let (key_saved, region) = (self.cache.read(cx).ggdeals_key_saved, active_region(cx));
         let cache_entity = self.cache.clone();
         let total = self.watch.rows.len();
-        let shown = if self.watch.expanded {
-            total
-        } else {
-            COLLAPSED_ROWS.min(total)
-        };
+        let shown = total.min(COLLAPSED_ROWS + self.watch.extra);
         let needs_key = !key_saved && self.watch.rows.iter().any(WatchedRow::needs_key);
         let rows = self.watch.rows.iter().take(shown).map(|row| {
             let key = row.key.clone();
@@ -372,6 +385,9 @@ impl DealsSection {
             v_flex()
                 .gap_3()
                 .child(SectionTitle::new(t("manage.deals.watch.title")))
+                .when(self.watch.gog, |col| {
+                    col.child(self.render_gog_wishlist(cx))
+                })
                 .when(needs_key, |col| {
                     col.child(
                         h_flex()
@@ -405,23 +421,36 @@ impl DealsSection {
                 .child(v_flex().gap_2().children(rows))
                 .when(total > COLLAPSED_ROWS, |col| {
                     col.child(
-                        div().child(
-                            Button::new("watched-toggle-all")
-                                .ghost()
-                                .small()
-                                .label(if self.watch.expanded {
-                                    t("manage.deals.watch.show_fewer")
-                                } else {
-                                    t_args(
-                                        "manage.deals.watch.show_all",
-                                        &[("count", &total.to_string())],
-                                    )
-                                })
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.watch.expanded = !this.watch.expanded;
-                                    cx.notify();
-                                })),
-                        ),
+                        h_flex()
+                            .gap_2()
+                            .flex_wrap()
+                            .when(total > shown, |row| {
+                                row.child(
+                                    Button::new("watched-more")
+                                        .ghost()
+                                        .small()
+                                        .label(t_args(
+                                            "manage.deals.show_more",
+                                            &[("count", &(total - shown).to_string())],
+                                        ))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.watch.extra += PAGE;
+                                            cx.notify();
+                                        })),
+                                )
+                            })
+                            .when(self.watch.extra > 0, |row| {
+                                row.child(
+                                    Button::new("watched-fewer")
+                                        .ghost()
+                                        .small()
+                                        .label(t("manage.deals.watch.show_fewer"))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.watch.extra = 0;
+                                            cx.notify();
+                                        })),
+                                )
+                            }),
                     )
                 })
                 .into_any_element(),

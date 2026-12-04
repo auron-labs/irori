@@ -43,7 +43,6 @@ use crate::util;
 const MAX_CATALOG_BYTES: usize = 8 * 1024 * 1024;
 
 pub(crate) const CATALOG_URL: &str = "https://catalog.gog.com/v1/catalog";
-const WISHLIST_URL: &str = "https://embed.gog.com/user/wishlist.json";
 const USER_DATA_URL: &str = "https://embed.gog.com/userData.json";
 const PAGE_LIMIT: u32 = 48;
 const MAX_PAGES: u32 = 10;
@@ -366,26 +365,6 @@ pub async fn gog_deals_region(access_token: Option<&str>) -> Option<GogDealsRegi
         return attempt(None).await;
     }
     None
-}
-
-/// Product IDs on the user's GOG wishlist.
-pub async fn gog_wishlist(access_token: &str) -> Result<Vec<String>> {
-    let json: serde_json::Value = irori_core::http::client()
-        .get(WISHLIST_URL)
-        .bearer_auth(access_token)
-        .header(reqwest::header::USER_AGENT, user_agent())
-        .timeout(Duration::from_secs(15))
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await
-        .context("reading the GOG wishlist")?;
-    Ok(json
-        .get("wishlist")
-        .and_then(|w| w.as_object())
-        .map(|m| m.keys().cloned().collect())
-        .unwrap_or_default())
 }
 
 /// Currencies GMG publishes feeds for.

@@ -238,7 +238,8 @@ fn fixture() -> Fixture {
             cdn: b.clone(),
             api: b.clone(),
             embed: b.clone(),
-            cloud_storage: b,
+            cloud_storage: b.clone(),
+            gamesdb: b,
         },
     );
     Fixture {

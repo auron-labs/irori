@@ -1147,6 +1147,10 @@ impl DealsSection {
                 this.schedule_enrichment(window, cx);
                 cx.notify();
             }),
+            cx.observe(&models(cx).accounts.clone(), |this, _, cx| {
+                this.refresh_watch(cx);
+                cx.notify();
+            }),
             cx.observe_in(&settings, window, |this, s, window, cx| {
                 this.refresh_watch(cx);
                 let (setting, hide_owned_next) = {

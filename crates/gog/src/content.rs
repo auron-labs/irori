@@ -63,6 +63,7 @@ pub struct Endpoints {
     pub api: String,
     pub embed: String,
     pub cloud_storage: String,
+    pub gamesdb: String,
 }
 
 impl Default for Endpoints {
@@ -73,6 +74,7 @@ impl Default for Endpoints {
             api: "https://api.gog.com".into(),
             embed: "https://embed.gog.com".into(),
             cloud_storage: "https://cloudstorage.gog.com".into(),
+            gamesdb: "https://gamesdb.gog.com".into(),
         }
     }
 }

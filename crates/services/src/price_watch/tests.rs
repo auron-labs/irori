@@ -4,13 +4,13 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use irori_core::{Event, Notice, Runner};
+use irori_core::{Event, Notice, Runner, WishlistGame};
 use irori_depot::test_server::{Resp, TestServer};
 use irori_extras::discounts::Endpoints;
 use parking_lot::Mutex;
 
 use super::*;
-use crate::tests::{ListStore, isolate_paths};
+use crate::tests::{ListStore, Wishlist, isolate_paths};
 
 const DAY: u64 = 24 * 60 * 60;
 const START: u64 = 1_800_000_000;
@@ -34,6 +34,8 @@ struct Fixture {
     /// What Steam asks for Hades, in euros; `None` when it isn't listed.
     steam_price: Arc<Mutex<Option<f64>>>,
     rx: tokio::sync::broadcast::Receiver<Event>,
+    /// The GOG account's wishlist.
+    wishlist: Arc<Wishlist>,
     _rt: tokio::runtime::EnterGuard<'static>,
     _shared: parking_lot::MutexGuard<'static, ()>,
 }
@@ -54,19 +56,27 @@ fn starting_fixture(owned: &[(&str, &str)]) -> Fixture {
         .iter()
         .map(|(a, t)| (a.to_string(), t.to_string()))
         .collect();
+    let wishlist: Arc<Wishlist> = Arc::default();
+    let gog_wishlist = wishlist.clone();
     let b = Backend::start_headless(move |_, _| {
         let games: Vec<(&str, &str)> = owned
             .iter()
             .map(|(a, t)| (a.as_str(), t.as_str()))
             .collect();
-        vec![ListStore::store(Runner::Sideload, &games)]
+        vec![
+            ListStore::store(Runner::Sideload, &games),
+            ListStore::wishing(Runner::Gog, &[], gog_wishlist),
+        ]
     })
     .unwrap();
     let rt = b.runtime().enter();
     b.rebuild_library();
     b.userdata.update(None, |d| d.watches.clear());
-    b.settings.update_app(|app| app.deals = true);
-    *b.price_watch.checked_at.lock() = 0;
+    b.settings.update_app(|app| {
+        app.deals = true;
+        app.watch_gog_wishlist = false;
+    });
+    *b.price_watch.saved.lock() = Saved::default();
     let answer = Arc::new(Mutex::new(Answer::Prices {
         now: 8.49,
         low: 8.49,
@@ -126,6 +136,7 @@ fn starting_fixture(owned: &[(&str, &str)]) -> Fixture {
         answer,
         steam_price,
         rx,
+        wishlist,
         _rt: rt,
         _shared: shared,
     }
@@ -478,4 +489,174 @@ fn watches_saved_before_target_prices_still_load_as_lowest_price() {
     let round: WatchCondition =
         serde_json::from_str(&serde_json::to_string(&target).unwrap()).unwrap();
     assert_eq!(round, target);
+}
+
+fn wished(app_name: &str, title: &str, steam_app_id: Option<&str>) -> WishlistGame {
+    WishlistGame {
+        app_name: app_name.into(),
+        title: title.into(),
+        steam_app_id: steam_app_id.map(str::to_string),
+    }
+}
+
+impl Fixture {
+    fn wish(&self, games: &[WishlistGame]) {
+        *self.wishlist.games.lock() = games.to_vec();
+    }
+
+    fn import(&self) -> usize {
+        self.import_counts().0
+    }
+
+    /// How many an import added, and how many it could not look up.
+    fn import_counts(&self) -> (usize, usize) {
+        self.b
+            .runtime()
+            .block_on(self.b.import_gog_wishlist())
+            .unwrap()
+    }
+
+    fn keep_wishlist_watched(&self) {
+        self.b
+            .settings
+            .update_app(|app| app.watch_gog_wishlist = true);
+    }
+
+    fn wishlist_reads(&self) -> usize {
+        self.wishlist.reads.load(Ordering::SeqCst)
+    }
+
+    fn watched(&self) -> Vec<String> {
+        self.b.price_watches().into_keys().collect()
+    }
+}
+
+#[test]
+fn importing_the_gog_wishlist_watches_each_game_once() {
+    let f = fixture(&[("hollow", "Hollow Knight")]);
+    // Already watched by hand, for a price of the user's own.
+    f.watch_hades_at_target();
+    f.wish(&[
+        wished("1", "Hades", Some("1145360")),
+        wished("2", "Celeste", Some("504230")),
+        wished("3", "Tunic", None),
+        wished("4", "Hollow Knight", Some("367520")),
+    ]);
+
+    assert_eq!(f.import(), 2);
+    assert_eq!(f.watched(), ["gog:3", HADES, "steam:504230"]);
+    let watches = f.b.price_watches();
+    assert_eq!(
+        watches["steam:504230"],
+        WatchEntry {
+            title: "Celeste".into(),
+            store: "GOG".into(),
+            steam_app_id: Some("504230".into()),
+            source: WatchSource::GogWishlist,
+            ..Default::default()
+        }
+    );
+    // The hand-made watch is left as it was.
+    assert_eq!(watches[HADES].source, WatchSource::Manual);
+    assert!(matches!(
+        watches[HADES].condition,
+        WatchCondition::Target { cents: 899, .. }
+    ));
+
+    assert_eq!(f.import(), 0);
+    assert_eq!(f.watched().len(), 3);
+}
+
+#[test]
+fn the_daily_check_reads_the_wishlist_only_when_told_to() {
+    let mut f = fixture(&[]);
+    f.wish(&[wished("1", "Hades", Some("1145360"))]);
+    assert!(f.check(START).is_empty());
+    assert_eq!(f.wishlist_reads(), 0);
+    assert!(f.watched().is_empty());
+
+    f.keep_wishlist_watched();
+    // Imported and priced in the same check, once a day.
+    assert_eq!(f.check(START + DAY).len(), 1);
+    assert_eq!(f.watched(), [HADES]);
+    assert!(f.check(START + DAY + 60).is_empty());
+    assert_eq!(f.wishlist_reads(), 1);
+}
+
+#[test]
+fn a_game_the_user_stopped_watching_stays_off_until_imported_again() {
+    let mut f = fixture(&[]);
+    f.keep_wishlist_watched();
+    f.wish(&[wished("3", "Tunic", None)]);
+    f.check(START);
+    f.b.unwatch_price("gog:3");
+
+    f.wish(&[
+        wished("3", "Tunic", None),
+        wished("2", "Celeste", Some("504230")),
+    ]);
+    f.check(START + DAY);
+    assert_eq!(f.watched(), ["steam:504230"]);
+
+    assert_eq!(f.import(), 1);
+    assert_eq!(f.watched(), ["gog:3", "steam:504230"]);
+}
+
+#[test]
+fn an_empty_wishlist_is_read_once_a_day() {
+    let mut f = fixture(&[]);
+    f.keep_wishlist_watched();
+    f.check(START);
+    f.check(START + 60);
+    assert_eq!(f.wishlist_reads(), 1);
+    assert_eq!(f.requests(), 0);
+}
+
+#[test]
+fn offline_or_with_deals_off_the_wishlist_is_left_alone() {
+    let mut f = fixture(&[]);
+    f.keep_wishlist_watched();
+    f.b.online.store(false, Ordering::Relaxed);
+    f.check(START);
+    assert!(f.b.runtime().block_on(f.b.import_gog_wishlist()).is_err());
+    f.b.online.store(true, Ordering::Relaxed);
+    f.b.settings.update_app(|app| app.deals = false);
+    f.check(START);
+    assert_eq!(f.wishlist_reads(), 0);
+}
+
+#[test]
+fn a_check_still_running_is_not_started_again() {
+    let f = fixture(&[]);
+    f.keep_wishlist_watched();
+    f.wish(&[wished("1", "Hades", Some("1145360"))]);
+    f.b.runtime().block_on(async {
+        tokio::join!(f.b.check_prices(START), f.b.check_prices(START + 60));
+    });
+    assert_eq!(f.wishlist_reads(), 1);
+    assert_eq!(f.requests(), 1);
+}
+
+#[test]
+fn a_later_import_fills_in_a_steam_id_that_was_missing() {
+    let f = fixture(&[]);
+    f.wish(&[wished("3", "Tunic", None)]);
+    assert_eq!(f.import(), 1);
+
+    f.wish(&[wished("3", "Tunic", Some("553420"))]);
+    assert_eq!(f.import(), 0);
+    assert_eq!(f.watched(), ["gog:3"]);
+    assert_eq!(
+        f.b.price_watches()["gog:3"].steam_app_id.as_deref(),
+        Some("553420")
+    );
+}
+
+#[test]
+fn an_import_says_how_many_games_it_could_not_look_up() {
+    let f = fixture(&[]);
+    f.wishlist.skipped.store(2, Ordering::SeqCst);
+    assert_eq!(f.import_counts(), (0, 2));
+    f.wish(&[wished("3", "Tunic", None)]);
+    assert_eq!(f.import_counts(), (1, 2));
 }

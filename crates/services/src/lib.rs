@@ -744,7 +744,10 @@ impl Backend {
             b.sync_when_due().await;
             b.back_up_when_due().await;
             b.check_app_update_when_due().await;
-            b.check_prices_when_due().await;
+            // A first wishlist import can look up a thousand games; nothing
+            // below waits for it.
+            let prices = b.clone();
+            b.spawn(async move { prices.check_prices_when_due().await });
             b.refresh_compat_data().await;
             // Defer unsolicited startup store refreshes until first-run
             // onboarding finishes (unless a store account is already signed in).
@@ -958,7 +961,8 @@ impl Backend {
             self.back_up_when_due().await;
             self.check_app_update_when_due().await;
             self.check_components_when_due().await;
-            self.check_prices_when_due().await;
+            let prices = self.clone();
+            self.spawn(async move { prices.check_prices_when_due().await });
             self.trim_art_cache_when_due().await;
             let interval =
                 Duration::from_secs(self.settings.app().check_updates_interval.max(5) as u64 * 60);

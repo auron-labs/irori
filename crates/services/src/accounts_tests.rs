@@ -95,6 +95,19 @@ impl Store for FakeStore {
             .map(|app| self.game(app).expect("owned"))
             .collect()
     }
+    /// Each account wishes for what it owns on the fake server.
+    async fn wishlist(&self, known: &HashSet<String>) -> Result<(Vec<WishlistGame>, usize)> {
+        let user = self.user().context("signed out")?;
+        let games = owned_by(&user.account_id)
+            .iter()
+            .filter(|app| !known.contains(**app))
+            .map(|app| WishlistGame {
+                app_name: app.to_string(),
+                ..Default::default()
+            })
+            .collect();
+        Ok((games, 1))
+    }
     fn game(&self, app_name: &str) -> Option<Arc<GameInfo>> {
         let user = self.user()?;
         owned_by(&user.account_id).contains(&app_name).then(|| {
@@ -241,6 +254,21 @@ async fn a_single_account_from_earlier_versions_keeps_working() {
             .await
             .contains("launching only-a as Alice")
     );
+}
+
+#[tokio::test]
+async fn the_wishlists_of_every_account_are_one() {
+    let setup = Setup::new();
+    let store = setup.open().await;
+    store.account_login(None, "a:Alice").await.unwrap();
+    let _ = store.account_login_flow(None);
+    store.account_login(None, "b:Bob").await.unwrap();
+
+    let known = HashSet::from(["only-a".to_string()]);
+    let (games, skipped) = store.wishlist(&known).await.unwrap();
+    assert_eq!(skipped, 2);
+    let wished: Vec<String> = games.into_iter().map(|g| g.app_name).collect();
+    assert_eq!(wished, ["only-b", "shared"]);
 }
 
 #[tokio::test]
