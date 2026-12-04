@@ -108,13 +108,19 @@ impl RommStore {
         let app_settings = (self.settings)();
         let (system, game) = (record.system.clone(), crate::game_file(app, &record));
         let record = record.clone();
+        let library = record.library;
         let found = Self::blocking(move || -> Result<_> {
             let choice = irori_engines::play::choice_for(&app_settings, &system, &settings.engine)
                 .with_context(|| format!("No emulator plays {system} games"))?;
             let manifest = irori_engines::engine(&choice.engine)
                 .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
             let name = engine_name(&manifest, choice.core.as_deref());
-            if irori_engines::saves::spec_for(&manifest, choice.core.as_deref()).is_none() {
+            // Saves beside a game of RomM's library folder would be written
+            // into it; the launch refuses such an emulator.
+            let core = choice.core.as_deref();
+            if irori_engines::saves::spec_for(&manifest, core).is_none()
+                || (library && irori_engines::saves::writes_beside_game(&manifest, core))
+            {
                 return Ok((Some(name.clone()), Err(SavesOff::NoLayout(name))));
             }
             let Ok(installation) =

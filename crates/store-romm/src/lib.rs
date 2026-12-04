@@ -14,6 +14,8 @@
 //! * Firmware ([`firmware`](mod@firmware)): the BIOS files and system software
 //!   the game's emulator needs come from the firmware RomM keeps for its
 //!   platform, when the user lacks them.
+//! * Library folder ([`library`](mod@library)): ROMs found in RomM's own
+//!   library folder on this computer play from there, with no download.
 //! * Launch: the file with its emulator, as the ROM library plays its games
 //!   ([`irori_engines::play`]).
 //! * Saves ([`saves`](mod@saves)): the emulator's saves of a ROM, synced
@@ -23,6 +25,7 @@
 
 mod firmware;
 mod install;
+mod library;
 mod playtime;
 mod records;
 mod saves;
@@ -49,6 +52,7 @@ use irori_romm_api::{ApiError, Client, Rom, RomFile};
 use parking_lot::RwLock;
 use url::Url;
 
+pub use library::LibraryFolderStatus;
 pub use records::Layout;
 use records::{Auth, InstalledRecord, LibraryCache};
 pub use saves::{SaveStatus, SavesOff};
@@ -225,6 +229,7 @@ struct State {
     installed: BTreeMap<String, InstalledRecord>,
     games: Vec<Arc<GameInfo>>,
     by_app: HashMap<String, Arc<GameInfo>>,
+    folder: records::LibraryFolder,
 }
 
 impl State {
@@ -379,6 +384,14 @@ pub struct RommStore {
     saves_unsupported: std::sync::atomic::AtomicBool,
     /// Running games whose saves are learned, by app name.
     sessions: parking_lot::Mutex<HashMap<String, saves::Session>>,
+    /// Held while the library folder is checked.
+    folder_scan: tokio::sync::Mutex<()>,
+    /// Games are being looked for in the library folder.
+    checking_folder: std::sync::atomic::AtomicBool,
+    /// Grows with every change of the library folder, which stops a check of
+    /// the one before.
+    folder_generation: Arc<std::sync::atomic::AtomicU64>,
+    this: std::sync::Weak<Self>,
 }
 
 impl RommStore {
@@ -396,7 +409,11 @@ impl RommStore {
 
     /// A store keeping its files in `layout`.
     pub fn with_layout(bus: EventBus, settings: SettingsFn, layout: Layout) -> Arc<Self> {
-        Arc::new(Self {
+        Arc::new_cyclic(|this| Self {
+            this: this.clone(),
+            folder_scan: Default::default(),
+            checking_folder: Default::default(),
+            folder_generation: Default::default(),
             bus,
             settings,
             layout,
@@ -489,11 +506,12 @@ impl Store for RommStore {
 
     async fn init(&self) -> Result<()> {
         let layout = self.layout.clone();
-        let (auth, library, installed) = Self::blocking(move || {
+        let (auth, library, installed, folder) = Self::blocking(move || {
             (
                 records::load_auth(&layout),
                 records::load_library(&layout),
                 records::load_installed(&layout),
+                records::load_library_folder(&layout),
             )
         })
         .await?;
@@ -505,6 +523,7 @@ impl Store for RommStore {
         }
         state.auth = auth;
         state.installed = installed;
+        state.folder = folder;
         state.recompose();
         Ok(())
     }
@@ -566,6 +585,7 @@ impl Store for RommStore {
             state.auth = Some(auth);
             state.recompose();
         }
+        self.stop_library_check();
         self.bus.emit(Event::AccountChanged(Runner::Romm));
         self.user().context("the sign-in was not kept")
     }
@@ -593,6 +613,7 @@ impl Store for RommStore {
             state.roms.clear();
             state.recompose();
         }
+        self.stop_library_check();
         self.bus.emit(Event::AccountChanged(Runner::Romm));
         self.bus.emit(Event::LibraryChanged(Runner::Romm));
         Ok(())
@@ -629,6 +650,14 @@ impl Store for RommStore {
         self.bus.emit(Event::LibraryChanged(Runner::Romm));
         if let Err(e) = self.flush_playtime().await {
             tracing::warn!("sending playtime to RomM: {e:#}");
+        }
+        // Hashing a large library takes long: the refresh doesn't wait.
+        if let Some(store) = self.this.upgrade() {
+            tokio::spawn(async move {
+                if let Err(e) = store.check_library_folder().await {
+                    tracing::warn!("checking the RomM library folder: {e:#}");
+                }
+            });
         }
         Ok(())
     }
@@ -680,7 +709,8 @@ impl Store for RommStore {
         Ok(state
             .installed
             .iter()
-            .filter(|(_, record)| !record.pinned_version)
+            // The library folder's files are RomM's to update.
+            .filter(|(_, record)| !record.pinned_version && !record.library)
             .filter_map(|(app, record)| {
                 let rom = state.roms.get(app)?;
                 let download = download_plan(rom)?;
@@ -696,6 +726,9 @@ impl Store for RommStore {
         ctx: OpContext,
     ) -> Result<Outcome> {
         let rom = self.rom(app_name)?;
+        if self.install_from_library(app_name, &ctx).await? {
+            return Ok(Outcome::Done);
+        }
         // RomM's file name keeps the region and revision, so two releases
         // of one title get folders of their own.
         let folder = nonempty(&rom.fs_name_no_ext).unwrap_or(rom.title());
@@ -712,6 +745,9 @@ impl Store for RommStore {
         ctx: OpContext,
     ) -> Result<Outcome> {
         let record = self.require_record(app_name)?;
+        if record.library {
+            return self.recheck_library_game(app_name, &ctx).await;
+        }
         self.run_pipeline(app_name, PathBuf::from(&record.install_path), true, &ctx)
             .await
     }
@@ -719,13 +755,18 @@ impl Store for RommStore {
     /// Downloads the ROM again, replacing files the game changed.
     async fn repair(&self, app_name: &str, ctx: OpContext) -> Result<Outcome> {
         let record = self.require_record(app_name)?;
+        if record.library {
+            return self.recheck_library_game(app_name, &ctx).await;
+        }
         self.run_pipeline(app_name, PathBuf::from(&record.install_path), false, &ctx)
             .await
     }
 
     async fn uninstall(&self, app_name: &str, args: RemoveArgs) -> Result<()> {
         let record = self.require_record(app_name)?;
-        if args.delete_files {
+        self.forget_in_library(app_name).await?;
+        // A library folder's files are only forgotten.
+        if args.delete_files && !record.library {
             let dir = PathBuf::from(&record.install_path);
             let app = (self.settings)();
             Self::blocking(move || -> Result<()> {
@@ -744,10 +785,15 @@ impl Store for RommStore {
         .await
     }
 
+    fn keeps_files(&self, app_name: &str) -> bool {
+        self.record(app_name).is_some_and(|r| r.library)
+    }
+
     /// Registers a folder that already holds the ROM's files (by their
     /// place on the server). Updates are offered once RomM's files differ.
     async fn import(&self, app_name: &str, path: &Path, _platform: InstallPlatform) -> Result<()> {
         let (rom, download) = self.download_of(app_name)?;
+        irori_core::fs_guard::ensure_writable(path)?;
         let mut size = 0;
         let mut places = Vec::new();
         for (place, file) in &download.files {
@@ -785,6 +831,7 @@ impl Store for RommStore {
             size,
             pinned_version: false,
             content,
+            library: false,
         };
         self.update_installed(|m| {
             m.insert(app_name.to_string(), record);
@@ -793,7 +840,10 @@ impl Store for RommStore {
     }
 
     async fn set_install_path(&self, app_name: &str, path: &Path) -> Result<()> {
-        self.require_record(app_name)?;
+        if self.require_record(app_name)?.library {
+            bail!("This game plays from your RomM library folder, which Irori only reads");
+        }
+        irori_core::fs_guard::ensure_writable(path)?;
         let p = path.to_string_lossy().into_owned();
         self.update_installed(|m| {
             if let Some(r) = m.get_mut(app_name) {
@@ -814,10 +864,16 @@ impl Store for RommStore {
     }
 
     async fn is_available(&self, app_name: &str) -> bool {
-        match self.record(app_name) {
-            Some(record) => tokio::fs::try_exists(record.path()).await.unwrap_or(false),
-            None => false,
-        }
+        let Some(record) = self.record(app_name) else {
+            return false;
+        };
+        // The file may be on a share that stopped answering.
+        tokio::time::timeout(
+            library::ANSWER_TIMEOUT,
+            tokio::fs::try_exists(record.path()),
+        )
+        .await
+        .is_ok_and(|found| found.unwrap_or(false))
     }
 
     fn supports_cloud_saves(&self) -> bool {
@@ -876,6 +932,10 @@ impl Store for RommStore {
         ctx: OpContext,
     ) -> Result<LaunchPlan> {
         let record = self.require_record(app_name)?;
+        if record.library {
+            self.check_before_launch(app_name, &record, &request.settings.engine)
+                .await?;
+        }
         let rom = self.state.read().roms.get(app_name).cloned();
         if let Some(system) = systems::get(&record.system)
             && let Some(rom) = rom

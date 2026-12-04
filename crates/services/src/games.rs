@@ -1286,6 +1286,12 @@ impl Backend {
         }
     }
 
+    /// Whether uninstalling `id` leaves its files where they are.
+    pub fn keeps_files(&self, id: &GameId) -> bool {
+        self.store(id.runner)
+            .is_some_and(|s| s.keeps_files(&id.app_name))
+    }
+
     pub async fn uninstall(&self, id: &GameId, args: RemoveArgs) -> Result<()> {
         Self::ensure_managed(id)?;
         // An added game whose program is gone is not installed, yet removing
@@ -1410,6 +1416,8 @@ impl Backend {
         if dst.exists() {
             bail!("{} already exists", dst.display());
         }
+        irori_core::fs_guard::ensure_writable(&src)?;
+        irori_core::fs_guard::ensure_writable(&dst)?;
         let _guard = self.statuses.guard(id, StatusKind::Moving);
         let statuses = self.statuses.clone();
         let pid = id.clone();

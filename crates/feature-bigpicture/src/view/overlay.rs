@@ -230,10 +230,15 @@ impl BigPictureView {
                     .map(|g| g.title.clone())
                     .unwrap_or_else(|| id.app_name.to_string());
                 let loading = self.pending.contains(&id);
+                let description = if irori_ui::backend(cx).keeps_files(&id) {
+                    "bigpicture.uninstall.library_folder_description"
+                } else {
+                    "bigpicture.uninstall.description"
+                };
                 Self::confirm_dialog(
                     "bp-uninstall",
                     t_args("bigpicture.uninstall.title", &[("title", title.as_str())]),
-                    t("bigpicture.uninstall.description"),
+                    t(description),
                     (t("bigpicture.uninstall.confirm"), IconName::Trash, loading),
                     choice,
                     c,

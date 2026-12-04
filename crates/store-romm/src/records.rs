@@ -2,10 +2,11 @@
 //! (`auth.json`, through `irori_secrets`), this installation's device id
 //! (`device-id`), the library last fetched (`library.json` in the cache),
 //! the downloaded ROMs (`installed.json`), what each ROM's saves last
-//! synced as (`saves.json`, per computer) and the play sessions RomM hasn't
-//! taken yet (`playtime.json`).
+//! synced as (`saves.json`, per computer), the play sessions RomM hasn't
+//! taken yet (`playtime.json`) and RomM's library folder on this computer
+//! (`library-folder.json`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result};
@@ -40,6 +41,10 @@ impl Layout {
 
     pub fn playtime_file(&self) -> PathBuf {
         self.config.join("playtime.json")
+    }
+
+    pub fn library_folder_file(&self) -> PathBuf {
+        self.config.join("library-folder.json")
     }
 
     pub fn library_file(&self) -> PathBuf {
@@ -102,7 +107,43 @@ pub struct LibraryCache {
     pub roms: Vec<Rom>,
 }
 
-/// A downloaded ROM.
+/// RomM's library folder as one account's user pointed Irori at it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LibraryFolder {
+    pub server: String,
+    pub user_id: u64,
+    /// Empty when the folder is off.
+    pub path: String,
+    /// What hashing each file found, by its place below `path`.
+    pub checked: BTreeMap<String, Checked>,
+    /// Games uninstalled here: not picked up again until installed.
+    pub forgotten: BTreeSet<String>,
+    /// Games that need a downloaded copy, as their emulator writes beside
+    /// them.
+    pub copies: BTreeSet<String>,
+}
+
+/// A file's hash check, which stands while its size, modified time and
+/// RomM revision do.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Checked {
+    pub stat: (u64, u64),
+    pub revision: String,
+    pub matches: bool,
+}
+
+pub fn load_library_folder(layout: &Layout) -> LibraryFolder {
+    json_store::read_or_default(&layout.library_folder_file())
+}
+
+pub fn save_library_folder(layout: &Layout, folder: &LibraryFolder) -> Result<()> {
+    json_store::write(&layout.library_folder_file(), folder)
+        .context("Could not save the RomM library folder")
+}
+
+/// A ROM on this computer: downloaded, or in RomM's library folder.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct InstalledRecord {
@@ -127,6 +168,9 @@ pub struct InstalledRecord {
     /// Size and modified time of each file as downloaded, by place, so the
     /// files a game changed or added in its folder can be told apart.
     pub served: irori_engines::saves::Served,
+    /// The files are RomM's own, in its library folder: Irori only reads
+    /// them.
+    pub library: bool,
 }
 
 impl InstalledRecord {

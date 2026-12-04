@@ -329,6 +329,12 @@ pub trait Store: Send + Sync + 'static {
 
     async fn uninstall(&self, app_name: &str, args: RemoveArgs) -> Result<()>;
 
+    /// Whether uninstalling `app_name` leaves its files where they are,
+    /// whatever [`RemoveArgs::delete_files`] says.
+    fn keeps_files(&self, _app_name: &str) -> bool {
+        false
+    }
+
     /// Register an existing installation found at `path`.
     async fn import(&self, app_name: &str, path: &Path, platform: InstallPlatform) -> Result<()>;
 

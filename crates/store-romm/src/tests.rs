@@ -8,6 +8,7 @@ use serde_json::json;
 
 use super::*;
 
+mod library_folder;
 mod playtime;
 
 const TOKEN: &str = "rmm_test";
@@ -220,6 +221,7 @@ fn rom_json(server: &Server) -> serde_json::Value {
             "platform_slug": "snes",
             "platform_display_name": "Super Nintendo",
             "summary": "Samus returns.",
+            "full_path": "roms/snes/Super Metroid (Japan, USA).sfc",
             "path_cover_large": "/assets/romm/resources/roms/1/7/cover/big.png?ts=1",
             "regions": ["USA"],
             "files": [
@@ -227,6 +229,7 @@ fn rom_json(server: &Server) -> serde_json::Value {
                 {
                     "id": 71,
                     "file_name": "Super Metroid (Japan, USA).sfc",
+                    "full_path": "roms/snes/Super Metroid (Japan, USA).sfc",
                     "file_size_bytes": bytes.len(),
                     "sha1_hash": hex::encode(<sha1::Sha1 as sha1::Digest>::digest(&*bytes)),
                 }
