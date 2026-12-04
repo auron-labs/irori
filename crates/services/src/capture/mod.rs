@@ -17,15 +17,20 @@
 //!   desktop).
 //!
 //! The picture is saved in the desktop's screenshot folder as
-//! `<game> <date> <time>.png`, where the screenshot index finds it for the
-//! session it was taken in.
+//! `<game> <date> <time>.png`, or `.webp` (lossless) with
+//! `iroriScreenshotsPng` off ([`save`]), where the screenshot index finds it
+//! for the session it was taken in.
 
 use std::path::{Path, PathBuf};
 
-use anyhow::Result;
-use irori_core::{GameId, Notice, NoticeLevel};
+use anyhow::{Context as _, Result};
+use irori_core::{GameId, Notice, NoticeLevel, async_trait};
 
 use crate::Backend;
+
+mod save;
+#[cfg(test)]
+mod save_tests;
 
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
@@ -40,8 +45,42 @@ mod platform;
 mod platform {
     use super::*;
 
-    pub(super) async fn capture(_target: &Path) -> Result<PathBuf> {
+    pub(super) async fn capture(_target: &Path) -> Result<Picture> {
         anyhow::bail!("Screenshots aren't available on this system")
+    }
+}
+
+/// A picture as a capturer hands it over.
+pub(crate) enum Picture {
+    /// Opaque pixels not written anywhere yet.
+    // Windows hands these over; tested everywhere.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    Pixels(image::RgbaImage),
+    /// A PNG file the capturer just wrote.
+    // Linux and macOS capturers write files.
+    #[cfg_attr(windows, allow(dead_code))]
+    File(PathBuf),
+}
+
+/// What takes the pictures: this computer, or a fake one in tests.
+#[async_trait]
+pub(crate) trait Capturer: Send + Sync {
+    /// Where screenshots are saved.
+    fn folder(&self) -> PathBuf;
+    /// Take the picture. A capturer that writes a file writes it at `target`.
+    async fn capture(&self, target: &Path) -> Result<Picture>;
+}
+
+pub(crate) struct ThisSystem;
+
+#[async_trait]
+impl Capturer for ThisSystem {
+    fn folder(&self) -> PathBuf {
+        crate::screenshots::save_folder()
+    }
+
+    async fn capture(&self, target: &Path) -> Result<Picture> {
+        platform::capture(target).await
     }
 }
 
@@ -208,12 +247,24 @@ impl Backend {
             .unwrap_or_else(|| "Irori".to_string())
     }
 
+    #[cfg(test)]
+    pub(crate) fn set_capturer(&self, capturer: std::sync::Arc<dyn Capturer>) {
+        *self.capturer.write() = capturer;
+    }
+
     /// Take a screenshot into the screenshots folder, named after `title`
     /// and `at`.
-    async fn capture_now(title: &str, at: chrono::NaiveDateTime) -> anyhow::Result<PathBuf> {
-        let dir = crate::screenshots::save_folder();
-        let target = crate::replay::free_path(&dir, &screenshot_name(title, at));
-        platform::capture(&target).await
+    async fn capture_now(&self, title: &str, at: chrono::NaiveDateTime) -> Result<PathBuf> {
+        let _one_at_a_time = self.capture_lock.lock().await;
+        let capturer = self.capturer.read().clone();
+        let folder = capturer.folder();
+        let target = crate::replay::free_path(&folder, &screenshot_name(title, at));
+        let picture = capturer.capture(&target).await?;
+        let webp = (!self.settings.app().screenshots_png)
+            .then(|| folder.join(crate::replay::clip_name(title, at, "webp")));
+        self.spawn_blocking(move || save::save(picture, &target, webp.as_deref()))
+            .await
+            .context("Could not save the screenshot")?
     }
 
     /// Mark this moment of the running game `id`: a screenshot and a
@@ -222,7 +273,7 @@ impl Backend {
     pub async fn mark_moment(&self, id: &GameId) -> MarkedMoment {
         let title = self.capture_title(Some(id));
         let at = chrono::Local::now().naive_local();
-        let capture = Self::capture_now(&title, at).await.map_err(|e| {
+        let capture = self.capture_now(&title, at).await.map_err(|e| {
             tracing::warn!("taking the screenshot of a marked moment: {e:#}");
             format!("{e:#}")
         });
@@ -242,7 +293,7 @@ impl Backend {
         self.spawn(async move {
             let title = b.capture_title(id.as_ref());
             let at = chrono::Local::now().naive_local();
-            match Self::capture_now(&title, at).await {
+            match b.capture_now(&title, at).await {
                 Ok(path) => {
                     tracing::info!("screenshot saved to {}", path.display());
                     let mut notice =

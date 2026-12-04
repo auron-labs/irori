@@ -542,8 +542,9 @@ fn open_over_big_picture(
         BpOpen::PowerMode => {
             press(cx, window, Commands);
             // The quick menu's items before Power mode: size, layout, systems
-            // layout, themes, sounds, fullscreen and sound output.
-            for _ in 0..7 {
+            // layout, themes, sounds, screenshots, fullscreen and sound
+            // output.
+            for _ in 0..8 {
                 press(cx, window, Down);
             }
             press(cx, window, Confirm);

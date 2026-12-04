@@ -21,7 +21,7 @@ fn screen_access() -> bool {
     unsafe { CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() }
 }
 
-pub(super) async fn capture(target: &Path) -> Result<PathBuf> {
+pub(super) async fn capture(target: &Path) -> Result<Picture> {
     let allowed = tokio::task::spawn_blocking(screen_access)
         .await
         .unwrap_or(false);
@@ -42,5 +42,5 @@ pub(super) async fn capture(target: &Path) -> Result<PathBuf> {
     if !tokio::fs::try_exists(target).await.unwrap_or(false) {
         bail!("screencapture saved no picture");
     }
-    Ok(target.to_path_buf())
+    Ok(Picture::File(target.to_path_buf()))
 }

@@ -1293,6 +1293,74 @@ fn sound_output_entry_names_the_output_and_explains_what_it_cant_do(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn the_quick_menu_follows_the_selection_and_leaves_the_wheel_alone(cx: &mut TestAppContext) {
+    use gpui_kit::{PlatformInput, ScrollDelta, ScrollWheelEvent, TouchPhase, point};
+    let (handle, view) = open(cx);
+    cx.simulate_window_resize(handle, size(px(1280.), px(480.)));
+    let draw = |cx: &mut TestAppContext| {
+        cx.run_until_parked();
+        cx.update_window(handle, |_, window, cx| {
+            window.refresh();
+            let _ = window.draw(cx);
+        })
+        .unwrap();
+    };
+    let scroll = cx.read(|cx| view.read(cx).menu_scroll.clone());
+    let visible = |ix: usize| {
+        let row = scroll.bounds_for_item(ix).unwrap();
+        let (list, y) = (scroll.bounds(), scroll.offset().y);
+        row.top() + y >= list.top() - px(1.) && row.bottom() + y <= list.bottom() + px(1.)
+    };
+
+    cx.dispatch_action(handle, gamepad::Commands);
+    draw(cx);
+    let last = cx.read(|cx| view.read(cx).menu(cx).len()) - 1;
+    assert!(!visible(last), "the window is too short for every entry");
+    for _ in 0..last {
+        cx.dispatch_action(handle, gamepad::Down);
+    }
+    draw(cx);
+    assert!(visible(last));
+
+    let row = scroll.bounds_for_item(0).unwrap().size.height;
+    let full = cx
+        .update_window(handle, |_, window, _| {
+            gpui_kit::rems(3.).to_pixels(window.rem_size())
+        })
+        .unwrap();
+    assert!((row - full).abs() < px(1.), "rows are squashed: {row:?}");
+
+    // Wheel travel too short to move the selection scrolls the list, and it
+    // stays where the wheel left it.
+    let at_end = scroll.offset().y;
+    let position = scroll.bounds().center();
+    cx.update_window(handle, |_, window, cx| {
+        window.dispatch_event(
+            PlatformInput::ScrollWheel(ScrollWheelEvent {
+                position,
+                delta: ScrollDelta::Pixels(point(px(0.), px(10.))),
+                modifiers: Default::default(),
+                touch_phase: TouchPhase::Moved,
+            }),
+            cx,
+        );
+    })
+    .unwrap();
+    draw(cx);
+    draw(cx);
+    assert!(scroll.offset().y > at_end, "the wheel snapped back");
+
+    for _ in 0..last {
+        cx.dispatch_action(handle, gamepad::Up);
+    }
+    draw(cx);
+    assert!(visible(0));
+    assert_eq!(scroll.offset().y, px(0.));
+    // The title and the downloads line are not part of the scrolling list.
+    assert!(scroll.bounds().top() > px(0.));
+}
+
+#[gpui_kit::test]
 fn systems_open_a_system_and_every_layout_keeps_the_focused_game(cx: &mut TestAppContext) {
     use crate::layout::SystemListLayout;
     use crate::systems::Source;

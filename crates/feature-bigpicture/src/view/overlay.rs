@@ -41,6 +41,8 @@ impl BigPictureView {
             .when(focused, |d| d.aria_active_descendant())
             .w_full()
             .h(rems(3.))
+            // A list too tall for the screen scrolls instead of squashing.
+            .flex_shrink_0()
             .px_4()
             .gap_4()
             .items_center()
