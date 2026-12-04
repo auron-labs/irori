@@ -1,7 +1,7 @@
 //! Linux: the desktop portal, else grim (see the parent module).
 
 use super::*;
-use anyhow::{Context as _, bail};
+use anyhow::bail;
 use irori_core::process::{self, CommandSpec, RunOptions};
 
 async fn portal() -> Result<PathBuf> {
@@ -15,11 +15,11 @@ async fn portal() -> Result<PathBuf> {
     file_uri_path(response.uri().as_str()).context("The desktop saved the screenshot elsewhere")
 }
 
-pub(super) async fn capture(target: &Path) -> Result<PathBuf> {
+pub(super) async fn capture(target: &Path) -> Result<Picture> {
     let portal_error = match portal().await {
         Ok(path) => {
             let target = target.to_path_buf();
-            return tokio::task::spawn_blocking(move || settle(&path, &target))
+            return tokio::task::spawn_blocking(move || Picture::File(settle(&path, &target)))
                 .await
                 .context("Could not save the screenshot");
         }
@@ -33,5 +33,5 @@ pub(super) async fn capture(target: &Path) -> Result<PathBuf> {
     }
     let spec = irori_core::host::command(CommandSpec::new(grim).arg(target));
     process::run(&spec, RunOptions::default()).await?.check()?;
-    Ok(target.to_path_buf())
+    Ok(Picture::File(target.to_path_buf()))
 }

@@ -270,6 +270,10 @@ pub struct AppSettings {
     /// replace them (0–50); 0 takes none. Irori-only.
     #[serde(rename = "iroriSaveSnapshots")]
     pub save_snapshots: u32,
+    /// Save the screenshots Irori takes as PNG; off, as lossless WebP.
+    /// Irori-only.
+    #[serde(rename = "iroriScreenshotsPng")]
+    pub screenshots_png: bool,
     /// Open a game's log when it starts. Irori-only.
     #[serde(rename = "iroriShowLogOnLaunch")]
     pub show_log_on_launch: bool,
@@ -404,6 +408,7 @@ impl Default for AppSettings {
             network_mode: crate::net::NetworkMode::Auto,
             network_timeout: 0,
             save_snapshots: DEFAULT_SAVE_SNAPSHOTS,
+            screenshots_png: true,
             show_log_on_launch: false,
             achievement_notices: false,
             achievement_toast: AchievementToastPrefs::default(),

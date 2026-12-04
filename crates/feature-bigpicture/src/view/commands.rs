@@ -277,7 +277,7 @@ impl BigPictureView {
             app.ui.big_picture_scale,
             self.look.layout(),
             self.system_layout(),
-            app.big_picture.sounds,
+            (app.big_picture.sounds, app.screenshots_png),
             (self.power_modes.as_ref(), &self.power),
         );
         if !self.sources.problems.read(cx).list().is_empty() {
@@ -332,6 +332,13 @@ impl BigPictureView {
                 let next = crate::model::next_sounds(current);
                 let task = irori_ui::run(cx, async move {
                     b.settings.update_app(|app| app.big_picture.sounds = next);
+                    Ok::<_, anyhow::Error>(())
+                });
+                task.detach();
+            }
+            MenuItem::ScreenshotsPng(png) => {
+                let task = irori_ui::run(cx, async move {
+                    b.settings.update_app(|app| app.screenshots_png = !png);
                     Ok::<_, anyhow::Error>(())
                 });
                 task.detach();

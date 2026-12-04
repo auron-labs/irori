@@ -1033,6 +1033,9 @@ pub enum MenuItem {
     SystemLayout(SystemListLayout),
     /// Cycles the navigation sounds; carries the current choice.
     Sounds(NavSounds),
+    /// Switches Irori's screenshots between PNG and WebP; carries whether
+    /// they are PNG now.
+    ScreenshotsPng(bool),
     /// Opens the theme editor.
     Themes,
     ToggleFullscreen,
@@ -1061,6 +1064,12 @@ impl MenuItem {
                 &[("sounds", sounds_label(sounds).as_str())],
             );
         }
+        if let MenuItem::ScreenshotsPng(png) = self {
+            return t_args(
+                "bigpicture.menu.screenshots",
+                &[("format", if png { "PNG" } else { "WebP" })],
+            );
+        }
         if let MenuItem::Layout(layout) = self {
             return t_args(
                 "bigpicture.menu.layout",
@@ -1083,7 +1092,8 @@ impl MenuItem {
             MenuItem::InterfaceSize(_)
             | MenuItem::Layout(_)
             | MenuItem::SystemLayout(_)
-            | MenuItem::Sounds(_) => {
+            | MenuItem::Sounds(_)
+            | MenuItem::ScreenshotsPng(_) => {
                 unreachable!("handled above")
             }
             MenuItem::Themes => "bigpicture.menu.themes",
@@ -1111,6 +1121,7 @@ impl MenuItem {
             MenuItem::Layout(_) => IconName::LayoutDashboard,
             MenuItem::SystemLayout(layout) => layout.icon(),
             MenuItem::Sounds(_) => IconName::Music,
+            MenuItem::ScreenshotsPng(_) => IconName::Image,
             MenuItem::Themes => IconName::Palette,
             MenuItem::ToggleFullscreen => IconName::Maximize,
             MenuItem::SetUpEmulation => IconName::Joystick,
@@ -1134,6 +1145,7 @@ impl MenuItem {
             MenuItem::Layout(_) => "bp-menu-layout",
             MenuItem::SystemLayout(_) => "bp-menu-system-layout",
             MenuItem::Sounds(_) => "bp-menu-sounds",
+            MenuItem::ScreenshotsPng(_) => "bp-menu-screenshots",
             MenuItem::Themes => "bp-menu-themes",
             MenuItem::ToggleFullscreen => "bp-menu-fullscreen",
             MenuItem::SetUpEmulation => "bp-menu-emulation",
@@ -1186,10 +1198,11 @@ pub fn next_sounds(current: NavSounds) -> NavSounds {
 }
 
 /// Quick menu entries given the download queue state, the interface size
-/// in percent, Home and Systems layouts and navigation sounds.
+/// in percent, Home and Systems layouts, navigation sounds and whether
+/// screenshots are PNG.
 ///
-/// The last argument pairs `(power modes, power actions)` to stay within
-/// clippy's argument limit. The power mode entry appears only when the
+/// Sounds and screenshot format share a tuple, as do power modes and power
+/// actions, to stay within clippy's argument limit. The power mode entry appears only when the
 /// system offers modes, after Sound output; the power actions the system
 /// allows come last, after leaving Big Picture and quitting Irori.
 pub fn menu_items(
@@ -1198,10 +1211,10 @@ pub fn menu_items(
     scale: u32,
     layout: HomeLayout,
     system_layout: SystemListLayout,
-    sounds: NavSounds,
+    (sounds, screenshots_png): (NavSounds, bool),
     (power_modes, power): (Option<&PowerModes>, &[PowerAction]),
 ) -> Vec<MenuItem> {
-    let mut out = Vec::with_capacity(11 + power.len());
+    let mut out = Vec::with_capacity(12 + power.len());
     if has_downloads {
         out.push(if paused {
             MenuItem::ResumeDownloads
@@ -1215,6 +1228,7 @@ pub fn menu_items(
         MenuItem::SystemLayout(system_layout),
         MenuItem::Themes,
         MenuItem::Sounds(sounds),
+        MenuItem::ScreenshotsPng(screenshots_png),
         MenuItem::ToggleFullscreen,
         MenuItem::SoundOutput,
     ]);
@@ -2038,7 +2052,7 @@ mod tests {
                 100,
                 HomeLayout::Shelves,
                 SystemListLayout::List,
-                NavSounds::Off,
+                (NavSounds::Off, true),
                 (None, &[]),
             )[0],
             MenuItem::InterfaceSize(100)
@@ -2050,7 +2064,7 @@ mod tests {
                 100,
                 HomeLayout::Shelves,
                 SystemListLayout::List,
-                NavSounds::Off,
+                (NavSounds::Off, true),
                 (None, &[]),
             )[0],
             MenuItem::PauseDownloads
@@ -2062,7 +2076,7 @@ mod tests {
                 150,
                 HomeLayout::Shelves,
                 SystemListLayout::List,
-                NavSounds::Off,
+                (NavSounds::Off, true),
                 (None, &[]),
             )[0],
             MenuItem::ResumeDownloads
@@ -2073,7 +2087,7 @@ mod tests {
             150,
             HomeLayout::Wall,
             SystemListLayout::List,
-            NavSounds::Off,
+            (NavSounds::Off, true),
             (None, &[]),
         );
         assert_eq!(items[1], MenuItem::InterfaceSize(150));
@@ -2081,7 +2095,8 @@ mod tests {
         assert_eq!(items[3], MenuItem::SystemLayout(SystemListLayout::List));
         assert_eq!(items[4], MenuItem::Themes);
         assert_eq!(items[5], MenuItem::Sounds(NavSounds::Off));
-        assert_eq!(items[7], MenuItem::SoundOutput, "after Toggle fullscreen");
+        assert_eq!(items[6], MenuItem::ScreenshotsPng(true));
+        assert_eq!(items[8], MenuItem::SoundOutput, "after Toggle fullscreen");
         assert_eq!(next_sounds(NavSounds::Off), NavSounds::Soft);
         assert_eq!(next_sounds(NavSounds::Classic), NavSounds::Off);
         assert_eq!(items.last(), Some(&MenuItem::QuitIrori));
@@ -2096,7 +2111,7 @@ mod tests {
                 100,
                 HomeLayout::Shelves,
                 SystemListLayout::List,
-                NavSounds::Off,
+                (NavSounds::Off, true),
                 (modes, &[]),
             )
         };
@@ -2125,7 +2140,7 @@ mod tests {
             100,
             HomeLayout::Shelves,
             SystemListLayout::List,
-            NavSounds::Off,
+            (NavSounds::Off, true),
             (None, &[PowerAction::PowerOff, PowerAction::Sleep]),
         );
         let quit = items
@@ -2145,7 +2160,7 @@ mod tests {
             100,
             HomeLayout::Shelves,
             SystemListLayout::List,
-            NavSounds::Off,
+            (NavSounds::Off, true),
             (None, &[]),
         );
         assert!(!none.iter().any(|i| matches!(i, MenuItem::Power(_))));
