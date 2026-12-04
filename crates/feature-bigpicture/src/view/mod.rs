@@ -208,8 +208,6 @@ pub struct BigPictureView {
     settings: Option<settings::SettingsPanel>,
     log_filter: log::LogFilter,
     overlay: Option<Overlay>,
-    /// Keeps the quick menu's selected entry on screen.
-    menu_scroll: gpui_kit::ScrollHandle,
     rows: Vec<Row>,
     rows_key: Option<(u64, usize, u32, Vec<ShelfKind>, bool)>,
     /// The Library tab's chip choices (Show, System), per library revision
@@ -425,7 +423,6 @@ impl BigPictureView {
             settings: None,
             log_filter,
             overlay: None,
-            menu_scroll: Default::default(),
             rows: Vec::new(),
             rows_key: None,
             grid: FocusGrid::default(),

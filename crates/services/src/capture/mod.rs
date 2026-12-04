@@ -255,6 +255,7 @@ impl Backend {
     /// Take a screenshot into the screenshots folder, named after `title`
     /// and `at`.
     async fn capture_now(&self, title: &str, at: chrono::NaiveDateTime) -> Result<PathBuf> {
+        let _one_at_a_time = self.capture_lock.lock().await;
         let capturer = self.capturer.read().clone();
         let folder = capturer.folder();
         let target = crate::replay::free_path(&folder, &screenshot_name(title, at));

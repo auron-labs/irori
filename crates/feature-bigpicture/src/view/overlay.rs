@@ -41,6 +41,8 @@ impl BigPictureView {
             .when(focused, |d| d.aria_active_descendant())
             .w_full()
             .h(rems(3.))
+            // A list too tall for the screen scrolls instead of squashing.
+            .flex_shrink_0()
             .px_4()
             .gap_4()
             .items_center()
@@ -184,12 +186,8 @@ impl BigPictureView {
                     })
                     .collect();
                 let width = SHEET_W.min(m.width * 0.9);
-                // The title and the downloads line come before the entries.
-                self.menu_scroll.scroll_to_item(ix + 2);
                 v_flex()
                     .id("bp-menu")
-                    .overflow_y_scroll()
-                    .track_scroll(&self.menu_scroll)
                     .role(Role::Dialog)
                     .aria_label(t("bigpicture.menu.title"))
                     .absolute()

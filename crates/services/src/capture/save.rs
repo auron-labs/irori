@@ -2,7 +2,7 @@
 //! Only the file the capturer just made is ever rewritten or removed.
 
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufReader, Read as _, Write as _};
 
 use image::codecs::png::PngDecoder;
 use image::codecs::webp::WebPEncoder;
@@ -59,6 +59,28 @@ pub(super) fn save(picture: Picture, png: &Path, webp: Option<&Path>) -> Result<
     }
 }
 
+/// Whether the PNG at `png` states its colours in chunks WebP can't carry:
+/// cICP, or gAMA/cHRM not overridden by sRGB. An ICC profile is not looked at.
+fn has_colour_chunks(png: &Path) -> Result<bool> {
+    let mut file = BufReader::new(File::open(png)?);
+    file.seek_relative(8)?;
+    let (mut cicp, mut gamma, mut srgb) = (false, false, false);
+    loop {
+        // Each chunk: length, type, data, CRC. Colour chunks precede IDAT.
+        let (mut len, mut kind) = ([0; 4], [0; 4]);
+        file.read_exact(&mut len)?;
+        file.read_exact(&mut kind)?;
+        match &kind {
+            b"IDAT" => return Ok(cicp || (gamma && !srgb)),
+            b"cICP" => cicp = true,
+            b"gAMA" | b"cHRM" => gamma = true,
+            b"sRGB" => srgb = true,
+            _ => {}
+        }
+        file.seek_relative(i64::from(u32::from_be_bytes(len)) + 4)?;
+    }
+}
+
 /// The PNG at `png` as WebP, with its colour profile and no other metadata.
 fn convert(png: &Path, webp: &Path) -> Result<PathBuf> {
     let mut decoder = PngDecoder::new(BufReader::new(File::open(png)?))?;
@@ -66,6 +88,10 @@ fn convert(png: &Path, webp: &Path) -> Result<PathBuf> {
     check_size(size)?;
     let color = decoder.color_type();
     let icc = decoder.icc_profile()?;
+    anyhow::ensure!(
+        icc.is_some() || !has_colour_chunks(png)?,
+        "WebP can't keep the PNG's colour information"
+    );
     let mut pixels = vec![0; usize::try_from(decoder.total_bytes())?];
     decoder.read_image(&mut pixels)?;
     write_webp(&pixels, size, color.into(), icc, webp)
@@ -102,7 +128,13 @@ fn write_webp(
     };
     let target = crate::replay::free_path(dir, name);
     let part = target.with_extension("webp.irori-part");
-    if let Err(e) = std::fs::write(&part, out).and_then(|()| finalize_part(&part, &target)) {
+    // Synced here, where a failure still keeps the PNG: `finalize_part`
+    // ignores sync errors.
+    let written = File::create(&part).and_then(|mut file| {
+        file.write_all(&out)?;
+        file.sync_all()
+    });
+    if let Err(e) = written.and_then(|()| finalize_part(&part, &target)) {
         if let Err(e) = std::fs::remove_file(&part)
             && e.kind() != std::io::ErrorKind::NotFound
         {

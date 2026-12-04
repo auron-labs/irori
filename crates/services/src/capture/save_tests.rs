@@ -22,6 +22,8 @@ enum Shot {
     Pixels(image::RgbaImage),
     /// The bytes of a PNG the capturer writes itself.
     Png(Vec<u8>),
+    /// The same, taking a while after writing.
+    SlowPng(Vec<u8>),
 }
 
 #[async_trait]
@@ -36,6 +38,12 @@ impl Capturer for Fake {
             Shot::Png(bytes) => {
                 std::fs::create_dir_all(&self.folder)?;
                 std::fs::write(target, bytes)?;
+                Ok(Picture::File(target.to_path_buf()))
+            }
+            Shot::SlowPng(bytes) => {
+                std::fs::create_dir_all(&self.folder)?;
+                std::fs::write(target, bytes)?;
+                tokio::time::sleep(Duration::from_millis(200)).await;
                 Ok(Picture::File(target.to_path_buf()))
             }
         }
@@ -212,4 +220,78 @@ fn a_picture_too_large_to_encode_is_saved_as_png() {
 
     assert_eq!(path.extension().unwrap(), "png");
     assert_eq!(names(dir.path()).len(), 1);
+}
+
+/// `png` with `chunk` (length, type, data, CRC) right after its header.
+fn with_chunk(png: &[u8], chunk: &[u8]) -> Vec<u8> {
+    // The signature and IHDR take 33 bytes.
+    [&png[..33], chunk, &png[33..]].concat()
+}
+
+/// A linear gamma of 1/2.2, and "this is sRGB".
+const GAMA: &[u8] = b"\x00\x00\x00\x04gAMA\x00\x00\xb1\x8f\x0b\xfc\x61\x05";
+const SRGB: &[u8] = b"\x00\x00\x00\x01sRGB\x00\xae\xce\x1c\xe9";
+
+#[test]
+fn a_png_whose_colours_webp_cannot_carry_stays() {
+    let bytes = with_chunk(&png_bytes(pixels(), None), GAMA);
+    let dir = tempfile::tempdir().unwrap();
+
+    let path = take(dir.path(), Shot::Png(bytes.clone()), false);
+
+    assert_eq!(path.extension().unwrap(), "png");
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+
+    // sRGB overrides the gamma, and is what WebP means without a profile.
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = with_chunk(&bytes, SRGB);
+    let path = take(dir.path(), Shot::Png(bytes), false);
+    assert_eq!(path.extension().unwrap(), "webp");
+}
+
+// `/dev/full` makes the write fail with "no space left".
+#[cfg(target_os = "linux")]
+#[test]
+fn a_failed_write_keeps_the_png_and_leaves_no_part_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let png = dir.path().join("shot.png");
+    std::fs::write(&png, png_bytes(pixels(), None)).unwrap();
+    let webp = dir.path().join("shot.webp");
+    std::os::unix::fs::symlink("/dev/full", webp.with_extension("webp.irori-part")).unwrap();
+
+    let path = save::save(Picture::File(png.clone()), &png, Some(&webp)).unwrap();
+
+    assert_eq!(path, png);
+    assert_eq!(names(dir.path()), ["shot.png"]);
+    assert_eq!(std::fs::read(&png).unwrap(), png_bytes(pixels(), None));
+}
+
+#[test]
+fn screenshots_taken_together_get_a_file_each() {
+    crate::tests::isolate_paths();
+    let dir = tempfile::tempdir().unwrap();
+    let b = Backend::start_headless(|_, _| Vec::new()).unwrap();
+    b.settings.update_app(|app| app.screenshots_png = true);
+    b.set_capturer(Arc::new(Fake {
+        folder: dir.path().to_path_buf(),
+        shot: Shot::SlowPng(png_bytes(pixels(), None)),
+    }));
+    let mut events = b.subscribe();
+    b.take_screenshot(None);
+    b.take_screenshot(None);
+    b.runtime().block_on(async {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let mut saved = 0;
+            while saved < 2 {
+                if let Event::Notice(n) = events.recv().await.unwrap()
+                    && n.title_key == Some("shell.notice.screenshot_saved")
+                {
+                    saved += 1;
+                }
+            }
+        })
+        .await
+        .unwrap()
+    });
+    assert_eq!(names(dir.path()).len(), 2);
 }

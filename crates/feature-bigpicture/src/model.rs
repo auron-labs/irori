@@ -1201,8 +1201,8 @@ pub fn next_sounds(current: NavSounds) -> NavSounds {
 /// in percent, Home and Systems layouts, navigation sounds and whether
 /// screenshots are PNG.
 ///
-/// The `(sounds, screenshots_png)` pair and the last argument pairs `(power modes, power actions)` to stay within
-/// clippy's argument limit. The power mode entry appears only when the
+/// Sounds and screenshot format share a tuple, as do power modes and power
+/// actions, to stay within clippy's argument limit. The power mode entry appears only when the
 /// system offers modes, after Sound output; the power actions the system
 /// allows come last, after leaving Big Picture and quitting Irori.
 pub fn menu_items(

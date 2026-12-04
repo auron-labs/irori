@@ -555,8 +555,9 @@ Save screenshots as PNG turned off (`iroriScreenshotsPng`; Big Picture's quick m
 the same switch). The pixels and the colour profile are kept; no other metadata is. Where
 the capturer writes a PNG itself (the portal, `grim`, `screencapture`), Irori writes the
 WebP beside it under a part name, renames it, and only then removes that PNG. The PNG
-stays when WebP can't hold the picture exactly (16 bits a channel), above 40 million
-pixels, or when writing fails. Only the capture just taken is ever rewritten: other
+stays when WebP can't hold the picture exactly (16 bits a channel, or colours stated by
+cICP, or by gAMA/cHRM with neither sRGB nor an ICC profile), above 40 million pixels, or
+when writing fails. Only the capture just taken is ever rewritten: other
 programs' screenshots, Steam's and Irori's earlier ones are never converted. How much
 smaller WebP comes out depends on the picture; it can be larger than the PNG.
 

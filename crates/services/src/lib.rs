@@ -249,6 +249,8 @@ pub struct Inner {
     open_sessions: tokio::sync::watch::Sender<usize>,
     /// What takes screenshots ([`capture`]).
     capturer: RwLock<Arc<dyn capture::Capturer>>,
+    /// One screenshot at a time, so two never pick the same file name.
+    capture_lock: tokio::sync::Mutex<()>,
     /// What powers the computer off ([`power`]).
     power_system: RwLock<Arc<dyn power::PowerSystem>>,
     /// What switches the power mode ([`power_profiles`]).
@@ -413,6 +415,7 @@ impl Backend {
             running: Mutex::new(BTreeMap::new()),
             open_sessions: tokio::sync::watch::Sender::new(0),
             capturer: RwLock::new(Arc::new(capture::ThisSystem)),
+            capture_lock: tokio::sync::Mutex::new(()),
             power_system: RwLock::new(Arc::new(power::ThisSystem)),
             power_profiles: RwLock::new(Arc::new(power_profiles::ThisSystem)),
             battery_source: RwLock::new(Arc::new(system_battery::ThisSystem)),
