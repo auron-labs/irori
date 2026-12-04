@@ -75,8 +75,8 @@ fn in_background(cx: &App) -> bool {
 }
 
 /// The page a click on `notice` opens: its game, Deals on its watched deal,
-/// the card of a source that couldn't be read, or Accounts for
-/// a notice about a store account.
+/// the card of a source that couldn't be read, Settings → Imports, or
+/// Accounts for a notice about a store account.
 pub fn notice_route(notice: &Notice) -> Option<Route> {
     if let Some(id) = &notice.game {
         return Some(Route::Game(id.clone()));
@@ -90,6 +90,9 @@ pub fn notice_route(notice: &Notice) -> Option<Route> {
             Runner::Romm => Route::Accounts,
             _ => Route::StoreCards,
         });
+    }
+    if notice.imports {
+        return Some(Route::Settings("advanced/imports".into()));
     }
     notice.account.map(|_| Route::Accounts)
 }
@@ -163,6 +166,10 @@ mod tests {
         ] {
             assert_eq!(notice_route(&notice().source(runner)), Some(page));
         }
+        assert_eq!(
+            notice_route(&notice().imports()),
+            Some(Route::Settings("advanced/imports".into()))
+        );
     }
 
     #[test]

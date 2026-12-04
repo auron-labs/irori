@@ -32,6 +32,26 @@ pub enum SourceReason {
     Unreadable,
 }
 
+/// A launcher Irori imports games from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ImportSource {
+    Heroic,
+    Lutris,
+    Bottles,
+    Faugus,
+}
+
+impl ImportSource {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Heroic => "Heroic",
+            Self::Lutris => "Lutris",
+            Self::Bottles => "Bottles",
+            Self::Faugus => "Faugus Launcher",
+        }
+    }
+}
+
 /// What the user can do about it in one click.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceFix {

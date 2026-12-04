@@ -97,7 +97,6 @@
   "manage.stores.source.skipped_one": "1 item could not be read",
   "manage.stores.source.skipped_other": "{count} items could not be read",
   "manage.stores.source.offline": "Not checked while offline",
-  "manage.stores.source.checked": "Last checked {when}",
   "manage.stores.source.sign_in": "Sign in again",
   "manage.stores.source.try_again": "Try again",
   "manage.stores.title": "Stores",

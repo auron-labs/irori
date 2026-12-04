@@ -20,6 +20,7 @@ This document holds the full feature reference alongside the concise overview in
 - Sideloaded apps (`SideloadStore`) via `Add game` or drag-and-drop for native executables, Windows programs, and web apps. Running Windows `.exe` or `.msi` installers (including Inno Setup repacks) inside a game's prefix automatically detects the newly installed executable when setup finishes (with an inline picker when multiple plausible binaries exist), infers clean titles from parent folders for `setup.exe`, and auto-fills cover and hero art via Steam store search alongside local files, screenshots, or SteamGridDB.
 - Optional metadata enrichment from IGDB (using your own Twitch app credentials, on demand when opening a game) and VNDB (anonymous, spoiler-filtered, explicit images excluded).
 - One-click migration and import from Heroic, Lutris, Bottles, Faugus Launcher, and Playnite (on Windows), carrying over accounts, installs, settings, favourites, categories, and playtime.
+- An import or sync from Heroic, Lutris, Bottles or Faugus Launcher that fails or leaves something out says so on its row under **Settings → Advanced → Imports** with **Try again**, and raises one notice that opens those rows until a clean import.
 
 <p align="center">
   <img src="screenshots/library-collections.webp" width="100%" alt="Irori's library showing 1,440 games with custom tabs and a pinned Zombies hybrid collection"><br>

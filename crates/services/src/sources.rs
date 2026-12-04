@@ -1,11 +1,12 @@
-//! How each source's last read went (stores and ROM folders), kept in
-//! memory, and the one notice raised when a source starts failing.
+//! How each source's last read went (stores, ROM folders and imports from
+//! other launchers), kept in memory, and the one notice raised when a source
+//! starts failing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use irori_core::{
-    DynStore, Event, Notice, NoticeLevel, Runner, SessionExpired, SourceReason, SourceState,
-    SourceStatus,
+    DynStore, Event, ImportSource, Notice, NoticeLevel, Runner, SessionExpired, SourceReason,
+    SourceState, SourceStatus,
 };
 use parking_lot::RwLock;
 
@@ -14,11 +15,12 @@ use crate::Backend;
 #[derive(Default)]
 pub(crate) struct Sources(RwLock<BTreeMap<Key, Source>>);
 
-/// A store, or one of the folders it scans.
+/// A store, one of the folders it scans, or a launcher imported from.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum Key {
     Store(Runner),
     Folder(Runner, String),
+    Import(ImportSource),
 }
 
 #[derive(Clone, Copy)]
@@ -72,7 +74,7 @@ impl Backend {
             .iter()
             .filter_map(|(key, s)| match key {
                 Key::Store(runner) => Some((*runner, s.status)),
-                Key::Folder(..) => None,
+                Key::Folder(..) | Key::Import(_) => None,
             })
             .collect()
     }
@@ -85,9 +87,66 @@ impl Backend {
             .iter()
             .filter_map(|(key, s)| match key {
                 Key::Folder(_, folder) => Some((folder.clone(), s.status)),
-                Key::Store(_) => None,
+                Key::Store(_) | Key::Import(_) => None,
             })
             .collect()
+    }
+
+    /// How the last import or sync from each launcher went.
+    pub fn import_statuses(&self) -> BTreeMap<ImportSource, SourceStatus> {
+        let sources = self.sources.0.read();
+        sources
+            .iter()
+            .filter_map(|(key, s)| match key {
+                Key::Import(source) => Some((*source, s.status)),
+                Key::Store(_) | Key::Folder(..) => None,
+            })
+            .collect()
+    }
+
+    /// Record how an import or sync from `source` ended: what it couldn't
+    /// bring over, or why it couldn't be read at all.
+    pub fn note_import(&self, source: ImportSource, result: Result<&[String], &anyhow::Error>) {
+        let launcher = source.name();
+        let (state, title) = match result {
+            Ok([]) => (SourceState::Complete, None),
+            Ok(warnings) => {
+                // A shared file is read, and warned about, once per game.
+                let warnings: BTreeSet<&String> = warnings.iter().collect();
+                for warning in &warnings {
+                    tracing::warn!("importing from {launcher}: {warning}");
+                }
+                let state = SourceState::Partial {
+                    skipped: warnings.len(),
+                    reason: SourceReason::Unreadable,
+                };
+                (state, Some("shell.notice.import_partial"))
+            }
+            Err(e) => {
+                tracing::warn!("importing from {launcher}: {e:#}");
+                let state = SourceState::Failed(SourceReason::Unreadable);
+                (state, Some("shell.notice.import_failed"))
+            }
+        };
+        let change = self.sources.keep(Key::Import(source), state);
+        if state != change.before || state != SourceState::Complete {
+            self.bus.emit(Event::ImportsChanged);
+        }
+        let Some(title) = title.filter(|_| !change.was_failing) else {
+            return;
+        };
+        self.bus.notice(
+            Notice::new(
+                NoticeLevel::Warning,
+                format!("Couldn't import everything from {launcher}"),
+            )
+            .keys(
+                title,
+                Some("shell.notice.import_message"),
+                &[("launcher", launcher)],
+            )
+            .imports(),
+        );
     }
 
     /// Record the scans stores run by themselves (watched folders).
@@ -168,7 +227,7 @@ impl Backend {
             let before = sources.len();
             sources.retain(|key, _| match key {
                 Key::Folder(r, folder) => *r != runner || folders.contains_key(folder),
-                Key::Store(_) => true,
+                Key::Store(_) | Key::Import(_) => true,
             });
             before != sources.len()
         };

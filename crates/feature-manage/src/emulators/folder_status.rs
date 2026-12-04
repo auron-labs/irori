@@ -8,11 +8,11 @@ use gpui_kit::{
     IntoElement as _, PathPromptOptions, SharedString, Styled as _, Window,
 };
 use irori_core::{SourceFix, SourceReason, SourceState};
+use irori_ui::components::source_warning;
 use irori_ui::i18n::{t, t_args};
 use irori_ui::{backend, models};
 
 use super::EmulatorsView;
-use crate::common::source_warning;
 
 /// Whether the ROM folders were asked for.
 struct Signal(Entity<bool>);

@@ -359,11 +359,12 @@ fn import_from_heroic(cx: &mut App) -> gpui_kit::Task<anyhow::Result<ImportSumma
         tracing::info!("importing from Heroic's folder {}", dir.display());
         let mut summary = ImportSummary::default();
         let imports = HEROIC_IMPORTS;
+        let mut failed = Vec::new();
         for (name, import) in imports {
             let d = dir.clone();
             match tokio::task::spawn_blocking(move || import(&d)).await? {
                 Ok(()) => summary.stores.push(name.to_string()),
-                Err(e) => tracing::warn!("importing {name} from Heroic: {e:#}"),
+                Err(e) => failed.push(format!("{name}: {e:#}")),
             }
         }
         for store in backend.stores() {
@@ -371,7 +372,7 @@ fn import_from_heroic(cx: &mut App) -> gpui_kit::Task<anyhow::Result<ImportSumma
                 tracing::warn!("re-initialising {}: {e:#}", store.runner().store_name());
             }
         }
-        crate::import::apply_launcher_data(&backend, &dir, &mut summary).await?;
+        crate::import::apply_launcher_data(&backend, &dir, &mut summary, failed).await?;
         backend.refresh_all(false).await;
         Ok(summary)
     })

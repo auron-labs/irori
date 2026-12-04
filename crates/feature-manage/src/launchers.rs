@@ -45,12 +45,11 @@ use irori_launchers::{
     LauncherKind as Launcher, LauncherSignIn, LauncherStatus, LaunchersStore, XboxAccountStatus,
     XboxStatus,
 };
+use irori_ui::components::source_warning;
 use irori_ui::i18n::{t, t_args};
 use irori_ui::{backend, models};
 
-use crate::common::{
-    backend_op, card, notify_error, notify_success, source_warning, wrapped_tooltip,
-};
+use crate::common::{backend_op, card, notify_error, notify_success, wrapped_tooltip};
 
 struct LaunchersHandle(Arc<LaunchersStore>);
 impl Global for LaunchersHandle {}

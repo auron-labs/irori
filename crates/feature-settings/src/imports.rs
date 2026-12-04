@@ -19,7 +19,8 @@ use gpui_kit::{
     SharedString, Styled as _, Subscription, Task, Window, div,
 };
 use irori_core::settings::LauncherImports;
-use irori_ui::components::EmptyState;
+use irori_core::{ImportSource, SourceState};
+use irori_ui::components::{EmptyState, source_warning};
 use irori_ui::i18n::{t, t_args};
 use irori_ui::{backend, models};
 
@@ -63,6 +64,17 @@ impl ExternalLauncher {
                 "Playnite",
                 "settings.field.action_import_playnite.help",
             ),
+        }
+    }
+
+    /// Where its import status is kept; Playnite's isn't.
+    fn source(self) -> Option<ImportSource> {
+        match self {
+            Self::Heroic => Some(ImportSource::Heroic),
+            Self::Lutris => Some(ImportSource::Lutris),
+            Self::Bottles => Some(ImportSource::Bottles),
+            Self::Faugus => Some(ImportSource::Faugus),
+            Self::Playnite => None,
         }
     }
 
@@ -146,11 +158,15 @@ pub(crate) struct ImportsPanel {
 impl ImportsPanel {
     pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         let settings = models(cx).settings.clone();
+        let accounts = models(cx).accounts.clone();
         Self {
             detected: DetectedLaunchers::probe(),
             busy: HashSet::new(),
             heroic_summary: None,
-            _subscriptions: vec![cx.observe(&settings, |_, _, cx| cx.notify())],
+            _subscriptions: vec![
+                cx.observe(&settings, |_, _, cx| cx.notify()),
+                cx.observe(&accounts, |_, _, cx| cx.notify()),
+            ],
         }
     }
 
@@ -280,6 +296,58 @@ impl ImportsPanel {
         .detach();
         cx.notify();
     }
+
+    /// What the last import or sync of `launcher` couldn't bring over, with
+    /// a button that imports again. Nothing after a clean one.
+    fn render_status(
+        &self,
+        id: &'static str,
+        name: &'static str,
+        launcher: ExternalLauncher,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let status = *models(cx)
+            .accounts
+            .read(cx)
+            .imports
+            .get(&launcher.source()?)?;
+        let message = match status.state {
+            SourceState::Complete | SourceState::NotChecked => return None,
+            SourceState::Failed(_) => {
+                t_args("settings.imports.status.failed", &[("launcher", name)])
+            }
+            SourceState::Partial { skipped: 1, .. } => {
+                t_args("settings.imports.status.partial_one", &[("launcher", name)])
+            }
+            SourceState::Partial { skipped, .. } => t_args(
+                "settings.imports.status.partial_other",
+                &[("launcher", name), ("count", &skipped.to_string())],
+            ),
+        };
+        let busy = self.busy.contains(&launcher);
+        let retry = Button::new(ElementId::Name(format!("import-retry-{id}").into()))
+            .debug_selector(move || format!("import-retry-{id}"))
+            .outline()
+            .small()
+            .label(t("settings.imports.status.try_again"))
+            .loading(busy)
+            .disabled(busy)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.run_import(launcher, window, cx);
+            }));
+        let line = v_flex()
+            .debug_selector(move || format!("import-status-{id}"))
+            .gap_2();
+        Some(source_warning(
+            line,
+            ElementId::Name(format!("import-alert-{id}").into()),
+            message,
+            Some(status.checked_at),
+            Some(retry),
+            cx,
+        ))
+    }
+
     fn render_row(
         &self,
         ix: usize,
@@ -288,6 +356,7 @@ impl ImportsPanel {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let (id, name, help_key) = launcher.meta();
+        let status = self.render_status(id, name, launcher, cx);
         let theme = cx.theme();
         let (border, muted_fg) = (theme.border, theme.muted_foreground);
         let busy = self.busy.contains(&launcher);
@@ -323,16 +392,11 @@ impl ImportsPanel {
                 .into_any_element()
         };
 
-        h_flex()
-            .id(ElementId::Name(format!("import-row-{id}").into()))
-            .debug_selector(move || format!("import-row-{id}"))
+        let row = h_flex()
             .w_full()
             .items_center()
             .justify_between()
             .gap_4()
-            .px_4()
-            .py_3()
-            .when(ix > 0, |r| r.border_t_1().border_color(border))
             .child(
                 v_flex()
                     .flex_1()
@@ -358,7 +422,17 @@ impl ImportsPanel {
                                 this.run_import(launcher, window, cx);
                             })),
                     ),
-            )
+            );
+        v_flex()
+            .id(ElementId::Name(format!("import-row-{id}").into()))
+            .debug_selector(move || format!("import-row-{id}"))
+            .w_full()
+            .gap_2()
+            .px_4()
+            .py_3()
+            .when(ix > 0, |r| r.border_t_1().border_color(border))
+            .child(row)
+            .children(status)
     }
 }
 

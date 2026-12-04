@@ -128,6 +128,7 @@
   "ui.backups.use_automatic": "Use the automatic match",
   "ui.backups.yesterday_at": "Yesterday at {time}",
   "ui.saves.this_device": "This device",
+  "ui.source.checked": "Last checked {when}",
   "ui.status.installing": "Installing",
   "ui.status.importing": "Importing",
   "ui.status.updating": "Updating",

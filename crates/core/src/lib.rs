@@ -60,7 +60,7 @@ pub use launch_extras::{LaunchPreset, LaunchProgram};
 pub use paths::Paths;
 pub use runner::{GameId, InstallPlatform, Runner};
 pub use settings::*;
-pub use source_status::{SourceFix, SourceReason, SourceState, SourceStatus};
+pub use source_status::{ImportSource, SourceFix, SourceReason, SourceState, SourceStatus};
 pub use status::{GameStatus, StatusKind};
 pub use store::{
     AchievementSignal, ClientAction, DynStore, InstallInfoQuery, LoginApproval, LoginFlow,

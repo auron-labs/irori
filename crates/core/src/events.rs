@@ -29,6 +29,9 @@ pub struct Notice {
     /// The store whose library couldn't be read; clicking it opens that
     /// store's card on the Stores page.
     pub source: Option<Runner>,
+    /// An import from another launcher had a problem; clicking it opens
+    /// Settings → Imports.
+    pub imports: bool,
     /// The watched deal the notice is about (a price watch key); clicking it
     /// opens Deals on that game.
     pub deal: Option<String>,
@@ -48,6 +51,7 @@ impl Notice {
             game: None,
             account: None,
             source: None,
+            imports: false,
             deal: None,
             title_key: None,
             message_key: None,
@@ -89,6 +93,11 @@ impl Notice {
         self
     }
 
+    pub fn imports(mut self) -> Self {
+        self.imports = true;
+        self
+    }
+
     pub fn deal(mut self, key: impl Into<String>) -> Self {
         self.deal = Some(key.into());
         self
@@ -115,6 +124,8 @@ pub enum Event {
     AccountChanged(Runner),
     /// A store read its sources again on its own (a watched folder changed).
     SourcesScanned(Runner),
+    /// An import from another launcher ran and its status changed.
+    ImportsChanged,
     DownloadQueueChanged,
     WineVersionsChanged,
     /// An emulator, core or BIOS folder was installed, removed or rescanned.
