@@ -1625,6 +1625,13 @@ async fn badges_the_release_kind_and_disc_a_rom_is_named_for() {
         ),
         // One disc kept as a cue sheet and its track.
         rom(4, "psx", "Saga (Disc 1)", &[], &["Saga.cue", "Saga.bin"]),
+        rom(
+            5,
+            "snes",
+            "Game (USA) [h1]",
+            &["USA"],
+            &["Game (USA) [h1].sfc"]
+        ),
     ]);
     let server = TestServer::start(move |req| match req.path.as_str() {
         "/api/users/me" => Resp::json(json!({"id": 1, "username": "samus"})),
@@ -1638,6 +1645,7 @@ async fn badges_the_release_kind_and_disc_a_rom_is_named_for() {
     assert_eq!(tags("2"), ["Update"]);
     assert_eq!(tags("3"), ["USA", "Beta"], "badged once");
     assert_eq!(tags("4"), ["Disc 1"]);
+    assert_eq!(tags("5"), ["USA", "Hack"]);
 
     // Signed out, a download's file or folder name still says what it is.
     for (app, folder, files) in [
@@ -1645,6 +1653,7 @@ async fn badges_the_release_kind_and_disc_a_rom_is_named_for() {
         ("2", "2", &["Game [0100ABCD12340800][v131072].nsp"]),
         ("3", "3", &["Game (USA) (Beta).sfc"]),
         ("4", "Saga (Disc 1)", &["Saga.cue", "Saga.bin"]),
+        ("5", "5", &["Game (USA) [h1].sfc"]),
     ] {
         let folder = dir.path().join("imported").join(folder);
         std::fs::create_dir_all(&folder).unwrap();
@@ -1661,4 +1670,5 @@ async fn badges_the_release_kind_and_disc_a_rom_is_named_for() {
     assert_eq!(tags("2"), ["Update"]);
     assert_eq!(tags("3"), ["Beta"]);
     assert_eq!(tags("4"), ["Disc 1"]);
+    assert_eq!(tags("5"), ["Hack"]);
 }

@@ -5,7 +5,7 @@
 //! store holding two games of that title (two editions, a remake) and no
 //! release years more than a year apart (DOOM and DOOM). Games the user
 //! added and DLC are never matched. ROMs are never matched with store games;
-//! versions of one ROM (regions, revisions) match when one ROM store lists
+//! versions of one ROM (regions, revisions, translations, hacks) match when one ROM store lists
 //! them with the same folded title and system, and are the same disc when
 //! discs are kept apart. ROM updates and DLC are never matched. The user
 //! combines other copies and separates wrong ones (`GameOverrides::copy_of`),
@@ -15,8 +15,9 @@
 //! Each entry shows its default copy: an installed one first, then the one
 //! the user picked (`GameOverrides::default_copy`), then the one played last,
 //! then the first store in Irori's order. An entry of ROMs only also ranks,
-//! after the installed and picked ones, releases before pre-releases
-//! ([`PRE_RELEASES`]), then the best of the user's preferred regions
+//! after the installed and picked ones, official versions before translations
+//! before hacks, then releases before pre-releases ([`PRE_RELEASES`]), then
+//! the best of the user's preferred regions
 //! ([`irori_core::rom_regions::preferred_regions`]), then the newest
 //! revision. Every copy keeps its own [`GameId`], playtime and
 //! achievements; only the list shows them as one.
@@ -31,6 +32,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use irori_core::{GameId, GameInfo, Runner};
+use irori_engines::rom_names::{HACK, TRANSLATION};
 
 use crate::userdata::UserData;
 
@@ -50,6 +52,15 @@ const PRE_RELEASES: &[&str] = &["Beta", "Proto", "Demo", "Sample"];
 
 fn has_tag(tags: &[String], any: &[&str]) -> bool {
     tags.iter().any(|tag| any.contains(&tag.as_str()))
+}
+
+/// How far a ROM is from the official release: a translation, then a hack.
+fn patch_rank(tags: &[String]) -> u8 {
+    if has_tag(tags, &[HACK]) {
+        2
+    } else {
+        u8::from(has_tag(tags, &[TRANSLATION]))
+    }
 }
 
 /// The disc badge ("Disc 2") of a ROM that is one disc of a game on its own.
@@ -238,6 +249,7 @@ pub fn group(
             let tags = &games[i].tags;
             let version = all_roms.then(|| {
                 (
+                    patch_rank(tags),
                     has_tag(tags, PRE_RELEASES),
                     region_rank(tags, regions),
                     Reverse(revision(tags)),
@@ -567,6 +579,42 @@ mod tests {
         games.push(version("retail", &["Brazil"]));
         let grouped = group(games, &UserData::default(), true, &fallback());
         assert_eq!(grouped.entries[0].app_name, "retail");
+    }
+
+    #[test]
+    fn translated_and_hacked_roms_rank_after_official_releases() {
+        let version = |app: &str, file: &str| {
+            let name = irori_engines::rom_names::parse(file);
+            with(Runner::Emulation, app, &name.title, |g| {
+                g.system = Some("snes".into());
+                g.tags = name.lone_tags();
+            })
+        };
+        // Both patches have a better region and revision than the release.
+        let games = vec![
+            version("hack", "Zelda (World) (Rev 2) [h1]"),
+            version("translation", "Zelda (World) (Rev 1) [T+Eng1.0_Author]"),
+            version("official", "Zelda (Brazil)"),
+        ];
+        let grouped = group(games.clone(), &UserData::default(), true, &fallback());
+        assert_eq!(
+            groups(&grouped),
+            [[
+                "emulation:official",
+                "emulation:translation",
+                "emulation:hack"
+            ]]
+        );
+        let mut user = UserData::default();
+        user.overrides.insert(
+            "emulation:hack".into(),
+            GameOverrides {
+                default_copy: true,
+                ..Default::default()
+            },
+        );
+        let grouped = group(games, &user, true, &fallback());
+        assert_eq!(grouped.entries[0].app_name, "hack");
     }
 
     #[test]

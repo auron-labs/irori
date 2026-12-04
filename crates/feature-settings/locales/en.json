@@ -2009,7 +2009,7 @@
   "settings.field.ui_cover_favourite.label": "Star favourites’ covers",
   "settings.field.ui_group_copies.label": "Group copies and ROM versions",
   "settings.field.ui_group_copies.help": "Combine copies from several stores, or versions of a ROM, into one card.",
-  "settings.field.ui_group_copies.tip": "Merges games you own on multiple stores, and regional or revision versions of a ROM, into one card and lets you switch between them from the game’s page.",
+  "settings.field.ui_group_copies.tip": "Merges games you own on multiple stores, and different versions of a ROM (regions, revisions, translations, hacks), into one card and lets you switch between them from the game’s page.",
   "settings.field.ui_program_icon_art.label": "Show the program's icon on games without art",
   "settings.field.ui_program_icon_art.help": "A game without cover art, such as one you added yourself, shows the icon of its Windows program on its stand-in cover. Your own art and the store's always come first.",
   "settings.field.ui_trailer_autoplay.label": "Play a game’s trailer when its page opens",

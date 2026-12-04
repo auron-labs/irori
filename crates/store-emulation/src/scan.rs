@@ -738,6 +738,8 @@ mod tests {
             "Chrono Trigger (Japan)",
             "Chrono Trigger (USA)",
             "Chrono Trigger (USA) (Rev 1)",
+            "Chrono Trigger (USA) [h1]",
+            "Chrono Trigger (Japan) [T+Eng1.0_Author]",
         ] {
             touch(&roms.join(format!("snes/{name}.sfc")), b"x");
         }
@@ -756,11 +758,14 @@ mod tests {
         got.sort_by_key(|(_, _, tags)| *tags);
         let tags = |t: &[&str]| t.iter().map(|t| t.to_string()).collect::<Vec<_>>();
         let (japan, usa, rev) = (tags(&["Japan"]), tags(&["USA"]), tags(&["USA", "Rev 1"]));
+        let (hack, translation) = (tags(&["USA", "Hack"]), tags(&["Japan", "Translation"]));
         assert_eq!(
             got,
             [
                 ("snes", "Chrono Trigger", japan.as_slice()),
+                ("snes", "Chrono Trigger", translation.as_slice()),
                 ("snes", "Chrono Trigger", usa.as_slice()),
+                ("snes", "Chrono Trigger", hack.as_slice()),
                 ("snes", "Chrono Trigger", rev.as_slice()),
             ]
         );

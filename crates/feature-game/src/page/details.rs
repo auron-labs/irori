@@ -280,7 +280,11 @@ impl GamePage {
         }
         let mut tags = Vec::new();
         if !game.tags.is_empty() && shows(DetailRow::Tags) {
-            tags.push(row(t("game.details.tags"), chips(game.tags.clone()), muted));
+            let badges = game
+                .tags
+                .iter()
+                .map(|tag| irori_ui::copies::badge_name(tag));
+            tags.push(row(t("game.details.tags"), chips(badges.collect()), muted));
         }
         if shows(DetailRow::SteamTags) {
             tags.extend(self.steam_tag_rows(game, muted, cx));

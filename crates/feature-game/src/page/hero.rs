@@ -377,7 +377,9 @@ impl GamePage {
             out.push(el.into_any_element());
         }
         for tag in &game.tags {
-            let t = Tag::secondary().xsmall().child(tag.clone());
+            let t = Tag::secondary()
+                .xsmall()
+                .child(irori_ui::copies::badge_name(tag));
             out.push(t.into_any_element());
         }
         out
