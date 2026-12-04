@@ -242,6 +242,10 @@ pub struct AppSettings {
     /// (`iroriDealsHideOwned`). Irori-only.
     #[serde(rename = "iroriDealsHideOwned")]
     pub deals_hide_owned: bool,
+    /// Watch the price of games added to the GOG wishlist, on the daily
+    /// price check. Irori-only.
+    #[serde(rename = "iroriWatchGogWishlist")]
+    pub watch_gog_wishlist: bool,
     /// Show the Recomp catalog tab on the Stores page; off, it is neither
     /// shown nor requested. Irori-only.
     #[serde(rename = "iroriRecomps")]
@@ -398,6 +402,7 @@ impl Default for AppSettings {
             deals_region: String::new(),
             deals_layout: DealsLayout::Grid,
             deals_hide_owned: true,
+            watch_gog_wishlist: false,
             recomps: true,
             recomp_sources: Vec::new(),
             recomps_catalog_url: String::new(),

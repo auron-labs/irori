@@ -1469,10 +1469,27 @@ fn backups_while_playing_repeat_tell_one_failure_and_stop_with_the_session() {
 pub(crate) struct ListStore {
     runner: Runner,
     games: Vec<Arc<GameInfo>>,
+    wishlist: Arc<Wishlist>,
+}
+
+/// The wishlist a [`ListStore`] reports, and how often it was read.
+#[derive(Default)]
+pub(crate) struct Wishlist {
+    pub games: parking_lot::Mutex<Vec<irori_core::WishlistGame>>,
+    pub reads: std::sync::atomic::AtomicUsize,
 }
 
 impl ListStore {
     pub(crate) fn store(runner: Runner, games: &[(&str, &str)]) -> irori_core::DynStore {
+        Self::wishing(runner, games, Arc::default())
+    }
+
+    /// As [`Self::store`], with `wishlist` as the account's.
+    pub(crate) fn wishing(
+        runner: Runner,
+        games: &[(&str, &str)],
+        wishlist: Arc<Wishlist>,
+    ) -> irori_core::DynStore {
         let games = games
             .iter()
             .map(|(app, title)| {
@@ -1487,7 +1504,11 @@ impl ListStore {
                 )
             })
             .collect();
-        Arc::new(Self { runner, games })
+        Arc::new(Self {
+            runner,
+            games,
+            wishlist,
+        })
     }
 }
 
@@ -1495,6 +1516,20 @@ impl ListStore {
 impl Store for ListStore {
     fn runner(&self) -> Runner {
         self.runner
+    }
+    async fn wishlist(
+        &self,
+        known: &std::collections::HashSet<String>,
+    ) -> Result<Vec<irori_core::WishlistGame>> {
+        self.wishlist.reads.fetch_add(1, Ordering::SeqCst);
+        Ok(self
+            .wishlist
+            .games
+            .lock()
+            .iter()
+            .filter(|g| !known.contains(&g.app_name))
+            .cloned()
+            .collect())
     }
     async fn init(&self) -> Result<()> {
         Ok(())
@@ -1654,6 +1689,7 @@ fn changing_the_preferred_regions_changes_the_default_rom_version() {
             )
         };
         let store: irori_core::DynStore = Arc::new(ListStore {
+            wishlist: Default::default(),
             runner: Runner::Emulation,
             games: vec![version("Japan"), version("USA")],
         });
@@ -1796,6 +1832,7 @@ fn rom_covers_show_the_logo_of_the_emulator_that_plays_them() {
     let b = Backend::start_headless(|_, _| {
         vec![
             Arc::new(ListStore {
+                wishlist: Default::default(),
                 runner: Runner::Emulation,
                 games,
             }),
@@ -2389,6 +2426,7 @@ impl UnlockStore {
         };
         Self {
             list: ListStore {
+                wishlist: Default::default(),
                 runner: Runner::Sideload,
                 games: vec![Arc::new(
                     GameInfo {
@@ -3026,6 +3064,7 @@ fn a_game_can_choose_a_look_only_where_its_emulator_applies_one() {
     };
     let b = Backend::start_headless(|_, _| {
         vec![Arc::new(ListStore {
+            wishlist: Default::default(),
             runner: Runner::Emulation,
             games: vec![
                 rom("look-psx", "psx"),
