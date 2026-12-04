@@ -684,6 +684,8 @@
   "settings.field.overlay_screenshot_chord.help": "Works while the game has the window, without opening the overlay.",
   "settings.field.overlay_screenshot_key.label": "Screenshot key",
   "settings.field.overlay_screenshot_key.help": "While a game Irori started runs, Ctrl+Shift+S (⌃⇧S on a Mac) takes a screenshot of it, with or without the overlay.",
+  "settings.field.screenshots_png.label": "Save screenshots as PNG",
+  "settings.field.screenshots_png.help": "Turn off to save the screenshots Irori takes as lossless WebP. The picture is identical; the file size differs.",
   "settings.field.overlay_moment_chord.label": "Guide + Y marks the moment",
   "settings.field.overlay_moment_chord.help": "Takes a screenshot and adds a note to the game’s journal to write later, without opening the overlay.",
   "settings.field.overlay_volume_chords.label": "Guide + Up or Down changes the volume",

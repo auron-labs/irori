@@ -342,6 +342,7 @@
   "bigpicture.overlay.select": "Select",
   "bigpicture.overlay.close": "Close",
   "bigpicture.menu.sounds": "Sounds: {sounds}",
+  "bigpicture.menu.screenshots": "Screenshots: {format}",
   "bigpicture.sounds.off": "Off",
   "bigpicture.sounds.soft": "Soft",
   "bigpicture.sounds.classic": "Classic",

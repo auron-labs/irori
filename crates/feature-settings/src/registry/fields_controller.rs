@@ -298,6 +298,15 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     .help("settings.field.overlay_screenshot_key.help")
     .keywords(&["screenshot", "shortcut", "hotkey", "key", "capture"]),
     app(
+        "iroriScreenshotsPng",
+        "settings.field.screenshots_png.label",
+        Controller,
+        "settings.group.overlay",
+        Toggle,
+    )
+    .help("settings.field.screenshots_png.help")
+    .keywords(&["screenshot", "capture", "png", "webp", "format"]),
+    app(
         "iroriOverlay.volumeChords",
         "settings.field.overlay_volume_chords.label",
         Controller,
