@@ -4,10 +4,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, AnyView, App, Div, ElementId, InteractiveElement as _, IntoElement as _,
     ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
@@ -15,11 +16,44 @@ use gpui_kit::{
 };
 use irori_services::Backend;
 use irori_ui::backend;
+use irori_ui::dates::relative_time;
+use irori_ui::i18n::t_args;
 
 /// Gap between cards in a [`card_grid`] (`gap_4`), in rem.
 const CARD_GAP_REM: f32 = 1.;
 /// Columns a [`card_grid`] uses before its width is known.
 const DEFAULT_COLUMNS: u16 = 3;
+
+/// Fill `line` with why a source's games are missing, when it was last
+/// read and the one-click fix.
+pub(crate) fn source_warning(
+    line: Div,
+    id: ElementId,
+    message: SharedString,
+    checked_at: Option<u64>,
+    fix: Option<Button>,
+    cx: &App,
+) -> Div {
+    let checked = checked_at.map(|at| {
+        let when = relative_time(at, irori_core::util::unix_now());
+        t_args("manage.stores.source.checked", &[("when", &when)])
+    });
+    line.child(Alert::warning(id, message)).child(
+        h_flex()
+            .gap_2()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .children(checked),
+            )
+            .children(fix),
+    )
+}
 
 /// Run a synchronous queue/settings mutation of the backend on its blocking
 /// pool (they persist state files), never on the UI thread.

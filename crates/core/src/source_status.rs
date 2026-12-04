@@ -13,6 +13,9 @@ pub enum SourceReason {
     Unreachable,
     /// It refused the saved login.
     SignedOut,
+    /// The Game Pass catalog couldn't be loaded, so the games it adds are
+    /// missing.
+    GamePassCatalog,
     /// Anything else: what it holds couldn't be read.
     Unreadable,
 }
@@ -27,7 +30,8 @@ pub enum SourceFix {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceState {
     Complete,
-    /// Read, but `skipped` items were left out.
+    /// Read, but `skipped` items were left out (0 when it isn't known how
+    /// many).
     Partial {
         skipped: usize,
         reason: SourceReason,

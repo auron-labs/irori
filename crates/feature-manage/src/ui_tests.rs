@@ -2713,6 +2713,94 @@ fn a_store_card_says_why_it_could_not_refresh(cx: &mut TestAppContext) {
     until(&mut vcx, |cx| cx.debug_bounds("store-source-gog").is_none());
 }
 
+/// A launcher whose records can't be read says so on its own card, the
+/// source is partial, and a clean retry takes the warning away.
+#[cfg(not(windows))]
+#[gpui_kit::test]
+fn a_launcher_card_says_what_could_not_be_read(cx: &mut TestAppContext) {
+    use irori_core::{AppSettings, Event, EventBus, SourceReason, SourceState, WineInstallation};
+    use irori_launchers::{LauncherKind, LaunchersStore};
+
+    let dir = tempfile::tempdir().expect("temp dir");
+    let drive = dir.path().join("BattleNet/drive_c");
+    let program = drive.join(LauncherKind::BattleNet.exe_path());
+    std::fs::create_dir_all(program.parent().expect("parent")).expect("mkdir");
+    std::fs::write(&program, b"MZ").expect("write");
+    let database = drive.join("ProgramData/Battle.net/Agent/product.db");
+    std::fs::create_dir_all(database.parent().expect("parent")).expect("mkdir");
+    std::fs::write(&database, [0xff; 8]).expect("write");
+    let app = Arc::new(AppSettings {
+        third_party_launchers: true,
+        ..Default::default()
+    });
+    let store = LaunchersStore::with_dirs(
+        EventBus::new(),
+        Arc::new(move || app.clone()),
+        dir.path().join("config"),
+        dir.path().join("cache"),
+    );
+    let shared: DynStore = store.clone();
+    setup_with(cx, move || vec![shared]);
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    backend
+        .settings
+        .update_app(|s| s.third_party_launchers = true);
+    let wine = WineInstallation {
+        bin: "/usr/bin/wine".into(),
+        name: "Wine".into(),
+        ..Default::default()
+    };
+    backend
+        .runtime()
+        .block_on(store.adopt(
+            LauncherKind::BattleNet,
+            dir.path().join("BattleNet"),
+            Some(wine),
+        ))
+        .expect("adopts the prefix");
+    let mut events = backend.bus.subscribe();
+    backend.runtime().block_on(backend.refresh_all(false));
+    assert_eq!(
+        backend.source_statuses()[&Runner::Launchers].state,
+        SourceState::Partial {
+            skipped: 1,
+            reason: SourceReason::Unreadable
+        }
+    );
+    let told = std::iter::from_fn(|| events.try_recv().ok())
+        .filter_map(|e| match e {
+            Event::Notice(notice) => Some(notice),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(told[0].source, Some(Runner::Launchers), "opens the cards");
+
+    cx.update(|cx| crate::install_launchers_store(store, cx));
+    let (handle, _view) = cx.update(|cx| {
+        gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+            cx.new(|cx| crate::launchers::LaunchersSection::new(window, cx))
+        })
+        .expect("window opens")
+    });
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.simulate_resize(size(px(1400.), px(900.)));
+    until(&mut vcx, |cx| {
+        cx.debug_bounds("launcher-battlenet-source").is_some()
+    });
+    assert!(vcx.debug_bounds("launcher-rockstar-source").is_none());
+
+    std::fs::remove_file(&database).expect("remove");
+    click(&mut vcx, "launcher-battlenet-retry");
+    until(&mut vcx, |cx| {
+        cx.debug_bounds("launcher-battlenet-source").is_none()
+    });
+    assert_eq!(
+        backend.source_statuses()[&Runner::Launchers].state,
+        SourceState::Complete
+    );
+}
+
 /// Wait for backend events to reach what is on screen.
 fn until(cx: &mut VisualTestContext, done: impl Fn(&mut VisualTestContext) -> bool) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);

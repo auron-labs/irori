@@ -50,7 +50,8 @@ use irori_core::{
     Event, EventBus, ExtraInfo, GameInfo, GameSettings, InstallInfo, InstallInfoQuery,
     InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest, LoginApproval,
     LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, RemoveArgs, Runner, SessionExpired,
-    SettingsFn, Store, StoreAccount, UpdateRequest, UserInfo, XboxProblem, XboxUnavailable,
+    SettingsFn, SourceReason, SourceState, Store, StoreAccount, UpdateRequest, UserInfo,
+    XboxProblem, XboxUnavailable,
 };
 use irori_msstore_api::catalog::Product;
 use irori_msstore_api::http::StoreApi;
@@ -120,6 +121,8 @@ struct State {
     store_user: Option<User>,
     player_user: Option<User>,
     expired: bool,
+    /// The last fetch couldn't load the PC Game Pass catalog.
+    game_pass_missing: bool,
 }
 
 impl State {
@@ -423,6 +426,7 @@ impl XboxStore {
 
     /// Entitlements, resolved and described.
     async fn fetch_library(&self, market: &str) -> Result<BTreeMap<String, Entry>> {
+        self.state.write().game_pass_missing = false;
         self.ensure_device().await?;
         let answer = irori_msstore_api::ops::library::entitlements(&self.tokens, market)
             .await
@@ -445,22 +449,11 @@ impl XboxStore {
                     .await
                 {
                     Ok(ids) => cloud_fetched = Some(ids),
-                    Err(e) => tracing::warn!("Xbox Cloud Gaming catalog unavailable: {e}"),
+                    Err(e) => tracing::warn!("Xbox Cloud Gaming catalog unavailable: {e:#}"),
                 }
             }
             if library::has_pc_game_pass(&membership) {
-                match self
-                    .api
-                    .game_pass(irori_msstore_api::catalog::GamePassList::AllPc, market)
-                    .await
-                {
-                    Ok(ids) => {
-                        for id in ids {
-                            access.entry(id).or_insert(Access::GamePass);
-                        }
-                    }
-                    Err(e) => tracing::warn!("PC Game Pass catalog unavailable: {e}"),
-                }
+                self.add_pc_game_pass(&mut access, market).await;
             }
         }
         let ids: Vec<String> = access.keys().cloned().collect();
@@ -494,6 +487,25 @@ impl XboxStore {
                 ))
             })
             .collect())
+    }
+
+    /// Add every PC Game Pass game to `access`. A catalog that fails keeps
+    /// the owned games and is remembered for the refresh status.
+    async fn add_pc_game_pass(&self, access: &mut BTreeMap<String, Access>, market: &str) {
+        let list = irori_msstore_api::catalog::GamePassList::AllPc;
+        let missing = match self.api.game_pass(list, market).await {
+            Ok(ids) => {
+                for id in ids {
+                    access.entry(id).or_insert(Access::GamePass);
+                }
+                false
+            }
+            Err(e) => {
+                tracing::warn!("PC Game Pass catalog unavailable: {e:#}");
+                true
+            }
+        };
+        self.state.write().game_pass_missing = missing;
     }
 
     /// The Xbox title of a game: its package's, else the catalog's.
@@ -913,6 +925,7 @@ impl Store for XboxStore {
 
     async fn refresh(&self, _full: bool) -> Result<()> {
         if !self.enabled() || self.state.read().store_user.is_none() {
+            self.state.write().game_pass_missing = false;
             return Ok(());
         }
         let market = self.market();
@@ -936,6 +949,16 @@ impl Store for XboxStore {
         }
         self.bus.emit(Event::LibraryChanged(Runner::Xbox));
         Ok(())
+    }
+
+    fn refresh_status(&self, result: &Result<()>) -> SourceState {
+        if result.is_ok() && self.state.read().game_pass_missing {
+            return SourceState::Partial {
+                skipped: 0,
+                reason: SourceReason::GamePassCatalog,
+            };
+        }
+        SourceState::of(result)
     }
 
     fn games(&self) -> Vec<Arc<GameInfo>> {
@@ -1532,6 +1555,55 @@ fn account_hash(puid: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A Game Pass catalog that fails leaves the read partial instead of
+    /// passing for complete; the next good one clears it.
+    #[tokio::test]
+    async fn a_failed_game_pass_catalog_leaves_the_library_partial() {
+        use irori_depot::test_server::{Resp, TestServer};
+        use irori_msstore_api::http::{Endpoints, StoreApi};
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let up = Arc::new(AtomicBool::new(false));
+        let server_up = up.clone();
+        let server = TestServer::start(move |_| {
+            if server_up.load(Ordering::SeqCst) {
+                Resp::json(serde_json::json!([
+                    { "siglId": "fdd9e2a7-0fee-49f6-ad69-4354098401ff" },
+                    { "id": "9AAAAAAAAAAA" }
+                ]))
+            } else {
+                Resp::status(500)
+            }
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = XboxStore::with_layout(
+            EventBus::new(),
+            Arc::new(|| Arc::new(irori_core::AppSettings::default())),
+            Layout {
+                config: dir.path().join("config"),
+                cache: dir.path().join("cache"),
+            },
+        );
+        Arc::get_mut(&mut store).unwrap().api =
+            StoreApi::with_endpoints(reqwest::Client::new(), Endpoints::local(&server.base()));
+
+        let mut access = BTreeMap::new();
+        store.add_pc_game_pass(&mut access, "US").await;
+        assert!(access.is_empty());
+        assert_eq!(
+            store.refresh_status(&Ok(())),
+            SourceState::Partial {
+                skipped: 0,
+                reason: SourceReason::GamePassCatalog
+            }
+        );
+
+        up.store(true, Ordering::SeqCst);
+        store.add_pc_game_pass(&mut access, "US").await;
+        assert_eq!(access.len(), 1);
+        assert_eq!(store.refresh_status(&Ok(())), SourceState::Complete);
+    }
 
     #[test]
     fn markets_are_countries_not_languages() {

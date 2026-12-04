@@ -7,7 +7,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::tag::Tag;
@@ -20,12 +19,11 @@ use gpui_kit::{
 };
 use irori_core::{Runner, SourceFix, SourceReason, SourceState, SourceStatus};
 use irori_ui::components::PageHeader;
-use irori_ui::dates::relative_time;
 use irori_ui::i18n::{t, t_args};
 use irori_ui::{backend, models};
 
 use crate::accounts::{ACCOUNT_STORES, StoreCard, store_cards, store_icon};
-use crate::common::{card, card_grid_capped};
+use crate::common::{card, card_grid_capped, source_warning};
 use crate::deals::DealsSection;
 use crate::login::{open_account_login_dialog, open_login_dialog};
 use crate::recomps::RecompsSection;
@@ -355,13 +353,17 @@ impl StoresView {
             SourceState::Failed(SourceReason::Unreadable) => {
                 t_args("manage.stores.source.unreadable", &args)
             }
+            SourceState::Failed(SourceReason::GamePassCatalog)
+            | SourceState::Partial {
+                reason: SourceReason::GamePassCatalog,
+                ..
+            } => t("manage.stores.source.game_pass_catalog"),
             SourceState::Partial { skipped: 1, .. } => t("manage.stores.source.skipped_one"),
             SourceState::Partial { skipped, .. } => t_args(
                 "manage.stores.source.skipped_other",
                 &[("count", &skipped.to_string())],
             ),
         };
-        let when = relative_time(status.checked_at, irori_core::util::unix_now());
         let fix = status.fix().map(|fix| match fix {
             SourceFix::SignInAgain => {
                 let slot = data
@@ -387,24 +389,13 @@ impl StoresView {
                 .on_click(cx.listener(move |this, _, _, cx| this.retry(runner, cx))),
         });
         Some(
-            line.child(Alert::warning(
+            source_warning(
+                line,
                 ElementId::Name(format!("store-alert-{}", runner.id()).into()),
                 message,
-            ))
-            .child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(t_args("manage.stores.source.checked", &[("when", &when)])),
-                    )
-                    .children(fix),
+                Some(status.checked_at),
+                fix,
+                cx,
             )
             .into_any_element(),
         )

@@ -23,7 +23,8 @@ struct Source {
 
 /// Whether the Stores page has a card for `runner`.
 fn has_store_card(runner: Runner) -> bool {
-    runner == Runner::Steam || (runner.has_account() && runner != Runner::Romm)
+    matches!(runner, Runner::Steam | Runner::Launchers)
+        || (runner.has_account() && runner != Runner::Romm)
 }
 
 impl Backend {
@@ -47,6 +48,13 @@ impl Backend {
         let status = self.sources.0.write().remove(&runner).is_some();
         if expired || status {
             self.bus.emit(Event::AccountChanged(runner));
+        }
+    }
+
+    /// Record how a scan a store ran by itself left it.
+    pub fn note_scan(&self, runner: Runner) {
+        if let Some(store) = self.store(runner) {
+            self.note_refresh(&store, &Ok(()));
         }
     }
 
@@ -103,6 +111,14 @@ impl Backend {
         }
         let (title, reason) = match state {
             SourceState::Failed(reason) => ("shell.notice.refresh_failed", reason),
+            SourceState::Partial {
+                reason: reason @ SourceReason::GamePassCatalog,
+                ..
+            } => ("shell.notice.game_pass_catalog", reason),
+            // "Other launchers" is a heading, not a name to put in a sentence.
+            SourceState::Partial { reason, .. } if runner == Runner::Launchers => {
+                ("shell.notice.launchers_partial", reason)
+            }
             SourceState::Partial { reason, .. } => ("shell.notice.refresh_partial", reason),
             SourceState::Complete | SourceState::NotChecked => return,
         };
@@ -117,6 +133,7 @@ impl Backend {
             }
             SourceReason::Unreachable => "shell.notice.refresh_unreachable_message",
             SourceReason::Unreadable => "shell.notice.refresh_unreadable_message",
+            SourceReason::GamePassCatalog => "shell.notice.game_pass_catalog_message",
         };
         if was_failing || !has_store_card(runner) {
             return;
