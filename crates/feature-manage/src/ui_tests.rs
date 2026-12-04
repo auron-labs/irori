@@ -270,6 +270,7 @@ fn onboarding_step2_shows_all_stores_rom_shortcut_and_steam_local_as_logged_out(
             account_id: "local".into(),
             display_name: String::new(),
         }),
+        fault: Arc::default(),
     });
     setup_with(cx, move || {
         vec![
@@ -944,15 +945,27 @@ struct TestStore {
     runner: Runner,
     accounts: Vec<StoreAccount>,
     user: Option<UserInfo>,
+    fault: Arc<RwLock<Option<Fault>>>,
 }
 
 impl TestStore {
+    /// A signed-in store whose refresh fails while `fault` is set.
+    fn failing(runner: Runner, fault: Arc<RwLock<Option<Fault>>>) -> DynStore {
+        Arc::new(Self {
+            runner,
+            accounts: Vec::new(),
+            user: Some(UserInfo::default()),
+            fault,
+        })
+    }
+
     /// A store nobody is signed in to.
     fn signed_out(runner: Runner) -> DynStore {
         Arc::new(Self {
             runner,
             accounts: Vec::new(),
             user: None,
+            fault: Arc::default(),
         })
     }
 
@@ -969,6 +982,7 @@ impl TestStore {
                 ..Default::default()
             }],
             user: None,
+            fault: Arc::default(),
         })
     }
 
@@ -981,6 +995,7 @@ impl TestStore {
                 account_id: "local".into(),
                 display_name: "On disk".into(),
             }),
+            fault: Arc::default(),
         })
     }
 
@@ -1007,6 +1022,7 @@ impl TestStore {
                 },
             ],
             user: None,
+            fault: Arc::default(),
         })
     }
 }
@@ -1046,7 +1062,15 @@ impl Store for TestStore {
         Ok(())
     }
     async fn refresh(&self, _: bool) -> Result<()> {
-        Ok(())
+        match *self.fault.read().expect("lock") {
+            Some(Fault::Unreachable) => {
+                Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into())
+            }
+            Some(Fault::SignedOut) => {
+                Err(irori_core::SessionExpired::new(self.runner, "revoked").into())
+            }
+            None => Ok(()),
+        }
     }
     fn games(&self) -> Vec<Arc<GameInfo>> {
         Vec::new()
@@ -2646,4 +2670,68 @@ fn steam_library_dialog_offers_installed_only_when_steam_local_is_off(cx: &mut T
             .settings
             .update_app(|s| s.steam_local = true);
     });
+}
+
+/// A store that couldn't be refreshed says why on its Stores card, with the
+/// fix; a retry that works takes the warning away.
+#[gpui_kit::test]
+fn a_store_card_says_why_it_could_not_refresh(cx: &mut TestAppContext) {
+    let fault = Arc::new(RwLock::new(Some(Fault::Unreachable)));
+    let store = TestStore::failing(Runner::Gog, fault.clone());
+    setup_with(cx, move || vec![store]);
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    let refresh = || {
+        backend
+            .runtime()
+            .block_on(backend.refresh_store(Runner::Gog, false))
+    };
+    assert!(refresh().is_err());
+
+    let (handle, _view) = cx.update(|cx| {
+        gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+            cx.new(|cx| crate::StoresView::new(window, cx))
+        })
+        .expect("window opens")
+    });
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    until(&mut vcx, |cx| cx.debug_bounds("store-retry-gog").is_some());
+    assert!(vcx.debug_bounds("store-source-gog").is_some());
+    assert!(vcx.debug_bounds("store-sign-in-gog").is_none());
+
+    *fault.write().expect("lock") = Some(Fault::SignedOut);
+    assert!(refresh().is_err());
+    until(&mut vcx, |cx| {
+        cx.debug_bounds("store-sign-in-gog").is_some()
+    });
+    assert!(vcx.debug_bounds("store-retry-gog").is_none());
+
+    *fault.write().expect("lock") = Some(Fault::Unreachable);
+    assert!(refresh().is_err());
+    until(&mut vcx, |cx| cx.debug_bounds("store-retry-gog").is_some());
+    *fault.write().expect("lock") = None;
+    click(&mut vcx, "store-retry-gog");
+    until(&mut vcx, |cx| cx.debug_bounds("store-source-gog").is_none());
+}
+
+/// Wait for backend events to reach what is on screen.
+fn until(cx: &mut VisualTestContext, done: impl Fn(&mut VisualTestContext) -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the screen never changed"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+/// How a [`TestStore`]'s refresh fails.
+#[derive(Clone, Copy)]
+enum Fault {
+    Unreachable,
+    SignedOut,
 }

@@ -75,13 +75,17 @@ fn in_background(cx: &App) -> bool {
 }
 
 /// The page a click on `notice` opens: its game, Deals on its watched deal,
-/// or Accounts for a notice about a store account.
+/// the Stores page's cards for a store that couldn't be read, or Accounts for
+/// a notice about a store account.
 pub fn notice_route(notice: &Notice) -> Option<Route> {
     if let Some(id) = &notice.game {
         return Some(Route::Game(id.clone()));
     }
     if let Some(key) = &notice.deal {
         return Some(Route::Deal(key.clone()));
+    }
+    if notice.source.is_some() {
+        return Some(Route::StoreCards);
     }
     notice.account.map(|_| Route::Accounts)
 }
@@ -143,6 +147,14 @@ mod tests {
         assert_eq!(
             notice_route(&notice().deal("steam:1145360")),
             Some(Route::Deal("steam:1145360".into()))
+        );
+    }
+
+    #[test]
+    fn a_source_notice_opens_the_store_cards() {
+        assert_eq!(
+            notice_route(&notice().source(Runner::Gog)),
+            Some(Route::StoreCards)
         );
     }
 

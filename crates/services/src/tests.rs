@@ -8,7 +8,8 @@ use anyhow::{Result, bail};
 use irori_core::{
     Event, ExtraInfo, GameInfo, InstallInfo, InstallInfoQuery, InstallPlatform, InstallRequest,
     LaunchPlan, LaunchRequest, LoginFlow, OpContext, Outcome, Paths, RemoveArgs, Runner,
-    SessionExpired, Store, UpdateRequest, UserInfo, async_trait,
+    SessionExpired, SourceFix, SourceReason, SourceState, Store, UpdateRequest, UserInfo,
+    async_trait,
 };
 
 use crate::Backend;
@@ -35,6 +36,8 @@ pub(crate) fn isolate_paths() {
 #[derive(Default)]
 struct LoginStore {
     refused: AtomicBool,
+    /// The store's server refuses the connection.
+    down: AtomicBool,
     updates: parking_lot::Mutex<Vec<String>>,
     /// The games removed, and whether their files went too.
     removed: parking_lot::Mutex<Vec<(String, bool)>>,
@@ -65,6 +68,12 @@ impl Store for LoginStore {
             return Err(anyhow::Error::new(SessionExpired::new(
                 Runner::Gog,
                 "GOG refused the login (401)",
+            ))
+            .context("Could not refresh the GOG library"));
+        }
+        if self.down.load(Ordering::SeqCst) {
+            return Err(anyhow::Error::new(std::io::Error::from(
+                std::io::ErrorKind::ConnectionRefused,
             ))
             .context("Could not refresh the GOG library"));
         }
@@ -198,9 +207,14 @@ fn notices(rx: &mut tokio::sync::broadcast::Receiver<Event>) -> Vec<&'static str
     keys
 }
 
+/// Held by tests that switch "Work offline" in the shared settings file, or
+/// that start a backend a switched file would stop from reaching its store.
+static NETWORK_MODE: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
 #[test]
 fn asks_once_to_log_in_again_and_forgets_after_a_good_refresh() {
     isolate_paths();
+    let _network = NETWORK_MODE.lock();
     let store = Arc::new(LoginStore::default());
     let dyn_store: irori_core::DynStore = store.clone();
     let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
@@ -224,11 +238,81 @@ fn asks_once_to_log_in_again_and_forgets_after_a_good_refresh() {
         "told once, not on every refresh"
     );
 
+    assert_eq!(
+        source(&b),
+        Some(SourceState::Failed(SourceReason::SignedOut))
+    );
+
     store.refused.store(false, Ordering::SeqCst);
     b.runtime()
         .block_on(b.refresh_store(Runner::Gog, false))
         .unwrap();
     assert!(b.expired_logins().is_empty());
+    assert_eq!(source(&b), Some(SourceState::Complete));
+}
+
+fn source(b: &Backend) -> Option<SourceState> {
+    b.source_statuses().get(&Runner::Gog).map(|s| s.state)
+}
+
+#[test]
+fn a_failed_refresh_is_told_once_until_the_source_recovers() {
+    isolate_paths();
+    let _network = NETWORK_MODE.lock();
+    let store = Arc::new(LoginStore::default());
+    let dyn_store: irori_core::DynStore = store.clone();
+    let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
+    let mut rx = b.subscribe();
+    let refresh = || b.runtime().block_on(b.refresh_all(false));
+    let failed = Some(SourceState::Failed(SourceReason::Unreachable));
+
+    store.down.store(true, Ordering::SeqCst);
+    refresh();
+    refresh();
+    assert_eq!(source(&b), failed);
+    assert_eq!(
+        b.source_statuses()[&Runner::Gog].fix(),
+        Some(SourceFix::TryAgain)
+    );
+    assert_eq!(notices(&mut rx), ["shell.notice.refresh_failed"]);
+
+    // Working offline isn't a failure, nor a recovery to be told about.
+    b.set_working_offline(true);
+    refresh();
+    let offline = source(&b);
+    let asked = b.runtime().block_on(b.refresh_store(Runner::Gog, false));
+    let asked_offline = source(&b);
+    // Test backends never probe, so only "always online" brings them back.
+    b.settings
+        .update_app(|s| s.network_mode = irori_core::net::NetworkMode::Online);
+    b.runtime().block_on(b.check_connectivity());
+    b.set_working_offline(false);
+    assert_eq!(offline, Some(SourceState::NotChecked));
+    assert!(asked.is_err());
+    assert_eq!(asked_offline, Some(SourceState::NotChecked));
+    refresh();
+    assert_eq!(source(&b), failed);
+    assert!(notices(&mut rx).is_empty(), "still the same failure");
+
+    store.down.store(false, Ordering::SeqCst);
+    refresh();
+    assert_eq!(source(&b), Some(SourceState::Complete));
+    store.down.store(true, Ordering::SeqCst);
+    refresh();
+    assert_eq!(notices(&mut rx), ["shell.notice.refresh_failed"]);
+
+    // A login refused while already failing still asks to sign in.
+    store.refused.store(true, Ordering::SeqCst);
+    refresh();
+    assert_eq!(notices(&mut rx), ["shell.notice.login_expired"]);
+    assert_eq!(
+        b.source_statuses()[&Runner::Gog].fix(),
+        Some(SourceFix::SignInAgain)
+    );
+
+    // Signing in again or disconnecting drops the status at once.
+    b.forget_expired_login(Runner::Gog);
+    assert_eq!(source(&b), None);
 }
 
 #[test]

@@ -20,6 +20,7 @@ use crate::launch::{LaunchPlan, LaunchRequest, SaveState};
 use crate::process::CancellationToken;
 use crate::runner::{InstallPlatform, Runner};
 use crate::settings::GameSettings;
+use crate::source_status::SourceState;
 
 /// A store refused the saved login: the token was revoked or ran out, or the
 /// account needs attention on the store's website. Logging in again fixes
@@ -286,6 +287,12 @@ pub trait Store: Send + Sync + 'static {
     /// Re-fetch the owned games. `full` also refreshes per-game metadata that
     /// is otherwise cached.
     async fn refresh(&self, full: bool) -> Result<()>;
+
+    /// How the last [`Store::refresh`], which returned `result`, went. A
+    /// store that keeps what it read despite some items failing says so here.
+    fn refresh_status(&self, result: &Result<()>) -> SourceState {
+        SourceState::of(result)
+    }
 
     /// All library entries (DLCs included, flagged with `is_dlc`).
     fn games(&self) -> Vec<Arc<GameInfo>>;

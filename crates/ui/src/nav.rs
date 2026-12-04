@@ -21,6 +21,8 @@ pub enum Route {
     Emulators,
     Accounts,
     Stores,
+    /// The Stores page on its store cards, where a source's problem shows.
+    StoreCards,
     /// Deals, on the watched game with this price watch key.
     Deal(String),
     /// Play time per week, store and game, and streaks.
@@ -43,7 +45,7 @@ impl Route {
             Route::Settings(_) | Route::WineManager | Route::Emulators | Route::Accounts => {
                 "settings"
             }
-            Route::Stores | Route::Deal(_) => "stores",
+            Route::Stores | Route::StoreCards | Route::Deal(_) => "stores",
             Route::Stats | Route::YearInReview(_) => "stats",
             Route::BigPicture => "big-picture",
             Route::Onboarding => "onboarding",

@@ -35,6 +35,7 @@ pub mod program_kind;
 pub mod rom_regions;
 pub mod runner;
 pub mod settings;
+pub mod source_status;
 pub mod status;
 pub mod store;
 pub mod text;
@@ -59,6 +60,7 @@ pub use launch_extras::{LaunchPreset, LaunchProgram};
 pub use paths::Paths;
 pub use runner::{GameId, InstallPlatform, Runner};
 pub use settings::*;
+pub use source_status::{SourceFix, SourceReason, SourceState, SourceStatus};
 pub use status::{GameStatus, StatusKind};
 pub use store::{
     AchievementSignal, ClientAction, DynStore, InstallInfoQuery, LoginApproval, LoginFlow,

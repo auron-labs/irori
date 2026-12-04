@@ -79,6 +79,13 @@ impl Pages {
                 cx.new(|cx| irori_manage::StoresView::new(window, cx))
                     .into()
             }),
+            Route::StoreCards => {
+                irori_manage::request_stores_tab("stores", cx);
+                cached(&mut self.stores, || {
+                    cx.new(|cx| irori_manage::StoresView::new(window, cx))
+                        .into()
+                })
+            }
             Route::Deal(key) => {
                 irori_manage::request_deal(key, cx);
                 cached(&mut self.stores, || {

@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use irori_core::{
-    AppSettings, Event, GameId, GameStatus, Notice, Runner, StatusKind, StoreAccount, UserInfo,
+    AppSettings, Event, GameId, GameStatus, Notice, Runner, SourceStatus, StatusKind, StoreAccount,
+    UserInfo,
 };
 use irori_services::{
     AppUpdateStatus, CategoryIndex, ComponentReport, DownloadQueueSnapshot, EngineIcons,
@@ -129,6 +130,8 @@ pub struct AccountsModel {
     pub accounts: BTreeMap<Runner, Vec<StoreAccount>>,
     /// Stores whose saved login was refused, with the store's reason.
     pub expired: BTreeMap<Runner, String>,
+    /// How each store's last refresh went.
+    pub sources: BTreeMap<Runner, SourceStatus>,
     pub online: bool,
 }
 
@@ -288,6 +291,7 @@ pub(crate) fn install(cx: &mut App) {
         users,
         accounts,
         expired: b.expired_logins(),
+        sources: b.source_statuses(),
         online: b.is_online(),
     });
     let settings = cx.new(|_| SettingsModel {
@@ -504,11 +508,17 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
     if accounts {
         let (users, accounts) = accounts_now(cx);
         let expired = b.expired_logins();
+        let sources = b.source_statuses();
         m.accounts.update(cx, |a, cx| {
-            if a.users != users || a.accounts != accounts || a.expired != expired {
+            if a.users != users
+                || a.accounts != accounts
+                || a.expired != expired
+                || a.sources != sources
+            {
                 a.users = users;
                 a.accounts = accounts;
                 a.expired = expired;
+                a.sources = sources;
                 cx.notify();
             }
         });
@@ -603,6 +613,7 @@ mod tests {
                 .collect(),
             accounts: BTreeMap::new(),
             expired: BTreeMap::new(),
+            sources: BTreeMap::new(),
             online: true,
         }
     }

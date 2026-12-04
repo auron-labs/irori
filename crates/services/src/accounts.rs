@@ -25,8 +25,9 @@ use anyhow::{Context as _, Result, bail};
 use irori_core::{
     Achievement, CloudSaveLocation, Event, EventBus, ExtraFile, ExtraInfo, GameInfo, InstallInfo,
     InstallInfoQuery, InstallPlatform, InstallRequest, LaunchOption, LaunchPlan, LaunchRequest,
-    LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, RemoveArgs, Runner, SessionExpired, Store,
-    StoreAccount, SyncDirection, UpdateRequest, UserInfo, async_trait, json_store,
+    LoginFlow, MAIN_ACCOUNT, OpContext, Outcome, Paths, RemoveArgs, Runner, SessionExpired,
+    SourceState, Store, StoreAccount, SyncDirection, UpdateRequest, UserInfo, async_trait,
+    json_store,
 };
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
@@ -660,6 +661,14 @@ impl<S: Store> Store for MultiAccountStore<S> {
             }
         }
         first_error.map_or(Ok(()), Err)
+    }
+
+    fn refresh_status(&self, result: &Result<()>) -> SourceState {
+        self.signed_in()
+            .iter()
+            .map(|s| s.store.refresh_status(result))
+            .find(|state| *state != SourceState::Complete)
+            .unwrap_or_else(|| SourceState::of(result))
     }
 
     fn games(&self) -> Vec<Arc<GameInfo>> {

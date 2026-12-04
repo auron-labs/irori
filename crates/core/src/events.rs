@@ -26,6 +26,9 @@ pub struct Notice {
     pub game: Option<GameId>,
     /// The store account the notice is about; clicking it opens Accounts.
     pub account: Option<Runner>,
+    /// The store whose library couldn't be read; clicking it opens that
+    /// store's card on the Stores page.
+    pub source: Option<Runner>,
     /// The watched deal the notice is about (a price watch key); clicking it
     /// opens Deals on that game.
     pub deal: Option<String>,
@@ -44,6 +47,7 @@ impl Notice {
             message: None,
             game: None,
             account: None,
+            source: None,
             deal: None,
             title_key: None,
             message_key: None,
@@ -77,6 +81,11 @@ impl Notice {
 
     pub fn account(mut self, runner: Runner) -> Self {
         self.account = Some(runner);
+        self
+    }
+
+    pub fn source(mut self, runner: Runner) -> Self {
+        self.source = Some(runner);
         self
     }
 
