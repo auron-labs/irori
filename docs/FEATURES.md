@@ -50,7 +50,7 @@ This document holds the full feature reference alongside the concise overview in
 - Automatic and manual save backups via Ludusavi looking directly inside each game's Wine or Proton prefix, with restore into active prefixes, pre-sync snapshots, scheduled backups, and cross-machine sync over a folder, WebDAV, or rclone.
 - Automatic and manual save backups via Ludusavi looking directly inside each game's Wine or Proton prefix, with restore into active prefixes, pre-sync snapshots (including a copy of the Epic Games or GOG cloud saves kept before a forced upload replaces them), scheduled backups, and cross-machine sync over a folder, WebDAV, or rclone.
 - Linux `bubblewrap` sandbox to run untrusted games with network access blocked, the home folder hidden, or both.
-- Discord Rich Presence, sleep inhibition while playing, hide-to-tray while playing, live filterable game logs, and automatic desktop screenshot and `gpu-screen-recorder` replay clip indexing.
+- Discord Rich Presence, sleep inhibition while playing, hide-to-tray while playing, live filterable game logs, and automatic desktop screenshot and `gpu-screen-recorder` replay clip indexing. Irori's own screenshots are PNG, with an option for lossless WebP.
 
 <p align="center">
   <img src="../website/public/screenshots/game.webp" width="48%" alt="Game page with screenshots, compatibility, status and play button">

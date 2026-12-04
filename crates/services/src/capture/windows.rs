@@ -1,4 +1,4 @@
-//! Windows: the monitor of the foreground window (the game), saved as PNG.
+//! Windows: the monitor of the foreground window (the game).
 //!
 //! DXGI Desktop Duplication first: it reads the picture the compositor
 //! shows, flip-model and most fullscreen games included, which GDI's copy
@@ -12,7 +12,7 @@
 //! monitor's rectangle is in real pixels.
 
 use super::*;
-use anyhow::{Context as _, bail};
+use anyhow::bail;
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN;
 use windows::Win32::Graphics::Direct3D11::{
@@ -293,22 +293,12 @@ fn grab() -> Result<(u32, u32, Vec<u8>)> {
     }
 }
 
-pub(super) async fn capture(target: &Path) -> Result<PathBuf> {
-    let target = target.to_path_buf();
-    tokio::task::spawn_blocking(move || {
+pub(super) async fn capture(_target: &Path) -> Result<Picture> {
+    tokio::task::spawn_blocking(|| {
         let (width, height, pixels) = grab()?;
-        if let Some(dir) = target.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        image::save_buffer(
-            &target,
-            &pixels,
-            width,
-            height,
-            image::ExtendedColorType::Rgba8,
-        )
-        .context("Could not save the screenshot")?;
-        Ok(target)
+        let image = image::RgbaImage::from_raw(width, height, pixels)
+            .context("the picture couldn't be read")?;
+        Ok(Picture::Pixels(image))
     })
     .await
     .context("Could not save the screenshot")?

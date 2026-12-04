@@ -549,6 +549,17 @@ The stats page's Album reads screenshots from Steam's
 `userdata/<account>/760/remote/<appid>/screenshots` folders (the app id names the
 game) and from the screenshot folders in the table above, where a file counts for
 the play session it was taken in. Irori never moves, renames or removes them.
+
+Irori's own captures are saved as PNG, or as lossless WebP with Settings › Controller ›
+Save screenshots as PNG turned off (`iroriScreenshotsPng`; Big Picture's quick menu has
+the same switch). The pixels and the colour profile are kept; no other metadata is. Where
+the capturer writes a PNG itself (the portal, `grim`, `screencapture`), Irori writes the
+WebP beside it under a part name, renames it, and only then removes that PNG. The PNG
+stays when WebP can't hold the picture exactly (16 bits a channel), above 40 million
+pixels, or when writing fails. Only the capture just taken is ever rewritten: other
+programs' screenshots, Steam's and Irori's earlier ones are never converted. How much
+smaller WebP comes out depends on the picture; it can be larger than the PNG.
+
 gamescope's own screenshots land in `/tmp` and are not read; in Steam's Game Mode
 Steam saves them instead. Videos (mp4, mkv, webm, mov) in those folders and in the
 replay buffer's clip folders show with a play badge and open in the system's player.
@@ -807,7 +818,8 @@ Irori's, so only the system volume applies to them.
 On Linux screenshots come from the desktop portal's Screenshot interface without its dialog
 (KDE Plasma asks once whether Irori may), else from `grim` on wlroots desktops without
 the portal. They are saved in the desktop's screenshot folder (Spectacle's choice, else
-`Pictures/Screenshots`) as `<game> <date> <time>.png` and announced with a notice. The
+`Pictures/Screenshots`) as `<game> <date> <time>.png` (or `.webp`, see
+[Screenshots](#screenshots)) and announced with a notice. The
 overlay closes before its own screenshot is taken. gamescope's session has neither: use
 Steam's screenshot there.
 
