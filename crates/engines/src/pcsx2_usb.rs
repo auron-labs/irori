@@ -25,8 +25,8 @@ use wasapi::audio_inputs;
 
 /// Buzz! dongles (USB vendor and product IDs): wired, then wireless.
 const BUZZ: [(u16, u16); 2] = [(0x054c, 0x0002), (0x054c, 0x1000)];
-/// SingStar's microphone adapter.
-const SINGSTAR: (u16, u16) = (0x1415, 0x0000);
+/// SingStar's microphone adapters.
+const SINGSTAR: [(u16, u16); 2] = [(0x1415, 0x0000), (0x1415, 0x0020)];
 const PORTS: [&str; 2] = ["USB1", "USB2"];
 /// PCSX2's names for the device types.
 const BUZZ_KIND: &str = "BuzzDevice";
@@ -136,10 +136,13 @@ pub(crate) fn configure(ini: &Path) -> Result<()> {
         plugged.push(BUZZ_KIND);
         found.push(Accessory::Buzz);
     }
-    if let Some((_, _, product)) = devices.iter().find(|(v, p, _)| (*v, *p) == SINGSTAR) {
+    if let Some((vendor, id, product)) = devices
+        .iter()
+        .find(|(v, p, _)| SINGSTAR.contains(&(*v, *p)))
+    {
         plugged.push(SINGSTAR_KIND);
         let inputs = audio_inputs().context("listing microphones")?;
-        match pick_mic(&inputs, SINGSTAR, product.as_deref()) {
+        match pick_mic(&inputs, (*vendor, *id), product.as_deref()) {
             Some(mic) => found.push(Accessory::SingStar {
                 mic: mic.to_string(),
             }),
@@ -165,29 +168,43 @@ pub(crate) fn configure(ini: &Path) -> Result<()> {
 }
 
 /// The capture device of the USB adapter `usb` named `product`: the one the
-/// system ties to its USB IDs, else the one named after it.
+/// system ties to its USB IDs, else the one whose name or ID contains it.
 fn pick_mic<'a>(
     inputs: &'a [AudioInput],
     usb: (u16, u16),
     product: Option<&str>,
 ) -> Option<&'a str> {
-    let product = product.map(str::trim).filter(|p| !p.is_empty());
     inputs
         .iter()
         .find(|i| i.usb == Some(usb))
         .or_else(|| {
-            let product = product?.to_lowercase();
-            inputs
-                .iter()
-                .find(|i| i.name.to_lowercase().contains(&product))
+            let product = normalise(product?);
+            if product.is_empty() {
+                return None;
+            }
+            inputs.iter().find(|i| {
+                normalise(&i.name).contains(&product) || normalise(&i.id).contains(&product)
+            })
         })
         .map(|i| i.id.as_str())
+}
+
+/// Lowercase ASCII letters and digits, so `USB MIC` matches `usb_mic`,
+/// `USBMIC` and `usb-mic`.
+fn normalise(name: &str) -> String {
+    name.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
 }
 
 /// `text` with the ports Irori set up for an accessory not in `plugged`
 /// cleared, and each accessory in `found` PCSX2 doesn't have yet in a free
 /// port; `None` when nothing changes.
 fn assign(text: &str, plugged: &[&str], found: &[Accessory]) -> Option<String> {
+    // PCSX2 resets a file without its settings version to defaults and runs
+    // its setup wizard, so wait until it has written the file itself.
+    crate::cheevos::ini_value(text, "UI", "SettingsVersion")?;
     let mut text = text.to_string();
     let mut changed = false;
     for port in PORTS {
@@ -282,6 +299,9 @@ fn replace_section(text: &str, section: &str, pairs: &[(String, String)]) -> Str
 mod tests {
     use super::*;
 
+    /// A PCSX2.ini as PCSX2 starts it.
+    const NEW: &str = "[UI]\nSettingsVersion = 1\n";
+
     fn singstar() -> Accessory {
         Accessory::SingStar {
             mic: "alsa_input.usb-mic".into(),
@@ -315,9 +335,9 @@ mod tests {
 
     #[test]
     fn accessories_take_free_ports_and_keep_the_users() {
-        let text = "[EmuCore]\nFoo = 1\n\n[USB1]\nType = None\nstale = 1\n\n[USB2]\nType = Pad\nPad_x = y\n";
+        let text = "[UI]\nSettingsVersion = 1\n\n[EmuCore]\nFoo = 1\n\n[USB1]\nType = None\nstale = 1\n\n[USB2]\nType = Pad\nPad_x = y\n";
         let out = assign(text, &[SINGSTAR_KIND], &[singstar()]).unwrap();
-        assert!(out.starts_with("[EmuCore]\nFoo = 1\n\n[USB1]\nType = singstar\n"));
+        assert!(out.contains("[EmuCore]\nFoo = 1\n\n[USB1]\nType = singstar\n"));
         assert!(out.contains("singstar_player1_device_name = alsa_input.usb-mic\n"));
         assert!(out.contains("singstar_player2_device_name = alsa_input.usb-mic\n"));
         assert!(!out.contains("stale"));
@@ -334,20 +354,27 @@ mod tests {
     #[test]
     fn accessories_fill_a_new_file_in_port_order() {
         let out = assign(
-            "",
+            NEW,
             &[BUZZ_KIND, SINGSTAR_KIND],
             &[Accessory::Buzz, singstar()],
         )
         .unwrap();
-        assert!(out.starts_with("[USB1]\nType = BuzzDevice\n"));
+        assert!(out.starts_with("[UI]\nSettingsVersion = 1\n\n[USB1]\nType = BuzzDevice\n"));
         assert!(out.contains("\n\n[USB2]\nType = singstar\n"));
         assert_eq!(out.matches("BuzzDevice_Yellow3 = ").count(), 4);
     }
 
     #[test]
+    fn a_file_pcsx2_has_not_set_up_is_left_alone() {
+        let found = [Accessory::Buzz];
+        assert_eq!(assign("", &[BUZZ_KIND], &found), None);
+        assert_eq!(assign("[EmuCore]\nFoo = 1\n", &[BUZZ_KIND], &found), None);
+    }
+
+    #[test]
     fn unplugged_accessories_free_only_the_ports_irori_set_up() {
         let both = assign(
-            "",
+            NEW,
             &[BUZZ_KIND, SINGSTAR_KIND],
             &[Accessory::Buzz, singstar()],
         )
@@ -356,14 +383,17 @@ mod tests {
         assert_eq!(assign(&both, &[BUZZ_KIND, SINGSTAR_KIND], &[]), None);
         // The Buzz! dongle unplugged: its port is free, the mics stay.
         let out = assign(&both, &[SINGSTAR_KIND], &[]).unwrap();
-        assert!(out.starts_with("[USB1]\nType = None\n\n[USB2]\nType = singstar\n"));
+        assert!(out.contains("\n[USB1]\nType = None\n\n[USB2]\nType = singstar\n"));
         assert!(!out.contains("BuzzDevice"));
         // Everything unplugged.
         let out = assign(&out, &[], &[]).unwrap();
-        assert_eq!(out, "[USB1]\nType = None\n\n[USB2]\nType = None\n");
+        assert_eq!(
+            out,
+            format!("{NEW}\n[USB1]\nType = None\n\n[USB2]\nType = None\n")
+        );
         // A Buzz! the user mapped to their keyboard, and mics with their own
         // latency, are theirs even without the hardware.
-        let users = "[USB1]\nType = BuzzDevice\nBuzzDevice_Red1 = Keyboard/Q\n\n\
+        let users = "[UI]\nSettingsVersion = 1\n[USB1]\nType = BuzzDevice\nBuzzDevice_Red1 = Keyboard/Q\n\n\
             [USB2]\nType = singstar\nsingstar_subtype = 0\n\
             singstar_player1_device_name = a\nsingstar_player2_device_name = a\n\
             singstar_input_latency = 50\n";
@@ -382,12 +412,25 @@ mod tests {
             input("ss", "Microphone (USBMIC Serial# 0410)", None),
         ];
         assert_eq!(
-            pick_mic(&inputs, SINGSTAR, Some("USBMIC Serial# 0410")),
+            pick_mic(&inputs, SINGSTAR[0], Some("USBMIC Serial# 0410")),
             Some("ss")
         );
-        assert_eq!(pick_mic(&inputs, SINGSTAR, None), None);
-        assert_eq!(pick_mic(&inputs, SINGSTAR, Some(" ")), None);
-        let tagged = [input("by-id", "Something else", Some(SINGSTAR))];
-        assert_eq!(pick_mic(&tagged, SINGSTAR, Some("USBMIC")), Some("by-id"));
+        assert_eq!(pick_mic(&inputs, SINGSTAR[0], None), None);
+        assert_eq!(pick_mic(&inputs, SINGSTAR[0], Some(" # ")), None);
+        let tagged = [input("by-id", "Something else", Some(SINGSTAR[1]))];
+        assert_eq!(
+            pick_mic(&tagged, SINGSTAR[1], Some("USBMIC")),
+            Some("by-id")
+        );
+        // Linux names the source after the adapter with its spaces replaced.
+        let pulse = [input(
+            "alsa_input.usb-Nam_Tai_USB_MIC-00.analog-stereo",
+            "Analog Stereo",
+            None,
+        )];
+        assert_eq!(
+            pick_mic(&pulse, SINGSTAR[0], Some("USB MIC")),
+            Some("alsa_input.usb-Nam_Tai_USB_MIC-00.analog-stereo")
+        );
     }
 }
