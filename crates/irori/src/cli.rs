@@ -177,11 +177,13 @@ impl Cli {
                     .filter(|s| is_slug(s))
             }
             "settings" => {
-                let section = url
-                    .path_segments()
-                    .and_then(|mut s| s.find(|p| !p.is_empty()).map(decode))
-                    .unwrap_or_else(|| "general".to_string());
-                self.route = Some(Route::Settings(section.into()));
+                // `<section>` or `<section>/<tab>`, as the settings page reads them.
+                let section = decode(url.path().trim_matches('/'));
+                self.route = Some(Route::Settings(if section.is_empty() {
+                    "general".into()
+                } else {
+                    section.into()
+                }));
             }
             _ => {}
         }
@@ -347,7 +349,7 @@ Options:
 URLs: irori://launch/<runner>/<app>, irori://game/<runner>/<app>, heroic://launch/<runner>/<app>,
       irori://quick-launch, irori://launcher/<id>,
       irori://library, irori://downloads, irori://accounts, irori://stores, irori://wine,
-      irori://settings/<section>, irori://lutris/<slug>, lutris:<slug>,
+      irori://settings/<section>[/<tab>], irori://lutris/<slug>, lutris:<slug>,
       nxm://<game>/mods/<mod>/files/<file> (Nexus Mods downloads),
       ror2mm://v1/install/thunderstore.io/<owner>/<package>/<version>/ (Thunderstore installs)
 
@@ -463,6 +465,10 @@ mod tests {
         assert_eq!(
             parse(&["irori://settings"]).route,
             Some(Route::Settings("general".into()))
+        );
+        assert_eq!(
+            parse(&["irori://settings/general/window"]).route,
+            Some(Route::Settings("general/window".into()))
         );
         assert!(!parse(&["https://example.com"]).has_request());
     }

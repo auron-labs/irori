@@ -108,7 +108,7 @@ configuration, and exit with status 1 when no Irori is running.
 | `irori://game/<runner>/<app>`, `irori://open/<runner>/<app>` | The game’s page |
 | `irori://library`, `downloads`, `updates`, `accounts`, `stores`, `stats`, `wine`, `emulators` | That page |
 | `irori://bigpicture` | Big Picture |
-| `irori://settings/<section>` | A section of Settings |
+| `irori://settings/<section>[/<tab>]` | A section of Settings, on one of its tabs (`irori://settings/general/window`) |
 | `irori://lutris/<slug>` | The Lutris script installer for that lutris.net game |
 | `heroic://launch/...` | Heroic’s launch links work too |
 

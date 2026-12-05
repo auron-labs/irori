@@ -36,7 +36,7 @@ Read. Use a scratch folder for `IRORI_SNAPSHOT_OUT`, never the repository.
 
 Links are the ones Irori opens (AGENTS.md, "Commands"): `irori://library`,
 `downloads`, `updates`, `accounts`, `stores`, `stats`, `wine`, `emulators`,
-`bigpicture`, `settings/<section>`, `stats/year`, and `irori://game/<runner>/<app>`.
+`bigpicture`, `settings/<section>[/<tab>]`, `stats/year`, and `irori://game/<runner>/<app>`.
 The fixture games are GOG apps `1`–`12`; `irori://game/gog/3` is Hades (installed,
 files missing). The first build takes a few minutes; later runs take seconds.
 
