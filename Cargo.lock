@@ -5253,6 +5253,7 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "wait-timeout",
  "which 8.0.6",
  "windows 0.62.2",
  "zip",

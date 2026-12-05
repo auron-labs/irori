@@ -357,6 +357,26 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                     shared.push(bios.root.clone());
                 }
             }
+            // PCSX2 must know where its settings go before it writes them.
+            sync_portable_marker(manifest, installation, &engine_dir, own_settings)?;
+            if !own_settings && manifest.id == "pcsx2" {
+                let pcsx2 = match installation.origin {
+                    Origin::Flatpak => CommandSpec::new("flatpak").arg("run").arg(
+                        installation
+                            .flatpak
+                            .clone()
+                            .context("the Flatpak has no application id")?,
+                    ),
+                    _ => CommandSpec::new(program_of(&installation.program)?),
+                };
+                let ini =
+                    crate::settings_files::pcsx2_root(installation, roots).join("inis/PCSX2.ini");
+                // Before anything else writes there. Without it the game
+                // still starts, after PCSX2's setup wizard.
+                if let Err(e) = crate::pcsx2_defaults::prepare(pcsx2, &ini) {
+                    tracing::warn!("PCSX2 default settings: {e:#}");
+                }
+            }
             // Kept in place while the user wants it: the engine may have
             // rewritten its settings since.
             if !own_settings && crate::saves::setup_decision(manifest) == Some(true) {
@@ -402,7 +422,6 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                     tracing::warn!("PCSX2 USB accessories: {e:#}");
                 }
             }
-            sync_portable_marker(manifest, installation, &engine_dir, own_settings)?;
         }
     }
 

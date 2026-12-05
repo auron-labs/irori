@@ -35,6 +35,8 @@ crc32fast = "1"
 sevenz-rust2.workspace = true
 # Finds Buzz and SingStar hardware for PCSX2's USB ports.
 nusb = { version = "0.2", default-features = false }
+# Stops PCSX2 if writing its default settings hangs.
+wait-timeout = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 # Links game folders into converted games without developer mode.
