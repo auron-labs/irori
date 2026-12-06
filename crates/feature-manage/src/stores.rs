@@ -223,8 +223,8 @@ pub fn request_deal(key: &str, cx: &mut gpui_kit::App) {
 pub struct StoresView {
     tab: StoresTab,
     accounts: Entity<AccountsView>,
-    /// Built only while `iroriDeals` is on, so nothing is asked for while
-    /// the user has turned deals off.
+    /// Built lazily when the user opens the Deals tab while `iroriDeals` is on,
+    /// so nothing is allocated or fetched until the user visits Deals.
     deals: Option<Entity<DealsSection>>,
     /// Built lazily when the user opens the News tab while `iroriNews` is on.
     news: Option<Entity<NewsSection>>,
@@ -247,8 +247,8 @@ impl StoresView {
         let accounts = cx.new(|cx| AccountsView::new_embedded(launchers, window, cx));
         let subscriptions = vec![
             cx.observe(&accounts, |_, _, cx| cx.notify()),
-            cx.observe_in(&m.settings, window, |this, _, window, cx| {
-                this.show_deals(window, cx);
+            cx.observe_in(&m.settings, window, |this, _, _, cx| {
+                this.show_deals(cx);
                 this.show_news(cx);
                 this.sync_recomps(cx);
                 this.sync_mod_store(cx);
@@ -264,11 +264,10 @@ impl StoresView {
                 }
             }),
         ];
-        let deals = deals_shown(cx).then(|| cx.new(|cx| DealsSection::new(window, cx)));
         let mut this = Self {
             tab: StoresTab::Stores,
             accounts,
-            deals,
+            deals: None,
             news: None,
             recomps: None,
             mod_store: None,
@@ -319,7 +318,10 @@ impl StoresView {
     ) {
         match tab {
             StoresTab::Stores => self.tab = StoresTab::Stores,
-            StoresTab::Deals if self.deals.is_some() => self.tab = StoresTab::Deals,
+            StoresTab::Deals if deals_shown(cx) => {
+                self.tab = StoresTab::Deals;
+                self.ensure_deals(window, cx);
+            }
             StoresTab::News if news_shown(cx) => {
                 self.tab = StoresTab::News;
                 self.ensure_news(window, cx);
@@ -351,6 +353,12 @@ impl StoresView {
         };
         if let Some(&target) = tabs.get(next) {
             self.select_tab(target, window, cx);
+        }
+    }
+
+    fn ensure_deals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if deals_shown(cx) && self.deals.is_none() {
+            self.deals = Some(cx.new(|cx| DealsSection::new(window, cx)));
         }
     }
 
@@ -413,22 +421,15 @@ impl StoresView {
         }
     }
 
-    /// Builds or drops the deals as `iroriDeals` changes.
-    fn show_deals(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match (deals_shown(cx), self.deals.is_some()) {
-            (true, false) => {
-                self.deals = Some(cx.new(|cx| DealsSection::new(window, cx)));
-                cx.notify();
+    /// Drops the lazy deals section when `iroriDeals` turns off and updates tabs.
+    fn show_deals(&mut self, cx: &mut Context<Self>) {
+        if !deals_shown(cx) {
+            self.deals = None;
+            if self.tab == StoresTab::Deals {
+                self.tab = StoresTab::Stores;
             }
-            (false, true) => {
-                self.deals = None;
-                if self.tab == StoresTab::Deals {
-                    self.tab = StoresTab::Stores;
-                }
-                cx.notify();
-            }
-            _ => {}
         }
+        cx.notify();
     }
 
     /// Drops the News section when `iroriNews` turns off and updates tabs.
@@ -445,7 +446,7 @@ impl StoresView {
     fn tabs(&self, cx: &gpui_kit::App) -> Vec<StoresTab> {
         let mut tabs = Vec::with_capacity(4);
         tabs.push(StoresTab::Stores);
-        if self.deals.is_some() {
+        if deals_shown(cx) {
             tabs.push(StoresTab::Deals);
         }
         if news_shown(cx) {
@@ -618,7 +619,10 @@ impl Render for StoresView {
             (None, None) => None,
         };
 
-        if matches!(self.tab, StoresTab::Stores | StoresTab::News) {
+        if matches!(
+            self.tab,
+            StoresTab::Stores | StoresTab::News | StoresTab::Mods
+        ) {
             return v_flex()
                 .id("stores-page")
                 .size_full()

@@ -285,6 +285,9 @@ pub struct BigPictureView {
     /// A switch of the sound output is under way.
     switching_output: bool,
     image_cache: Entity<LruImageCache>,
+    /// Last `Background::Picture` rendered as `ImageSource::Image`; removed
+    /// from GPUI's global asset table when replaced or when Big Picture closes.
+    active_picture: Option<Arc<gpui_kit::Image>>,
     /// The game whose art is behind everything, the one it replaced (fading
     /// out), and a counter that restarts the crossfade.
     hero: Option<Arc<GameInfo>>,
@@ -478,6 +481,12 @@ impl BigPictureView {
 
         focus.focus(window, cx);
         let look = Look::new(&m.settings.read(cx).app.ui);
+        cx.on_release(|this: &mut Self, cx| {
+            if let Some(img) = this.active_picture.take() {
+                img.remove_asset(cx);
+            }
+        })
+        .detach();
         let mut this = Self {
             focus,
             look,
@@ -527,6 +536,7 @@ impl BigPictureView {
             sources,
             switching_output: false,
             image_cache: LruImageCache::new(IMAGE_CACHE, cx),
+            active_picture: None,
             hero: None,
             hero_prev: None,
             hero_gen: 0,
@@ -1959,6 +1969,7 @@ impl Render for BigPictureView {
                 12.,
             )
         };
+        let backdrop = self.render_backdrop(c, window, cx);
         div()
             .image_cache(self.image_cache.clone())
             .id("big-picture-root")
@@ -2033,7 +2044,7 @@ impl Render for BigPictureView {
                     .on_mouse_move(cx.listener(|this, _: &gpui_kit::MouseMoveEvent, _, cx| {
                         this.note_input(cx);
                     }))
-                    .child(self.render_backdrop(c, window, cx))
+                    .child(backdrop)
                     .child(
                         v_flex()
                             .absolute()

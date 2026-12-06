@@ -41,7 +41,7 @@ pub mod service;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context as _, Result, bail};
 use async_trait::async_trait;
@@ -175,8 +175,8 @@ pub struct XboxStore {
     settings: SettingsFn,
     layout: Layout,
     tokens: TokenManager,
-    client: reqwest::Client,
-    api: StoreApi,
+    client: OnceLock<reqwest::Client>,
+    api: OnceLock<StoreApi>,
     state: RwLock<State>,
     pending: Mutex<Option<PendingLogin>>,
     #[cfg(unix)]
@@ -199,17 +199,12 @@ impl XboxStore {
 
     /// A store keeping its files in `layout`.
     pub fn with_layout(bus: EventBus, settings: SettingsFn, layout: Layout) -> Arc<Self> {
-        let client = reqwest::Client::builder()
-            .connect_timeout(std::time::Duration::from_secs(10))
-            .timeout(std::time::Duration::from_secs(90))
-            .build()
-            .unwrap_or_default();
         let tokens = credentials::token_manager(layout.credentials_file());
         Arc::new(Self {
             bus,
             settings,
-            api: StoreApi::new(client.clone()),
-            client,
+            api: OnceLock::new(),
+            client: OnceLock::new(),
             tokens,
             layout,
             state: RwLock::new(State::default()),
@@ -217,6 +212,16 @@ impl XboxStore {
             #[cfg(unix)]
             sessions: Mutex::new(HashMap::new()),
             files_lock: tokio::sync::Mutex::new(()),
+        })
+    }
+
+    pub(crate) fn client(&self) -> &reqwest::Client {
+        self.client.get_or_init(|| {
+            reqwest::Client::builder()
+                .connect_timeout(std::time::Duration::from_secs(10))
+                .timeout(std::time::Duration::from_secs(90))
+                .build()
+                .unwrap_or_default()
         })
     }
 
@@ -250,7 +255,8 @@ impl XboxStore {
 
     /// The display catalog and Store browsing, for the Store screen.
     pub fn api(&self) -> &StoreApi {
-        &self.api
+        self.api
+            .get_or_init(|| StoreApi::new(self.client().clone()))
     }
 
     /// The account token store (the account service and social use it).
@@ -302,7 +308,7 @@ impl XboxStore {
 
     /// Register this device with Microsoft, or renew its sign-in.
     async fn ensure_device(&self) -> Result<()> {
-        irori_msstore_api::tokens::device::ensure_device_credentials(&self.client, &self.tokens)
+        irori_msstore_api::tokens::device::ensure_device_credentials(self.client(), &self.tokens)
             .await
             .map_err(|e| anyhow::anyhow!("{e}"))
             .context("Could not register this device with Microsoft")
@@ -334,7 +340,7 @@ impl XboxStore {
             scopes.push(("http://Passport.NET/tb".to_string(), None));
         }
         irori_msstore_api::api::live::exchange_user_token(
-            &self.client,
+            self.client(),
             user_token,
             prop.username.clone(),
             device,
@@ -445,7 +451,7 @@ impl XboxStore {
             self.state.write().game_pass_missing = gap;
             if has_cloud == Some(true) {
                 match self
-                    .api
+                    .api()
                     .game_pass(irori_msstore_api::catalog::GamePassList::Cloud, market)
                     .await
                 {
@@ -461,7 +467,7 @@ impl XboxStore {
         let mut products = Vec::new();
         for chunk in ids.chunks(400) {
             products.extend(
-                self.api
+                self.api()
                     .products(chunk, market)
                     .await
                     .context("Could not read the Microsoft Store catalog")?,
@@ -508,7 +514,7 @@ impl XboxStore {
     /// the owned games and is remembered for the refresh status.
     async fn add_pc_game_pass(&self, access: &mut BTreeMap<String, Access>, market: &str) {
         let list = irori_msstore_api::catalog::GamePassList::AllPc;
-        let missing = match self.api.game_pass(list, market).await {
+        let missing = match self.api().game_pass(list, market).await {
             Ok(ids) => {
                 for id in ids {
                     access.entry(id).or_insert(Access::GamePass);
@@ -543,7 +549,7 @@ impl XboxStore {
         &self,
         product_id: &str,
     ) -> Result<irori_msstore_api::ops::package_plan::Plan> {
-        irori_msstore_api::ops::package_plan::resolve(&self.client, product_id, &self.market())
+        irori_msstore_api::ops::package_plan::resolve(self.client(), product_id, &self.market())
             .await
             .map_err(|e| anyhow::anyhow!("{e}"))
     }
@@ -551,7 +557,7 @@ impl XboxStore {
     /// The download address of a content ID's package.
     async fn package_url(&self, content_id: &str) -> Result<(String, String)> {
         let package = irori_msstore_api::ops::package::get_packages(
-            &self.client,
+            self.client(),
             &self.tokens,
             content_id.to_string(),
         )
@@ -576,7 +582,7 @@ impl XboxStore {
         offline: bool,
     ) -> Result<([u8; 32], irori_msstore_api::ops::license::Grant)> {
         let grant = irori_msstore_api::ops::license::get_license(
-            &self.client,
+            self.client(),
             &self.tokens,
             content_id.to_string(),
             self.market(),
@@ -674,7 +680,7 @@ impl XboxStore {
     pub async fn offline_pc(&self, set: Option<bool>) -> Result<serde_json::Value> {
         self.ensure_device().await?;
         irori_msstore_api::ops::offline_pc::designation(
-            &self.client,
+            self.client(),
             &self.tokens,
             set,
             Some(&self.layout.licenses_dir()),
@@ -719,7 +725,7 @@ impl XboxStore {
         let Token::Legacy(user) = snapshot.token() else {
             bail!("Sign in to Xbox first");
         };
-        let xsts = irori_msstore_api::api::xbox::run(&self.client, device, user, relying_party)
+        let xsts = irori_msstore_api::api::xbox::run(self.client(), device, user, relying_party)
             .await
             .map_err(|e| match e {
                 irori_msstore_api::api::xbox::SessionError::Refused => {
@@ -1010,7 +1016,7 @@ impl Store for XboxStore {
     }
 
     async fn extra_info(&self, app_name: &str) -> Result<ExtraInfo> {
-        let product = match self.api.product(app_name, &self.market()).await {
+        let product = match self.api().product(app_name, &self.market()).await {
             Ok(Some(product)) => product,
             _ => self
                 .product(app_name)
@@ -1565,147 +1571,4 @@ fn account_hash(puid: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// An unchecked membership is only a gap when Game Pass games were
-    /// there to lose, and stays one until it is checked.
-    #[test]
-    fn an_unchecked_membership_leaves_a_game_pass_library_partial() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = XboxStore::with_layout(
-            EventBus::new(),
-            Arc::new(|| Arc::new(irori_core::AppSettings::default())),
-            Layout {
-                config: dir.path().join("config"),
-                cache: dir.path().join("cache"),
-            },
-        );
-        let unknown = serde_json::json!({"status": "unknown"});
-        assert_eq!(store.membership_gap(&unknown), None);
-
-        store.state.write().library.entries.insert(
-            "9AAAAAAAAAAA".into(),
-            Entry {
-                product: serde_json::from_value(serde_json::json!({"productId": "9AAAAAAAAAAA"}))
-                    .unwrap(),
-                access: Access::GamePass,
-                cloud: false,
-            },
-        );
-        let gap = store.membership_gap(&unknown);
-        store.state.write().game_pass_missing = gap;
-        assert_eq!(
-            store.refresh_status(&Ok(())),
-            SourceState::Partial {
-                skipped: 0,
-                reason: SourceReason::GamePassMembership
-            }
-        );
-        // The fetch that reported it also dropped those games.
-        store.state.write().library.entries.clear();
-        assert_eq!(store.membership_gap(&unknown), gap);
-        assert_eq!(
-            store.membership_gap(&serde_json::json!({"status": "expired"})),
-            None
-        );
-    }
-
-    /// A Game Pass catalog that fails leaves the read partial instead of
-    /// passing for complete; the next good one clears it.
-    #[tokio::test]
-    async fn a_failed_game_pass_catalog_leaves_the_library_partial() {
-        use irori_depot::test_server::{Resp, TestServer};
-        use irori_msstore_api::http::{Endpoints, StoreApi};
-        use std::sync::atomic::{AtomicBool, Ordering};
-
-        let up = Arc::new(AtomicBool::new(false));
-        let server_up = up.clone();
-        let server = TestServer::start(move |_| {
-            if server_up.load(Ordering::SeqCst) {
-                Resp::json(serde_json::json!([
-                    { "siglId": "fdd9e2a7-0fee-49f6-ad69-4354098401ff" },
-                    { "id": "9AAAAAAAAAAA" }
-                ]))
-            } else {
-                Resp::status(500)
-            }
-        });
-        let dir = tempfile::tempdir().unwrap();
-        let mut store = XboxStore::with_layout(
-            EventBus::new(),
-            Arc::new(|| Arc::new(irori_core::AppSettings::default())),
-            Layout {
-                config: dir.path().join("config"),
-                cache: dir.path().join("cache"),
-            },
-        );
-        Arc::get_mut(&mut store).unwrap().api =
-            StoreApi::with_endpoints(reqwest::Client::new(), Endpoints::local(&server.base()));
-
-        let mut access = BTreeMap::new();
-        store.add_pc_game_pass(&mut access, "US").await;
-        assert!(access.is_empty());
-        assert_eq!(
-            store.refresh_status(&Ok(())),
-            SourceState::Partial {
-                skipped: 0,
-                reason: SourceReason::GamePassCatalog
-            }
-        );
-
-        up.store(true, Ordering::SeqCst);
-        store.add_pc_game_pass(&mut access, "US").await;
-        assert_eq!(access.len(), 1);
-        assert_eq!(store.refresh_status(&Ok(())), SourceState::Complete);
-    }
-
-    #[test]
-    fn markets_are_countries_not_languages() {
-        assert_eq!(region_of("pt_BR").as_deref(), Some("BR"));
-        assert_eq!(region_of("en_US.UTF-8").as_deref(), Some("US"));
-        assert_eq!(region_of("sr_RS.UTF-8@latin").as_deref(), Some("RS"));
-        assert_eq!(region_of("zh-Hant-TW").as_deref(), Some("TW"));
-        assert_eq!(region_of("en"), None);
-        assert_eq!(region_of("zh_Hans"), None);
-        assert_eq!(region_of("C.UTF-8"), None);
-    }
-
-    #[test]
-    fn versions_compare_numerically() {
-        assert!(newer("1.2.10.0", "1.2.9.0"));
-        assert!(!newer("1.2.9.0", "1.2.10.0"));
-        assert!(!newer("1.0.0.0", "1.0.0.0"));
-        assert!(!newer("garbage", "1.0.0.0"));
-        assert!(newer("1.0.0.1", "old"));
-        assert!(!newer("1.0.0.1", ""));
-    }
-
-    #[test]
-    fn da_property_from_the_window_or_bare() {
-        let prop = r#"{"sDAToken":"t","sDASessionKey":"k","sDAStartTime":"s","sDAExpires":"e","sSTSInlineFlowToken":"f","sSigninName":"a@b.c","K":"0123"}"#;
-        let wrapped = serde_json::json!({ "text": prop }).to_string();
-        assert_eq!(parse_da_property(&wrapped).unwrap().username, "a@b.c");
-        assert_eq!(parse_da_property(prop).unwrap().puid, "0123");
-        assert!(parse_da_property("{}").is_err());
-        assert!(parse_da_property("not json").is_err());
-    }
-
-    #[test]
-    fn licence_failures_get_their_types() {
-        let limit = license_error("Licensing failed (code 501)".into());
-        assert_eq!(
-            XboxUnavailable::of(&limit).map(|e| e.problem),
-            Some(XboxProblem::DeviceLimit)
-        );
-        assert!(NotEntitled::of(&license_error("Microsoft refused the licence".into())).is_some());
-        assert!(XboxUnavailable::of(&license_error("timeout".into())).is_none());
-    }
-
-    #[test]
-    fn account_hash_is_stable_and_hides_the_account() {
-        assert_eq!(account_hash("abc"), account_hash("abc"));
-        assert_ne!(account_hash("abc"), account_hash("abd"));
-        assert!(!account_hash("abc").contains("abc"));
-    }
-}
+mod tests;

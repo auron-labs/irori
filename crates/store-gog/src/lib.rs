@@ -65,6 +65,9 @@ struct State {
     user: Option<UserData>,
     /// Owned catalogue without install state.
     catalogue: HashMap<String, Arc<GameInfo>>,
+    /// SHA-256 digest of the last serialized catalogue snapshot to avoid
+    /// rewriting `library_cache()` and emitting `LibraryChanged` when unchanged.
+    catalogue_hash: Option<[u8; 32]>,
     installed: HashMap<String, InstalledRecord>,
     pending: HashMap<String, PendingInstall>,
     /// Catalogue merged with install state: what `games()` returns.
@@ -318,6 +321,7 @@ impl GogStore {
             .filter(|g| !g.app_name.is_empty())
             .map(|g| (g.app_name.clone(), Arc::new(g.finalize())))
             .collect();
+        st.catalogue_hash = library::catalogue_digest(&st.catalogue);
     }
 
     /// Startup work that needs the network: restore missing manifests, flush
@@ -514,6 +518,7 @@ impl Store for GogStore {
             let mut st = self.state.write();
             st.user = None;
             st.catalogue.clear();
+            st.catalogue_hash = None;
         }
         self.rebuild_view();
         self.bus.emit(Event::AccountChanged(Runner::Gog));
