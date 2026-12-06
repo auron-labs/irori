@@ -524,6 +524,7 @@ pub(crate) fn game_file(app: &str, record: &InstalledRecord) -> GameFile {
     GameFile {
         path: record.path(),
         system: record.system.clone(),
+        title: record.title.clone(),
         content_dir: record.content.then(|| PathBuf::from(&record.install_path)),
         // Engines that take a save folder on their command line keep this
         // game's saves apart, so they sync.

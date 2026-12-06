@@ -556,6 +556,7 @@ mod look_tests {
                 game: &GameFile {
                     path: rom.clone(),
                     system: "nes".into(),
+                    title: String::new(),
                     content_dir: None,
                     saves_key: None,
                 },

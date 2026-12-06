@@ -1015,6 +1015,7 @@ impl Store for EmulationStore {
         let game = GameFile {
             path: entry.path,
             system: entry.system,
+            title: entry.title,
             content_dir: None,
             saves_key: None,
         };
@@ -1069,6 +1070,7 @@ impl Store for EmulationStore {
         let game = GameFile {
             path: entry.path,
             system: entry.system,
+            title: entry.title,
             content_dir: None,
             saves_key: None,
         };

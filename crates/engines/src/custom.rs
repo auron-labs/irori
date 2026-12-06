@@ -323,6 +323,7 @@ mod tests {
         let game = GameFile {
             path: rom.clone(),
             system: "snes".into(),
+            title: String::new(),
             content_dir: None,
             saves_key: None,
         };

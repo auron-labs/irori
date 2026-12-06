@@ -937,6 +937,7 @@ mod tests {
         let game = crate::GameFile {
             path: rom.to_path_buf(),
             system: String::new(),
+            title: String::new(),
             content_dir: None,
             saves_key: None,
         };
@@ -1514,6 +1515,7 @@ mod tests {
         let game = |key: Option<&str>| crate::GameFile {
             path: root.join("monkey"),
             system: "scummvm".into(),
+            title: String::new(),
             content_dir: None,
             saves_key: key.map(str::to_string),
         };

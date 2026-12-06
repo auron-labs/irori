@@ -379,6 +379,7 @@ mod tests {
         let game = GameFile {
             path: root.join("eboot.bin"),
             system: "ps5".into(),
+            title: String::new(),
             content_dir: None,
             saves_key: None,
         };
@@ -441,6 +442,7 @@ mod tests {
         let game = GameFile {
             path: folder.join("eboot.bin"),
             system: "ps5".into(),
+            title: String::new(),
             content_dir: None,
             saves_key: None,
         };

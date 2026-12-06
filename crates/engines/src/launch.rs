@@ -191,6 +191,8 @@ pub struct GameFile {
     /// for folder games, the game's folder.
     pub path: PathBuf,
     pub system: String,
+    /// The game's name in the library.
+    pub title: String,
     /// A folder holding this game's updates and DLC, for an engine that reads
     /// them from a folder it is told about (Eden).
     pub content_dir: Option<PathBuf>,
@@ -418,7 +420,7 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                 let ini =
                     crate::settings_files::pcsx2_root(installation, roots).join("inis/PCSX2.ini");
                 // Like the Look: the game still starts without them.
-                if let Err(e) = crate::pcsx2_usb::configure(&ini) {
+                if let Err(e) = crate::pcsx2_usb::configure(&ini, &game.title) {
                     tracing::warn!("PCSX2 USB accessories: {e:#}");
                 }
             }
@@ -802,6 +804,7 @@ mod tests {
             game: &GameFile {
                 path: rom.clone(),
                 system: "switch".into(),
+                title: String::new(),
                 content_dir: Some(zelda.clone()),
                 saves_key: None,
             },
@@ -872,6 +875,7 @@ mod tests {
             game: &GameFile {
                 path: rom.clone(),
                 system: "psx".into(),
+                title: String::new(),
                 content_dir: None,
                 saves_key: None,
             },
@@ -899,6 +903,7 @@ mod tests {
             game: &GameFile {
                 path: rom.clone(),
                 system: "psx".into(),
+                title: String::new(),
                 content_dir: None,
                 saves_key: None,
             },
@@ -951,6 +956,7 @@ mod tests {
                     game: &GameFile {
                         path: rom.clone(),
                         system: "psx".into(),
+                        title: String::new(),
                         content_dir: None,
                         saves_key: None,
                     },
@@ -1002,6 +1008,7 @@ mod tests {
                 game: &GameFile {
                     path: rom.clone(),
                     system: "psx".into(),
+                    title: String::new(),
                     content_dir: None,
                     saves_key: None,
                 },
@@ -1046,6 +1053,7 @@ mod tests {
                     game: &GameFile {
                         path: rom.clone(),
                         system: "psx".into(),
+                        title: String::new(),
                         content_dir: None,
                         saves_key: None,
                     },
@@ -1083,6 +1091,7 @@ mod tests {
         let game = GameFile {
             path: rom.clone(),
             system: "snes".into(),
+            title: String::new(),
             content_dir: None,
             saves_key: None,
         };
@@ -1162,6 +1171,7 @@ mod tests {
                 game: &GameFile {
                     path: rom.clone(),
                     system: "nes".into(),
+                    title: String::new(),
                     content_dir: None,
                     saves_key: None,
                 },
@@ -1259,6 +1269,7 @@ mod tests {
         let game = GameFile {
             path: rom,
             system: "gb".into(),
+            title: String::new(),
             content_dir: None,
             saves_key: None,
         };
@@ -1326,6 +1337,7 @@ mod tests {
             let game = GameFile {
                 path: rom.clone(),
                 system: system.into(),
+                title: String::new(),
                 content_dir: None,
                 saves_key: None,
             };
@@ -1403,6 +1415,7 @@ mod tests {
             game: &GameFile {
                 path: exe.clone(),
                 system: "dos".into(),
+                title: String::new(),
                 content_dir: None,
                 saves_key: None,
             },
@@ -1429,6 +1442,7 @@ mod tests {
             game: &GameFile {
                 path: game.clone(),
                 system: "scummvm".into(),
+                title: String::new(),
                 content_dir: None,
                 saves_key: None,
             },
@@ -1495,6 +1509,7 @@ mod tests {
                 game: &GameFile {
                     path: rom.to_path_buf(),
                     system: system.into(),
+                    title: String::new(),
                     content_dir: None,
                     saves_key: saves_key.map(str::to_string),
                 },
