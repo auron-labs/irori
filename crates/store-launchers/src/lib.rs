@@ -767,7 +767,8 @@ impl LaunchersStore {
             let changed = s.found != report.games
                 || s.owned != report.owned
                 || s.sign_in != report.sign_in
-                || s.warnings != report.warnings
+                || s.skipped != report.skipped
+                || s.xbox_skipped != report.xbox_skipped
                 || s.xbox != report.xbox
                 || s.xbox_app != report.xbox_app;
             s.found = report.games;
