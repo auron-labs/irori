@@ -563,7 +563,7 @@ fn page_rows_and_quick_actions(cx: &mut TestAppContext) {
         assert!(!v.hints(cx).is_empty());
     });
     // Guide leaves the page and Big Picture's overlays alike.
-    cx.dispatch_action(handle, gamepad::Search);
+    cx.dispatch_action(handle, gamepad::Menu);
     cx.dispatch_action(handle, gamepad::Guide);
     cx.read(|cx| assert!(!view.read(cx).is_overlay_open()));
 }
@@ -1734,7 +1734,7 @@ fn page_pane_tabs_cycle_and_render_in_dark_and_light_themes(cx: &mut TestAppCont
     // Direct tab activation (click handler path) and overlay suppression.
     set_tab(PagePaneTab::Achievements, cx);
     assert_eq!(pane_tab(cx), PagePaneTab::Achievements);
-    cx.dispatch_action(handle, gamepad::Search);
+    cx.dispatch_action(handle, gamepad::Menu);
     cx.dispatch_action(handle, gamepad::NextPage);
     assert_eq!(pane_tab(cx), PagePaneTab::Achievements);
     cx.dispatch_action(handle, gamepad::Back);
@@ -1900,12 +1900,13 @@ fn controller_search_opens_virtual_keyboard_and_filters_live(cx: &mut TestAppCon
         cx.run_until_parked();
     };
 
-    // Switch to Library and move up onto the Search chip via controller.
+    // Switch to Library and move up onto the Search chip via controller
+    // (Show, Sort, Install, System, Search).
     pad(GamepadInput::NextPage, cx);
     pad(GamepadInput::Up, cx);
-    pad(GamepadInput::Right, cx);
-    pad(GamepadInput::Right, cx);
-    pad(GamepadInput::Right, cx);
+    for _ in 0..4 {
+        pad(GamepadInput::Right, cx);
+    }
     pad(GamepadInput::Confirm, cx);
 
     // Controller activation opens the OSK rather than the keyboard InputState.
@@ -1929,12 +1930,12 @@ fn controller_search_opens_virtual_keyboard_and_filters_live(cx: &mut TestAppCon
         assert_eq!(titles, vec!["Bravo"]);
     });
 
-    // X (Alt) deletes the character and restores all 3 games live.
+    // X (Alt) deletes the character and restores all 6 games live.
     pad(GamepadInput::Alt, cx);
     cx.read(|cx| {
         let v = view.read(cx);
         assert!(v.library.filter.query.is_empty());
-        assert_eq!(v.library.games.len(), 3);
+        assert_eq!(v.library.games.len(), 6);
     });
 
     // Draw the OSK frame to verify rendering without errors, then B closes to grid.
@@ -2056,7 +2057,10 @@ fn cinema_shelf_rail_navigates_horizontally_across_user_collections(cx: &mut Tes
     cx.dispatch_action(handle, gamepad::Up);
     cx.read(|cx| assert_eq!(view.read(cx).home_focus, HomeFocus::ShelfBar));
 
-    // Right moves along the horizontal rail onto the Cozy collection shelf.
+    // Right moves along the horizontal rail, past the Master System shelf
+    // of the library's ROMs, onto the Cozy collection shelf.
+    cx.dispatch_action(handle, gamepad::Right);
+    assert_eq!(focused_title(&view, cx), "Zap Racer");
     cx.dispatch_action(handle, gamepad::Right);
     assert_eq!(focused_title(&view, cx), "Bravo");
 
