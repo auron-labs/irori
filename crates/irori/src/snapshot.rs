@@ -536,11 +536,11 @@ fn open_over_big_picture(
     window: AnyWindowHandle,
     open: BpOpen,
 ) -> AnyWindowHandle {
-    use irori_bigpicture::gamepad::{Commands, Confirm, Down};
+    use irori_bigpicture::gamepad::{Confirm, Down, Menu};
     match open {
-        BpOpen::Menu => press(cx, window, Commands),
+        BpOpen::Menu => press(cx, window, Menu),
         BpOpen::PowerMode => {
-            press(cx, window, Commands);
+            press(cx, window, Menu);
             // The quick menu's items before Power mode: size, layout, systems
             // layout, themes, sounds, screenshots, fullscreen and sound
             // output.
