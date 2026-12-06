@@ -430,7 +430,7 @@ impl BigPictureView {
             return vec![
                 (vec![Up, Down], t("bigpicture.hint.choose")),
                 one(Confirm, "bigpicture.hint.select"),
-                one(Menu, "bigpicture.hint.menu"),
+                one(Search, "bigpicture.hint.menu"),
                 one(Back, "bigpicture.hint.exit"),
             ];
         }
@@ -452,7 +452,7 @@ impl BigPictureView {
                 out.push((vec![PrevPage, NextPage], t("bigpicture.hint.switch_info")));
             }
             out.push(one(Back, "bigpicture.hint.back"));
-            out.push(one(Commands, "bigpicture.hint.menu"));
+            out.push(one(Menu, "bigpicture.hint.menu"));
             return out;
         }
         if self.tab == Tab::Systems {
@@ -476,7 +476,7 @@ impl BigPictureView {
             }
         }
         out.push((vec![PrevPage, NextPage], t("bigpicture.hint.tabs")));
-        out.push(one(Commands, "bigpicture.hint.menu"));
+        out.push(one(Menu, "bigpicture.hint.menu"));
         out.push(match self.tab {
             Tab::Home => one(Back, "bigpicture.hint.exit"),
             Tab::Library | Tab::Systems => one(Back, "bigpicture.hint.back"),
@@ -551,7 +551,7 @@ pub(super) fn glyph(
     };
     let face = matches!(
         input,
-        GamepadInput::Confirm | GamepadInput::Back | GamepadInput::Alt | GamepadInput::Menu
+        GamepadInput::Confirm | GamepadInput::Back | GamepadInput::Alt | GamepadInput::Search
     );
     if !face {
         return match input {
@@ -654,8 +654,8 @@ fn keycap(input: GamepadInput, c: Colors) -> AnyElement {
         GamepadInput::Confirm => "Enter",
         GamepadInput::Back => "Esc",
         GamepadInput::Alt => "Space",
-        GamepadInput::Menu => "Y",
-        GamepadInput::Commands => "M",
+        GamepadInput::Search => "Y",
+        GamepadInput::Menu => "M",
         GamepadInput::PrevTrigger => "[",
         GamepadInput::NextTrigger => "]",
         GamepadInput::PrevPage => "PgUp",

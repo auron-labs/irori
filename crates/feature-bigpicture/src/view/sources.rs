@@ -71,7 +71,7 @@ impl BigPictureView {
                 }
                 return;
             }
-            GamepadInput::Back | GamepadInput::Menu | GamepadInput::Commands => {
+            GamepadInput::Back | GamepadInput::Search | GamepadInput::Menu => {
                 self.overlay = None;
                 return;
             }

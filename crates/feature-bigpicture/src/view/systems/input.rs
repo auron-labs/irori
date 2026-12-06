@@ -39,7 +39,7 @@ impl BigPictureView {
                 let kind = self.systems.tab.kind.other();
                 self.switch_systems_kind(kind, cx);
             }
-            GamepadInput::Menu => {
+            GamepadInput::Search => {
                 if let Some(entry) = self.systems.tab.entry()
                     && self.systems.tab.kind == Kind::Consoles
                     && let crate::systems::Source::System(id) = entry.source.clone()
@@ -114,7 +114,7 @@ impl BigPictureView {
                     self.set_favourite(game.id(), on, cx);
                 }
             }
-            GamepadInput::Menu => match layout.y_action() {
+            GamepadInput::Search => match layout.y_action() {
                 YAction::Emulator => {
                     if let Some(game) = game {
                         self.cycle_game_engine(game, window, cx);
@@ -249,10 +249,10 @@ impl BigPictureView {
             None => {
                 out.push(one(Confirm, "bigpicture.systems.hint.open"));
                 if self.systems.tab.kind == Kind::Consoles {
-                    out.push(one(Menu, "bigpicture.systems.hint.emulator"));
+                    out.push(one(Search, "bigpicture.systems.hint.emulator"));
                 }
                 out.push(one(Alt, "bigpicture.systems.hint.random"));
-                out.push(one(Commands, "bigpicture.hint.menu"));
+                out.push(one(Menu, "bigpicture.hint.menu"));
                 out.push(one(Back, "bigpicture.hint.back"));
             }
             Some(_) => {
@@ -261,8 +261,8 @@ impl BigPictureView {
                 out.push(one(Alt, "bigpicture.systems.hint.favourite"));
                 match layout.y_action() {
                     YAction::Emulator => {}
-                    YAction::Sort => out.push(one(Menu, "bigpicture.systems.hint.sort")),
-                    YAction::GamePage => out.push(one(Menu, "bigpicture.systems.hint.game_page")),
+                    YAction::Sort => out.push(one(Search, "bigpicture.systems.hint.sort")),
+                    YAction::GamePage => out.push(one(Search, "bigpicture.systems.hint.game_page")),
                 }
                 if layout.triggers() == TriggerAction::Letters {
                     out.push((
@@ -270,7 +270,7 @@ impl BigPictureView {
                         irori_ui::i18n::t("bigpicture.systems.hint.letters"),
                     ));
                 }
-                out.push(one(Commands, "bigpicture.hint.menu"));
+                out.push(one(Menu, "bigpicture.hint.menu"));
                 out.push(one(Back, "bigpicture.tab.systems"));
             }
         }

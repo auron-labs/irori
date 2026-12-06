@@ -114,10 +114,10 @@ actions!(
         Back,
         /// Secondary action of the focused item, e.g. play directly (X / Square).
         Alt,
-        /// Open the context or quick menu (Y / Triangle / Start).
+        /// The screen's own Y action, else the quick menu (Y / Triangle).
+        Search,
+        /// Start or Select: the quick menu in Big Picture.
         Menu,
-        /// Start or Select: the commands (the quick menu in Big Picture).
-        Commands,
         /// Left trigger (LT / L2).
         PrevTrigger,
         /// Right trigger (RT / R2).
@@ -709,8 +709,8 @@ pub fn action_for(input: GamepadInput) -> Box<dyn Action> {
         GamepadInput::Confirm => Box::new(Confirm),
         GamepadInput::Back => Box::new(Back),
         GamepadInput::Alt => Box::new(Alt),
+        GamepadInput::Search => Box::new(Search),
         GamepadInput::Menu => Box::new(Menu),
-        GamepadInput::Commands => Box::new(Commands),
         GamepadInput::PrevTrigger => Box::new(PrevTrigger),
         GamepadInput::NextTrigger => Box::new(NextTrigger),
         GamepadInput::PrevPage => Box::new(PrevPage),
@@ -816,9 +816,9 @@ pub fn route_in_window(input: GamepadInput, window: &mut Window, cx: &mut App) {
         window.dispatch_action(action, cx);
         return;
     }
-    // Screens that know no Commands input take Start as they take Y.
-    if input == GamepadInput::Commands {
-        let menu = action_for(GamepadInput::Menu);
+    // Screens that know no Menu input take Start as they take Y.
+    if input == GamepadInput::Menu {
+        let menu = action_for(GamepadInput::Search);
         if window.is_action_available(menu.as_ref(), cx) {
             window.dispatch_action(menu, cx);
             return;
@@ -853,7 +853,7 @@ pub fn route_in_window(input: GamepadInput, window: &mut Window, cx: &mut App) {
         GamepadInput::Alt => {
             press(window, "ctrl-enter", cx);
         }
-        GamepadInput::Menu | GamepadInput::Commands => {
+        GamepadInput::Search | GamepadInput::Menu => {
             press(window, "ctrl-k", cx);
         }
         GamepadInput::PrevPage => {

@@ -295,7 +295,7 @@ fn nav_cue(input: GamepadInput, changed: bool, editing: bool) -> Option<crate::n
     use crate::nav_sound::Cue;
     match input {
         GamepadInput::Confirm | GamepadInput::Alt => Some(Cue::Confirm),
-        GamepadInput::Menu | GamepadInput::Commands if changed => Some(Cue::Confirm),
+        GamepadInput::Search | GamepadInput::Menu if changed => Some(Cue::Confirm),
         GamepadInput::Back if changed => Some(Cue::Back),
         GamepadInput::PrevPage | GamepadInput::NextPage if changed => Some(Cue::Tab),
         GamepadInput::PrevTrigger | GamepadInput::NextTrigger if changed => Some(Cue::Move),
@@ -762,8 +762,8 @@ impl BigPictureView {
             self.overlay_input(overlay, input, window, cx);
         } else if self.look.editor.is_some() {
             self.editor_input(input, window, cx);
-        } else if input == GamepadInput::Commands
-            || (input == GamepadInput::Menu && !(self.tab == Tab::Systems && self.page.is_none()))
+        } else if input == GamepadInput::Menu
+            || (input == GamepadInput::Search && !(self.tab == Tab::Systems && self.page.is_none()))
         {
             self.open_menu(cx);
         } else if models(cx).library.read(cx).snapshot.games.is_empty() {
@@ -1260,7 +1260,7 @@ impl BigPictureView {
                         self.overlay = None;
                     }
                 }
-                GamepadInput::Back | GamepadInput::Menu | GamepadInput::Commands => {
+                GamepadInput::Back | GamepadInput::Search | GamepadInput::Menu => {
                     self.overlay = None
                 }
                 _ => {}
@@ -1283,7 +1283,7 @@ impl BigPictureView {
                         self.delete_theme(id, window, cx);
                     }
                 }
-                GamepadInput::Back | GamepadInput::Menu | GamepadInput::Commands => {
+                GamepadInput::Back | GamepadInput::Search | GamepadInput::Menu => {
                     self.overlay = None
                 }
                 _ => {}
@@ -1304,7 +1304,7 @@ impl BigPictureView {
                         self.uninstall(id, window, cx);
                     }
                 }
-                GamepadInput::Back | GamepadInput::Menu | GamepadInput::Commands => {
+                GamepadInput::Back | GamepadInput::Search | GamepadInput::Menu => {
                     self.overlay = None
                 }
                 _ => {}
@@ -1333,7 +1333,7 @@ impl BigPictureView {
                         let step = if input == GamepadInput::Right { 1 } else { -1 };
                         self.switch_output(step, window, cx);
                     }
-                    GamepadInput::Back | GamepadInput::Menu | GamepadInput::Commands => {
+                    GamepadInput::Back | GamepadInput::Search | GamepadInput::Menu => {
                         self.overlay = None
                     }
                     _ => {}
@@ -1607,11 +1607,11 @@ impl Render for BigPictureView {
                     .on_action(cx.listener(|this, _: &gamepad::Alt, w, cx| {
                         this.on_input(GamepadInput::Alt, w, cx)
                     }))
+                    .on_action(cx.listener(|this, _: &gamepad::Search, w, cx| {
+                        this.on_input(GamepadInput::Search, w, cx)
+                    }))
                     .on_action(cx.listener(|this, _: &gamepad::Menu, w, cx| {
                         this.on_input(GamepadInput::Menu, w, cx)
-                    }))
-                    .on_action(cx.listener(|this, _: &gamepad::Commands, w, cx| {
-                        this.on_input(GamepadInput::Commands, w, cx)
                     }))
                     .on_action(cx.listener(|this, _: &gamepad::PrevTrigger, w, cx| {
                         this.on_input(GamepadInput::PrevTrigger, w, cx)

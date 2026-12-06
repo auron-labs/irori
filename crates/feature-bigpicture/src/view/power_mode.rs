@@ -77,7 +77,7 @@ impl BigPictureView {
                 });
             }
             GamepadInput::Confirm | GamepadInput::Alt => self.choose_power_mode(choice, window, cx),
-            GamepadInput::Back | GamepadInput::Menu | GamepadInput::Commands => {
+            GamepadInput::Back | GamepadInput::Search | GamepadInput::Menu => {
                 self.overlay = None;
             }
             _ => {}

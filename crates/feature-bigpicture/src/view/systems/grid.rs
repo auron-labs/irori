@@ -98,7 +98,7 @@ impl BigPictureView {
                     .cursor_pointer()
                     .text_lg()
                     .text_color(c.foreground.opacity(0.85))
-                    .child(glyph(GamepadInput::Menu, kind, c, cx))
+                    .child(glyph(GamepadInput::Search, kind, c, cx))
                     .child(sort.label())
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.cycle_system_sort(cx);

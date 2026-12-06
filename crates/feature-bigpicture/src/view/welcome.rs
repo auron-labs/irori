@@ -453,7 +453,7 @@ impl BigPictureView {
                         cx,
                     ))
                     .child(Self::control_card(
-                        &[GamepadInput::Menu],
+                        &[GamepadInput::Search],
                         t("bigpicture.welcome.controls.menu"),
                         c,
                         cx,

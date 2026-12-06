@@ -23,9 +23,9 @@ pub enum GamepadInput {
     /// X on Xbox and Nintendo, Square on PlayStation.
     Alt,
     /// Y on Xbox and Nintendo, Triangle on PlayStation.
+    Search,
+    /// Start or Select: the quick menu or command palette.
     Menu,
-    /// Start or Select: the commands (quick menu, command palette).
-    Commands,
     /// Left trigger (LT / L2 / ZL).
     PrevTrigger,
     /// Right trigger (RT / R2 / ZR).
@@ -728,7 +728,7 @@ impl Chord {
             GamepadInput::NextPage if chords.screenshot => Some(Chord::Screenshot),
             GamepadInput::Up if chords.volume => Some(Chord::VolumeUp),
             GamepadInput::Down if chords.volume => Some(Chord::VolumeDown),
-            GamepadInput::Menu if chords.moment => Some(Chord::MarkMoment),
+            GamepadInput::Search if chords.moment => Some(Chord::MarkMoment),
             _ => None,
         }
     }
@@ -1100,8 +1100,8 @@ mod tests {
         assert_eq!(Chord::of(Up, off), None);
         assert_eq!(Chord::of(Confirm, on), None);
         assert_eq!(Chord::of(PrevPage, on), None);
-        assert_eq!(Chord::of(Menu, on), Some(Chord::MarkMoment));
-        assert_eq!(Chord::of(Menu, off), None);
+        assert_eq!(Chord::of(Search, on), Some(Chord::MarkMoment));
+        assert_eq!(Chord::of(Search, off), None);
         // Each can be turned off on its own.
         let shots = Chords {
             screenshot: true,
@@ -1117,7 +1117,7 @@ mod tests {
         };
         assert_eq!(Chord::of(NextPage, volume), None);
         assert_eq!(Chord::of(Down, volume), Some(Chord::VolumeDown));
-        assert_eq!(Chord::of(Menu, volume), None, "moment chord off");
+        assert_eq!(Chord::of(Search, volume), None, "moment chord off");
         let prefs = irori_core::settings::OverlayPrefs {
             enabled: true,
             volume_chords: false,
@@ -1283,7 +1283,7 @@ mod tests {
         );
         assert_eq!(
             map_button(PadButton::North, ControllerKind::PlayStation5),
-            Some(GamepadInput::Menu)
+            Some(GamepadInput::Search)
         );
         assert_eq!(
             map_button(PadButton::LeftTrigger, ControllerKind::Xbox),

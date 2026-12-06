@@ -229,7 +229,7 @@ fn physical_button_capture_binds_buttons_without_navigating_and_releases(cx: &mu
     for (job, button) in [
         (GamepadInput::Confirm, PadButton::South),
         (GamepadInput::Alt, PadButton::LeftShoulder),
-        (GamepadInput::Menu, PadButton::RightShoulder),
+        (GamepadInput::Search, PadButton::RightShoulder),
     ] {
         cx.update_window(handle, |_, window, cx| {
             panel.update(cx, |this, cx| this.start_editing(job, window, cx));
@@ -327,7 +327,7 @@ fn capture_suppression_releases_on_escape_blur_cancel_and_drop(cx: &mut TestAppC
     // 2. Focus moving outside the panel (blur / focus-out) releases capture.
     vcx.update(|window, cx| {
         panel.update(cx, |this, cx| {
-            this.start_editing(GamepadInput::Menu, window, cx);
+            this.start_editing(GamepadInput::Search, window, cx);
         });
         window.refresh();
         let _ = window.draw(cx);

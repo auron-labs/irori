@@ -510,7 +510,7 @@ fn page_rows_and_quick_actions(cx: &mut TestAppContext) {
         assert!(!v.hints(cx).is_empty());
     });
     // Guide leaves the page and Big Picture's overlays alike.
-    cx.dispatch_action(handle, gamepad::Menu);
+    cx.dispatch_action(handle, gamepad::Search);
     cx.dispatch_action(handle, gamepad::Guide);
     cx.read(|cx| assert!(!view.read(cx).is_overlay_open()));
 }
@@ -1312,7 +1312,7 @@ fn the_quick_menu_follows_the_selection_and_leaves_the_wheel_alone(cx: &mut Test
         row.top() + y >= list.top() - px(1.) && row.bottom() + y <= list.bottom() + px(1.)
     };
 
-    cx.dispatch_action(handle, gamepad::Commands);
+    cx.dispatch_action(handle, gamepad::Menu);
     draw(cx);
     let last = cx.read(|cx| view.read(cx).menu(cx).len()) - 1;
     assert!(!visible(last), "the window is too short for every entry");
@@ -1491,7 +1491,7 @@ fn inputs_sound_only_when_they_do_something() {
     assert_eq!(super::nav_cue(I::Back, true, false), Some(Cue::Back));
     assert_eq!(super::nav_cue(I::Back, false, false), None);
     assert_eq!(super::nav_cue(I::NextPage, true, false), Some(Cue::Tab));
-    assert_eq!(super::nav_cue(I::Menu, true, false), Some(Cue::Confirm));
+    assert_eq!(super::nav_cue(I::Search, true, false), Some(Cue::Confirm));
 }
 
 #[gpui_kit::test]
@@ -1677,7 +1677,7 @@ fn page_pane_tabs_cycle_and_render_in_dark_and_light_themes(cx: &mut TestAppCont
     // Direct tab activation (click handler path) and overlay suppression.
     set_tab(PagePaneTab::Achievements, cx);
     assert_eq!(pane_tab(cx), PagePaneTab::Achievements);
-    cx.dispatch_action(handle, gamepad::Menu);
+    cx.dispatch_action(handle, gamepad::Search);
     cx.dispatch_action(handle, gamepad::NextPage);
     assert_eq!(pane_tab(cx), PagePaneTab::Achievements);
     cx.dispatch_action(handle, gamepad::Back);
@@ -1764,7 +1764,7 @@ fn a_controller_reaches_failed_sources_and_retries_them(cx: &mut TestAppContext)
     let (handle, view) = open_over(cx, backend.clone());
     let problems = |cx: &mut gpui_kit::App| source_problems(cx).read(cx).list().len();
 
-    cx.dispatch_action(handle, gamepad::Commands);
+    cx.dispatch_action(handle, gamepad::Menu);
     cx.read(|cx| {
         let items = view.read(cx).menu(cx);
         assert!(!items.contains(&MenuItem::Sources), "nothing is wrong");
@@ -1788,7 +1788,7 @@ fn a_controller_reaches_failed_sources_and_retries_them(cx: &mut TestAppContext)
     assert_eq!(cx.update(problems), 2);
 
     // The entry is last, so the rows above it never move.
-    cx.dispatch_action(handle, gamepad::Commands);
+    cx.dispatch_action(handle, gamepad::Menu);
     let items = cx.read(|cx| view.read(cx).menu(cx));
     assert_eq!(items.last(), Some(&MenuItem::Sources));
     for _ in 1..items.len() {

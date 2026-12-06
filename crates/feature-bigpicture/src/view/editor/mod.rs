@@ -317,7 +317,7 @@ impl BigPictureView {
             GamepadInput::Confirm | GamepadInput::Alt => {
                 self.activate_editor_row(rows[ix], window, cx)
             }
-            GamepadInput::Back | GamepadInput::Menu => self.close_editor(cx),
+            GamepadInput::Back | GamepadInput::Search => self.close_editor(cx),
             GamepadInput::PrevPage | GamepadInput::NextPage => {
                 let done = if input == GamepadInput::PrevPage {
                     editor.undo()

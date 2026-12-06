@@ -98,14 +98,14 @@ pub(crate) fn entries(place: Place) -> &'static [Entry] {
     }
 }
 
-use GamepadInput::{Alt, Back, Confirm, Down, Guide, Menu, NextPage, PrevPage, Up};
+use GamepadInput::{Alt, Back, Confirm, Down, Guide, NextPage, PrevPage, Search, Up};
 use Job::{Chord, Input, Move};
 
 const SCREENS: &[Entry] = &[
     entry(Input(Confirm), "settings.controller_map.screens.confirm"),
     entry(Input(Back), "settings.controller_map.screens.back"),
     entry(Input(Alt), "settings.controller_map.screens.alt"),
-    entry(Input(Menu), "settings.controller_map.screens.menu"),
+    entry(Input(Search), "settings.controller_map.screens.menu"),
     entry(Input(PrevPage), "settings.controller_map.screens.prev"),
     entry(Input(NextPage), "settings.controller_map.screens.next"),
     entry(Move, "settings.controller_map.screens.move"),
@@ -118,7 +118,7 @@ const BIG_PICTURE: &[Entry] = &[
     ),
     entry(Input(Back), "settings.controller_map.big_picture.back"),
     entry(Input(Alt), "settings.controller_map.big_picture.alt"),
-    entry(Input(Menu), "settings.controller_map.big_picture.menu"),
+    entry(Input(Search), "settings.controller_map.big_picture.menu"),
     entry(Input(PrevPage), "settings.controller_map.big_picture.tabs"),
     entry(Input(NextPage), "settings.controller_map.big_picture.tabs"),
     entry(Move, "settings.controller_map.big_picture.move"),
@@ -204,8 +204,8 @@ pub(super) fn job_label(input: GamepadInput) -> SharedString {
         GamepadInput::Confirm => "settings.controller_map.job.confirm",
         GamepadInput::Back => "settings.controller_map.job.back",
         GamepadInput::Alt => "settings.controller_map.job.alt",
-        GamepadInput::Menu => "settings.field.panel_actions.label",
-        GamepadInput::Commands => "settings.controller_map.job.menu",
+        GamepadInput::Search => "settings.field.panel_actions.label",
+        GamepadInput::Menu => "settings.controller_map.job.menu",
         GamepadInput::PrevPage => "settings.controller_map.job.prev",
         GamepadInput::NextPage => "settings.controller_map.job.next",
         GamepadInput::Up => "settings.controller_map.job.volume_up",

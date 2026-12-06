@@ -241,7 +241,7 @@ impl BigPictureView {
                                             .gap_2()
                                             .items_center()
                                             .text_color(c.foreground.opacity(0.8))
-                                            .child(glyph(GamepadInput::Menu, kind, c, cx))
+                                            .child(glyph(GamepadInput::Search, kind, c, cx))
                                             .child(t("bigpicture.systems.change")),
                                     )
                                 })
