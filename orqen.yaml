@@ -11,4 +11,3 @@ skills:
     - source: https://github.com/morganlinton/beautifulrust
       skills:
         - rust-best-practices
-extends: [core,rust,workflow]

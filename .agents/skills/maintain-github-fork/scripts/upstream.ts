@@ -6,6 +6,7 @@
 //        upstream.ts local [--all]
 //        upstream.ts mark <commit|path:glob> ported|skipped <note>
 //        upstream.ts apply [<commit> ...]
+//        upstream.ts scrub
 //
 // Tracks which upstream commits a fork has taken and replays the rest. An
 // upstream commit is accounted for when it is merged into HEAD,
@@ -15,7 +16,9 @@
 //
 // apply cherry-picks pending commits (all, or only the listed ones) onto the
 // current fork/replay- branch and leaves the first conflict in progress; rerun
-// it once that commit is dealt with.
+// it once that commit is dealt with. scrub rewrites the HEAD commit message so
+// it no longer references upstream issues or pull requests, which GitHub would
+// otherwise link back to from those upstream items.
 
 import {
   appendFileSync,
@@ -345,6 +348,7 @@ function apply(requested: string[]): void {
   for (const commit of todo) {
     const pick = run(["cherry-pick", "-x", commit.sha]);
     if (pick.ok) {
+      scrub();
       console.log(`applied\t${commit.sha}\t${commit.subject}`);
       continue;
     }
@@ -365,6 +369,31 @@ function apply(requested: string[]): void {
       "empty cherry-pick: the change is already present",
     );
     console.log(`empty\t${commit.sha}\t${commit.subject}`);
+  }
+}
+
+// GitHub links "#123", "owner/repo#123", "GH-123" and issue, pull request, and
+// discussion URLs. A link leaves a back-reference on the upstream item, and a
+// bare "#123" would resolve to the wrong item in the fork. Keep the number
+// without the part GitHub recognises.
+function scrubReferences(message: string): string {
+  return message
+    .replace(
+      /https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull|discussions)\/(\d+)[^\s)>\]]*/g,
+      "$1 $2",
+    )
+    .replace(/ \(#\d+\)/g, "")
+    .replace(/(?<![\w/])(?:([\w.-]+\/[\w.-]+))?#(\d+)\b/g, (_, repo, number) =>
+      repo ? `${repo} ${number}` : number,
+    )
+    .replace(/\bGH-(\d+)\b/g, "$1");
+}
+
+function scrub(): void {
+  const message = git("log", "-1", "--format=%B");
+  const scrubbed = scrubReferences(message);
+  if (scrubbed !== message) {
+    git("commit", "--amend", "--allow-empty", "--no-verify", "--quiet", "-m", scrubbed);
   }
 }
 
@@ -425,9 +454,13 @@ function main(argv: string[]): void {
     case "apply":
       apply(args);
       break;
+    case "scrub":
+      if (args.length !== 0) throw usage("scrub");
+      scrub();
+      break;
     default:
       throw usage(
-        "init|fetch|status|pending|local|mark|apply (see the header of this file)",
+        "init|fetch|status|pending|local|mark|apply|scrub (see the header of this file)",
       );
   }
 }

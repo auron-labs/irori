@@ -236,3 +236,27 @@ test("apply refuses to run outside a replay branch or over uncommitted work", as
   expect(refused.stderr).toContain("uncommitted changes outside .fork/");
   expect(pendingRows().map((row) => row[0])).toEqual([added]);
 });
+
+test("apply and scrub strip issue and pull request references from messages", async () => {
+  const added = await commit(
+    up,
+    "add a (#12)",
+    { "a.txt": "a\n" },
+    "Fixes #12 and acme/lib#7.\nSee https://github.com/acme/lib/pull/9/files and GH-3.",
+  );
+  tool("fetch", up, "main");
+  git(fork, "switch", "--quiet", "--create", "fork/replay-test");
+
+  expect(tool("apply").code).toBe(0);
+  const message = git(fork, "log", "-1", "--format=%B");
+  expect(message).toContain("add a\n");
+  expect(message).toContain("Fixes 12 and acme/lib 7.");
+  expect(message).toContain("See acme/lib 9 and 3.");
+  expect(message).toContain(`(cherry picked from commit ${added})`);
+  expect(message).not.toMatch(/#\d|github\.com|GH-/);
+
+  await commit(fork, "port b", {}, "Closes #5");
+  const scrubbed = tool("scrub");
+  expect(scrubbed.stderr).toBe("");
+  expect(git(fork, "log", "-1", "--format=%B")).not.toContain("#");
+});
