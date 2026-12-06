@@ -3301,7 +3301,6 @@ fn rom_folder_rows_say_what_could_not_be_read(cx: &mut TestAppContext) {
         backend.runtime().block_on(backend.refresh_all(false));
     }
     let statuses = backend.folder_statuses();
-    mode(0o755).expect("unlock");
 
     assert_eq!(
         statuses[&read].state,
@@ -3355,6 +3354,9 @@ fn rom_folder_rows_say_what_could_not_be_read(cx: &mut TestAppContext) {
     ] {
         assert!(vcx.debug_bounds(selector).is_some(), "{selector}");
     }
+    // Unlocking wakes the folder watcher, whose rescan would clear the
+    // warning before a slow first frame shows it.
+    mode(0o755).expect("unlock");
 
     // A clean read clears the problem.
     std::fs::remove_file(strays.join("mystery.rom")).expect("remove");
