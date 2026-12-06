@@ -22,7 +22,7 @@ browse the supported ROM library offline. Device identity survives sign-ins;
 credentials use Irori's secrets storage. Downloaded games remain listed and
 playable after sign-out or removal from the server.
 
-- Paths: `crates/romm/`, `crates/store-romm/`, `crates/feature-manage/src/login/`, `crates/feature-manage/src/accounts.rs`, `crates/feature-manage/src/stores.rs`, `crates/feature-manage/locales/`, `crates/irori/src/stores.rs`, `Cargo.toml`, `Cargo.lock`.
+- Paths: `crates/romm/`, `crates/store-romm/`, `crates/feature-manage/src/login/`, `crates/feature-manage/src/accounts.rs`, `crates/feature-manage/src/accounts/` (the RomM detail pane is `accounts/detail.rs`), `crates/feature-manage/src/stores.rs`, `crates/feature-manage/locales/`, `crates/irori/src/stores.rs`, `Cargo.toml`, `Cargo.lock`.
 - Check: `cargo test --locked -p irori-romm-api -p irori-romm`; `xvfb-run -a cargo test --locked -p irori-manage romm_signs_in_once_approved_in_the_browser` on Linux.
 - Upstream changes: port authentication, API and library fixes while retaining self-hosted server addresses, reverse-proxy prefixes, offline access and downloaded games after sign-out. Do not replace browser approval with a password or a bundled server.
 - Local commits: `a9f182d2c610f17664d1228c0c51bc1a31eb6bc1`, `565ca4a208dbc1b0e6d5db7f4796a4289beaab26`, `444fb8a3`.
@@ -72,7 +72,7 @@ and a selected system resets when it disappears.
 
 - Paths: `crates/feature-bigpicture/src/model.rs`, `crates/feature-bigpicture/src/view/`, `crates/feature-bigpicture/locales/`.
 - Check: `cargo test --locked -p irori-bigpicture the_system_chip_offers_the_library_systems_in_catalog_order`; `xvfb-run -a cargo test --locked -p irori-bigpicture` on Linux. Manually cycle System with a controller and mouse in a library containing ROMs, then lock its hidden games and check the choices.
-- Upstream changes: retain filtering, dynamic chip navigation and hidden-game privacy while taking Big Picture fixes or layout changes.
+- Upstream changes: retain filtering, dynamic chip navigation and hidden-game privacy while taking Big Picture fixes or layout changes. The chips run Show, Sort, Install, System, Search; upstream tests that step across the chips need one more step for System, and upstream tests that count the library include the fork's three ROM fixtures.
 - Local commit: `dd78e927cd446a090526afd74f999744012c670d`.
 
 ## Nintendo Switch through Eden
@@ -101,7 +101,7 @@ replaced; the user's own firmware stays intact.
 
 - Paths: `crates/engines/src/bios.rs`, `crates/engines/src/firmware.rs`, `crates/engines/src/launch.rs`, `crates/engines/src/manifest.rs`, `crates/romm/`, `crates/store-romm/src/firmware.rs`, `crates/store-romm/src/install.rs`, `crates/store-romm/src/lib.rs`, `crates/irori/locales/`, `assets/engines/eden.json`, `assets/engines/systems.json`.
 - Check: `cargo test --locked -p irori-romm-api -p irori-romm -p irori-engines`, including permission refusal, missing BIOS selection and Eden firmware tests.
-- Upstream changes: port fixes without adding public BIOS or ROM download sources, replacing user firmware or turning optional firmware access into an account or game failure. Keep old tokens usable when they lack `firmware.read`.
+- Upstream changes: port fixes without adding public BIOS or ROM download sources, replacing user firmware or turning optional firmware access into an account or game failure. Keep old tokens usable when they lack `firmware.read`. Upstream BIOS-folder changes (managed and per-system folders) go through `bios::roots`, which keeps the shared BIOS folder that RomM firmware lands in first.
 - Local commit: `4e4b0dd49d9a68c996cbe43130fa8c76849038b8`.
 
 ## RomM updates and DLC through Eden
@@ -193,9 +193,9 @@ list, grid and spotlight layouts. Console home offers a horizontal filter strip
 and system artwork. Hidden games stay protected by the library PIN. The Blueline
 design keeps it editable.
 
-- Paths: `crates/feature-bigpicture/`, `crates/core/src/settings/`, `crates/irori/src/`, `assets/systems/`, `.blueline/`.
+- Paths: `crates/feature-bigpicture/` (including `model/tests.rs` and `view/launch/tests.rs`), `crates/core/src/settings/`, `crates/irori/src/`, `assets/systems/`, `.blueline/`.
 - Check: `xvfb-run -a cargo test --locked -p irori-bigpicture`; render Big Picture with the headless snapshot check above.
-- Upstream changes: port overlay, appearance, navigation and controller improvements while preserving system browsing, the Console home layout and the local controls in those views.
+- Upstream changes: port overlay, appearance, navigation and controller improvements while preserving system browsing, the Console home layout and the local controls in those views. The fork keeps its Big Picture header, and maps the triggers to `PrevTrigger`/`NextTrigger` on every layout, Nintendo included; Y is Search and Start is Menu as upstream names them.
 - Local commits: `a8d23d8a`, `5c56b7de`, `e4a4a868`, `e5692f65`, `708622a2`.
 
 ## RomM save sync
@@ -303,7 +303,7 @@ charging state from UPower signals, without polling. Everything hides where the
 system lacks power modes or a battery, and in Steam's Game Mode. A failed switch
 shows a notice and never blocks a launch.
 
-- Paths: `crates/services/src/power_profiles/`, `crates/services/src/system_battery/`, `crates/services/src/{lib,games}.rs`, `crates/core/src/settings/game.rs`, `crates/feature-settings/src/registry/`, `crates/feature-bigpicture/src/{model.rs,view/power_mode.rs,view/system_battery.rs,view/chrome.rs,overlay/}`, `packaging/flatpak/app.irori.Irori.yml`, the feature-bigpicture, feature-settings and irori locales, `docs/PLATFORMS.md`, `docs/FEATURES.md`, `docs/RELEASE_QA.md`.
+- Paths: `crates/services/src/power_profiles/`, `crates/services/src/system_battery/`, `crates/services/src/{lib,games}.rs`, `crates/core/src/settings/game.rs`, `crates/feature-settings/src/registry/`, `crates/feature-bigpicture/src/{model.rs,view/power_mode.rs,view/system_battery.rs,view/chrome.rs,overlay/}`, `packaging/flatpak/app.irori.Irori.yml`, the feature-bigpicture, feature-settings and irori locales, `docs/RUNTIME_AND_STORES.md`, `docs/FEATURES.md`, `docs/RELEASE_QA.md`.
 - Check: `cargo test --locked -p irori-services -- power_profiles system_battery`; on Linux `xvfb-run -a cargo test --locked -p irori-bigpicture -- power_mode battery` and `xvfb-run -a cargo test --locked -p irori-settings power_mode_is_stored_per_game_and_resets`; render `IRORI_SNAPSHOT_BP_OPEN=menu,power_mode,ingame` through the snapshot check.
 - Upstream changes: port quick menu, overlay, header and launch-session changes while keeping the controls, the header battery, the `iroriPowerMode` key, the crash restore from `state/power-mode.json` and the Flatpak `--system-talk-name` entries. Keep the `PowerProfiles` and `BatterySource` seams so tests never touch the real system. Apply a game's mode only to sessions Irori owns.
 - Local commits: `c1f3ebb7`, `0725f04b`, `94323d33`, `baa2ddf0`, `7c18669a`, `d95515dc`, `24a77631`, `c6efcd6d`.
@@ -320,8 +320,8 @@ is not drawn, so its last rows no longer show below the shorter settings panel.
 
 ## Emulator Looks per system and per game
 
-Each system with Looks offers Sharp, Smooth, CRT or Handheld LCD on its
-Emulators card, with a sensible default, and a ROM game can override it in its
+Each system with Looks offers Sharp, Smooth, CRT or Handheld LCD in its
+platform dialog on the Emulators page, with a sensible default, and a ROM game can override it in its
 Graphics settings with a reset. RetroArch plays Looks through its own bundled
 shader presets for the active video driver; Irori never downloads shaders and a
 missing preset plays as Sharp. PCSX2, DuckStation, PPSSPP and Dolphin offer
@@ -329,8 +329,8 @@ Sharp and Smooth; Irori sets only the preset's keys in the file each emulator
 reads, never for "own settings" games. If RetroArch can't load a CRT or LCD
 shader, the launch-problem dialog offers to switch to Sharp and retry.
 
-- Paths: `assets/engines/systems.json`, `assets/engines/{dolphin,duckstation,pcsx2,ppsspp}.json`, `crates/engines/src/{look,settings_files,launch,play,manifest,systems,cheevos}.rs`, `crates/engines/src/retroarch/look.rs`, `crates/core/src/settings/`, `crates/services/src/engines.rs`, `crates/services/src/troubleshoot/`, `crates/feature-manage/src/emulators/`, `crates/feature-settings/src/{form,registry}/`, `crates/feature-game/src/launch_problem.rs`, the affected locales, `crates/irori/src/snapshot.rs`, `docs/FEATURES.md`, `docs/design/engines.md`, `SECURITY.md`.
-- Check: `cargo test --locked -p irori-engines -- look settings_files cheevos`; `cargo test --locked -p irori-core a_game_look_overrides_the_default_and_unset_inherits`; `cargo test --locked -p irori-services -- a_systems_look_is_kept_until_reset_to_its_default a_game_can_choose_a_look_only_where_its_emulator_applies_one offers_sharp_after_a_retroarch_shader_failure`; on Linux `xvfb-run -a cargo test --locked -p irori-settings -- a_games_look_is_stored_per_game_and_resets a_games_look_is_found_by_what_it_does`, `xvfb-run -a cargo test --locked -p irori-manage emulators::look` and `xvfb-run -a cargo test --locked -p irori-game findings_say_what_the_checks_found`.
+- Paths: `assets/engines/systems.json`, `assets/engines/{dolphin,duckstation,pcsx2,ppsspp}.json`, `crates/engines/src/{look,settings_files,launch,play,manifest,systems,cheevos}.rs`, `crates/engines/src/retroarch/look.rs`, `crates/core/src/settings/`, `crates/services/src/engines.rs`, `crates/troubleshoot/`, `crates/feature-manage/src/emulators/`, `crates/feature-settings/src/{form,registry}/`, `crates/feature-game/src/launch_problem.rs`, the affected locales, `crates/irori/src/snapshot.rs`, `docs/FEATURES.md`, `docs/design/engines.md`, `SECURITY.md`.
+- Check: `cargo test --locked -p irori-engines -- look settings_files cheevos`; `cargo test --locked -p irori-core a_game_look_overrides_the_default_and_unset_inherits`; `cargo test --locked -p irori-services -- a_systems_look_is_kept_until_reset_to_its_default a_game_can_choose_a_look_only_where_its_emulator_applies_one`; `cargo test --locked -p irori-troubleshoot offers_sharp_after_a_retroarch_shader_failure`; on Linux `xvfb-run -a cargo test --locked -p irori-settings -- a_games_look_is_stored_per_game_and_resets a_games_look_is_found_by_what_it_does`, `xvfb-run -a cargo test --locked -p irori-manage emulators::look` and `xvfb-run -a cargo test --locked -p irori-game findings_say_what_the_checks_found`.
 - Upstream changes: port emulator, RetroArch launch, manifest and troubleshooting fixes while keeping `iroriSystemLooks` and `iroriLook`, game over system over default precedence, mapped-keys-only writes, the Sharp fallback and no shader downloads. Upstream folder-resolution changes in `crates/engines/src/cheevos.rs` belong in `crates/engines/src/settings_files.rs`. Reconcile any upstream shader or scaling option with the Look so a launch never writes competing values; upstream troubleshooting moves keep `LaunchHint::Shader` and `Fix::UseSharpLook`.
 - Local commits: `a8e5367a`, `b6d2f586`, `3085d25a`, `00550f2c`, `4751472e`, `840b1582`, `8650eca8`, `3d48503c`, `a257354b`, `42652fbe`, `944b3bb2`.
 
@@ -362,7 +362,7 @@ can be imported or watched daily; games the user unwatched stay off.
 
 - Paths: `crates/services/src/price_watch.rs`, `crates/services/src/price_watch/`, `crates/services/src/{lib,userdata,backup,accounts}.rs`, `crates/services/src/sync/merge.rs`, `crates/extras/src/discounts/`, `crates/extras/src/util.rs`, `crates/core/src/{events,store}.rs`, `crates/core/src/settings/app.rs`, `crates/gog/src/wishlist.rs`, `crates/store-gog/src/wishlist.rs`, `crates/feature-manage/src/deals.rs`, `crates/feature-manage/src/deals/`, `crates/feature-manage/src/stores.rs`, `crates/ui/src/{nav,system_notify}.rs`, `crates/irori/src/{pages,snapshot}.rs`, the affected locales, `SECURITY.md`, `docs/FEATURES.md`.
 - Check: `cargo test --locked -p irori-services -- price_watch watched_prices the_wishlists_of_every_account_are_one`; `cargo test --locked -p irori-extras -- discounts::owned discounts::current`; `cargo test --locked -p irori-gog wishlist`; on Linux `xvfb-run -a cargo test --locked -p irori-manage deals::watch` and `xvfb-run -a cargo test --locked -p irori-ui a_deal_notice_opens_deals_on_that_game`.
-- Upstream changes: port Deals, GG.deals and GOG fixes, keeping the watch list in synced and backed-up user data, `state/price-check.json` local, the daily and network gating, one alert per drop and the GOG token inside the store (`Store::wishlist`). Upstream Deals owned and historical-low rules belong in `crates/extras/src/discounts/owned.rs`; changes to upstream's `irori_extras::discounts::gog_wishlist` belong in `crates/gog/src/wishlist.rs`. A Deals redesign must keep the watch toggle and Watched section reachable.
+- Upstream changes: port Deals, GG.deals and GOG fixes, keeping the watch list in synced and backed-up user data, `state/price-check.json` local, the daily and network gating, one alert per drop and the GOG token inside the store (`Store::wishlist`). Upstream Deals owned and historical-low rules belong in `crates/extras/src/discounts/owned.rs`; changes to upstream's `irori_extras::discounts::gog_wishlist` belong in `crates/gog/src/wishlist.rs`. A Deals redesign must keep the watch toggle and Watched section reachable; the toggle sits on the grid and list deal cards (`deals/sections.rs` calls `watch_toggle`).
 - Local commits: `8f883ddf`, `9380aae5`, `f5445b0d`, `54e06672`, `53476b52`, `3199ad80`, `5d0a1ddf`.
 
 ## ROM versions as one library entry
@@ -376,9 +376,9 @@ best preferred region and the newest revision. Preferred regions follow the
 system locale until reordered in Settings, with a reset. RomM and local ROMs
 show the same region, revision, release-kind and disc badges.
 
-- Paths: `crates/engines/src/rom_names.rs`, `crates/services/src/copies.rs`, `crates/services/src/{library,lib}.rs`, `crates/core/src/rom_regions.rs`, `crates/core/src/settings/app.rs`, `crates/store-emulation/src/{lib,scan}.rs`, `crates/store-romm/src/lib.rs`, `crates/ui/src/copies.rs`, `crates/feature-settings/src/form/preferred_regions.rs`, `crates/feature-settings/src/registry/`, `crates/feature-library/src/view/menus.rs`, `crates/feature-game/src/page/`, the affected locales, `docs/ARCHITECTURE.md`, `docs/FEATURES.md`, `docs/design/engines.md`.
+- Paths: `crates/engines/src/rom_names.rs`, `crates/services/src/copies.rs`, `crates/services/src/{library,lib}.rs`, `crates/services/src/library/tests.rs`, `crates/core/src/rom_regions.rs`, `crates/core/src/settings/app.rs`, `crates/store-emulation/src/{lib,scan}.rs`, `crates/store-romm/src/lib.rs`, `crates/ui/src/copies.rs`, `crates/feature-settings/src/form/preferred_regions.rs`, `crates/feature-settings/src/registry/`, `crates/feature-library/src/view/menus.rs`, `crates/feature-game/src/page/`, the affected locales, `docs/ARCHITECTURE.md`, `docs/FEATURES.md`, `docs/design/engines.md`.
 - Check: `cargo test --locked -p irori-services -- copies changing_the_preferred_regions_changes_the_default_rom_version`; `cargo test --locked -p irori-engines rom_names`; `cargo test --locked -p irori-core rom_regions`; `cargo test --locked -p irori-emulation -- scans_each_version_of_a_game_with_its_badges discs_kept_apart_say_which_disc_they_are`; `cargo test --locked -p irori-romm badges_the_release_kind_and_disc_a_rom_is_named_for`; on Linux `xvfb-run -a cargo test --locked -p irori-ui copies` and `xvfb-run -a cargo test --locked -p irori-settings preferred_regions_save_the_whole_order_and_reset_to_the_system`.
-- Upstream changes: port library-grouping, copy and ROM-scanning fixes, keeping this grouping scope and order, the user's split and default-copy overrides and the group-copies preference. Upstream changes to `crates/store-emulation/src/names.rs` belong in `crates/engines/src/rom_names.rs`. Upstream callers of `copies::group` pass the preferred regions (`&[]` in tests); keep `iroriPreferredRegions` (empty follows the locale).
+- Upstream changes: port library-grouping, copy and ROM-scanning fixes, keeping this grouping scope and order, the user's split and default-copy overrides and the group-copies preference. Upstream changes to `crates/store-emulation/src/names.rs` belong in `crates/engines/src/rom_names.rs`. Upstream callers of `copies::group` pass the primary store and then the preferred regions (`&[]` in tests and benches); keep `iroriPreferredRegions` (empty follows the locale).
 - Local commits: `8e9c156e`, `a66767d7`, `6a0b3d20`, `ad3dd86d`.
 
 ## RomM playtime and play status
@@ -433,19 +433,19 @@ launcher import keeps its last outcome: complete, partial, failed, or not
 checked offline. Its card or row explains a problem in plain language with one
 fix (Sign in again, Try again, Choose folder, Grant access, Open folder) and Copy
 details with credentials removed. A newly failing source raises one notice that
-opens its card. While problems exist, the Library header shows one warning
+opens its card; opening Stores selects the store that needs attention. While problems exist, the Library header shows one warning
 button and Big Picture's quick menu lists Sources with problems for a controller
 to fix. Nothing shows while everything reads cleanly. This replaces the old
 expired-login notice.
 
-- Paths: `crates/core/src/{source_status,store,events}.rs`, `crates/services/src/{sources,accounts,lib,engines}.rs`, `crates/store-steam/`, `crates/store-xbox/src/lib.rs`, `crates/store-launchers/src/`, `crates/store-emulation/src/`, `crates/store-romm/`, `crates/ui/src/{source_problems,system_notify,models,nav,hooks}.rs`, `crates/ui/src/components/source_warning.rs`, `crates/feature-manage/src/`, `crates/feature-settings/src/imports.rs`, `crates/feature-library/src/view/sources.rs`, `crates/feature-bigpicture/src/view/sources.rs`, `crates/irori/src/{import,lutris,stores,pages,headless}.rs`, the affected locales.
-- Check: `cargo test --locked -p irori-core -- errors_become_reasons_and_fixes details_keep_the_cause_without_credentials`; `cargo test --locked -p irori-services -- a_failed_refresh_is_told_once_until_the_source_recovers a_folder_is_told_once_followed_between_refreshes_and_forgotten_when_removed refreshing_one_account_keeps_another_accounts_problem`; `cargo test --locked -p irori-emulation -- an_unreadable_exo_catalog_is_reported a_missing_folder_outside_the_flatpak_sandbox_needs_access a_drives_system_folders_are_not_unreadable_roms`; `cargo test --locked -p irori-steam a_library_on_a_missing_drive_leaves_the_scan_partial`; `cargo test --locked -p irori-xbox a_failed_game_pass_catalog_leaves_the_library_partial`; on Linux `xvfb-run -a cargo test --locked -p irori-manage -- a_store_card_says_why_it_could_not_refresh a_launcher_card_says_what_could_not_be_read rom_folder_rows_say_what_could_not_be_read the_romm_card_says_why_a_refresh_failed`, `xvfb-run -a cargo test --locked -p irori-ui -- only_short_reads_with_something_on_screen_are_problems a_source_notice_opens_that_sources_card`, `xvfb-run -a cargo test --locked -p irori-settings an_import_row_says_why_games_are_missing`, `xvfb-run -a cargo test --locked -p irori-library a_source_that_failed_gets_one_entry_that_opens_its_card`, `xvfb-run -a cargo test --locked -p irori-bigpicture a_controller_reaches_failed_sources_and_retries_them` and `xvfb-run -a cargo test --locked -p irori -- a_failing_import_stays_on_its_launcher_until_a_clean_one unreadable_launcher_files_leave_its_import_partial games_that_could_not_be_added_leave_the_import_partial`.
-- Upstream changes: when upstream changes store refresh, login expiry, scanners or importers (including a Stores/Accounts redesign), record the outcome through `Store::refresh_status`, `folder_statuses`, `note_refresh`, `note_scan` and `note_import`, and keep each card's problem text and fix. Do not bring back the `note_login` expired-login notice. A new store, launcher or import source gets a status and message.
+- Paths: `crates/core/src/{source_status,store,events}.rs`, `crates/services/src/{sources,accounts,lib,engines}.rs`, `crates/store-steam/`, `crates/store-xbox/src/lib.rs`, `crates/store-launchers/src/`, `crates/store-emulation/src/`, `crates/store-romm/`, `crates/ui/src/{source_problems,system_notify,models,nav,hooks}.rs`, `crates/ui/src/components/source_warning.rs`, `crates/feature-manage/src/` (importers in `accounts/{detail,importers,rail,actions,model}.rs` and `accounts/detail/`, launchers in `launchers/cards.rs`, ROM folders on the Emulators page's Game folders card), `crates/feature-library/src/view/sources.rs`, `crates/feature-bigpicture/src/view/sources.rs`, `crates/irori/src/{import,lutris,stores,pages,headless}.rs`, the affected locales.
+- Check: `cargo test --locked -p irori-core -- errors_become_reasons_and_fixes details_keep_the_cause_without_credentials`; `cargo test --locked -p irori-services -- a_failed_refresh_is_told_once_until_the_source_recovers a_folder_is_told_once_followed_between_refreshes_and_forgotten_when_removed refreshing_one_account_keeps_another_accounts_problem`; `cargo test --locked -p irori-emulation -- an_unreadable_exo_catalog_is_reported a_missing_folder_outside_the_flatpak_sandbox_needs_access a_drives_system_folders_are_not_unreadable_roms`; `cargo test --locked -p irori-steam a_library_on_a_missing_drive_leaves_the_scan_partial`; `cargo test --locked -p irori-xbox a_failed_game_pass_catalog_leaves_the_library_partial`; on Linux `xvfb-run -a cargo test --locked -p irori-manage -- a_store_card_says_why_it_could_not_refresh a_stores_request_shows_the_store_that_needs_attention an_importer_says_why_games_are_missing a_launcher_card_says_what_could_not_be_read rom_folder_rows_say_what_could_not_be_read the_romm_card_says_why_a_refresh_failed`, `xvfb-run -a cargo test --locked -p irori-ui -- only_short_reads_with_something_on_screen_are_problems a_source_notice_opens_that_sources_card`, `xvfb-run -a cargo test --locked -p irori-library a_source_that_failed_gets_one_entry_that_opens_its_card`, `xvfb-run -a cargo test --locked -p irori-bigpicture a_controller_reaches_failed_sources_and_retries_them` and `xvfb-run -a cargo test --locked -p irori -- a_failing_import_stays_on_its_launcher_until_a_clean_one unreadable_launcher_files_leave_its_import_partial games_that_could_not_be_added_leave_the_import_partial`.
+- Upstream changes: when upstream changes store refresh, login expiry, scanners or importers (including a Stores/Accounts redesign), record the outcome through `Store::refresh_status`, `folder_statuses`, `note_refresh`, `note_scan` and `note_import`, and keep each card's problem text and fix. A store needing attention is the one `accounts::model::needs_attention` picks when Stores opens. Do not bring back the `note_login` expired-login notice. A new store, launcher or import source gets a status and message.
 - Local commits: `6604bfaa`, `d2177035`, `bad0991e`, `aaec7e88`, `31c7ae42`, `0531ae69`.
 
 ## Screenshots as lossless WebP
 
-Settings → Controller → Save screenshots as PNG (on by default,
+Settings → Controller → Overlay → Save screenshots as PNG (on by default,
 `iroriScreenshotsPng`) and a matching Big Picture quick-menu switch let players
 save Irori's own screenshots as lossless WebP with the same pixels and colour
 profile. The PNG is removed only once the WebP is in place, and kept when WebP
@@ -453,7 +453,7 @@ can't hold the picture exactly, above 40 million pixels, or when writing fails.
 Other screenshots are never converted. The longer quick menu keeps the
 controller's selection on screen and leaves mouse-wheel scrolling alone.
 
-- Paths: `crates/core/src/settings/app.rs`, `crates/services/src/capture/`, `crates/services/src/lib.rs`, `crates/feature-settings/src/registry/fields_controller.rs`, `crates/feature-bigpicture/src/{model.rs,view/}`, the feature-settings and feature-bigpicture locales, `docs/PLATFORMS.md`, `docs/FEATURES.md`.
+- Paths: `crates/core/src/settings/app.rs`, `crates/services/src/capture/`, `crates/services/src/lib.rs`, `crates/feature-settings/src/registry/fields_controller.rs`, `crates/feature-bigpicture/src/{model.rs,view/}`, `crates/feature-settings/src/layout.rs`, the feature-settings and feature-bigpicture locales, `docs/OVERLAY_AND_CAPTURE.md`, `docs/FEATURES.md`.
 - Check: `cargo test --locked -p irori-services capture::save_tests`; on Linux `xvfb-run -a cargo test --locked -p irori-settings store_and_platform_specific_rows_follow_their_context` and `xvfb-run -a cargo test --locked -p irori-bigpicture the_quick_menu_follows_the_selection_and_leaves_the_wheel_alone`.
 - Upstream changes: port capture changes by having each platform capturer return a `Picture` that goes through `capture::save::save`. Keep PNG the default and `iroriScreenshotsPng`. Keep the quick-menu selection scrolling when upstream adds entries.
 - Local commits: `a6d99dde`, `8504b9f4`, `7a62ae09`, `2da08554`.
@@ -483,5 +483,16 @@ as a PNG.
 
 - Paths: `crates/irori/src/cli.rs`, `website/src/content/docs/en/links-and-cli.md`, `website/scripts/screenshots/inventory.ps1`, `.agents/skills/irori-screenshots/SKILL.md`.
 - Check: `xvfb-run -a cargo test --locked -p irori parses_flags_and_urls`; render `IRORI_SNAPSHOT_LINKS=irori://settings/general/window` through the snapshot check.
-- Upstream changes: keep the `<section>/<tab>` path when upstream changes link parsing or settings routing (including settings sub-tab reorganisations). Update the script's `$settings` tab list and runner names when sections, tabs or stores change.
+- Upstream changes: upstream's `cli.rs` now parses the link; keep the `<section>/<tab>` path when upstream changes link parsing or settings routing (including settings sub-tab reorganisations). Update the script's `$settings` tab list and runner names when sections, tabs or stores change.
 - Local commits: `6046dc34`, `7501caae`.
+
+## Size ratchet baseline for fork modules
+
+`check_agent_docs.py` passes with the fork's own code: modules the fork grew
+past upstream's baseline, or past the 800-line ceiling, are listed at their
+size when the ratchet arrived, so they can only shrink.
+
+- Paths: `.github/scripts/large_rs_baseline.json`.
+- Check: `python3 .github/scripts/check_agent_docs.py`.
+- Upstream changes: take upstream's baseline reductions and removals, keeping the fork's larger count for a file the fork grew. When a replay leaves a fork module over its entry, split it or record the size in a follow-up commit.
+- Local commit: `59ced01a`.
