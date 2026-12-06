@@ -12,7 +12,8 @@ use crate::common::{backend_op, notify_error, notify_success};
 use super::AccountsView;
 use super::importers::{self, ExternalLauncher};
 use super::model::{
-    AccountSection, STORE_WIDE, SourceSelection, account_name, classify_card, store_cards,
+    AccountSection, STORE_WIDE, SourceSelection, account_name, classify_card, needs_attention,
+    store_cards,
 };
 
 impl AccountsView {
@@ -83,7 +84,12 @@ impl AccountsView {
         let next = self
             .cards
             .iter()
-            .find(|c| classify_card(c) == AccountSection::Connected)
+            .find(|c| needs_attention(c))
+            .or_else(|| {
+                self.cards
+                    .iter()
+                    .find(|c| classify_card(c) == AccountSection::Connected)
+            })
             .or_else(|| {
                 self.cards
                     .iter()
@@ -93,6 +99,36 @@ impl AccountsView {
             .map(|c| SourceSelection::Store(c.runner));
         if let Some(sel) = next {
             self.select_source(sel, cx);
+        }
+    }
+
+    /// Select the first source asking for attention (a store, else an
+    /// importer whose last import left games out), as a notice about it
+    /// leads here. Leaves the selection alone when none does.
+    pub(crate) fn select_attention(&mut self, cx: &mut Context<Self>) {
+        let store = self
+            .cards
+            .iter()
+            .find(|c| needs_attention(c))
+            .map(|c| SourceSelection::Store(c.runner));
+        let importer = || {
+            let imports = &models(cx).accounts.read(cx).imports;
+            [
+                ExternalLauncher::Heroic,
+                ExternalLauncher::Lutris,
+                ExternalLauncher::Faugus,
+                ExternalLauncher::Bottles,
+            ]
+            .into_iter()
+            .find(|l| {
+                l.source()
+                    .and_then(|s| imports.get(&s))
+                    .is_some_and(|s| s.fix().is_some())
+            })
+            .map(SourceSelection::Importer)
+        };
+        if let Some(selection) = store.or_else(importer) {
+            self.select_source(selection, cx);
         }
     }
 

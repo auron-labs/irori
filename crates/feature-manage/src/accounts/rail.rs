@@ -26,18 +26,12 @@ impl AccountsView {
         let is_selected = self.selected == Some(SourceSelection::Store(runner));
         let is_primary = primary_store == Some(runner) && section == AccountSection::Connected;
         let is_connected = section == AccountSection::Connected;
-        let has_expired =
-            card_data.expired.is_some() || card_data.accounts.iter().any(|a| a.expired.is_some());
-        // A last refresh that left games out also asks for attention.
-        let source_problem = card_data
-            .source
-            .filter(|_| !card_data.disabled)
-            .is_some_and(|s| s.fix().is_some());
+        let attention = super::model::needs_attention(card_data);
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let accent = theme.primary;
 
-        let status_dot_color = if has_expired || source_problem {
+        let status_dot_color = if attention {
             Some(theme.warning)
         } else if is_connected {
             if card_data.accounts.iter().any(|a| a.signed_in) || card_data.xbox_live_connected {

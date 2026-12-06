@@ -255,7 +255,7 @@ impl StoresView {
             }),
             cx.observe_in(&sig, window, |this, sig, window, cx| {
                 if let Some((tab, game)) = sig.update(cx, |p, _| p.take()) {
-                    this.select_tab_with_game(tab, game, window, cx);
+                    this.show_requested_tab(tab, game, window, cx);
                 }
             }),
             cx.observe_in(&deal_sig, window, |this, sig, window, cx| {
@@ -275,7 +275,7 @@ impl StoresView {
             _subscriptions: subscriptions,
         };
         if let Some((tab, game)) = sig.update(cx, |p, _| p.take()) {
-            this.select_tab_with_game(tab, game, window, cx);
+            this.show_requested_tab(tab, game, window, cx);
         }
         if let Some(key) = deal_sig.update(cx, |p, _| p.take()) {
             this.show_deal(&key, window, cx);
@@ -288,6 +288,21 @@ impl StoresView {
         self.select_tab(StoresTab::Deals, window, cx);
         if let Some(deals) = &self.deals {
             deals.update(cx, |d, cx| d.show_watched(key, window, cx));
+        }
+    }
+
+    /// A tab asked for from elsewhere (a notice, a link): on Stores, the
+    /// source a notice is about is shown.
+    fn show_requested_tab(
+        &mut self,
+        tab: StoresTab,
+        game: Option<GameId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.select_tab_with_game(tab, game, window, cx);
+        if matches!(tab, StoresTab::Stores) {
+            self.accounts.update(cx, |a, cx| a.select_attention(cx));
         }
     }
 

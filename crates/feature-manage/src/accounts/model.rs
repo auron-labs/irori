@@ -69,6 +69,17 @@ pub(crate) enum AccountSection {
     Inactive,
 }
 
+/// Whether a store asks for attention: a refused login, or a last refresh
+/// that left games out.
+pub(crate) fn needs_attention(card: &StoreCard) -> bool {
+    card.expired.is_some()
+        || card.accounts.iter().any(|a| a.expired.is_some())
+        || card
+            .source
+            .filter(|_| !card.disabled)
+            .is_some_and(|s| s.fix().is_some())
+}
+
 /// Group a store card by whether it is active/connected, ready to set up, or
 /// turned off.
 pub(crate) fn classify_card(card: &StoreCard) -> AccountSection {

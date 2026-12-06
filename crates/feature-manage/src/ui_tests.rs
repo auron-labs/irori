@@ -3116,6 +3116,40 @@ fn a_store_card_says_why_it_could_not_refresh(cx: &mut TestAppContext) {
     until(&mut vcx, |cx| cx.debug_bounds("store-source-gog").is_none());
 }
 
+/// Asking for the Stores page, as a notice about a failing store does, shows
+/// that store even when another one was being looked at.
+#[gpui_kit::test]
+fn a_stores_request_shows_the_store_that_needs_attention(cx: &mut TestAppContext) {
+    let fault = Arc::new(RwLock::new(Some(Fault::Unreachable)));
+    let failing = TestStore::failing(Runner::Gog, fault);
+    setup_with(cx, move || {
+        vec![TestStore::signed_in(Runner::Legendary, "Ada"), failing]
+    });
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    assert!(
+        backend
+            .runtime()
+            .block_on(backend.refresh_store(Runner::Gog, false))
+            .is_err()
+    );
+
+    let (handle, _view) = cx.update(|cx| {
+        gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+            cx.new(|cx| crate::StoresView::new(window, cx))
+        })
+        .expect("window opens")
+    });
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    until(&mut vcx, |cx| {
+        cx.debug_bounds("account-legendary").is_some()
+    });
+    click(&mut vcx, "account-legendary");
+    until(&mut vcx, |cx| cx.debug_bounds("store-source-gog").is_none());
+
+    vcx.update(|_, cx| crate::request_stores_tab("stores", cx));
+    until(&mut vcx, |cx| cx.debug_bounds("store-source-gog").is_some());
+}
+
 /// An importer whose last import left games out says why on its page, with
 /// a button that imports again; a clean import takes the warning away.
 #[gpui_kit::test]
