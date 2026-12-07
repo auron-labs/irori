@@ -455,14 +455,16 @@ pub enum Sort {
     RecentlyPlayed,
     MostPlayed,
     RecentlyAdded,
+    RecentActivity,
 }
 
 impl Sort {
-    pub const ALL: [Sort; 4] = [
+    pub const ALL: [Sort; 5] = [
         Sort::Title,
         Sort::RecentlyPlayed,
         Sort::MostPlayed,
         Sort::RecentlyAdded,
+        Sort::RecentActivity,
     ];
 
     pub fn label(self) -> SharedString {
@@ -471,6 +473,7 @@ impl Sort {
             Sort::RecentlyPlayed => "bigpicture.sort.recent",
             Sort::MostPlayed => "bigpicture.sort.most_played",
             Sort::RecentlyAdded => "bigpicture.sort.added",
+            Sort::RecentActivity => "bigpicture.sort.recent_activity",
         })
     }
 }
@@ -732,6 +735,14 @@ pub fn library_games(
                     .or_else(|| user.first_seen.get(&g.id().key()).cloned())
             };
             added(b).cmp(&added(a)).then_with(|| by_title(a, b))
+        }),
+        Sort::RecentActivity => games.sort_by_cached_key(|g| {
+            let activity = irori_services::recent_activity(
+                g.last_activity.as_deref(),
+                played(g).and_then(|p| p.last_played.as_deref()),
+                g.date_added.as_deref(),
+            );
+            (Reverse(activity), sort_key(g))
         }),
     }
     games
