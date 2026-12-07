@@ -563,7 +563,8 @@ impl SteamStore {
                 if !local_enabled {
                     return (false, Vec::new(), HashMap::new(), None, local_users, 0);
                 }
-                let found = dir.join("steamapps").is_dir();
+                let found = dir.join("steamapps").is_dir()
+                    || dir.join("config").join("libraryfolders.vdf").is_file();
                 let hidden = if steamids.is_empty() {
                     hidden::user_dir(&dir, None).and_then(|u| hidden::hidden_apps(&u))
                 } else {
@@ -897,10 +898,17 @@ impl SteamStore {
             *self.watcher.lock() = None;
             return;
         }
-        let folders: Vec<PathBuf> = scan::libraries(&self.steam_installs())
+        let installs = self.steam_installs();
+        let mut folders: Vec<PathBuf> = scan::libraries(&installs)
             .into_iter()
             .map(|l| l.join("steamapps"))
             .collect();
+        for install in &installs {
+            let config = install.join("config");
+            if config.is_dir() && !folders.contains(&config) {
+                folders.push(config);
+            }
+        }
         let mut slot = self.watcher.lock();
         if slot.as_ref().is_some_and(|(f, _)| *f == folders) {
             return;
@@ -918,9 +926,11 @@ impl SteamStore {
             // changing under `common/` are not watched.
             let relevant = event.is_ok_and(|e| {
                 !e.kind.is_access()
-                    && e.paths
-                        .iter()
-                        .any(|p| p.extension().is_some_and(|x| x == "acf" || x == "vdf"))
+                    && e.paths.iter().any(|p| {
+                        p.extension().is_some_and(|x| x.eq_ignore_ascii_case("acf"))
+                            || p.file_name()
+                                .is_some_and(|n| n.eq_ignore_ascii_case("libraryfolders.vdf"))
+                    })
             });
             if relevant {
                 let _ = tx.send(());
@@ -953,8 +963,13 @@ impl SteamStore {
                     return;
                 }
                 match store.scan().await {
-                    Ok(true) => store.bus.emit(Event::LibraryChanged(Runner::Steam)),
-                    Ok(false) => {}
+                    Ok(true) => {
+                        store.bus.emit(Event::LibraryChanged(Runner::Steam));
+                        store.watch_libraries();
+                    }
+                    Ok(false) => {
+                        store.watch_libraries();
+                    }
                     Err(e) => tracing::warn!("reading the Steam library again: {e:#}"),
                 }
             }
