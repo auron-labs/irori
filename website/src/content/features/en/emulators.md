@@ -19,7 +19,7 @@ highlights:
   - title: Unified ROM and box art import
     body: Scan PC games and console ROMs from one modal, filter in the Library Emulated tab and fetch LaunchBox box art without cropping.
   - title: DOOM IWADs and local eXo packs
-    body: Detect classic DOOM IWADs for UZDoom/GZDoom and auto-discover eXoDOS, eXoWin3x, eXoScummVM and eXoDemoscene collections.
+    body: Detect classic DOOM IWADs for UZDoom/GZDoom and auto-discover eXoDOS, eXoWin3x, eXoWin9x, eXoScummVM, eXoDemoscene, eXoAppleIIGS, eXoDREAMM, eXoIF and Retro Learning Pack collections.
   - title: RetroAchievements built in
     body: Track emulator achievements alongside your store trophies from the same top bar and game pages.
 ---
@@ -54,4 +54,4 @@ Irori identifies system, region and revision from filenames (excluding `.tar.*` 
 
 Irori recognizes standalone **DOOM IWADs** (DOOM, DOOM II, Heretic, Hexen and Freedoom) while keeping them separate from `PWAD` mods and Nintendo Wii `.wad` channels, ready to launch through UZDoom or GZDoom.
 
-Point Irori at existing **eXoDOS**, **eXoWin3x**, **eXoScummVM** or **eXoDemoscene** folders and it auto-discovers LaunchBox XML metadata and local artwork, unpacks archived `.zip` games cleanly without modifying your archive, translates `dosbox.conf` into Irori’s cache, and lets you opt into eXo’s own launch script per game from **Play with…**. Removing any emulated game or eXo title hides it from the library without ever deleting your files on disk.
+Point Irori at existing **eXoDOS**, **eXoWin3x**, **eXoWin9x**, **eXoScummVM**, **eXoDemoscene**, **eXoAppleIIGS**, **eXoDREAMM**, **eXoIF** or **Retro Learning Pack** folders and it auto-discovers LaunchBox XML metadata and local artwork, unpacks archived `.zip` games cleanly without modifying your archive, translates `dosbox.conf` into Irori’s cache, and lets you opt into eXo’s own launch script per game from **Play with…**. Removing any emulated game or eXo title hides it from the library without ever deleting your files on disk.

@@ -42,7 +42,7 @@ use irori_core::{
 };
 use irori_engines::launch::GameFile;
 use irori_engines::rom_names as names;
-use irori_engines::{EngineKind, systems};
+use irori_engines::systems;
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 
@@ -548,7 +548,7 @@ impl EmulationStore {
                 }
             };
         for folder in &folders {
-            if exo::is_exo_root(folder) {
+            if exo::contains_exo_roots(folder) {
                 for dir in exo::watch_dirs(folder) {
                     if let Err(e) = watcher.watch(&dir, RecursiveMode::NonRecursive) {
                         tracing::warn!("watching {}: {e}", dir.display());
@@ -855,16 +855,7 @@ impl Store for EmulationStore {
         };
         for list in [&mut entries, &mut added] {
             for e in list.iter_mut().filter(|e| e.app_name == app_name) {
-                if let Some(meta) = e.exo.as_mut() {
-                    meta.installed = true;
-                    if meta.collection == exo::ExoCollectionKind::ExoScummVm {
-                        e.path = meta.game_dir.clone();
-                    } else if let Some(conf) = &meta.conf_path {
-                        e.path = conf.clone();
-                    } else {
-                        e.path = meta.game_dir.clone();
-                    }
-                }
+                exo::launch::sync_installed_state(e, true);
             }
         }
         self.publish(entries, added, removed);
@@ -911,14 +902,7 @@ impl Store for EmulationStore {
             };
             for list in [&mut entries, &mut added] {
                 for e in list.iter_mut().filter(|e| e.app_name == app_name) {
-                    if let Some(meta) = e.exo.as_mut() {
-                        meta.installed = false;
-                        if let Some(zip) = &meta.archive_path
-                            && meta.collection == exo::ExoCollectionKind::ExoScummVm
-                        {
-                            e.path = zip.clone();
-                        }
-                    }
+                    exo::launch::sync_installed_state(e, false);
                 }
             }
             self.publish(entries, added, removed);
@@ -958,6 +942,7 @@ impl Store for EmulationStore {
         };
         let target = match &entry.exo {
             Some(exo) if !exo.installed => return false,
+            Some(exo) if exo.collection == exo::ExoCollectionKind::ExoIf => &entry.path,
             Some(exo) => &exo.game_dir,
             None => &entry.path,
         };
@@ -1012,6 +997,13 @@ impl Store for EmulationStore {
         let entry = self
             .entry(app_name)
             .context("This game is not in the library")?;
+        // An eXo title names the emulator its collection was built for; the
+        // game's own choice still wins.
+        let preferred_engine = entry
+            .exo
+            .as_ref()
+            .and_then(|x| x.preferred_engine.clone())
+            .filter(|_| request.settings.engine.trim().is_empty());
         let prepare = match entry.exo {
             Some(exo) => {
                 if !exo.installed {
@@ -1050,64 +1042,36 @@ impl Store for EmulationStore {
             content_dir: None,
             saves_key: None,
         };
-        irori_engines::play::launch_plan(&self.bus, (self.settings)(), game, request, &ctx, prepare)
-            .await
+        let mut request = request.clone();
+        if let Some(engine) = preferred_engine {
+            request.settings.engine = engine;
+        }
+        irori_engines::play::launch_plan(
+            &self.bus,
+            (self.settings)(),
+            game,
+            &request,
+            &ctx,
+            prepare,
+        )
+        .await
     }
 }
 
-/// Points the emulator at an eXo game's translated DOSBox configuration or
-/// ScummVM folder, in the folder and Flatpak sandbox the collection needs.
+/// Points the emulator at an eXo game's translated configuration or folder,
+/// in the working directory and Flatpak sandbox the collection needs.
 fn exo_prepare(
     exo: exo::ExoEntryMeta,
     launch_dir: PathBuf,
     app_name: String,
 ) -> irori_engines::play::Prepare {
     Box::new(move |manifest, values, mut game, build| {
-        let mut cwd = None;
-        let mut scummvm_platform = None;
-        match manifest.kind {
-            EngineKind::Dosbox => {
-                game.path = exo::conf::prepare_dosbox_conf(&exo, &launch_dir, &app_name, values)?;
-                cwd = Some(exo::conf::exo_host_base(&exo));
-            }
-            EngineKind::Scummvm => {
-                game.path = exo.game_dir.clone();
-                scummvm_platform = exo::scummvm::detect_platform_code(&exo.config_dir);
-            }
-            _ => {}
-        }
+        let prepared =
+            exo::launch::prepare(&exo, manifest, &launch_dir, &app_name, values, &mut game)?;
         let mut command = build(&game)?;
-        if let Some(platform) = scummvm_platform {
-            exo::scummvm::inject_platform_arg(&mut command, platform);
-        }
-        if cwd.is_some() {
-            command.cwd = cwd;
-        }
-        inject_flatpak_filesystem(&mut command, &exo.exo_root);
+        prepared.apply(&mut command);
         Ok(command)
     })
-}
-
-/// Grant a Flatpak emulator access to an extra host directory (such as an eXo
-/// collection root referenced by a generated launch `.conf` under cache).
-fn inject_flatpak_filesystem(command: &mut irori_core::process::CommandSpec, dir: &Path) {
-    let is_flatpak = command
-        .program
-        .file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| n == "flatpak");
-    let is_run = command
-        .args
-        .first()
-        .and_then(|a| a.to_str())
-        .is_some_and(|a| a == "run");
-    if !is_flatpak || !is_run || dir.as_os_str().is_empty() {
-        return;
-    }
-    let flag = std::ffi::OsString::from(format!("--filesystem={}", dir.display()));
-    if !command.args.contains(&flag) {
-        command.args.insert(1, flag);
-    }
 }
 
 #[cfg(test)]

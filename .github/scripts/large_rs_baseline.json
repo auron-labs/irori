@@ -49,7 +49,7 @@
   "crates/feature-manage/src/downloads/indicator.rs": 1234,
   "crates/feature-manage/src/downloads/mod.rs": 849,
   "crates/feature-manage/src/downloads/updates.rs": 873,
-  "crates/feature-manage/src/emulators/mod.rs": 1863,
+  "crates/feature-manage/src/emulators/mod.rs": 1867,
   "crates/feature-manage/src/emulators/retro.rs": 847,
   "crates/feature-manage/src/mod_store/config.rs": 1024,
   "crates/feature-manage/src/mod_store/installed.rs": 980,

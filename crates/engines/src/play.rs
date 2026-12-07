@@ -58,13 +58,19 @@ pub fn installation_for(manifest: &EngineManifest, pin: &str) -> Result<crate::I
     match found {
         Ok(installation) => Ok(installation.clone()),
         // Offering to install an engine Irori can't download here would
-        // only fail: say why instead.
-        Err(missing) if missing.pinned.is_none() => Err(
-            match EngineUnavailable::no_build(manifest, Host::current()) {
-                Some(unavailable) => unavailable.into(),
-                None => missing.into(),
-            },
-        ),
+        // only fail: say why instead. A Flathub install stays a 1-click offer
+        // where Flatpak is available.
+        Err(missing) if missing.pinned.is_none() => {
+            let host = Host::current();
+            if manifest.installable_via_flatpak(host, crate::flatpak::is_available()) {
+                Err(missing.into())
+            } else {
+                Err(match EngineUnavailable::no_build(manifest, host) {
+                    Some(unavailable) => unavailable.into(),
+                    None => missing.into(),
+                })
+            }
+        }
         Err(missing) => Err(missing.into()),
     }
 }

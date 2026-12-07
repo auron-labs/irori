@@ -456,7 +456,8 @@ with the engine's own settings on, RetroArch's saves aren't synced.
   blocking pool and publishes one `LibraryChanged` per batch, and every list is virtual.
 - **Local eXo collections.** Irori recognizes local eXo collection roots (`eXo/` with
   `Data/Platforms/*.xml` or `xml/all/*.xml`) for `eXoDOS` (including language packs),
-  `eXoWin3x`, `eXoScummVM`, and `eXoDemoscene`, and discovers them in `rom_sources`.
+  `eXoWin3x`, `eXoWin9x`, `eXoScummVM`, `eXoDemoscene`, `eXoAppleIIGS`, `eXoDREAMM`,
+  `eXoIF`, and the Retro Learning Pack (`RLP`), and discovers them in `rom_sources`.
   In line with `CONTRIBUTING.md`, Irori never bundles torrents or downloads game archives:
   only locally present games (extracted folders or local `.zip` archives) appear, while
   un-downloaded eXo Lite stubs stay hidden. Local `.zip` games appear as installable,
