@@ -33,6 +33,7 @@ pub use platform::HostPlatform;
 pub mod process;
 pub mod program_kind;
 pub mod rom_regions;
+pub mod review_scores;
 pub mod runner;
 pub mod settings;
 pub mod source_status;
@@ -58,6 +59,7 @@ pub use install::*;
 pub use launch::*;
 pub use launch_extras::{LaunchPreset, LaunchProgram};
 pub use paths::Paths;
+pub use review_scores::ReviewScores;
 pub use runner::{GameId, InstallPlatform, Runner};
 pub use settings::*;
 pub use source_status::{
