@@ -106,7 +106,7 @@
   "crates/services/src/achievements.rs": 819,
   "crates/services/src/audio/mod.rs": 893,
   "crates/services/src/backup.rs": 1086,
-  "crates/services/src/copies.rs": 845,
+  "crates/services/src/copies.rs": 860,
   "crates/services/src/gpu_preference.rs": 824,
   "crates/services/src/journal.rs": 902,
   "crates/services/src/lib.rs": 1556,
