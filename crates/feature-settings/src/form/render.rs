@@ -457,6 +457,7 @@ impl SettingsForm {
                         | CustomKind::AccentColor
                         | CustomKind::DownloadSpeed
                         | CustomKind::PreferredRegions
+                        | CustomKind::PrefixProfile
                 ) {
                     row.stacked = true;
                 }
