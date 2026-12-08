@@ -830,6 +830,7 @@ fn picks_the_file_an_emulator_plays() {
     assert_eq!(system_of("genesis"), Some("genesis"));
     assert_eq!(system_of("dc"), Some("dreamcast"));
     assert_eq!(system_of("neo-geo-cd"), Some("neogeocd"));
+    assert_eq!(system_of("switch-2"), Some("switch2"));
     assert_eq!(system_of("psvita"), Some("psvita"));
     assert_eq!(system_of("saturn"), None);
 }

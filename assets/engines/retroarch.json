@@ -5,7 +5,7 @@
   "homepage": "https://www.retroarch.com",
   "icon": "https://raw.githubusercontent.com/libretro/RetroArch/master/media/ico_src/icon256.png",
   "kind": "retroarch",
-  "systems": ["nes", "snes", "n64", "gb", "gbc", "gba", "nds", "sms", "genesis", "gamegear", "segacd", "pce", "psx", "psp", "dreamcast", "neogeocd"],
+  "systems": ["nes", "snes", "n64", "gb", "gbc", "gba", "nds", "sms", "genesis", "gamegear", "segacd", "pce", "psx", "psp", "dreamcast", "neogeocd", "arcade"],
   "sources": [
     {
       "type": "buildbot",
@@ -89,6 +89,8 @@
         "include": ["*.A1.bin", "*.A2.bin", "*.B1.bin", "*.B2.bin", "*.C1.bin", "*.C2.bin", "*.D1.bin", "*.D2.bin"]
       }
     },
-    { "id": "neocd", "name": "NeoCD", "license": "LGPL-3.0", "libraryName": "NeoCD", "systems": ["neogeocd"] }
+    { "id": "neocd", "name": "NeoCD", "license": "LGPL-3.0", "libraryName": "NeoCD", "systems": ["neogeocd"] },
+    { "id": "fbneo", "name": "FinalBurn Neo", "license": "FBNeo (non-commercial)", "systems": ["arcade"] },
+    { "id": "mame", "name": "MAME", "license": "GPL-2.0-or-later", "systems": ["arcade"] }
   ]
 }

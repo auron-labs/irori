@@ -142,16 +142,6 @@ pub const BUILT_IN: &[(&str, &str)] = &[
         "gopher64",
         include_str!("../../../assets/engines/gopher64.json"),
     ),
-    (
-        "mupen64plus",
-        include_str!("../../../assets/engines/mupen64plus.json"),
-    ),
-    ("m64py", include_str!("../../../assets/engines/m64py.json")),
-    (
-        "desmume",
-        include_str!("../../../assets/engines/desmume.json"),
-    ),
-    ("epsxe", include_str!("../../../assets/engines/epsxe.json")),
     ("cemu", include_str!("../../../assets/engines/cemu.json")),
     ("eden", include_str!("../../../assets/engines/eden.json")),
     ("rpcs3", include_str!("../../../assets/engines/rpcs3.json")),
@@ -173,8 +163,8 @@ pub const BUILT_IN: &[(&str, &str)] = &[
         include_str!("../../../assets/engines/vita3k.json"),
     ),
     (
-        "ryujinx",
-        include_str!("../../../assets/engines/ryujinx.json"),
+        "lichii",
+        include_str!("../../../assets/engines/lichii.json"),
     ),
 ];
 
@@ -494,30 +484,36 @@ mod tests {
         let psx = choices_for("psx");
         assert_eq!(psx[0].to_string(), "duckstation");
         assert!(psx.iter().any(|r| r.to_string() == "retroarch:swanstation"));
-        let gb = choices_for("gb");
-        assert_eq!(gb[0].to_string(), "retroarch:gambatte");
-        assert_eq!(gb.len(), 3);
-        assert_eq!(gb[2].to_string(), "mgba");
+        let gb: Vec<String> = choices_for("gb").iter().map(|r| r.to_string()).collect();
+        assert_eq!(gb, ["retroarch:gambatte", "mgba", "retroarch:mgba"]);
 
         let n64: Vec<String> = choices_for("n64").iter().map(|r| r.to_string()).collect();
-        assert_eq!(
-            n64,
-            [
-                "retroarch:mupen64plus_next",
-                "gopher64",
-                "mupen64plus",
-                "m64py"
-            ]
-        );
-        assert!(choices_for("nds").iter().any(|r| r.engine == "desmume"));
-        assert!(choices_for("psx").iter().any(|r| r.engine == "epsxe"));
+        assert_eq!(n64, ["retroarch:mupen64plus_next", "gopher64"]);
+        let arcade: Vec<String> = choices_for("arcade")
+            .iter()
+            .map(|r| r.to_string())
+            .collect();
+        assert_eq!(arcade, ["retroarch:fbneo", "retroarch:mame", "mame"]);
+        let switch: Vec<String> = choices_for("switch")
+            .iter()
+            .map(|r| r.to_string())
+            .collect();
+        assert_eq!(switch, ["eden", "lichii"]);
+        let switch2: Vec<String> = choices_for("switch2")
+            .iter()
+            .map(|r| r.to_string())
+            .collect();
+        assert_eq!(switch2, ["lichii"]);
     }
 
     #[test]
     fn a_default_that_is_gone_falls_back_to_the_recommendation() {
         let _ = test_root("gone-default");
         let pick = |chosen| default_choice("psx", chosen, |_| true).map(|c| c.to_string());
-        assert_eq!(pick(Some("epsxe")).as_deref(), Some("epsxe"));
+        assert_eq!(
+            pick(Some("retroarch:swanstation")).as_deref(),
+            Some("retroarch:swanstation")
+        );
         assert_eq!(pick(Some("custom-removed")).as_deref(), Some("duckstation"));
     }
 
@@ -525,23 +521,50 @@ mod tests {
     fn a_removed_game_emulator_uses_the_system_default() {
         let _ = test_root("gone-game-engine");
         let mut app = irori_core::AppSettings::default();
-        app.system_engines.insert("psx".into(), "epsxe".into());
+        app.system_engines
+            .insert("psx".into(), "retroarch:swanstation".into());
 
         let choice = play::choice_for(&app, "psx", "custom-removed");
 
-        assert_eq!(choice.unwrap().engine, "epsxe");
+        assert_eq!(choice.unwrap().to_string(), "retroarch:swanstation");
     }
 
     #[test]
-    fn closed_and_detected_engines_are_never_downloaded() {
-        let _ = test_root("detected-only");
-        for id in ["epsxe", "mupen64plus", "m64py", "desmume"] {
-            let m = engine(id).unwrap_or_else(|| panic!("no {id}"));
+    fn curated_catalog_keeps_at_most_two_one_click_engines_per_system() {
+        let _ = test_root("curated-catalog");
+        for sys in systems::all() {
             assert!(
-                m.sources.iter().all(|s| !s.is_managed()),
-                "{id} must only be detected"
+                !sys.engines.is_empty() && sys.engines.len() <= 2,
+                "{} must list 1..=2 engines, got {:?}",
+                sys.id,
+                sys.engines
+            );
+            // Kept beside the curated pair for games already played with them:
+            // standalone MAME, whose saves sync, and mGBA's core on Game Boy,
+            // whose save states Continue lists. Other tests add engines of
+            // their own to the shared registry.
+            let choices: Vec<String> = choices_for(&sys.id)
+                .iter()
+                .filter(|r| BUILT_IN.iter().any(|(id, _)| *id == r.engine))
+                .map(ToString::to_string)
+                .filter(|c| c != "mame")
+                .filter(|c| c != "retroarch:mgba" || !matches!(sys.id.as_str(), "gb" | "gbc"))
+                .collect();
+            assert!(
+                !choices.is_empty() && choices.len() <= 2,
+                "{} must resolve to 1..=2 choices, got {:?}",
+                sys.id,
+                choices
             );
         }
+        for &(id, _) in BUILT_IN.iter().filter(|(id, _)| *id != "mame") {
+            let m = engine(id).unwrap_or_else(|| panic!("no {id}"));
+            assert!(
+                m.sources.iter().any(|s| s.is_managed()),
+                "{id} must have at least one managed 1-click source"
+            );
+        }
+
         let gopher = engine("gopher64").unwrap();
         for (os, arch) in [
             (Os::Linux, "x86_64"),
@@ -565,6 +588,58 @@ mod tests {
             assert!(
                 regex::Regex::new(pattern).unwrap().is_match(&asset),
                 "{asset}"
+            );
+        }
+
+        let lichii_cases: &[(Os, &str, &str)] = &[
+            (Os::Linux, "x86_64", "lichii-linux-x86_64-pgo.AppImage"),
+            (Os::Linux, "aarch64", "lichii-linux-aarch64.AppImage"),
+            (Os::Macos, "aarch64", "lichii-macos-arm64.zip"),
+            (Os::Windows, "x86_64", "lichii-windows-x86_64-pgo.zip"),
+        ];
+        let lichii = engine("lichii").unwrap();
+        for &(os, arch, asset) in lichii_cases {
+            let host = Host { os, arch };
+            let pattern = lichii
+                .sources
+                .iter()
+                .find_map(|s| s.asset_for(host))
+                .unwrap_or_else(|| panic!("no lichii build for {os:?} {arch}"));
+            assert!(
+                regex::Regex::new(pattern).unwrap().is_match(asset),
+                "lichii pattern {pattern} did not match {asset}"
+            );
+        }
+
+        let rpcs3_cases: &[(Os, &str, &str)] = &[
+            (
+                Os::Linux,
+                "x86_64",
+                "rpcs3-v0.0.37-18146-ffeb16fe_linux64.AppImage",
+            ),
+            (
+                Os::Windows,
+                "x86_64",
+                "rpcs3-v0.0.37-18146-ffeb16fe_win64_msvc.7z",
+            ),
+            (
+                Os::Macos,
+                "aarch64",
+                "rpcs3-v0.0.43-20291-ffba2bf0_macos.7z",
+            ),
+            (Os::Macos, "x86_64", "rpcs3-v0.0.43-20291-ffba2bf0_macos.7z"),
+        ];
+        let rpcs3 = engine("rpcs3").unwrap();
+        for &(os, arch, asset) in rpcs3_cases {
+            let host = Host { os, arch };
+            let pattern = rpcs3
+                .sources
+                .iter()
+                .find_map(|s| s.asset_for(host))
+                .unwrap_or_else(|| panic!("no rpcs3 build for {os:?} {arch}"));
+            assert!(
+                regex::Regex::new(pattern).unwrap().is_match(asset),
+                "rpcs3 pattern {pattern} did not match {asset}"
             );
         }
     }

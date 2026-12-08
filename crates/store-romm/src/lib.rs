@@ -79,6 +79,7 @@ pub fn system_of(platform_slug: &str) -> Option<&'static str> {
         "wii" => "wii",
         "wiiu" => "wiiu",
         "switch" => "switch",
+        "switch-2" => "switch2",
         "sms" => "sms",
         "genesis" => "genesis",
         "gamegear" => "gamegear",

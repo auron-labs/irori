@@ -142,8 +142,12 @@ Cores in P4.1, with the systems that recommend them first: Nestopia (NES, GPL-2.
 (GPL-3.0), Snes9x (SNES, **non-commercial**), bsnes (GPL-3.0), Mupen64Plus-Next (N64,
 GPL-2.0), Gambatte (GB/GBC, GPL-2.0), mGBA (GBA, MPL-2.0), melonDS DS (DS, GPL-3.0),
 Genesis Plus GX (Sega 8/16-bit and Mega-CD, **non-commercial**), Beetle PCE Fast (GPL-2.0),
-SwanStation (PS1, GPL-3.0), PPSSPP (GPL-2.0-or-later), Flycast (Dreamcast, GPL-2.0)
-and NeoCD (Neo Geo CD, LGPL-3.0).
+SwanStation (PS1, GPL-3.0), PPSSPP (GPL-2.0-or-later), Flycast (Dreamcast, GPL-2.0),
+NeoCD (Neo Geo CD, LGPL-3.0), and FinalBurn Neo (**non-commercial**) and MAME
+(GPL-2.0-or-later) for arcade sets.
+
+Each system recommends at most two emulators. Standalone MAME is also offered for arcade
+games, which is where their saves sync.
 
 P4.7 adds PCSX2 (PS2), melonDS and mGBA standalone, Azahar (3DS) and MAME (arcade), then
 the experimental engines Cemu (Wii U), RPCS3 (PS3), xemu (Xbox) and shadPS4 (PS4).
@@ -159,7 +163,7 @@ the experimental engines Cemu (Wii U), RPCS3 (PS3), xemu (Xbox) and shadPS4 (PS4
 | MAME | Arcade | none: official builds are Windows-only self-extracting archives | Flatpak, `PATH`, Windows locations | GPL-2.0-or-later |
 | Cemu *(experimental)* | Wii U | GitHub releases (AppImage, macOS x64 dmg, Windows zip) | Flatpak, `PATH`, `Cemu.app` | MPL-2.0 |
 | Eden *(experimental)* | Switch | Forgejo releases on `git.eden-emu.dev` (AppImage, macOS arm64 dmg, Windows zip); its GitHub mirror is gone | Flatpak, `PATH`, `Eden.app` | GPL-3.0-or-later |
-| RPCS3 *(experimental)* | PS3 | Linux x64 AppImage from `RPCS3/rpcs3-binaries-linux`; macOS and Windows detected only | Flatpak, `PATH`, `RPCS3.app` | GPL-2.0-only |
+| RPCS3 *(experimental)* | PS3 | GitHub releases from `RPCS3/rpcs3-binaries-linux` (x64 AppImage), `-win` (x64 7z) and `-mac` (7z) | Flatpak, `PATH`, `RPCS3.app` | GPL-2.0-only |
 | xemu *(experimental)* | Xbox | GitHub releases (AppImage, macOS universal zip, Windows zip) | Flatpak, `PATH`, `xemu.app` | GPL-2.0-only |
 | shadPS4 *(experimental)* | PS4 | GitHub releases (SDL builds) | `PATH` | GPL-2.0-or-later |
 | Vita3K *(experimental)* | PS Vita | GitHub rolling release (AppImage, macOS dmg, Windows zip) | `PATH`, `Vita3K.app` | GPL-2.0-or-later |
@@ -198,22 +202,11 @@ folder, so `dev_hdd0/game/<id>` games are found; a folder there whose `PARAM.SFO
 category is `GD` (a disc game's patch) is not a game. Detections in the scan cache carry
 the version of these rules, so a file an older Irori didn't recognise is looked at again.
 
-### 3.2.1.1 More N64, DS and PlayStation emulators
-
-For people who already use a standalone emulator. Only Gopher64 is downloaded; the rest
-are found where their projects or distributions install them.
+### 3.2.1.1 Gopher64
 
 | Engine | Systems | Managed download | Detected | Launch | Licence |
 | --- | --- | --- | --- | --- | --- |
 | Gopher64 | N64 (second recommendation) | GitHub releases (bare Linux and Windows programs for x86-64 and arm64, macOS arm64 zip with `Gopher64.app`) | Flatpak `io.github.gopher64.gopher64`, `PATH`, `Gopher64.app` | `[--fullscreen] [--widescreen] <rom>` | GPL-3.0 |
-| Mupen64Plus | N64 | none: its bundles need installing with their plugins | `PATH` (`mupen64plus`, `mupen64plus-ui-console`), `mupen64plus.app`, Windows location | `--fullscreen\|--windowed --osd\|--noosd <rom>` | GPL-2.0-or-later |
-| M64Py | N64 | none | Flatpak `net.sourceforge.m64py.M64Py`, `PATH`, `M64Py.app`, Windows location | `<rom>`; it takes no other flag | GPL-3.0-or-later |
-| DeSmuME | DS | none | Flatpak `org.desmume.DeSmuME`, `PATH` | `[--windowed-fullscreen] <rom>`; the flag exists only on Windows, so the option shows and applies only there | GPL-2.0-or-later |
-| ePSXe | PS1 | never: closed source | `PATH` (`epsxe`, `epsxe_x64`), Windows locations; BIOS linked into `~/.epsxe/bios` on Linux | `-nogui [-slowboot] -loadbin <rom>`; full screen is its own setting | Freeware |
-
-DeSmuME's macOS app ignores a game on its command line, and ePSXe has no current macOS
-build, so neither is detected there. The Lutris import maps the `mupen64plus` and
-`desmume` runners to these engines; their libretro cores stay RetroArch cores.
 
 ### 3.2.2 AnyPS5
 
@@ -264,14 +257,14 @@ AnyPS5's own system libraries. Its `kind` is `relinker`.
   game. No experimental engine is offered for a system an established engine covers.
 - Nothing here changes the conclusions of section 11.
 
-### 3.2.4 Dreamcast, PS Vita and Switch
+### 3.2.4 Dreamcast, PS Vita, Switch and Switch 2
 
 | Engine | Systems | Managed download | Detected | Launch | Licence |
 | --- | --- | --- | --- | --- | --- |
 | Flycast | Dreamcast | GitHub releases (Linux x64 AppImage, macOS universal zip, Windows zip) | Flatpak `org.flycast.Flycast`, `PATH`, `Flycast.app` | `[-config window:fullscreen=yes] <rom>` | GPL-2.0-only |
 | Flycast core | Dreamcast (second recommendation) | the libretro buildbot, like every core | with RetroArch | RetroArch | GPL-2.0 |
 | Vita3K *(experimental)* | PS Vita | GitHub's rolling `continuous` release (AppImage for x64 and arm64, macOS dmg per architecture, Windows zip); its version is the asset's date | `PATH`, `Vita3K.app` | `[--fullscreen] --installed-path <title id>` | GPL-2.0-or-later |
-| Ryujinx *(experimental)* | Switch | none | Flatpak `io.github.ryubing.Ryujinx` and the older `org.ryujinx.Ryujinx`, `PATH`, `Ryujinx.app` | `[--fullscreen] <rom>` | MIT |
+| Lichii *(experimental)* | Switch (second recommendation), Switch 2 | GitHub releases (Linux AppImage, macOS arm64 zip, Windows x64 zip) | `PATH`, `Lichii.app` | `[-f] -g <rom>` | GPL-3.0-or-later |
 
 - **Dreamcast** games are `.gdi`, `.cdi`, `.chd`, `.cue` and `.m3u` files in a
   `dreamcast` folder (or by extension where it is the Dreamcast's alone). A `.gdi` owns
@@ -283,11 +276,9 @@ AnyPS5's own system libraries. Its `kind` is `relinker`.
   the title id (`{rom_dir_name}` in the template). Passing the folder instead would make
   Vita3K install the game again at every start. Vita3K needs the console's firmware,
   which the user installs in Vita3K from Sony's update file.
-- **Switch** games are `.nsp` and `.xci` files. The original Ryujinx project ended in 2024
-  and publishes nothing; its continuation is hosted on its own forge. Given Nintendo's
-  actions against Switch emulators, Irori finds a Ryujinx the user installed.
-  The fork also supports managed Eden builds. Ryujinx needs the console's keys and firmware,
-  which the user dumps from their own console and sets up in Ryujinx.
+- **Switch** games are `.nsp` and `.xci` files, played with Eden or Lichii. Switch 2 games
+  (`.nsp`, `.xci`, `.nup`) count only inside a `Switch 2` folder and play with Lichii. The
+  console's keys and firmware are dumped by the user from their own console.
 - As for every engine, Irori never downloads, links or names a source for BIOS files,
   keys or firmware.
 

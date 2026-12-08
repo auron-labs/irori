@@ -333,6 +333,7 @@
   "shell.notice.folder_message": "Open Emulators to see why and fix it.",
   "shell.notice.folder_partial": "Some of {folder} wasn’t read",
   "shell.nav.pinned": "Pinned",
+  "shell.nav.hide_recent": "Hide recent games",
   "shell.palette.group.live": "Running",
   "shell.palette.group.current_game": "This game",
   "shell.palette.group.recent": "Recent games",

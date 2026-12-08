@@ -609,7 +609,7 @@ mod look_tests {
     fn only_an_engine_that_maps_the_look_gets_one() {
         let _root = crate::test_root("play-look-values");
         let app = AppSettings::default();
-        let mut m = (*crate::engine("epsxe").unwrap()).clone();
+        let mut m = (*crate::engine("melonds").unwrap()).clone();
         let look = |m: &EngineManifest, game_look: &str| {
             launch_values(m, &BTreeMap::new(), &app, "psx", game_look)
                 .get(crate::look::OPTION)

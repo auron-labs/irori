@@ -3113,7 +3113,7 @@ fn a_game_can_choose_a_look_only_where_its_emulator_applies_one() {
             runner: Runner::Emulation,
             games: vec![
                 rom("look-psx", "psx"),
-                rom("look-psx-epsxe", "psx"),
+                rom("look-gba-mgba", "gba"),
                 rom("look-psx-retroarch", "psx"),
                 rom("look-dos", "scummvm"),
             ],
@@ -3129,7 +3129,7 @@ fn a_game_can_choose_a_look_only_where_its_emulator_applies_one() {
         Some("retroarch:swanstation".into()),
     );
     b.settings
-        .set_game_value(&id("look-psx-epsxe"), "iroriEngine", Some("epsxe".into()));
+        .set_game_value(&id("look-gba-mgba"), "iroriEngine", Some("mgba".into()));
     b.rebuild_library();
 
     // A standalone emulator offers the Looks it can apply.
@@ -3137,7 +3137,7 @@ fn a_game_can_choose_a_look_only_where_its_emulator_applies_one() {
     assert_eq!(looks.offered, [Look::Sharp, Look::Smooth]);
 
     // A standalone emulator that can't apply Looks, and a system without any.
-    assert_eq!(b.game_looks(&id("look-psx-epsxe")), None);
+    assert_eq!(b.game_looks(&id("look-gba-mgba")), None);
     assert_eq!(b.game_looks(&id("look-dos")), None);
     assert_eq!(b.game_looks(&GameId::new(Runner::Gog, "not-a-rom")), None);
 
