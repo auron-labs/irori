@@ -10,7 +10,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | --- | --- | --- |
 | `crates/core` | `irori-core` | Domain types, settings schema, `Store` trait, events, paths, process/HTTP/JSON utilities, `fs_guard` |
 | `crates/secrets` | `irori-secrets` | AES-256-GCM encrypted login files keyed in the system keyring |
-| `crates/runtime` | `irori-runtime` | Wine/Proton/CrossOver/GPTK discovery and downloads, prefixes, DXVK/VKD3D, umu, launch environment, bubblewrap sandbox (`sandbox.rs`) |
+| `crates/runtime` | `irori-runtime` | Wine/Proton/CrossOver/GPTK discovery and downloads, prefixes, DXVK/VKD3D, umu, launch environment, Linux bubblewrap and Windows `irori-sandbox` sandboxing (`sandbox.rs`) |
 | `crates/engines` | `irori-engines` | Emulators ("engines"): manifests, discovery, managed versions, RetroArch cores, BIOS index, launch commands, ROM name parsing (`rom_names.rs`) |
 | `crates/scripts` | `irori-scripts` | Lutris install scripts: typed parser, validation, variables, consent plan, confined executor with rollback, `ScriptHost` trait, lutris.net client, Wine build matching |
 | `crates/depot` | `irori-depot` | Parallel chunked download engine with resume, verification, delta updates, and `test-server` feature |
@@ -57,7 +57,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/feature-manage` | `irori-manage` | Downloads, Wine manager, Emulators, accounts and login, stores (Accounts, Deals, News, Recomp, PC Mod Store), onboarding, friends |
 | `crates/feature-settings` | `irori-settings` | App settings, game defaults, per-game overrides, ReShade/RenoDX/OptiScaler/Mods quick panels, logs, system info |
 | `crates/feature-bigpicture` | `irori-bigpicture` | Big Picture mode, controller input, and in-game overlay |
-| `crates/irori` | `irori` | Application shell and binary: window, sidebar, routing, command palette, quick launch, tray, single instance, CLI |
+| `crates/irori` | `irori` | Application shell and binary: window, sidebar, routing, command palette, quick launch, tray, single instance, CLI, `--sandbox-helper` |
 | `crates/sign-in` | `irori-sign-in` | Standalone store sign-in and store browser window (Wry/Tao) |
 | `crates/gpui-pre-windows` | `gpui-pre-windows` | Patched GPUI Windows backend via `[patch.crates-io]`, excluded from workspace (Apache-2.0, see `PATCHES.md`) |
 | `crates/gpui-pre-linux` | `gpui-pre-linux` | Patched GPUI Linux backend via `[patch.crates-io]`, excluded from workspace (Apache-2.0, see `PATCHES.md`) |
@@ -172,7 +172,7 @@ Read `crates/core/src/{store,events,paths,settings,process,launch}.rs` before mo
 - Launch pipeline (`games.rs`): cancellable via `Backend::cancel_launch` (`LaunchCancelled`) up to game spawn; records active PIDs and process start times in `state/running.json` for post-restart `adopt_sessions`. Order:
   1. Busy and install-files checks (`GameFilesMissing`).
   2. Cloud-save sync (`SAVE_SYNC_TIMEOUT` 3 min, `SaveDownloadFailed`, `iroriSavesPathFound`).
-  3. `irori_runtime::prepare_launch` (`gather_facts` + pure `compose_env` shared with `preview_launch`, native detection/`iroriNoWine`, AppImage FUSE fallback, bubblewrap `iroriSandbox` refusing on `SandboxUnavailable`, DLL overrides, umu `GAMEID` resolution).
+  3. `irori_runtime::prepare_launch` (`gather_facts` + pure `compose_env` shared with `preview_launch`, native detection/`iroriNoWine`, AppImage FUSE fallback, bubblewrap `iroriSandbox` on Linux or a restricted local account on Windows (`irori_services::windows_sandbox`), refusing on `SandboxUnavailable`, DLL overrides, umu `GAMEID` resolution).
   4. Before-launch script (waited or alongside via `iroriBeforeLaunchScriptAlongside`).
   5. `store.launch` producing `LaunchPlan` (macOS Rosetta `arch -x86_64` / `RosettaMissing`, MetalFX setup, mod deployment `apply_mods`, graphics mod restoration `restore_graphics_mods`).
   6. Pre-game programs (`startBeforeGame`), `process::spawn`, and alongside programs (`UMU_CONTAINER_NSENTER=1` under umu for alongside programs, never pre-game programs).

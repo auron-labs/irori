@@ -6,7 +6,7 @@ use std::sync::Arc;
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
 use gpui_kit::component::select::Select;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::tooltip::Tooltip;
@@ -792,7 +792,7 @@ impl GamePage {
                 .child(self.render_cloud_pill(stacked, false, cx))
                 .into_any_element(),
             PrimaryAction::Play => row
-                .child(self.render_play_button(stacked, cx))
+                .child(self.render_play_button(stacked, game.browser_url.is_some(), cx))
                 .when(stacked && self.launch_options.len() > 1, |r| {
                     r.child(
                         Select::new(&self.launch_select)
@@ -1106,134 +1106,6 @@ impl GamePage {
             .child(Icon::new(icon).text_color(ink))
             .child(div().min_w_0().truncate().child(label))
     }
-
-    /// Play as a split button: launch options (when the store offers
-    /// several), the user's own actions and one-off variants (verbose logs,
-    /// no update check).
-    fn render_play_button(&self, stacked: bool, cx: &mut Context<Self>) -> AnyElement {
-        let play = self.render_play_pill(stacked, false, cx);
-        let page = cx.entity();
-        let options = if self.launch_options.len() > 1 {
-            self.launch_options.clone()
-        } else {
-            Vec::new()
-        };
-        let has_actions = !irori_ui::user_actions::list(&self.id, cx).is_empty();
-        let resume = self.continue_option.clone();
-        let in_cloud = irori_ui::cloud::copy(&self.id, cx).is_some();
-        let online = self.is_online(cx);
-        if options.is_empty()
-            && resume.is_none()
-            && !in_cloud
-            && !has_actions
-            && !self.id.runner.manages_installs()
-        {
-            return play;
-        }
-        let current = self.selected_option.clone();
-        let emulated = self.id.runner.plays_roms();
-        let show_prepare = self.needs_prepare;
-        let id = self.id.clone();
-        let more = Button::new("play-with")
-            .outline()
-            .rounded(PILL)
-            .large()
-            .icon(IconName::ChevronDown)
-            .accessibility_label(t("game.hero.play_with"))
-            .tooltip(t("game.hero.play_with"))
-            .dropdown_menu(move |mut menu, _, cx| {
-                menu = menu.label(t("game.hero.play_with"));
-                if show_prepare {
-                    let i = id.clone();
-                    menu = menu
-                        .item(
-                            PopupMenuItem::new(t("game.menu.prepare_first_launch"))
-                                .icon(IconName::Wrench)
-                                .on_click(move |_, window, cx| {
-                                    ops::prepare_game(&i, window, cx).detach();
-                                }),
-                        )
-                        .separator();
-                }
-                for option in &options {
-                    let page = page.clone();
-                    let chosen = option.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(option.label())
-                            .checked(current.as_ref() == Some(option))
-                            .on_click(move |_, window, cx| {
-                                let chosen = chosen.clone();
-                                page.update(cx, |p, cx| p.play(Some(chosen), window, cx));
-                            }),
-                    );
-                }
-                if !options.is_empty() {
-                    menu = menu.separator();
-                }
-                if in_cloud {
-                    let id = id.clone();
-                    menu = menu
-                        .item(
-                            PopupMenuItem::new(t("game.hero.play_in_cloud"))
-                                .icon(IconName::ExternalLink)
-                                .disabled(!online)
-                                .on_click(move |_, window, cx| {
-                                    irori_ui::cloud::open(&id, window, cx);
-                                }),
-                        )
-                        .separator();
-                }
-                if let Some(resume) = &resume {
-                    let (page, resume) = (page.clone(), resume.clone());
-                    menu = menu
-                        .item(
-                            PopupMenuItem::new(super::continue_states::continue_label(
-                                resume.save_state().as_ref(),
-                            ))
-                            .icon(IconName::Play)
-                            .on_click(move |_, window, cx| {
-                                let resume = resume.clone();
-                                page.update(cx, |p, cx| p.play(Some(resume), window, cx));
-                            }),
-                        )
-                        .separator();
-                }
-                if emulated {
-                    let id = id.clone();
-                    menu = menu
-                        .item(
-                            PopupMenuItem::new(t("game.play_with.menu"))
-                                .icon(IconName::Joystick)
-                                .on_click(move |_, window, cx| {
-                                    crate::open_play_with_dialog(id.clone(), window, cx)
-                                }),
-                        )
-                        .separator();
-                }
-                menu = irori_ui::user_actions::menu_items(menu, &id, true, cx).separator();
-                for (label, icon, params) in super::menu::PLAY_VARIANTS {
-                    let page = page.clone();
-                    let option = current.clone();
-                    menu = menu.item(PopupMenuItem::new(t(label)).icon(icon).on_click(
-                        move |_, window, cx| {
-                            let p = params(LaunchParams {
-                                option: option.clone(),
-                                ..Default::default()
-                            });
-                            page.update(cx, |page, cx| page.play_with(p, window, cx));
-                        },
-                    ));
-                }
-                menu
-            });
-        h_flex()
-            .when(stacked, |r| r.w_full())
-            .items_center()
-            .gap_2()
-            .child(play)
-            .child(more)
-            .into_any_element()
-    }
 }
 
 /// The warning line shown when the connection is what stops an action.
@@ -1247,34 +1119,6 @@ pub(super) fn offline_reason(key: &str, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// Opens the game's own page, from the library's views of it.
-pub(super) fn open_page_button(id: &irori_core::GameId) -> Button {
-    let id = id.clone();
-    Button::new("game-open-page")
-        .ghost()
-        .icon(IconName::Maximize2)
-        .label(t("game.panel.open_page"))
-        .on_click(move |_, _, cx| irori_ui::navigate(irori_ui::Route::Game(id.clone()), cx))
-}
-
-/// Returns to where the page was opened from: the library when that is where
-/// the user came from or there is no history (opened from a link), "Back"
-/// otherwise.
-fn back_button(cx: &App) -> Button {
-    let previous = irori_ui::nav::navigator(cx).read(cx).previous().cloned();
-    let button = Button::new("game-back").ghost().icon(IconName::ArrowLeft);
-    match previous {
-        None => button
-            .label(t("game.page.library"))
-            .tooltip(t("game.page.back_to_library"))
-            .on_click(|_, _, cx| irori_ui::navigate(irori_ui::Route::Library, cx)),
-        Some(route) => button
-            .label(if route == irori_ui::Route::Library {
-                t("game.page.library")
-            } else {
-                t("game.page.back")
-            })
-            .tooltip(t("game.page.back"))
-            .on_click(|_, _, cx| irori_ui::nav::go_back(cx)),
-    }
-}
+mod actions;
+use actions::back_button;
+pub(super) use actions::open_page_button;

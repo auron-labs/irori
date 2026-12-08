@@ -6,7 +6,7 @@
   "crates/core/src/github_releases.rs": 833,
   "crates/core/src/hud.rs": 1623,
   "crates/core/src/process.rs": 1797,
-  "crates/core/src/settings/app.rs": 809,
+  "crates/core/src/settings/app.rs": 826,
   "crates/engines/src/bios.rs": 888,
   "crates/engines/src/saves.rs": 1613,
   "crates/engines/src/systems.rs": 814,

@@ -1,4 +1,4 @@
-//! Cloud save resolution, snapshots, and post-session uploads.
+//! Cloud save resolution, snapshots, post-session uploads and save states.
 
 use std::path::PathBuf;
 
@@ -13,6 +13,24 @@ use super::SAVE_SYNC_TIMEOUT;
 use super::move_install::holds_files;
 
 impl Backend {
+    /// The save states Continue offers for a ROM game, newest first. Empty
+    /// when the game has none or its store can't list them.
+    pub async fn save_states(&self, id: &GameId) -> Vec<irori_core::SaveState> {
+        let Some(store) = self.store(id.runner) else {
+            return Vec::new();
+        };
+        match store
+            .save_states(&id.app_name, &self.settings.game(id))
+            .await
+        {
+            Ok(states) => states,
+            Err(e) => {
+                tracing::warn!("listing the save states of {id}: {e:#}");
+                Vec::new()
+            }
+        }
+    }
+
     /// Resolve the save folder (settings, else the store default) and sync.
     pub async fn sync_saves(&self, id: &GameId, direction: SyncDirection) -> Result<String> {
         self.sync_saves_with(id, direction, false).await
