@@ -50,7 +50,7 @@ use irori_core::{
     SyncDirection, UpdateRequest, UserInfo, WishlistGame, json_store,
 };
 
-pub use heroic_import::import_from_heroic;
+pub use heroic_import::{import_from_heroic, import_unseen_installs_from_heroic};
 pub use installed::CyberpunkConfig;
 pub use offline::FoundInstaller;
 pub use paths::GogPaths;
