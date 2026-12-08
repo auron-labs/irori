@@ -93,8 +93,13 @@ never reach the signing keys.
 [SignPath Foundation](https://signpath.org) signs open-source projects for free.
 Apply with the repository, then create a project with the slug `irori`, a signing
 policy `release-signing`, and two artifact configurations:
-- `executables`: signs `irori.exe` and `irori-sign-in.exe` in a zip;
-- `installer`: signs the `*-setup.exe` in a zip.
+- `executables` (`.signpath/artifact-configurations/executables.xml`): signs
+  `irori.exe` and `irori-sign-in.exe` in a zip;
+- `installer` (`.signpath/artifact-configurations/installer.xml`): signs the
+  `*-setup.exe` in a zip.
+
+Paste the XML into SignPath, and again when it changes here;
+`packaging/test_signpath.py` checks it matches what `release.yml` uploads.
 
 | Kind | Name | Value |
 | --- | --- | --- |
