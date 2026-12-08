@@ -136,7 +136,7 @@
   "crates/store-sideload/src/lib.rs": 1248,
   "crates/store-sideload/src/scan.rs": 1884,
   "crates/store-steam/src/lib.rs": 1821,
-  "crates/store-steam/src/scan.rs": 801,
+  "crates/store-steam/src/scan.rs": 803,
   "crates/store-xbox/src/install/update.rs": 853,
   "crates/store-xbox/src/lib.rs": 1711,
   "crates/store-zoom/src/extract.rs": 1062,

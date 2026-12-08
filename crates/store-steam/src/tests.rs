@@ -520,3 +520,4 @@ fn details_cache_evicts_least_recently_used_and_clears() {
 }
 
 mod extra;
+mod library_watch;
