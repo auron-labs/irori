@@ -800,7 +800,11 @@ impl GamePage {
         let (cloud, local_copy) = irori_ui::cloud::state(&self.id, cx);
         inputs.cloud = cloud.is_some();
         inputs.local_copy = local_copy;
-        Some(PrimaryAction::from_inputs(&inputs))
+        let action = PrimaryAction::from_inputs(&inputs);
+        if irori_ui::models::viewer_mode(cx) && !matches!(action, PrimaryAction::Stop) {
+            return None;
+        }
+        Some(action)
     }
 
     /// Run the primary action (the same command as the main button).
@@ -860,7 +864,7 @@ impl GamePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.launch_pending {
+        if self.launch_pending || irori_ui::models::viewer_mode(cx) {
             return;
         }
         let online = models(cx).accounts.read(cx).online;

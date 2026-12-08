@@ -101,6 +101,9 @@ pub fn play_with(
     window: &mut Window,
     cx: &mut App,
 ) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     if crate::recomp_setup::intercept_before_launch(id, &params, window, cx) {
         return Task::ready(false);
     }
@@ -176,6 +179,9 @@ pub(crate) fn prepare_with_bundled(
     window: &mut Window,
     cx: &mut App,
 ) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     let b = backend(cx);
     let title = title_of(id, cx);
     let failure = t_args("game.prepare.failed_toast", &[("title", &title)]);
@@ -230,6 +236,9 @@ pub fn install_bundled_redists(
     window: &mut Window,
     cx: &mut App,
 ) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     let b = backend(cx);
     let title = title_of(id, cx);
     let failure = t_args("game.prepare.failed_toast", &[("title", &title)]);
@@ -284,6 +293,9 @@ pub fn cancel_launch(id: &GameId, cx: &mut App) {
 
 /// Queue the pending update of an installed game.
 pub fn queue_update(id: &GameId, cx: &mut App) {
+    if irori_ui::models::viewer_mode(cx) {
+        return;
+    }
     let title = title_of(id, cx);
     backend(cx).enqueue_update(id.clone(), title, UpdateRequest::default());
 }
@@ -307,6 +319,9 @@ pub fn resume_downloads(cx: &mut App) {
 /// keeps its saves among its own files, which a repair replaces, so it asks
 /// first.
 pub fn verify(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     let game = backend(cx).game(id);
     let replaces_saves =
         id.runner == Runner::Romm && game.as_ref().and_then(|g| g.system.as_deref()) == Some("dos");
@@ -474,6 +489,9 @@ pub fn open_prefix_folder(id: &GameId, window: &mut Window, cx: &mut App) {
 /// Create desktop and application-menu shortcuts (`steam` adds a Steam
 /// shortcut instead).
 pub fn add_shortcuts(id: &GameId, steam: bool, window: &mut Window, cx: &mut App) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     let b = backend(cx);
     let Some(game) = b.game(id) else {
         return Task::ready(false);
@@ -507,6 +525,9 @@ pub fn add_shortcuts(id: &GameId, steam: bool, window: &mut Window, cx: &mut App
 
 /// Remove every shortcut Irori created for the game.
 pub fn remove_shortcuts(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     let b = backend(cx);
     let Some(game) = b.game(id) else {
         return Task::ready(false);
@@ -530,6 +551,9 @@ pub fn remove_shortcuts(id: &GameId, window: &mut Window, cx: &mut App) -> Task<
 /// Remove Irori's Steam shortcut of the game; other programs' shortcuts
 /// stay. While Steam runs the removal waits for it to close.
 pub fn remove_from_steam(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     let b = backend(cx);
     let Some(game) = b.game(id) else {
         return Task::ready(false);
@@ -581,6 +605,9 @@ pub(crate) fn pick_path(
 
 /// Pick a Windows program and run it inside the game's prefix.
 pub fn run_exe_in_prefix(id: &GameId, window: &mut Window, cx: &mut App) {
+    if irori_ui::models::viewer_mode(cx) {
+        return;
+    }
     let id = id.clone();
     let pick = pick_path(window, cx, false, t("game.ops.pick_run"));
     window
@@ -608,6 +635,9 @@ pub fn run_exe_in_prefix(id: &GameId, window: &mut Window, cx: &mut App) {
 
 /// Open `winecfg` for the game's prefix.
 pub fn winecfg(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     let b = backend(cx);
     let id = id.clone();
     run_reporting(
@@ -625,6 +655,9 @@ pub fn winecfg(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> {
 
 /// Open the Winetricks GUI for the game's prefix.
 pub fn winetricks(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     let b = backend(cx);
     let id = id.clone();
     run_reporting(
@@ -638,6 +671,9 @@ pub fn winetricks(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> 
 
 /// Open protontricks on the Proton prefix of a Steam game (Linux).
 pub fn protontricks(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool> {
+    if irori_ui::models::viewer_mode(cx) {
+        return Task::ready(false);
+    }
     let b = backend(cx);
     let id = id.clone();
     run_reporting(
@@ -652,6 +688,9 @@ pub fn protontricks(id: &GameId, window: &mut Window, cx: &mut App) -> Task<bool
 /// Ask the client of a store that installs its own games (Steam) to install,
 /// remove, verify or show `id`; the client opens its own window.
 pub fn client_action(id: &GameId, action: ClientAction, window: &mut Window, cx: &mut App) {
+    if irori_ui::models::viewer_mode(cx) && action != ClientAction::Show {
+        return;
+    }
     let b = backend(cx);
     let store = id.runner.store_name();
     let id = id.clone();
@@ -685,6 +724,9 @@ pub(crate) fn install_in_bottle(id: &GameId, window: &mut Window, cx: &mut App) 
 /// Install `id` as its page's Install does: the install sheet, or the
 /// store's own client for games Irori doesn't install.
 pub fn install(id: &GameId, window: &mut Window, cx: &mut App) {
+    if irori_ui::models::viewer_mode(cx) {
+        return;
+    }
     if id.runner.manages_installs() {
         crate::install::open_install_sheet(id.clone(), window, cx);
     } else {
@@ -695,6 +737,9 @@ pub fn install(id: &GameId, window: &mut Window, cx: &mut App) {
 /// Point an added game at its program's new place (a file, or a folder with
 /// one program in it). Its title, art, settings and playtime stay.
 pub fn locate_program(id: &GameId, window: &mut Window, cx: &mut App) {
+    if irori_ui::models::viewer_mode(cx) {
+        return;
+    }
     let id = id.clone();
     let platform = backend(cx)
         .game(&id)
@@ -724,6 +769,9 @@ pub fn locate_program(id: &GameId, window: &mut Window, cx: &mut App) {
 /// Point the install record at another folder without moving files (for
 /// installs whose drive moved or that were copied elsewhere).
 pub fn change_install_location(id: &GameId, window: &mut Window, cx: &mut App) {
+    if irori_ui::models::viewer_mode(cx) {
+        return;
+    }
     if id.runner == Runner::Sideload {
         return locate_program(id, window, cx);
     }
