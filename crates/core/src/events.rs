@@ -40,6 +40,8 @@ pub struct Notice {
     pub title_key: Option<&'static str>,
     pub message_key: Option<&'static str>,
     pub args: Vec<(&'static str, String)>,
+    /// Offer a 1-click "Add GitHub token…" shortcut to Settings on this notice.
+    pub github_token_action: bool,
 }
 
 impl Notice {
@@ -56,6 +58,7 @@ impl Notice {
             title_key: None,
             message_key: None,
             args: Vec::new(),
+            github_token_action: false,
         }
     }
 
@@ -100,6 +103,12 @@ impl Notice {
 
     pub fn deal(mut self, key: impl Into<String>) -> Self {
         self.deal = Some(key.into());
+        self
+    }
+
+    /// Attach a 1-click shortcut to configure a GitHub API token in Settings.
+    pub fn with_github_token_action(mut self) -> Self {
+        self.github_token_action = true;
         self
     }
 }

@@ -351,7 +351,8 @@ fn advanced_subtab(path: &str) -> Option<&'static str> {
         | "panel.launchbox"
         | "iroriUi.programIconArt"
         | "iroriArtCacheLimit" => Some("artwork"),
-        "iroriCompatToolsPath"
+        "githubApiToken"
+        | "iroriCompatToolsPath"
         | "defaultWinePrefixDir"
         | "iroriCrossoverBottlesPath"
         | "defaultSteamPath"
