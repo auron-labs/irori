@@ -738,11 +738,18 @@ impl GamePage {
         let row: Div = if stacked {
             v_flex().gap_2()
         } else {
-            h_flex().gap_2()
+            h_flex().gap_2().flex_wrap()
         };
         match action {
-            PrimaryAction::Install => row
-                .child(
+            PrimaryAction::Install => {
+                let show_bottle = super::prepare_strip::can_install_in_windows_bottle(
+                    cfg!(target_os = "macos"),
+                    game,
+                    self.extra.ready(),
+                    super::prepare_strip::bottle_is_active(cx),
+                );
+                let bottle_id = id.clone();
+                row.child(
                     Button::new("primary-action")
                         .primary()
                         .large()
@@ -760,7 +767,22 @@ impl GamePage {
                 .when(irori_ui::cloud::copy(&id, cx).is_some(), |r| {
                     r.child(self.render_cloud_button(cx))
                 })
-                .into_any_element(),
+                .when(show_bottle, |r| {
+                    r.child(
+                        Button::new("install-in-windows-bottle")
+                            .large()
+                            .outline()
+                            .rounded(PILL)
+                            .icon(IconName::Package)
+                            .label(t("game.hero.install_in_bottle"))
+                            .tooltip(t("game.hero.install_in_bottle.tip"))
+                            .on_click(move |_, window, cx| {
+                                ops::install_in_bottle(&bottle_id, window, cx)
+                            }),
+                    )
+                })
+                .into_any_element()
+            }
             PrimaryAction::Cloud => row
                 .child(self.render_cloud_pill(stacked, false, cx))
                 .into_any_element(),
