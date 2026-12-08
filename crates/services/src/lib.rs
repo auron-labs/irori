@@ -50,6 +50,7 @@ mod igdb;
 mod inhibit;
 mod installer_run;
 pub mod journal;
+mod keyring_unlock;
 mod library;
 pub mod ludusavi;
 pub mod mangohud;
@@ -162,6 +163,7 @@ pub use irori_steam_api::{
     NewsKind, ReleaseFeedKind, SteamNewsItem, StoreHit as SteamHit, StoreReleaseItem,
 };
 pub use journal::{Journal, JournalEntry, LeftOff};
+pub use keyring_unlock::LOGINS_LOCKED_NOTICE;
 pub use library::{LibraryFilter, LibrarySnapshot, LibrarySort, ScoreProvider, StoreFilter};
 pub use library::{parse_date_time, recent_activity};
 pub use ludusavi::{BackupItem, GameBackups, LudusaviInfo, RestorePlan, SavesDone, SavesKeeper};
