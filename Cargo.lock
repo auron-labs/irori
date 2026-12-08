@@ -6160,6 +6160,7 @@ dependencies = [
  "futures",
  "irori-core",
  "irori-depot",
+ "irori-extras",
  "irori-runtime",
  "irori-secrets",
  "irori-steam-api",
@@ -6173,6 +6174,7 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "url",
+ "which 8.0.6",
 ]
 
 [[package]]

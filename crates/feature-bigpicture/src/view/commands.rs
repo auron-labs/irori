@@ -180,7 +180,7 @@ impl BigPictureView {
                 return;
             }
             GameAction::Install => {
-                if !id.runner.manages_installs() {
+                if !b.store_manages_installs(id.runner) {
                     let id = id.clone();
                     (
                         irori_ui::run(cx, async move {
