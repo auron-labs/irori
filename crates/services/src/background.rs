@@ -187,7 +187,7 @@ impl Backend {
         let mut steam_local = initial_app.steam_local;
         let mut default_steam_path = initial_app.default_steam_path.clone();
         // Opt-in stores show their account and games only while on.
-        let switches = |a: &irori_core::AppSettings| [a.zoom_platform, a.itch_io, a.xbox];
+        let switches = |a: &irori_core::AppSettings| [a.zoom_platform, a.itch_io, a.xbox, a.psn];
         let mut on = switches(&initial_app);
         let mut copies = initial_app.ui.group_copies;
         let mut regions = initial_app.preferred_regions.clone();
@@ -269,9 +269,10 @@ impl Backend {
                             b.web_downloads_wake.notify_one();
                         }
                         let now = switches(&app);
-                        for (runner, (was, is)) in [Runner::Zoom, Runner::Itch, Runner::Xbox]
-                            .into_iter()
-                            .zip(on.iter().zip(now))
+                        for (runner, (was, is)) in
+                            [Runner::Zoom, Runner::Itch, Runner::Xbox, Runner::Psn]
+                                .into_iter()
+                                .zip(on.iter().zip(now))
                         {
                             if *was != is {
                                 b.bus.emit(Event::AccountChanged(runner));

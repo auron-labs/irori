@@ -828,7 +828,8 @@ impl GamePage {
             | PrimaryAction::Busy(_)
             | PrimaryAction::NotInstallable
             | PrimaryAction::Unsupported
-            | PrimaryAction::Cloud => {}
+            | PrimaryAction::Cloud
+            | PrimaryAction::ReadOnly => {}
         }
     }
 

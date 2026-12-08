@@ -173,7 +173,8 @@ pub fn gamesdb_store(runner: Runner) -> Option<&'static str> {
         | Runner::Emulation
         | Runner::Romm
         | Runner::Launchers
-        | Runner::Recomp => None,
+        | Runner::Recomp
+        | Runner::Psn => None,
     }
 }
 
@@ -231,7 +232,8 @@ pub fn umu_store(runner: Runner) -> Option<&'static str> {
         | Runner::Emulation
         | Runner::Romm
         | Runner::Launchers
-        | Runner::Recomp => None,
+        | Runner::Recomp
+        | Runner::Psn => None,
     }
 }
 

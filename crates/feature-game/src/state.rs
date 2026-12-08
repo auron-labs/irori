@@ -34,6 +34,9 @@ pub struct ActionInputs {
     /// Some copy of the game, this one included, is installed or can be
     /// installed here.
     pub local_copy: bool,
+    /// Read-only library source (such as PlayStation Network): tracked in Irori
+    /// with no install, launch, or client actions.
+    pub read_only: bool,
 }
 
 impl ActionInputs {
@@ -65,6 +68,7 @@ impl ActionInputs {
                 && game.browser_url.is_none(),
             cloud: game.store_tags.iter().any(|t| t == CLOUD_GAMING_TAG),
             local_copy: irori_ui::cloud::runs_here(game),
+            read_only: game.runner().is_read_only(),
         }
     }
 }
@@ -100,12 +104,17 @@ pub enum PrimaryAction {
     /// No copy can run here, but the game streams in the cloud; opens the
     /// stream in the browser.
     Cloud,
+    /// Read-only store source (no install or launch button shown).
+    ReadOnly,
 }
 
 impl PrimaryAction {
     /// Derive the action. Order matters: live operations win over install
     /// state, and a running game wins over everything.
     pub fn from_inputs(i: &ActionInputs) -> Self {
+        if i.read_only {
+            return PrimaryAction::ReadOnly;
+        }
         use StatusKind as S;
         match i.status {
             Some(S::Playing) => return PrimaryAction::Stop,
@@ -172,6 +181,7 @@ impl PrimaryAction {
                 | PrimaryAction::NotInstallable
                 | PrimaryAction::Unsupported
                 | PrimaryAction::Cloud
+                | PrimaryAction::ReadOnly
         )
     }
 
@@ -192,6 +202,7 @@ impl PrimaryAction {
             PrimaryAction::NotInstallable => "game.action.not_installable",
             PrimaryAction::Unsupported => "game.action.not_supported",
             PrimaryAction::Cloud => "game.hero.play_in_cloud",
+            PrimaryAction::ReadOnly => "game.action.read_only",
         })
     }
 }
@@ -277,6 +288,7 @@ mod tests {
             action(|i| i.installable = false),
             PrimaryAction::NotInstallable
         );
+        assert_eq!(action(|i| i.read_only = true), PrimaryAction::ReadOnly);
         assert_eq!(action(|i| i.unsupported = true), PrimaryAction::Unsupported);
         // An added game whose program is gone offers Locate.
         assert_eq!(action(|i| i.relocatable = true), PrimaryAction::Missing);

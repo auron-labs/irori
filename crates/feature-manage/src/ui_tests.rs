@@ -3515,6 +3515,34 @@ fn a_store_card_says_why_it_could_not_refresh(cx: &mut TestAppContext) {
     until(&mut vcx, |cx| cx.debug_bounds("store-source-gog").is_none());
 }
 
+/// A read-only store's card has no install folder, but still says why it
+/// couldn't be refreshed.
+#[gpui_kit::test]
+fn a_read_only_store_card_says_why_it_could_not_refresh(cx: &mut TestAppContext) {
+    let fault = Arc::new(RwLock::new(Some(Fault::SignedOut)));
+    let store = TestStore::failing(Runner::Psn, fault);
+    setup_with(cx, move || vec![store]);
+    let backend = cx.update(|cx| irori_ui::backend(cx));
+    backend.settings.update_app(|s| s.psn = true);
+    assert!(
+        backend
+            .runtime()
+            .block_on(backend.refresh_store(Runner::Psn, false))
+            .is_err()
+    );
+
+    let (handle, _view) = cx.update(|cx| {
+        gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+            cx.new(|cx| crate::StoresView::new(window, cx))
+        })
+        .expect("window opens")
+    });
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    until(&mut vcx, |cx| {
+        cx.debug_bounds("store-sign-in-psn").is_some()
+    });
+}
+
 /// Asking for the Stores page, as a notice about a failing store does, shows
 /// that store even when another one was being looked at.
 #[gpui_kit::test]

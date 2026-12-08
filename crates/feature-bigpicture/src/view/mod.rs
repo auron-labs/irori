@@ -922,6 +922,7 @@ impl BigPictureView {
             cloud: cloud.is_some(),
             local_copy,
             offline: !m.accounts.read(cx).online,
+            read_only: id.runner.is_read_only(),
             needs_prepare: false,
         }
     }

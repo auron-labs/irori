@@ -95,7 +95,8 @@ impl KnownFixesFile {
             | Runner::Emulation
             | Runner::Romm
             | Runner::Launchers
-            | Runner::Recomp => return None,
+            | Runner::Recomp
+            | Runner::Psn => return None,
         };
         store.get(app_name)
     }

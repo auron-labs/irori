@@ -31,6 +31,7 @@ flowchart TD
         MsStoreApi["irori-msstore-api (crates/msstore)"]
         Msixvc["irori-msixvc (crates/msixvc)"]
         RecompApi["irori-recomp-api (crates/recomp)"]
+        PsnApi["irori-psn-api (crates/psn)"]
         Comet["comet (crates/comet)"]
         GogGalaxy["irori-gog-galaxy (crates/gog-galaxy)"]
         LaunchersData["irori-launchers-data (crates/launchers)"]
@@ -63,6 +64,7 @@ flowchart TD
         StoreLaunchers["irori-launchers (crates/store-launchers)"]
         StoreEmulation["irori-emulation (crates/store-emulation)"]
         StoreRecomp["irori-recomp (crates/store-recomp)"]
+        StorePsn["irori-psn (crates/store-psn)"]
         StoreRomm["irori-romm (crates/store-romm)"]
         StoreSideload["irori-sideload (crates/store-sideload)"]
     end
