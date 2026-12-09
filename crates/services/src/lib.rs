@@ -366,6 +366,9 @@ pub struct Inner {
     ggdeals: ggdeals::GgDealsState,
     /// When watched prices were last checked.
     price_watch: price_watch::PriceWatchState,
+    /// True while startup `Store::init` tasks are running; suppresses premature
+    /// event-loop `rebuild_library` storms until the single initial snapshot is built.
+    init_in_progress: AtomicBool,
     /// Number of active `refresh_all` calls; suppresses redundant event-loop
     /// `rebuild_library` calls until `refresh_all` performs a single rebuild.
     refresh_in_progress: std::sync::atomic::AtomicUsize,
@@ -437,7 +440,7 @@ impl Backend {
         let rt: &'static Runtime = Box::leak(Box::new(
             tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(3)
-                .max_blocking_threads(16)
+                .max_blocking_threads(6)
                 .thread_name("irori-io")
                 .enable_all()
                 .build()?,
@@ -527,6 +530,7 @@ impl Backend {
             vndb: Default::default(),
             ggdeals: Default::default(),
             price_watch: price_watch::PriceWatchState::load(),
+            init_in_progress: AtomicBool::new(false),
             refresh_in_progress: std::sync::atomic::AtomicUsize::new(0),
             refresh_dirty: AtomicBool::new(false),
             last_refresh_rev: std::sync::atomic::AtomicU64::new(0),
