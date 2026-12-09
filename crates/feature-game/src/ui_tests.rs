@@ -326,6 +326,23 @@ fn rom_game(dir: &Path) -> Arc<GameInfo> {
     )
 }
 
+/// An installed RomM DOS game, whose saves live among its files.
+fn romm_dos_game() -> Arc<GameInfo> {
+    Arc::new(
+        GameInfo {
+            runner: Some(Runner::Romm),
+            app_name: "11".into(),
+            title: "Quest DOS".into(),
+            system: Some("dos".into()),
+            is_installed: true,
+            is_linux_native: true,
+            platforms: vec![InstallPlatform::Linux],
+            ..Default::default()
+        }
+        .finalize(),
+    )
+}
+
 pub(crate) fn test_root() -> &'static std::path::Path {
     static ROOT: OnceLock<std::path::PathBuf> = OnceLock::new();
     ROOT.get_or_init(|| {
@@ -387,6 +404,11 @@ fn backend() -> Backend {
                     core: Some("snes9x".into()),
                 }],
                 cloud_url: Some(CLOUD_URL.into()),
+            }) as DynStore,
+            Arc::new(FakeStore {
+                game: romm_dos_game(),
+                states: Vec::new(),
+                cloud_url: None,
             }) as DynStore,
             Arc::new(FakeStore {
                 game: cloud,
@@ -787,6 +809,31 @@ fn play_twice_with_a_missing_emulator_opens_one_dialog(cx: &mut TestAppContext) 
     // Once it's closed, Play offers the fix again.
     play(cx);
     assert!(has_dialog(cx));
+}
+
+#[gpui_kit::test]
+fn the_diagnostics_verify_asks_before_replacing_a_romm_dos_games_saves(cx: &mut TestAppContext) {
+    let id = romm_dos_game().id();
+    let (_b, handle, _page) = open_page(cx, id.clone());
+    cx.update(|cx| {
+        let hooks = irori_ui::hooks::Hooks {
+            verify: Some(Arc::new(|id, window, cx| {
+                crate::ops::verify(&id, window, cx).detach();
+            })),
+            ..Default::default()
+        };
+        irori_ui::hooks::install(hooks, cx);
+    });
+    cx.update_window(handle, |_, window, cx| {
+        let verify = irori_ui::fix::CardAction::Fix(irori_services::troubleshoot::Fix::VerifyFiles);
+        irori_ui::fix::run_fix(id.clone(), verify, window, cx).detach();
+    })
+    .expect("window");
+    cx.run_until_parked();
+    let asked = cx
+        .update_window(handle, |_, window, cx| window.has_active_dialog(cx))
+        .expect("window");
+    assert!(asked);
 }
 
 #[gpui_kit::test]

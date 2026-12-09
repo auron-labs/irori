@@ -141,6 +141,7 @@ impl Fix {
                 | Fix::EnableVkd3d
                 | Fix::UseFsync
                 | Fix::StopWineserver
+                | Fix::UseSharpLook
                 | Fix::OpenRedistUrl { .. }
         )
     }

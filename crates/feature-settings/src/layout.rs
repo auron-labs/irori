@@ -359,7 +359,9 @@ fn advanced_subtab(path: &str) -> Option<&'static str> {
         | "iroriProtonCpuLevel"
         | "showValveProton"
         | "action.open-windows-files"
-        | "allowInstallationBrokenAnticheat" => Some("compat"),
+        | "allowInstallationBrokenAnticheat"
+        | "disableLogs"
+        | "iroriShowLogOnLaunch" => Some("compat"),
         _ => None,
     }
 }
