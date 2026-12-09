@@ -233,6 +233,9 @@ pub struct FileStatus {
     /// Found by a name pattern rather than one exact name.
     #[serde(default)]
     pub pattern: bool,
+    /// Optional relative subdirectory inside the engine's system directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subdir: Option<String>,
     pub region: Option<String>,
     pub state: FileState,
     /// The user's file that provides it.
@@ -314,6 +317,7 @@ pub fn status_with_root(
             FileStatus {
                 name: want.name.clone(),
                 pattern: want.pattern.is_some(),
+                subdir: want.subdir.clone(),
                 region: want.region.clone(),
                 state,
                 found,
@@ -625,8 +629,24 @@ pub fn link_into(system: &System, index: &BiosIndex, target: &Path) -> Result<us
     let mut linked = 0;
     for file in status(system, index).files {
         let Some(found) = file.found else { continue };
-        std::fs::create_dir_all(target)
-            .with_context(|| format!("creating {}", target.display()))?;
+        let dest_dir = match file.subdir.as_deref() {
+            Some(sub)
+                if !sub.is_empty()
+                    && !Path::new(sub).is_absolute()
+                    && Path::new(sub)
+                        .components()
+                        .all(|c| matches!(c, std::path::Component::Normal(_))) =>
+            {
+                let d = target.join(sub);
+                std::fs::create_dir_all(&d).with_context(|| format!("creating {}", d.display()))?;
+                d
+            }
+            _ => {
+                std::fs::create_dir_all(target)
+                    .with_context(|| format!("creating {}", target.display()))?;
+                target.to_path_buf()
+            }
+        };
         // Files found by a pattern keep their own name.
         let name = if file.pattern {
             found
@@ -636,7 +656,7 @@ pub fn link_into(system: &System, index: &BiosIndex, target: &Path) -> Result<us
         } else {
             file.name.clone()
         };
-        let dest = target.join(&name);
+        let dest = dest_dir.join(&name);
         if dest == found {
             continue;
         }
@@ -671,218 +691,4 @@ fn link(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn psx() -> &'static System {
-        systems::get("psx").unwrap()
-    }
-
-    #[test]
-    fn scans_hashes_once_and_reports_status() {
-        let root = crate::test_root("bios");
-        let bios = root.join("bios");
-        std::fs::create_dir_all(bios.join("sony")).unwrap();
-        // A file with a known name but unknown content.
-        std::fs::write(bios.join("sony/SCPH5501.BIN"), b"not a real bios").unwrap();
-        std::fs::write(bios.join("notes.txt"), b"ignored").unwrap();
-        let index = scan(&bios, &BiosIndex::default()).unwrap();
-        assert_eq!(index.files.len(), 1);
-        let s = status(psx(), &index);
-        assert_eq!(s.state, SystemState::Unrecognized);
-        assert_eq!(s.files[0].state, FileState::Unrecognized);
-
-        // A known digest is recognised whatever the file is called.
-        let mut index = index;
-        index.files.push(IndexedFile {
-            path: bios.join("renamed.bin"),
-            size: 524288,
-            mtime: 0,
-            md5: "8dd7d5296a650fac7319bce665a6a53c".into(),
-        });
-        let s = status(psx(), &index);
-        assert_eq!(s.state, SystemState::Ready);
-        let jp = s.files.iter().find(|f| f.name == "scph5500.bin").unwrap();
-        assert_eq!(jp.state, FileState::Ready);
-
-        // Unchanged files keep their digest without hashing.
-        let mut previous = cached_index();
-        previous.files[0].md5 = "cafe".into();
-        let again = scan(&bios, &previous).unwrap();
-        assert_eq!(again.files[0].md5, "cafe");
-    }
-
-    #[test]
-    fn systems_without_files_are_missing_or_optional() {
-        let empty = BiosIndex::default();
-        assert_eq!(status(psx(), &empty).state, SystemState::Missing);
-        let gba = systems::get("gba").unwrap();
-        assert_eq!(status(gba, &empty).state, SystemState::Optional);
-        let snes = systems::get("snes").unwrap();
-        assert_eq!(status(snes, &empty).state, SystemState::Ready);
-    }
-
-    #[test]
-    fn patterns_find_bios_files_with_many_names() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("SCPH-70012_BIOS_V12.bin");
-        std::fs::write(&file, b"x").unwrap();
-        let index = BiosIndex {
-            root: dir.path().into(),
-            roots: vec![dir.path().into()],
-            files: vec![IndexedFile {
-                path: file.clone(),
-                size: 1,
-                mtime: 0,
-                md5: "00".into(),
-            }],
-        };
-        let ps2 = systems::get("ps2").unwrap();
-        assert_eq!(status(ps2, &index).state, SystemState::Ready);
-        assert_eq!(
-            status(ps2, &BiosIndex::default()).state,
-            SystemState::Missing
-        );
-        let target = dir.path().join("bios");
-        assert_eq!(link_into(ps2, &index, &target).unwrap(), 1);
-        assert!(target.join("SCPH-70012_BIOS_V12.bin").exists());
-    }
-
-    #[test]
-    fn picks_the_offered_files_a_system_lacks() {
-        let _ = crate::test_root("bios-wanted");
-        let dir = tempfile::tempdir().unwrap();
-        let offers = [
-            Offer {
-                name: "other.bin",
-                md5: "",
-            },
-            Offer {
-                name: "SCPH5501.BIN",
-                md5: "",
-            },
-            Offer {
-                name: "Firmware 9.0.0.zip",
-                md5: "",
-            },
-            Offer {
-                name: "Firmware 19.0.1.zip",
-                md5: "",
-            },
-            Offer {
-                name: "prod.keys",
-                md5: "",
-            },
-        ];
-        let empty = BiosIndex::default();
-        // A PlayStation lacks its BIOS, found by name; nothing else is offered.
-        assert_eq!(wanted(psx(), dir.path(), &empty, &offers), [1]);
-        // A known digest finds a file whatever it is called.
-        let by_digest = [Offer {
-            name: "any name.bin",
-            md5: "8dd7d5296a650fac7319bce665a6a53c",
-        }];
-        assert_eq!(wanted(psx(), dir.path(), &empty, &by_digest), [0]);
-        // The Switch lacks its keys and, for Eden, the newest firmware.
-        let switch = systems::get("switch").unwrap();
-        assert_eq!(wanted(switch, dir.path(), &empty, &offers), [4, 3]);
-
-        // What the user has is not fetched again.
-        let have = BiosIndex {
-            root: dir.path().into(),
-            roots: vec![dir.path().into()],
-            files: vec![IndexedFile {
-                path: dir.path().join("prod.keys"),
-                size: 1,
-                mtime: 0,
-                md5: "00".into(),
-            }],
-        };
-        std::fs::write(dir.path().join("firmware.zip"), b"x").unwrap();
-        assert!(wanted(switch, dir.path(), &have, &offers).is_empty());
-        assert!(!lacks(systems::get("snes").unwrap(), dir.path(), &empty));
-    }
-
-    #[test]
-    fn links_found_files_under_expected_names() {
-        let dir = tempfile::tempdir().unwrap();
-        let mine = dir.path().join("my-gba.bin");
-        std::fs::write(&mine, b"x").unwrap();
-        let index = BiosIndex {
-            root: dir.path().into(),
-            roots: vec![dir.path().into()],
-            files: vec![IndexedFile {
-                path: mine.clone(),
-                size: 1,
-                mtime: 0,
-                md5: "a860e8c0b6d573d191e4ec7db1b1e4f6".into(),
-            }],
-        };
-        let target = dir.path().join("system");
-        let gba = systems::get("gba").unwrap();
-        assert_eq!(link_into(gba, &index, &target).unwrap(), 1);
-        assert_eq!(std::fs::read(target.join("gba_bios.bin")).unwrap(), b"x");
-        // Linking again replaces the link.
-        assert_eq!(link_into(gba, &index, &target).unwrap(), 1);
-    }
-
-    #[test]
-    fn scans_multiple_per_system_roots_and_prefers_system_folder() {
-        let dir = tempfile::tempdir().unwrap();
-        let shared = dir.path().join("shared");
-        let ps2_dir = dir.path().join("ps2-only");
-        std::fs::create_dir_all(&shared).unwrap();
-        std::fs::create_dir_all(&ps2_dir).unwrap();
-        let shared_ps2 = shared.join("SCPH-70012_BIOS_V12.bin");
-        let dedicated_ps2 = ps2_dir.join("SCPH-70012_BIOS_V12.bin");
-        std::fs::write(&shared_ps2, b"shared").unwrap();
-        std::fs::write(&dedicated_ps2, b"dedicated").unwrap();
-
-        let index = scan_roots_in_memory(&[shared.clone(), ps2_dir.clone()], &BiosIndex::default());
-        assert_eq!(index.all_roots(), vec![shared.as_path(), ps2_dir.as_path()]);
-
-        let ps2 = systems::get("ps2").unwrap();
-        let st = status_with_root(ps2, &index, Some(&ps2_dir));
-        assert_eq!(st.state, SystemState::Ready);
-        assert_eq!(st.files[0].found.as_deref(), Some(dedicated_ps2.as_path()));
-    }
-
-    #[test]
-    fn detects_existing_bios_folders_and_skips_configured_ones() {
-        let dir = tempfile::tempdir().unwrap();
-        let emudeck = dir.path().join("emudeck-bios");
-        let empty = dir.path().join("empty");
-        let configured = dir.path().join("already-set");
-        std::fs::create_dir_all(&emudeck).unwrap();
-        std::fs::create_dir_all(&empty).unwrap();
-        std::fs::create_dir_all(&configured).unwrap();
-        std::fs::write(emudeck.join("SCPH-70012_BIOS_V12.bin"), b"ps2").unwrap();
-        std::fs::write(configured.join("SCPH-70012_BIOS_V12.bin"), b"ps2").unwrap();
-
-        let candidates = vec![
-            ("EmuDeck".into(), emudeck.clone()),
-            ("Empty".into(), empty),
-            ("Configured".into(), configured.clone()),
-        ];
-        let detected = detect_bios_folders_from(&candidates, &[configured]);
-        assert_eq!(detected.len(), 1);
-        assert_eq!(detected[0].label, "EmuDeck");
-        assert_eq!(detected[0].path, emudeck);
-        assert!(detected[0].systems.contains(&"ps2".to_string()));
-    }
-
-    #[test]
-    fn imports_individual_bios_files_into_managed_folder() {
-        let dir = tempfile::tempdir().unwrap();
-        let src = dir.path().join("SCPH-70012_BIOS_V12.bin");
-        let dest = dir.path().join("managed").join("ps2");
-        std::fs::write(&src, b"ps2-dump").unwrap();
-
-        let count = import_files_into(&dest, &[src]).unwrap();
-        assert_eq!(count, 1);
-        assert_eq!(
-            std::fs::read(dest.join("SCPH-70012_BIOS_V12.bin")).unwrap(),
-            b"ps2-dump"
-        );
-    }
-}
+mod tests;

@@ -24,16 +24,20 @@
 //!   ROMs ([`play`]);
 //! - where each engine keeps a game's saves, for save sync ([`saves`]);
 //! - reading the titles PlayStation games give themselves ([`sfo`]), also
-//!   inside disc images ([`iso9660`]).
+//!   inside disc images ([`iso9660`]);
+//! - reading CHD v5 disc images ([`chd`]) and identifying disc/archive
+//!   containers by their contents ([`disc_detect`]).
 //!
 //! Nothing here has a UI or blocks a Tokio worker: discovery and hashing run
 //! on the blocking pool.
 
 pub mod archive;
 pub mod bios;
+pub mod chd;
 pub mod cheevos;
 pub mod content;
 pub mod custom;
+pub mod disc_detect;
 pub mod discovery;
 pub mod firmware;
 pub mod flatpak;

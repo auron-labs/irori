@@ -27,7 +27,7 @@ mod scan;
 pub use cover::{CoverSlot, cover_slot_for_dimensions};
 use cover::{cached_cover_slot, ranked, thumbnail_url};
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -50,7 +50,7 @@ use serde::{Deserialize, Serialize};
 pub use irori_engines::rom_names::{RomName, parse as parse_name};
 pub use irori_engines::systems::dos_program;
 pub use launchbox::LaunchBoxStatus;
-pub use scan::RomEntry;
+pub use scan::{FolderScanSummary, RomEntry, UnrecognizedReason};
 
 /// How long the watcher waits for a burst of changes to settle.
 const SETTLE: Duration = Duration::from_secs(2);
@@ -71,6 +71,10 @@ pub(crate) struct LibraryFile {
     pub(crate) added: Vec<RomEntry>,
     /// Files and folders the user removed from the library.
     pub(crate) removed: BTreeSet<PathBuf>,
+    /// Last per-folder scan diagnostics (roots plus subfolders with
+    /// unrecognized files or active overrides).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) folders: Vec<FolderScanSummary>,
 }
 
 #[derive(Default)]
@@ -78,6 +82,7 @@ pub(crate) struct State {
     pub(crate) entries: Vec<RomEntry>,
     pub(crate) added: Vec<RomEntry>,
     pub(crate) removed: BTreeSet<PathBuf>,
+    pub(crate) folders: Vec<FolderScanSummary>,
     pub(crate) games: Vec<Arc<GameInfo>>,
 }
 
@@ -160,6 +165,11 @@ impl EmulationStore {
         self.scanning.load(Ordering::Relaxed)
     }
 
+    /// Per-folder summary from the most recent scan (in-memory; never blocks).
+    pub fn scan_report(&self) -> Vec<FolderScanSummary> {
+        self.state.read().folders.clone()
+    }
+
     /// Preview the ROMs and console games in `folder` without adding the
     /// folder to the library. Also resolves LaunchBox covers when its index
     /// is already downloaded. Blocking; call off the UI thread.
@@ -168,11 +178,13 @@ impl EmulationStore {
     }
 
     /// Preview the ROMs in `folder` along with the count of game-like files
-    /// (such as ambiguous `.bin`/`.cue`/`.iso`/`.chd` disc images) that could
-    /// not be matched to a console without a console-named folder.
+    /// (such as ambiguous `.bin`/`.cue`/`.iso`/`.chd`/`.rvz` disc images)
+    /// that could not be matched to a console without a console-named folder.
     pub fn scan_folder_preview_report(&self, folder: &Path) -> (Vec<RomEntry>, usize) {
+        let overrides = self.folder_overrides();
         let scanned = scan::scan(
             &[folder.to_path_buf()],
+            &overrides,
             &scan::ScanCache::default(),
             &self.playlists,
             &|_| {},
@@ -321,11 +333,32 @@ impl EmulationStore {
         folders.into_iter().map(|(_, path)| path).collect()
     }
 
+    fn folder_overrides(&self) -> HashMap<PathBuf, String> {
+        (self.settings)()
+            .rom_folder_systems
+            .iter()
+            .filter(|(k, v)| !k.trim().is_empty() && !v.trim().is_empty())
+            .map(|(k, v)| (irori_core::paths::expand_home(k), v.trim().to_string()))
+            .collect()
+    }
+
     fn publish(&self, entries: Vec<RomEntry>, added: Vec<RomEntry>, removed: BTreeSet<PathBuf>) {
+        let folders = self.state.read().folders.clone();
+        self.publish_with_report(entries, added, removed, folders);
+    }
+
+    fn publish_with_report(
+        &self,
+        entries: Vec<RomEntry>,
+        added: Vec<RomEntry>,
+        removed: BTreeSet<PathBuf>,
+        folders: Vec<FolderScanSummary>,
+    ) {
         let file = LibraryFile {
             entries,
             added,
             removed,
+            folders,
         };
         self.publish_file(file, false);
     }
@@ -344,6 +377,7 @@ impl EmulationStore {
                 entries: s.entries.clone(),
                 added: s.added.clone(),
                 removed: s.removed.clone(),
+                folders: s.folders.clone(),
             }
         };
         let path = self.library_file.clone();
@@ -358,11 +392,12 @@ impl EmulationStore {
         let _one = self.scan_lock.lock().await;
         self.scanning.store(true, Ordering::Relaxed);
         let (names, folders): (Vec<_>, Vec<_>) = self.configured_folders().into_iter().unzip();
+        let overrides = self.folder_overrides();
         let cache_file = self.cache_file.clone();
         let playlists = self.playlists.clone();
         let result = tokio::task::spawn_blocking(move || {
             let previous: scan::ScanCache = json_store::read_or_default(&cache_file);
-            let scanned = scan::scan(&folders, &previous, &playlists, &|_| {});
+            let scanned = scan::scan(&folders, &overrides, &previous, &playlists, &|_| {});
             if let Err(e) = json_store::write(&cache_file, &scanned.cache) {
                 tracing::warn!("saving the ROM scan cache: {e:#}");
             }
@@ -389,7 +424,7 @@ impl EmulationStore {
             let s = self.state.read();
             (s.added.clone(), s.removed.clone())
         };
-        self.publish(scanned.entries, added, removed);
+        self.publish_with_report(scanned.entries, added, removed, scanned.folders);
         self.save().await?;
         self.watch();
         self.update_covers().await;

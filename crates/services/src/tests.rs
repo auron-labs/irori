@@ -3091,6 +3091,29 @@ fn a_systems_look_is_kept_until_reset_to_its_default() {
 }
 
 #[test]
+fn replacing_a_rom_folder_moves_its_system_overrides() {
+    isolate_paths();
+    let b = Backend::start_headless(|_, _| vec![]).unwrap();
+    let new = tempfile::tempdir().unwrap();
+    b.settings.update_app(|s| {
+        s.rom_folders = vec!["/moved/roms".into()];
+        for folder in ["/moved/roms/CHD", "/moved/elsewhere"] {
+            s.rom_folder_systems.insert(folder.into(), "saturn".into());
+        }
+    });
+
+    // The rescan has no store to run here; the settings change first.
+    let _ = b
+        .runtime()
+        .block_on(b.replace_rom_folder("/moved/roms", new.path().to_path_buf()));
+    let app = b.settings.app();
+    let moved: Vec<&String> = app.rom_folder_systems.keys().collect();
+    assert!(moved.contains(&&new.path().join("CHD").display().to_string()));
+    assert!(moved.contains(&&"/moved/elsewhere".to_string()));
+    assert!(!moved.contains(&&"/moved/roms/CHD".to_string()));
+}
+
+#[test]
 fn a_game_can_choose_a_look_only_where_its_emulator_applies_one() {
     use irori_core::GameId;
     use irori_engines::Look;

@@ -250,11 +250,11 @@ fn rom_json(server: &Server) -> serde_json::Value {
         },
         {
             "id": 9,
-            "name": "Panzer Dragoon",
-            "fs_name_no_ext": "Panzer Dragoon (USA)",
-            "platform_slug": "saturn",
-            "platform_display_name": "Sega Saturn",
-            "files": [{"id": 90, "file_name": "Panzer Dragoon (USA).chd", "file_size_bytes": 8}]
+            "name": "Turrican",
+            "fs_name_no_ext": "Turrican (Europe)",
+            "platform_slug": "amiga",
+            "platform_display_name": "Amiga",
+            "files": [{"id": 90, "file_name": "Turrican (Europe).adf", "file_size_bytes": 8}]
         },
         {
             "id": 10,
@@ -562,7 +562,7 @@ async fn lists_the_roms_of_systems_irori_plays() {
 
     let games = s.games();
     assert_eq!(games.len(), 10);
-    assert!(s.game("9").is_none(), "Saturn games aren't playable yet");
+    assert!(s.game("9").is_none(), "Amiga games aren't playable");
     let metroid = s.game("7").unwrap();
     assert_eq!(metroid.title, "Super Metroid");
     assert_eq!(metroid.system.as_deref(), Some("snes"));
@@ -832,7 +832,10 @@ fn picks_the_file_an_emulator_plays() {
     assert_eq!(system_of("neo-geo-cd"), Some("neogeocd"));
     assert_eq!(system_of("switch-2"), Some("switch2"));
     assert_eq!(system_of("psvita"), Some("psvita"));
-    assert_eq!(system_of("saturn"), None);
+    assert_eq!(system_of("saturn"), Some("saturn"));
+    assert_eq!(system_of("turbografx-cd"), Some("pcecd"));
+    assert_eq!(system_of("sega32"), Some("32x"));
+    assert_eq!(system_of("amiga"), None);
 }
 
 /// RetroArch, as if Irori had installed it, so sync finds its saves.

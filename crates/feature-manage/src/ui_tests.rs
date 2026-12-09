@@ -3867,7 +3867,7 @@ fn rom_folder_rows_say_what_could_not_be_read(cx: &mut TestAppContext) {
     let gone = dir.path().join("gone").display().to_string();
     let strays = dir.path().join("strays");
     std::fs::create_dir_all(&strays).expect("mkdir");
-    std::fs::write(strays.join("mystery.rom"), b"x").expect("write");
+    std::fs::write(strays.join("mystery.iso"), b"x").expect("write");
     let (read, stray) = (roms.display().to_string(), strays.display().to_string());
     let folders = vec![read.clone(), gone.clone(), stray.clone()];
     let (config, cache) = (dir.path().join("config"), dir.path().join("cache"));
@@ -3941,7 +3941,7 @@ fn rom_folder_rows_say_what_could_not_be_read(cx: &mut TestAppContext) {
     mode(0o755).expect("unlock");
 
     // A clean read clears the problem.
-    std::fs::remove_file(strays.join("mystery.rom")).expect("remove");
+    std::fs::remove_file(strays.join("mystery.iso")).expect("remove");
     backend
         .runtime()
         .block_on(backend.refresh_store(Runner::Emulation, false))

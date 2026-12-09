@@ -243,6 +243,7 @@ fn scans_extracted_zipped_and_skips_lite_stubs() {
     // Also works when the parent folder is passed to scan() instead of the eXo root itself.
     let via_parent = scan(
         &[dir.path().to_path_buf()],
+        &std::collections::HashMap::new(),
         &ScanCache::new(),
         &dir.path().join("playlists"),
         &|_| {},
@@ -263,6 +264,7 @@ fn an_unreadable_exo_catalog_is_reported() {
 
     let found = scan(
         std::slice::from_ref(&exo),
+        &std::collections::HashMap::new(),
         &ScanCache::new(),
         &dir.path().join("playlists"),
         &|_| {},
@@ -525,6 +527,7 @@ fn scans_all_five_remaining_exo_collections_and_parent_folder() {
 
     let via_parent = scan(
         &[dir.path().to_path_buf()],
+        &std::collections::HashMap::new(),
         &ScanCache::new(),
         &dir.path().join("playlists"),
         &|_| {},

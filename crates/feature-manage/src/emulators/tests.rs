@@ -13,13 +13,7 @@ fn built_in_manifest(id: &str) -> EngineManifest {
 
 #[test]
 fn every_catalog_system_has_a_bundled_logo() {
-    // No public-domain Neo Geo CD mark is bundled; its card shows the
-    // monogram instead.
-    const MONOGRAM_ONLY: &[&str] = &["neogeocd"];
-    for sys in systems::all()
-        .iter()
-        .filter(|s| !MONOGRAM_ONLY.contains(&s.id.as_str()))
-    {
+    for sys in systems::all() {
         assert!(
             SystemLogo::of(&sys.id, rems(8.), rems(4.)).is_some(),
             "missing bundled SVG logo for system {}",

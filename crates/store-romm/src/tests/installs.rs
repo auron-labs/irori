@@ -86,7 +86,7 @@ async fn acknowledges_a_queued_game_that_is_already_installed() {
     let dir = test_dir();
     let s = signed_in(dir.path(), &server).await;
     assert!(matches!(install(&s, "7").await, Outcome::Done));
-    // Saturn games aren't playable, so this one can't be installed.
+    // Amiga games aren't playable, so this one can't be installed.
     state.devices.lock().queued = vec![("req-1", 7), ("req-2", 9)];
 
     assert!(s.requested_installs().await.unwrap().is_empty());
