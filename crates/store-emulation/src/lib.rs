@@ -101,7 +101,7 @@ pub struct EmulationStore {
     scanning: AtomicBool,
     /// How the last scan read each ROM folder.
     folder_statuses: RwLock<BTreeMap<String, SourceState>>,
-    watcher: Mutex<Option<(Vec<PathBuf>, notify::RecommendedWatcher)>>,
+    watcher: Mutex<Option<(Vec<PathBuf>, irori_core::fs_watch::WatchGuard)>>,
     runtime: Mutex<Option<tokio::runtime::Handle>>,
     retro: retro::Retro,
     launchbox: launchbox::Covers,
@@ -237,7 +237,7 @@ impl EmulationStore {
             None if meta.is_dir() => bail!("Choose the system of the game in {}", path.display()),
             None => {
                 let p = path.to_path_buf();
-                tokio::task::spawn_blocking(move || systems::detect(&p, None))
+                irori_core::task::spawn_blocking(move || systems::detect(&p, None))
                     .await
                     .context("detecting the system stopped")?
                     .with_context(|| {
@@ -247,7 +247,7 @@ impl EmulationStore {
         };
         let main = if meta.is_dir() && system.id == "dos" {
             let dir = path.to_path_buf();
-            tokio::task::spawn_blocking(move || dos_program(&dir))
+            irori_core::task::spawn_blocking(move || dos_program(&dir))
                 .await
                 .context("looking for the program stopped")?
                 .with_context(|| format!("{} holds no DOS program", path.display()))?
@@ -270,7 +270,7 @@ impl EmulationStore {
         // The title the game gives itself, as the scanner reads it.
         let own_title = {
             let (p, is_dir) = (path.to_path_buf(), meta.is_dir());
-            tokio::task::spawn_blocking(move || {
+            irori_core::task::spawn_blocking(move || {
                 if is_dir {
                     systems::folder_title(system, &p)
                 } else if system.takes_disc_image(&p) {
@@ -381,7 +381,7 @@ impl EmulationStore {
             }
         };
         let path = self.library_file.clone();
-        tokio::task::spawn_blocking(move || json_store::write(&path, &file))
+        irori_core::task::spawn_blocking(move || json_store::write(&path, &file))
             .await
             .context("saving the library stopped")?
             .context("Could not save the ROM library")
@@ -395,7 +395,7 @@ impl EmulationStore {
         let overrides = self.folder_overrides();
         let cache_file = self.cache_file.clone();
         let playlists = self.playlists.clone();
-        let result = tokio::task::spawn_blocking(move || {
+        let result = irori_core::task::spawn_blocking(move || {
             let previous: scan::ScanCache = json_store::read_or_default(&cache_file);
             let scanned = scan::scan(&folders, &overrides, &previous, &playlists, &|_| {});
             if let Err(e) = json_store::write(&cache_file, &scanned.cache) {
@@ -448,9 +448,10 @@ impl EmulationStore {
     async fn update_covers(&self) {
         let Some(me) = self.me.upgrade() else { return };
         let entries = self.shown_entries();
-        let changed = tokio::task::spawn_blocking(move || me.launchbox.match_entries(&entries))
-            .await
-            .unwrap_or(false);
+        let changed =
+            irori_core::task::spawn_blocking(move || me.launchbox.match_entries(&entries))
+                .await
+                .unwrap_or(false);
         if changed {
             let (entries, added, removed) = {
                 let s = self.state.read();
@@ -475,7 +476,7 @@ impl EmulationStore {
             let Some(store) = me.upgrade() else { return };
             let due = {
                 let store = store.clone();
-                tokio::task::spawn_blocking(move || store.launchbox.is_due())
+                irori_core::task::spawn_blocking(move || store.launchbox.is_due())
                     .await
                     .unwrap_or(false)
             };
@@ -509,7 +510,7 @@ impl EmulationStore {
     /// The bytes LaunchBox's stored game list takes, if there is one.
     pub async fn launchbox_stored(&self) -> Option<u64> {
         let me = self.me.upgrade()?;
-        tokio::task::spawn_blocking(move || me.launchbox.stored())
+        irori_core::task::spawn_blocking(move || me.launchbox.stored())
             .await
             .ok()
             .flatten()
@@ -545,7 +546,7 @@ impl EmulationStore {
         let me = self.me.upgrade().context("the store is shutting down")?;
         let query = query.to_string();
         let system = entry.system.clone();
-        let found = tokio::task::spawn_blocking(move || {
+        let found = irori_core::task::spawn_blocking(move || {
             me.launchbox.search(&system, &query, LAUNCHBOX_RESULTS)
         })
         .await
@@ -556,7 +557,7 @@ impl EmulationStore {
     /// Watch the ROM folders and rescan after changes settle. Re-armed when
     /// the folders change.
     fn watch(&self) {
-        use notify::{RecursiveMode, Watcher as _};
+        use irori_core::fs_watch::{self, RecursiveMode};
         let folders = self.folders();
         let mut slot = self.watcher.lock();
         if slot.as_ref().is_some_and(|(f, _)| *f == folders) {
@@ -570,18 +571,17 @@ impl EmulationStore {
             return;
         };
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<()>();
-        let mut watcher =
-            match notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                if event.is_ok_and(|e| !e.kind.is_access()) {
-                    let _ = tx.send(());
-                }
-            }) {
-                Ok(w) => w,
-                Err(e) => {
-                    tracing::warn!("watching ROM folders: {e}");
-                    return;
-                }
-            };
+        let mut watcher = match fs_watch::subscribe(move |event| {
+            if !event.kind.is_access() {
+                let _ = tx.send(());
+            }
+        }) {
+            Ok(w) => w,
+            Err(e) => {
+                tracing::warn!("watching ROM folders: {e}");
+                return;
+            }
+        };
         for folder in &folders {
             if exo::contains_exo_roots(folder) {
                 for dir in exo::watch_dirs(folder) {
@@ -703,7 +703,7 @@ impl Store for EmulationStore {
         *self.runtime.lock() = tokio::runtime::Handle::try_current().ok();
         let path = self.library_file.clone();
         let file: LibraryFile =
-            tokio::task::spawn_blocking(move || json_store::read_or_default(&path))
+            irori_core::task::spawn_blocking(move || json_store::read_or_default(&path))
                 .await
                 .context("loading the ROM library stopped")?;
         self.publish_file(file, true);
@@ -841,10 +841,11 @@ impl Store for EmulationStore {
         let Some(zip_path) = exo.archive_path else {
             bail!(NOT_INSTALLABLE);
         };
-        let disk_size =
-            tokio::task::spawn_blocking(move || exo::extract::archive_uncompressed_size(&zip_path))
-                .await
-                .context("inspecting eXo archive stopped")??;
+        let disk_size = irori_core::task::spawn_blocking(move || {
+            exo::extract::archive_uncompressed_size(&zip_path)
+        })
+        .await
+        .context("inspecting eXo archive stopped")??;
         Ok(InstallInfo {
             app_name: entry.app_name,
             title: entry.title,
@@ -876,7 +877,7 @@ impl Store for EmulationStore {
             return Ok(Outcome::Error(NOT_INSTALLABLE.into()));
         }
         let exo_for_extract = exo.clone();
-        let outcome = tokio::task::spawn_blocking(move || {
+        let outcome = irori_core::task::spawn_blocking(move || {
             exo::extract::extract_local_archive(&exo_for_extract, &ctx)
         })
         .await
@@ -926,7 +927,7 @@ impl Store for EmulationStore {
         {
             let exo_clone = exo.clone();
             let app = (self.settings)();
-            tokio::task::spawn_blocking(move || {
+            irori_core::task::spawn_blocking(move || {
                 exo::extract::remove_extracted_game(&exo_clone, &app)
             })
             .await
@@ -1016,7 +1017,7 @@ impl Store for EmulationStore {
             saves_key: None,
         };
         let (app, settings) = ((self.settings)(), settings.clone());
-        tokio::task::spawn_blocking(move || {
+        irori_core::task::spawn_blocking(move || {
             irori_engines::play::save_states(&app, &game, &settings)
         })
         .await
@@ -1047,10 +1048,11 @@ impl Store for EmulationStore {
                     );
                 }
                 if request.settings.exo_use_native_script {
-                    let command =
-                        tokio::task::spawn_blocking(move || exo::conf::native_script_command(&exo))
-                            .await
-                            .context("preparing eXo launch script stopped")??;
+                    let command = irori_core::task::spawn_blocking(move || {
+                        exo::conf::native_script_command(&exo)
+                    })
+                    .await
+                    .context("preparing eXo launch script stopped")??;
                     let env = &request.environment;
                     let command = command
                         .envs(env.env.clone())

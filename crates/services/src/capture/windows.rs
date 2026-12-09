@@ -294,7 +294,7 @@ fn grab() -> Result<(u32, u32, Vec<u8>)> {
 }
 
 pub(super) async fn capture(_target: &Path) -> Result<Picture> {
-    tokio::task::spawn_blocking(|| {
+    irori_core::task::spawn_blocking(|| {
         let (width, height, pixels) = grab()?;
         let image = image::RgbaImage::from_raw(width, height, pixels)
             .context("the picture couldn't be read")?;

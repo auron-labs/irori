@@ -237,7 +237,9 @@ async fn fetch_checked(
         }
         _ => unreachable!("only managed sources have assets"),
     };
-    releases.sort_by(|a, b| compare_versions(&b.version, &a.version));
+    irori_core::util::sort_by(&mut releases, |a, b| {
+        compare_versions(&b.version, &a.version)
+    });
     releases.dedup_by(|a, b| a.version == b.version);
     releases.truncate(KEEP);
     if releases.is_empty() {
@@ -296,7 +298,8 @@ fn from_github(
     extras: &[String],
     checksums: Option<&str>,
 ) -> Result<Vec<Release>> {
-    let list: Vec<GhRelease> = serde_json::from_str(body).context("unexpected list of releases")?;
+    let list: Vec<GhRelease> =
+        irori_core::json_store::from_str(body).context("unexpected list of releases")?;
     let asset_re = Regex::new(pattern)?;
     let extra_res = extras
         .iter()

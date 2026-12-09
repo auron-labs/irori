@@ -581,7 +581,7 @@ impl Backend {
                     // the session.
                     if let Some(handoff) = handoff {
                         let h = handoff.clone();
-                        let left = tokio::task::spawn_blocking(move || h.running())
+                        let left = irori_core::task::spawn_blocking(move || h.running())
                             .await
                             .unwrap_or(false);
                         if left {
@@ -598,7 +598,7 @@ impl Backend {
             };
             cleanup_firewall(windows_sandbox_firewall, &log_file).await;
             if let Some(hidden) = hidden_gpu {
-                let ended = tokio::task::spawn_blocking(move || hidden.end()).await;
+                let ended = irori_core::task::spawn_blocking(move || hidden.end()).await;
                 if let Ok(Err(e)) = ended {
                     tracing::warn!("hidden graphics card: {e:#}");
                     append_log(&log_file, &format!("\n{e:#}; Irori tries again at its next start.\n"));
@@ -740,7 +740,7 @@ impl Backend {
         }
         if self.is_online() {
             let (b, id, title) = (self.clone(), id.clone(), title.clone());
-            tokio::spawn(async move { b.after_session_achievements(&id, &title).await });
+            irori_core::task::spawn(async move { b.after_session_achievements(&id, &title).await });
         }
         self.bus.emit(Event::GameExited {
             id,

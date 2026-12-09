@@ -184,7 +184,7 @@ pub async fn launch_plan(
         .filter(|s| !s.trim().is_empty())
         .map(|s| irori_core::paths::expand_home(s));
     let sys_id = game.system.clone();
-    let index = tokio::task::spawn_blocking(move || -> Result<bios::BiosIndex> {
+    let index = irori_core::task::spawn_blocking(move || -> Result<bios::BiosIndex> {
         let mut index = bios::cached_index();
         if index.all_roots() != bios_roots {
             index = bios::scan_roots(&bios_roots, &index)?;
@@ -192,7 +192,7 @@ pub async fn launch_plan(
         // Prefer files inside the system's own BIOS folder when both a
         // per-system folder and the shared folder contain matching files.
         if let Some(pref) = &preferred_root {
-            index.files.sort_by_key(|f| !f.path.starts_with(pref));
+            irori_core::util::sort_by_key(&mut index.files, |f| !f.path.starts_with(pref));
         }
         let system = crate::systems::get(&sys_id).context("unknown system")?;
         BiosMissing::check(system, &index)?;
@@ -203,7 +203,7 @@ pub async fn launch_plan(
 
     let (sys, chosen) = (game.system.clone(), settings.engine.clone());
     let choose_app = app.clone();
-    let choice = tokio::task::spawn_blocking(move || choice_for(&choose_app, &sys, &chosen))
+    let choice = irori_core::task::spawn_blocking(move || choice_for(&choose_app, &sys, &chosen))
         .await
         .context("choosing the emulator stopped")?;
     let choice = choice.with_context(|| format!("No emulator plays {} games", system.name))?;
@@ -250,7 +250,7 @@ pub async fn launch_plan(
     );
     let state = request.state.clone();
     let m2 = m.clone();
-    let installation = tokio::task::spawn_blocking(move || installation_for(&m2, &pin))
+    let installation = irori_core::task::spawn_blocking(move || installation_for(&m2, &pin))
         .await
         .context("finding the emulator stopped")??;
 
@@ -280,7 +280,7 @@ pub async fn launch_plan(
     }
 
     let is_flatpak = installation.origin == crate::Origin::Flatpak;
-    let (command, first_time) = tokio::task::spawn_blocking(move || -> Result<_> {
+    let (command, first_time) = irori_core::task::spawn_blocking(move || -> Result<_> {
         let values = launch_values(&m, &values_set, &app, &system_id, &game_look);
         let build = |game: &GameFile| {
             crate::launch::command(&LaunchInput {

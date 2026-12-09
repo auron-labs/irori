@@ -254,7 +254,7 @@ pub fn group(
             continue;
         }
         let all_roms = copies.iter().all(|&i| games[i].runner().plays_roms());
-        copies.sort_by_cached_key(|&i| {
+        irori_core::util::sort_by_cached_key(&mut copies, |&i| {
             let tags = &games[i].tags;
             let version = all_roms.then(|| {
                 (
