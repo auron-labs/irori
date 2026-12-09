@@ -375,8 +375,7 @@ impl GamePage {
             .library
             .read(cx)
             .snapshot
-            .get(&id)
-            .cloned()
+            .enriched(&id)
             .or_else(|| backend(cx).game(&id));
         let launch_select = choice_select(Vec::new(), None, window, cx);
         let achievement_query =
@@ -680,8 +679,7 @@ impl GamePage {
             .library
             .read(cx)
             .snapshot
-            .get(&self.id)
-            .cloned()
+            .enriched(&self.id)
             .or_else(|| backend(cx).game(&self.id));
         let first = self.game.is_none() && next.is_some();
         let title_changed = match (&self.game, &next) {

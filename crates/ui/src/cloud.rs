@@ -36,7 +36,7 @@ pub fn state(id: &GameId, cx: &App) -> (Option<GameId>, bool) {
     let group = group(id, cx);
     let streams = group
         .iter()
-        .filter(|g| g.store_tags.iter().any(|t| t == CLOUD_GAMING_TAG))
+        .filter(|g| g.store_tags.iter().any(|t| t.as_ref() == CLOUD_GAMING_TAG))
         .map(|g| g.id())
         .min_by_key(|copy| copy != id);
     (streams, group.iter().any(|g| runs_here(g)))

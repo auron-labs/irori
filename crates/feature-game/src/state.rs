@@ -66,7 +66,10 @@ impl ActionInputs {
             relocatable: game.runner() == Runner::Sideload
                 && !game.is_installed
                 && game.browser_url.is_none(),
-            cloud: game.store_tags.iter().any(|t| t == CLOUD_GAMING_TAG),
+            cloud: game
+                .store_tags
+                .iter()
+                .any(|t| t.as_ref() == CLOUD_GAMING_TAG),
             local_copy: irori_ui::cloud::runs_here(game),
             read_only: game.runner().is_read_only(),
         }

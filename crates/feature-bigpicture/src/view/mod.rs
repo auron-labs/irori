@@ -765,8 +765,7 @@ impl BigPictureView {
             .library
             .read(cx)
             .snapshot
-            .get(id)
-            .cloned()
+            .enriched(id)
             .or_else(|| self.find_game(id).cloned())
     }
 
@@ -1403,8 +1402,7 @@ impl BigPictureView {
             .library
             .read(cx)
             .snapshot
-            .get(&id)
-            .cloned()
+            .enriched(&id)
             .or_else(|| self.find_game(&id).cloned());
         let load_task = Self::load_page_extras(id.clone(), game.clone(), cx);
         let page_id = id.clone();

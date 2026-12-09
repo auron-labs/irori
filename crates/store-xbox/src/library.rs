@@ -294,7 +294,7 @@ pub fn game_info(entry: &Entry) -> GameInfo {
         ]
         .into_iter()
         .flatten()
-        .map(str::to_string)
+        .map(Into::into)
         .collect(),
         ..Default::default()
     }
@@ -374,7 +374,14 @@ mod tests {
             .into_iter()
             .map(|id| {
                 let (_, entry) = entry(id, cloud.contains(id));
-                (id.to_string(), game_info(&entry).store_tags)
+                (
+                    id.to_string(),
+                    game_info(&entry)
+                        .store_tags
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect(),
+                )
             })
             .collect()
     }
