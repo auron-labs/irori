@@ -9,7 +9,8 @@
     "nes", "snes", "n64", "gb", "gbc", "gba", "nds", "sms", "genesis",
     "gamegear", "segacd", "pce", "pcecd", "psx", "psp", "dreamcast", "arcade",
     "saturn", "3do", "cdi", "neogeocd", "32x", "sg1000", "atari2600",
-    "atari7800", "lynx", "jaguar", "virtualboy", "wonderswan", "ngp", "msx", "coleco"
+    "atari7800", "lynx", "jaguar", "virtualboy", "wonderswan", "ngp", "msx", "coleco",
+    "zxspectrum", "atari5200", "vectrex", "x68000", "naomi", "amstradcpc"
   ],
   "sources": [
     {
@@ -91,7 +92,7 @@
     { "id": "ppsspp", "name": "PPSSPP", "license": "GPL-2.0-or-later", "libraryName": "PPSSPP", "systems": ["psp"],
       "saves": { "layout": "learned", "roots": ["{engine_home}/saves/{library_name}/PSP/SAVEDATA"], "depth": 1 }
     },
-    { "id": "flycast", "name": "Flycast", "license": "GPL-2.0-only", "libraryName": "Flycast", "systems": ["dreamcast"],
+    { "id": "flycast", "name": "Flycast", "license": "GPL-2.0-only", "libraryName": "Flycast", "systems": ["dreamcast", "naomi"],
       "options": { "flycast_per_content_vmus": "All VMUs" },
       "saves": {
         "layout": "learned",
@@ -112,6 +113,12 @@
     { "id": "mednafen_wswan", "name": "Beetle WonderSwan", "license": "GPL-2.0", "systems": ["wonderswan"] },
     { "id": "mednafen_ngp", "name": "Beetle NeoPop", "license": "GPL-2.0", "systems": ["ngp"] },
     { "id": "bluemsx", "name": "blueMSX", "license": "GPL-2.0", "systems": ["msx", "coleco"] },
-    { "id": "gearcoleco", "name": "Gearcoleco", "license": "GPL-3.0", "systems": ["coleco"] }
+    { "id": "gearcoleco", "name": "Gearcoleco", "license": "GPL-3.0", "systems": ["coleco"] },
+    { "id": "fuse", "name": "Fuse", "license": "GPL-3.0", "systems": ["zxspectrum"] },
+    { "id": "a5200", "name": "a5200", "license": "GPL-2.0", "systems": ["atari5200"] },
+    { "id": "atari800", "name": "Atari800", "license": "GPL-2.0", "systems": ["atari5200"] },
+    { "id": "vecx", "name": "vecx", "license": "GPL-3.0", "systems": ["vectrex"] },
+    { "id": "px68k", "name": "PX68k", "license": "PX68k (non-commercial)", "systems": ["x68000"] },
+    { "id": "cap32", "name": "Caprice32", "license": "GPL-2.0", "systems": ["amstradcpc"] }
   ]
 }

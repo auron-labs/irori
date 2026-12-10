@@ -65,8 +65,10 @@ pub struct RomEntry {
 /// standalone IWADs; 5: local eXo collections; 6: require `.iso.gz` for PS2
 /// and exclude `.tar.*` compound archives; 7: Redump/No-Intro folder
 /// matching, RVZ/WIA headers, CHD content sniffing, Genesis `.bin`, zipped
-/// single ROMs, new CD/cartridge systems, and per-folder overrides).
-pub const DETECTION_RULES: u32 = 7;
+/// single ROMs, new CD/cartridge systems, and per-folder overrides; 8:
+/// ZX Spectrum, Atari 5200, Vectrex, X68000, NAOMI, Xbox 360, Amstrad CPC
+/// header disambiguation against Apple IIGS, and ES-DE folder aliases).
+pub const DETECTION_RULES: u32 = 8;
 
 /// What a file was detected as last time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,6 +146,9 @@ pub fn scan(
                 FolderScanSummary::new(root, root, hint, overridden),
             );
             let mut stack = vec![(root.clone(), hint, overridden, 0usize)];
+            // Files a cue sheet or playlist lists, in its folder or below; a
+            // folder is scanned before its subfolders.
+            let mut owned: HashSet<PathBuf> = HashSet::new();
             while let Some((dir, hint, dir_overridden, depth)) = stack.pop() {
                 scan_dir(
                     &dir,
@@ -157,6 +162,7 @@ pub fn scan(
                     &mut out,
                     &mut folder_reports,
                     &mut stack,
+                    &mut owned,
                 );
                 progress(out.entries.len());
             }
@@ -208,6 +214,7 @@ fn scan_dir(
     out: &mut Scanned,
     folder_reports: &mut BTreeMap<PathBuf, FolderScanSummary>,
     stack: &mut Vec<(PathBuf, Option<&'static System>, bool, usize)>,
+    owned: &mut HashSet<PathBuf>,
 ) {
     let read = match std::fs::read_dir(dir) {
         Ok(read) => read,
@@ -271,6 +278,7 @@ fn scan_dir(
                     playlists,
                     out,
                     folder_reports,
+                    owned,
                 );
             }
             return;
@@ -328,6 +336,7 @@ fn scan_dir(
         playlists,
         out,
         folder_reports,
+        owned,
     );
 
     if depth < MAX_DEPTH {
@@ -359,9 +368,9 @@ fn scan_files(
     playlists: &Path,
     out: &mut Scanned,
     folder_reports: &mut BTreeMap<PathBuf, FolderScanSummary>,
+    owned: &mut HashSet<PathBuf>,
 ) {
     // Files a cue sheet or playlist lists are not games of their own.
-    let mut owned: HashSet<PathBuf> = HashSet::new();
     for (path, _, _) in &files {
         match extension(path).as_deref() {
             Some("cue") => owned.extend(cue_tracks(path)),
@@ -374,7 +383,7 @@ fn scan_files(
     let hint_id = hint.map(|s| s.id.as_str());
     let mut candidates = Vec::new();
     for (path, size, mtime) in files {
-        if owned.contains(&path) {
+        if owned.remove(&path) {
             continue;
         }
         let (system, reason) = match previous.get(&path) {
@@ -681,6 +690,20 @@ fn folder_game(system: &System, folder: &Path, top: &Path, root: &Path) -> Optio
     })
 }
 
+/// Join a relative track/playlist reference onto `dir`, normalising `/` and
+/// `\` separators and dropping redundant `.` segments so lookups match paths
+/// produced by `read_dir` across platforms.
+fn join_owned_rel(dir: &Path, entry: &str) -> PathBuf {
+    let mut path = dir.to_path_buf();
+    for part in entry.split(['/', '\\']) {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        path.push(part);
+    }
+    path
+}
+
 /// Track files a cue sheet lists.
 fn cue_tracks(cue: &Path) -> Vec<PathBuf> {
     let Ok(text) = std::fs::read_to_string(cue) else {
@@ -695,7 +718,7 @@ fn cue_tracks(cue: &Path) -> Vec<PathBuf> {
                 Some(r) => r.split('"').next()?,
                 None => rest.split_whitespace().next()?,
             };
-            Some(dir.join(name))
+            Some(join_owned_rel(dir, name))
         })
         .collect()
 }
@@ -720,7 +743,7 @@ fn gdi_tracks(gdi: &Path) -> Vec<PathBuf> {
                 Some(r) => r.split('"').next()?,
                 None => rest.split_whitespace().next()?,
             };
-            (!name.is_empty()).then(|| dir.join(name))
+            (!name.is_empty()).then(|| join_owned_rel(dir, name))
         })
         .collect()
 }
@@ -734,7 +757,7 @@ fn playlist_entries(m3u: &Path) -> Vec<PathBuf> {
     text.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| dir.join(l))
+        .map(|l| join_owned_rel(dir, l))
         .collect()
 }
 
