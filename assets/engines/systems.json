@@ -1024,6 +1024,7 @@
         "PS3_GAME",
         "USRDIR"
       ],
+      "folderExtension": "ps3",
       "discFiles": [
         "PS3_DISC.SFB"
       ],
@@ -1092,6 +1093,7 @@
       "layoutFolders": [
         "sce_sys"
       ],
+      "folderExtension": "ps4",
       "looks": [
         "sharp",
         "smooth"
