@@ -42,6 +42,17 @@ pub(super) fn continue_label(state: Option<&SaveState>) -> String {
 }
 
 impl GamePage {
+    #[cfg(test)]
+    pub(crate) fn continue_states(&self) -> &[SaveState] {
+        &self.states
+    }
+
+    /// The "Continue from" entry of Play with..., for the newest save state.
+    #[cfg(test)]
+    pub(crate) fn continue_option(&self) -> Option<irori_core::LaunchOption> {
+        self.continue_option.clone()
+    }
+
     /// Read the game's save states again.
     pub(super) fn load_states(&mut self, cx: &mut Context<Self>) {
         let b = irori_ui::backend(cx);

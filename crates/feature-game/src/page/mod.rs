@@ -9,6 +9,7 @@
 //! ([`GamePage::embedded`]): whole beside its Focus view's covers, or as a
 //! summary in the grid's drawer (`drawer`).
 
+mod about_card;
 mod achievements;
 mod age_rating;
 pub(crate) mod compat;
@@ -25,7 +26,6 @@ mod info;
 mod journal;
 mod kpi;
 mod left_off;
-mod media;
 mod menu;
 mod news;
 mod overlay;
@@ -118,7 +118,7 @@ pub(super) fn main_column_rem(page_rem: f32) -> f32 {
 
 pub use achievements::AchievementFilter;
 #[cfg(test)]
-pub(crate) use menu::{MenuOptions, build_menu, rating_submenu};
+pub(crate) use menu::{MenuOptions, build_menu};
 pub use menu::{game_menu, recent_game_menu};
 use overlay::EosOverlayPanel;
 
@@ -206,6 +206,7 @@ pub(crate) fn section_title(text: impl Into<SharedString>, color: Hsla) -> Div {
 pub enum InfoTab {
     About,
     Achievements,
+    Dlc,
     Compatibility,
     Requirements,
     News,
@@ -281,6 +282,9 @@ pub struct GamePage {
     /// change.
     possible_copies: Vec<Arc<GameInfo>>,
     tab: InfoTab,
+    /// Whether the user picked `tab`. Until they do, the page shows the
+    /// leftmost tab, which changes as achievements, DLC and the rest load.
+    tab_chosen: bool,
     launch_pending: bool,
     /// Commands in flight, keyed by command name (for loading states).
     pending: HashSet<&'static str>,
@@ -304,6 +308,10 @@ pub struct GamePage {
     /// Bottom edge of the "More actions" trigger button in window coordinates,
     /// updated during trigger prepaint so the dropdown sizes to the room below.
     more_anchor_bottom: Rc<Cell<Option<Pixels>>>,
+    /// The About card's full description height, as last laid out.
+    about_height: Rc<Cell<Option<Pixels>>>,
+    /// Whether the About card shows its whole description.
+    about_expanded: bool,
     /// Whether the sticky bar showed at the last check.
     sticky: bool,
     /// The whole changelog is shown, not just its latest entries.
@@ -312,10 +320,6 @@ pub struct GamePage {
     trailer: Option<Entity<irori_ui::trailer::TrailerPlayer>>,
     /// Index currently selected in `trailer`.
     trailer_index: usize,
-    /// Item currently shown in the unified Cinema Media stage.
-    media_selection: media::MediaSelection,
-    /// Every trailer in the media rail is shown, not just the default cap.
-    trailers_expanded: bool,
     /// Whether the inline trailer stage is expanded inside Focus's screenshot strip.
     focus_trailer_expanded: bool,
     /// Every Steam tag chip is shown, not just the strongest.
@@ -477,6 +481,7 @@ impl GamePage {
             measured_size: None,
             possible_copies: Vec::new(),
             tab: InfoTab::About,
+            tab_chosen: false,
             launch_pending: false,
             pending: HashSet::new(),
             image_cache: LruImageCache::with_budget(48, GAME_PAGE_IMAGE_BUDGET_BYTES, cx),
@@ -490,14 +495,14 @@ impl GamePage {
             header_height: Rc::new(Cell::new(px(0.))),
             page_width: Rc::new(Cell::new(px(0.))),
             more_anchor_bottom: Rc::new(Cell::new(None)),
+            about_height: Rc::new(Cell::new(None)),
+            about_expanded: false,
             sticky: false,
             changelog_expanded: false,
             tags_expanded: false,
             viewer: None,
             trailer: None,
             trailer_index: 0,
-            media_selection: media::MediaSelection::Trailer(0),
-            trailers_expanded: false,
             focus_trailer_expanded: false,
             viewer_focus: cx.focus_handle(),
             viewer_strip: ScrollHandle::new(),
@@ -540,17 +545,6 @@ impl GamePage {
     /// Current title (override applied), if the game is known.
     pub fn title(&self) -> Option<SharedString> {
         self.game.as_ref().map(|g| g.title.clone().into())
-    }
-
-    /// The "Continue from" entry of Play with..., for the newest save state.
-    #[cfg(test)]
-    pub(crate) fn continue_states(&self) -> &[irori_core::SaveState] {
-        &self.states
-    }
-
-    #[cfg(test)]
-    pub(crate) fn continue_option(&self) -> Option<LaunchOption> {
-        self.continue_option.clone()
     }
 
     /// The launch option Play uses.
@@ -636,6 +630,7 @@ impl GamePage {
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.extra = Load::from_result(result);
+                this.about_height.set(None);
                 this.refresh_pc_check();
                 this.sync_trailer(Some(window), cx);
                 cx.notify();
@@ -665,6 +660,7 @@ impl GamePage {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
                 this.achievements = Load::from_result(result);
+                // `render_body` falls back to the first tab there is.
                 if this.tab == InfoTab::Achievements && !this.has_achievements() {
                     this.tab = InfoTab::About;
                 }
@@ -950,16 +946,27 @@ impl GamePage {
     }
 
     pub(super) fn select_tab(&mut self, tab: InfoTab, window: &mut Window, cx: &mut Context<Self>) {
+        self.tab_chosen = true;
         if self.tab == tab {
             return;
         }
         self.tab = tab;
+        self.load_tab_data(tab, window, cx);
+        cx.notify();
+    }
+
+    /// Fetch what `tab` shows that the page doesn't load up front.
+    pub(super) fn load_tab_data(
+        &mut self,
+        tab: InfoTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if tab == InfoTab::Extras {
             self.load_extras(window, cx);
         } else if tab == InfoTab::News {
             self.load_news(false, window, cx);
         }
-        cx.notify();
     }
 
     fn step_tab(&mut self, delta: isize, window: &mut Window, cx: &mut Context<Self>) {
@@ -1050,11 +1057,9 @@ impl Render for GamePage {
                     ),
             );
         };
-        let art = game
-            .hero_art()
-            .or_else(|| game.wide_cover_art())
-            .map(str::to_owned);
+        // Not the banner's art, so the banner stands out from the blur.
         if self.panel == Some(GamePanel::Drawer) {
+            let art = game.backdrop_art().map(str::to_owned);
             let reduce_t = irori_ui::theme::reduce_transparency(cx);
             self.ink =
                 BackdropInk::of_panel_backed((!reduce_t).then_some(art.as_deref()).flatten(), cx);
@@ -1069,6 +1074,13 @@ impl Render for GamePage {
                 .children(backdrop)
                 .child(self.render_drawer(&game, window, cx));
         }
+        // The full page can use a screenshot; the library draws Focus mode's
+        // backdrop from `backdrop_art` itself.
+        let art = match self.panel {
+            None => screenshots::backdrop_art(&game, self.screenshots_slice()),
+            Some(_) => game.backdrop_art(),
+        }
+        .map(str::to_owned);
         let reduce_t = irori_ui::theme::reduce_transparency(cx);
         self.ink =
             BackdropInk::of_panel_backed((!reduce_t).then_some(art.as_deref()).flatten(), cx);

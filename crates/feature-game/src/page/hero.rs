@@ -125,10 +125,6 @@ impl GamePage {
                 d.child(game.title.clone()).into_any_element()
             }
         };
-        let (meta, badges) = (
-            self.render_meta_line(game, cx),
-            self.render_compat_badges(game, cx),
-        );
         let store = game
             .system
             .as_deref()
@@ -169,8 +165,8 @@ impl GamePage {
         .w_full()
         .h(px(0.));
         let status = self.render_status_line(game, cx);
-        let kpi = (!is_focus).then(|| self.render_kpi_strip(game, page_rem, compact, cx));
-        let focus_rating = is_focus.then(|| {
+        // The cards below carry playtime and progress, on the page as in Focus.
+        let rating = {
             let (cur, stars) = self.rating_stars("hero-rating-star", &[self.ink.panel], cx);
             let badge: SharedString = if cur > 0 {
                 let (r, m) = (cur.to_string(), MAX_RATING.to_string());
@@ -197,7 +193,7 @@ impl GamePage {
                         .text_color(self.ink.panel_muted)
                         .child(badge),
                 )
-        });
+        };
         let cover_edge = if is_dark {
             gpui_kit::white().opacity(0.14)
         } else {
@@ -212,12 +208,6 @@ impl GamePage {
                 .border_color(cover_edge);
             c.child(GameCover::new(game.clone()).width(rems(cover_w)))
         });
-        let meta_row = (meta.is_some() || !badges.is_empty()).then(|| {
-            let m = meta.map(|s| div().text_sm().text_color(ink.muted).line_clamp(2).child(s));
-            let mut r = h_flex().w_full().items_center().gap_2().flex_wrap();
-            r = r.children(m).children(badges);
-            r
-        });
         let account_pill =
             self.render_account_switcher_pill(game, "hero-account-picker", false, cx);
         let mut act = h_flex().id("game-action-bar").w_full().pt_1();
@@ -228,10 +218,7 @@ impl GamePage {
             .children(primary)
             .children(account_pill);
         let mut id_col = v_flex().flex_1().min_w_0().gap_2p5();
-        id_col = id_col
-            .child(heading)
-            .children(meta_row)
-            .child(act.child(tools).children(focus_rating));
+        id_col = id_col.child(heading).child(act.child(tools).child(rating));
         id_col = id_col.child(marker).children(status);
         let mut main_row = if page_rem < 32. {
             v_flex().items_start().gap_3()
@@ -258,7 +245,7 @@ impl GamePage {
         } else {
             inner.pt_4().pb_6()
         };
-        inner = inner.child(top).child(main_row).children(kpi);
+        inner = inner.child(top).child(main_row);
         let (menu_id, shortcuts) = (self.id.clone(), self.shortcuts_exist);
         let (store_url, page) = (self.store_url(game), cx.entity().downgrade());
         let mut root = div()
@@ -283,7 +270,7 @@ impl GamePage {
         }
         root.child(inner)
             .context_menu(move |menu, window, cx| {
-                let menu = super::menu::build_menu(
+                super::menu::build_menu(
                     menu,
                     &menu_id,
                     super::menu::MenuOptions {
@@ -295,8 +282,7 @@ impl GamePage {
                     },
                     window,
                     cx,
-                );
-                super::menu::rating_submenu(menu, &menu_id, window, cx)
+                )
             })
             .into_any_element()
     }
@@ -492,7 +478,7 @@ impl GamePage {
                             .accessibility_label(t("game.hero.more_actions"))
                             .tooltip(t("game.hero.more_actions"))
                             .dropdown_menu(move |menu, window, cx| {
-                                let menu = super::menu::build_menu(
+                                super::menu::build_menu(
                                     menu,
                                     &menu_id,
                                     super::menu::MenuOptions {
@@ -504,8 +490,7 @@ impl GamePage {
                                     },
                                     window,
                                     cx,
-                                );
-                                super::menu::rating_submenu(menu, &menu_id, window, cx)
+                                )
                             }),
                     )
             })

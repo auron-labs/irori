@@ -970,7 +970,13 @@ fn a_store_pages_trailer_gets_a_stage(cx: &mut TestAppContext) {
     let (_b, handle, page) = open_page(cx, steam.clone());
     let mut vcx = VisualTestContext::from_window(handle, cx);
     vcx.run_until_parked();
-    assert!(vcx.debug_bounds("trailer-stage").is_some());
+    // The screenshots strip offers the trailer; its stage opens on demand.
+    let toggle = vcx
+        .debug_bounds("focus-toggle-trailer")
+        .expect("focus-toggle-trailer");
+    vcx.simulate_click(toggle.center(), gpui_kit::Modifiers::default());
+    vcx.run_until_parked();
+    assert!(vcx.debug_bounds("focus-trailer-stage").is_some());
     cx.update(|cx| {
         assert!(page.read(cx).has_trailer(cx));
         // The palette reaches the open page's player.
@@ -979,12 +985,24 @@ fn a_store_pages_trailer_gets_a_stage(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn toggle_trailer_action_expands_collapsed_stage(cx: &mut TestAppContext) {
+    let steam = steam_game().id();
+    let (_b, handle, _page) = open_page(cx, steam);
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    assert!(vcx.debug_bounds("focus-trailer-stage").is_none());
+    vcx.dispatch_action(crate::ToggleTrailer);
+    vcx.run_until_parked();
+    assert!(vcx.debug_bounds("focus-trailer-stage").is_some());
+}
+
+#[gpui_kit::test]
 fn a_page_without_trailers_has_no_stage(cx: &mut TestAppContext) {
     let gog = test_game().id();
     let (_b, handle, page) = open_page(cx, gog.clone());
     let mut vcx = VisualTestContext::from_window(handle, cx);
     vcx.run_until_parked();
-    assert!(vcx.debug_bounds("trailer-stage").is_none());
+    assert!(vcx.debug_bounds("focus-toggle-trailer").is_none());
     cx.update(|cx| {
         assert!(!page.read(cx).has_trailer(cx));
         assert!(!irori_ui::trailer::has_trailer(&gog, cx));
@@ -996,7 +1014,9 @@ fn achievements_offer_a_guide_only_for_locked_visible_rows(cx: &mut TestAppConte
     let (_b, handle, _page) = open_page(cx, steam_game().id());
     let mut vcx = VisualTestContext::from_window(handle, cx);
     vcx.run_until_parked();
-    let b = vcx.debug_bounds("kpi-achievements").expect("kpi");
+    let b = vcx
+        .debug_bounds("focus-bento-achievements")
+        .expect("achievements card");
     vcx.simulate_click(b.center(), gpui_kit::Modifiers::default());
     vcx.run_until_parked();
     // Rows: one unlocked, one locked, one hidden and still covered.
@@ -1016,7 +1036,9 @@ fn tabbing_to_the_guide_link_reveals_it(cx: &mut TestAppContext) {
     let (_b, handle, _page) = open_page(cx, steam_game().id());
     let mut vcx = VisualTestContext::from_window(handle, cx);
     vcx.run_until_parked();
-    let b = vcx.debug_bounds("kpi-achievements").expect("kpi");
+    let b = vcx
+        .debug_bounds("focus-bento-achievements")
+        .expect("achievements card");
     vcx.simulate_click(b.center(), gpui_kit::Modifiers::default());
     vcx.run_until_parked();
     assert!(vcx.debug_bounds("achievement-guide-shown-1").is_none());
@@ -1035,7 +1057,7 @@ fn tabbing_to_the_guide_link_reveals_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn hero_kpi_badges_tabs_and_cinema_media(cx: &mut TestAppContext) {
+fn hero_cards_badges_tabs_and_screenshots(cx: &mut TestAppContext) {
     let hltb = crate::HowLongToBeat {
         main: Some(11.),
         main_extra: Some(14.),
@@ -1054,14 +1076,13 @@ fn hero_kpi_badges_tabs_and_cinema_media(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     let expected = [
         "game-hero-banner",
-        "game-kpi-strip",
-        "kpi-playtime",
-        "kpi-achievements",
-        "kpi-hltb",
-        "kpi-rating",
+        "focus-bento-grid",
+        "focus-bento-playtime",
+        "focus-bento-achievements",
+        "focus-bento-hltb",
+        "hero-rating-pill",
         "game-install-setup",
-        "game-media-card",
-        "trailer-stage",
+        "focus-screenshots-strip",
         "hero-badge-deck",
     ];
     for sel in expected {
@@ -1069,7 +1090,7 @@ fn hero_kpi_badges_tabs_and_cinema_media(cx: &mut TestAppContext) {
     }
     assert!(
         vcx.debug_bounds("game-hltb-card").is_none(),
-        "HowLongToBeat is consolidated into kpi-hltb instead of duplicated in the inspector"
+        "HowLongToBeat is consolidated into focus-bento-hltb instead of duplicated in the inspector"
     );
     let click = |vcx: &mut VisualTestContext, sel: &'static str| {
         let b = vcx.debug_bounds(sel).expect(sel);
@@ -1079,7 +1100,7 @@ fn hero_kpi_badges_tabs_and_cinema_media(cx: &mut TestAppContext) {
     let tab = |vcx: &mut VisualTestContext| vcx.update(|_, cx| page.read(cx).active_tab());
     click(&mut vcx, "hero-badge-protondb");
     assert_eq!(tab(&mut vcx), crate::InfoTab::Compatibility);
-    click(&mut vcx, "kpi-achievements");
+    click(&mut vcx, "focus-bento-achievements");
     assert_eq!(tab(&mut vcx), crate::InfoTab::Achievements);
     for (k, exp) in [
         ("pagedown", crate::InfoTab::Compatibility),
@@ -1089,8 +1110,22 @@ fn hero_kpi_badges_tabs_and_cinema_media(cx: &mut TestAppContext) {
         vcx.run_until_parked();
         assert_eq!(tab(&mut vcx), exp);
     }
-    click(&mut vcx, "media-shot-0");
-    assert!(vcx.debug_bounds("media-screenshot-stage").is_some());
+    // The screenshots sit below the cards: scroll to them.
+    let banner = vcx
+        .debug_bounds("game-hero-banner")
+        .expect("game-hero-banner");
+    vcx.simulate_event(gpui_kit::ScrollWheelEvent {
+        position: banner.center(),
+        delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(
+            gpui_kit::px(0.),
+            gpui_kit::px(-600.),
+        )),
+        modifiers: Default::default(),
+        touch_phase: gpui_kit::TouchPhase::Moved,
+    });
+    vcx.run_until_parked();
+    click(&mut vcx, "focus-shot-0");
+    assert!(vcx.debug_bounds("screenshot-viewer").is_some());
 }
 
 #[gpui_kit::test]
@@ -1253,6 +1288,20 @@ fn play_with_offers_the_cloud_without_launching_or_remembering_it(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn a_rom_update_leaves_the_emulator_choice_to_more_actions(cx: &mut TestAppContext) {
+    let id = rom_game(Path::new("/")).id();
+    let (_b, _handle, page) = open_page(cx, id.clone());
+    assert!(cx.read(|cx| page.read(cx).offers_play_menu(cx)));
+
+    // Update takes Play's place, and with it the ▾ menu.
+    cx.update(|cx| {
+        let library = irori_ui::models(cx).library.clone();
+        library.update(cx, |l, _| l.updates = Arc::new([id].into()));
+    });
+    assert!(!cx.read(|cx| page.read(cx).offers_play_menu(cx)));
+}
+
+#[gpui_kit::test]
 fn a_game_that_cannot_run_here_plays_in_the_cloud(cx: &mut TestAppContext) {
     let launched_before = LAUNCHED_FROM.lock().unwrap().len();
     let (_b, handle, page) = open_page(cx, cloud_game().id());
@@ -1403,7 +1452,7 @@ fn more_actions_dropdown_stays_within_visible_bounds_below_trigger(cx: &mut Test
     vcx.dispatch_keystroke(handle, Keystroke::parse("escape").expect("escape"));
     vcx.run_until_parked();
 
-    // Render the exact `build_menu` + `rating_submenu` output inside a Popover
+    // Render the exact `build_menu` output inside a Popover
     // anchored at the same vertical position as the hero's More actions button
     // so we can assert its painted bounds stay below the trigger and inside
     // `visible_bounds(window)`.
@@ -1446,7 +1495,7 @@ fn more_actions_dropdown_stays_within_visible_bounds_below_trigger(cx: &mut Test
                 let menu_id = id.clone();
                 let anchor_bottom = trigger.bottom();
                 let menu = PopupMenu::build(window, cx, move |menu, window, cx| {
-                    let menu = crate::page::build_menu(
+                    crate::page::build_menu(
                         menu,
                         &menu_id,
                         crate::page::MenuOptions {
@@ -1458,8 +1507,7 @@ fn more_actions_dropdown_stays_within_visible_bounds_below_trigger(cx: &mut Test
                         },
                         window,
                         cx,
-                    );
-                    crate::page::rating_submenu(menu, &menu_id, window, cx)
+                    )
                 });
                 cx.new(|_| MenuHost {
                     menu,
