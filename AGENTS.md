@@ -74,6 +74,19 @@ Mandatory for all new code:
 7. File size, submodule splits, and lint hygiene. Split `.rs` modules before they grow past roughly 600 to 800 lines using a thin `<module>.rs` facade plus `<module>/*.rs` submodules, and place `#[cfg(test)] mod tests;` in `<module>/tests.rs` for modules past roughly 300 lines. `.github/scripts/check_agent_docs.py` hard-enforces an 800-line ceiling for new non-test `.rs` modules and the ratchet in `.github/scripts/large_rs_baseline.json` (never grow past baseline, and remove a file's baseline entry as soon as a split brings it to 800 lines or fewer). Keep PRs focused and reviewable (PRs adding more than 1,500 lines across `*.rs` files are tagged `large-pr` automatically without blocking CI), and run `check_agent_docs.py` whenever adding, splitting, moving, or renaming files or crates. Workspace lints enforce `unsafe_code = "forbid"` by default, deny `dbg_macro`, `todo`, `unimplemented`, and `unwrap_used`, and warn on `large_futures` (`future-size-threshold = 12288` in `clippy.toml` so Linux catches borderline futures with `Box::pin(...)` before Windows MSVC crosses 16 KiB) and `needless_collect`. Every new `#[allow(dead_code)]` or `#[allow(clippy::...)]` requires an inline justification comment. Document invariants, protocol/OS constraints, and non-obvious traps in `//!` at every first-party crate entrypoint (`crates/*/src/{lib,main}.rs`, enforced by `check_agent_docs.py`) and in complex domain/protocol modules; omit comments that repeat names/types or narrate git history.
 8. Offline cross-platform tests. Every bug fix requires a regression test that fails without the fix. Never touch the real network, real user accounts, real keyring, or `$HOME` (use `tempfile` and `Paths::init(Paths::under(tmp))`). Keep every change building and passing tests on Linux, macOS, and Windows CI, including `packaging/test_*.py` (gate OS-specific shell scripts, symlinks, or tool checks with `sys.platform`, `os.name`, and `shutil.which`) and `cfg!(windows)` / `#[cfg(windows)]` branches (never inspect host `SystemRoot` or host registry when scanning a Wine or Proton prefix). Tests sharing `Paths::init` files (such as `userdata.json`) or process-global state must serialize mutations, clean up on `Drop`, and never depend on local CPU speed against background workers.
 
+## Minimal, low-noise UI design ("Less is more")
+
+- Let visual hierarchy, labels, icons, and live values carry meaning; omit section intros, decorative
+  subtitles, and helper paragraphs whenever a control or screen is self-evident.
+- Keep buttons, tabs, and field labels to 1 to 3 words (verb or verb + noun) and avoid repeating the
+  same concept across heading, subtitle, tooltip, and status badge.
+- Add at most one short plain-language sentence of helper copy only when a setting is non-obvious;
+  push secondary detail into tooltips, disclosures, or sub-dialogs instead of cluttering the main view.
+- Limit empty states and inline banners to one short line plus an optional single action (no walls of
+  text, onboarding prose, or marketing filler).
+- Keep explicit, concise consequence copy on destructive actions (uninstall, delete saves/prefixes),
+  script consent, and actionable errors (what failed and the recovery step).
+
 ## On-demand documentation
 
 Load only the document or skill that matches your task:
