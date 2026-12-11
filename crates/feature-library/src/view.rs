@@ -40,8 +40,8 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, EventEmitter, ExternalPaths, FocusHandle,
-    Focusable, InteractiveElement as _, IntoElement, KeyDownEvent, Keystroke, ParentElement as _,
-    Pixels, Render, SharedString, Size, Styled as _, Subscription, Window, canvas, div, px, rems,
+    Focusable, InteractiveElement as _, IntoElement, Keystroke, ParentElement as _, Pixels, Render,
+    SharedString, Size, Styled as _, Subscription, Window, canvas, div, px, rems,
 };
 use irori_core::settings::{
     CoverShape, Density, FocusCoverSize, FocusSidebarMode, LibraryBackground, LibraryLayout,
@@ -85,12 +85,14 @@ pub struct LibraryView {
     grid_focus: FocusHandle,
     nav_focus: gamepad_nav::LibraryNavFocus,
     search: Entity<InputState>,
+    pub(super) search_open: bool,
     filters: Entity<FilterModel>,
     filters_panel: Entity<FiltersPanel>,
     pub(super) filters_open: bool,
     pub(super) look_open: bool,
     look_tab: look::LookTab,
     pub(super) tabs_manager_open: bool,
+    pub(super) tabs_manager_menu_open: Option<String>,
     tile_slider: Entity<SliderState>,
     scroll: VirtualListScrollHandle,
     images: Entity<LruImageCache>,
@@ -102,9 +104,6 @@ pub struct LibraryView {
     /// `None` while custom Filters-popover criteria are active.
     pub(super) active_tab: Option<crate::views::TabKey>,
     layout: LibraryLayout,
-    /// Last non-Focus layout chosen (`Grid` or `List`), restored when switching
-    /// from `Focus` back to `Browse` in the Display studio popover.
-    pub(super) last_browse_layout: LibraryLayout,
     /// The view the user chose (`libraryLayout` or the active tab's saved
     /// layout); `layout` differs from it while `libraryAutoLayout` switched
     /// with the window's width.
@@ -247,10 +246,6 @@ impl LibraryView {
         let focus_sidebar_mode = initial_prefs
             .focus_sidebar_mode
             .unwrap_or(ui.library_focus_sidebar_mode);
-        let last_browse_layout = match initial_layout {
-            LibraryLayout::List => LibraryLayout::List,
-            LibraryLayout::Grid | LibraryLayout::Focus => LibraryLayout::Grid,
-        };
         let focus_list_rem = ui.library_focus_list_width;
         let tile_slider = cx.new(|_| {
             SliderState::new()
@@ -300,9 +295,6 @@ impl LibraryView {
                     // Switched from elsewhere (Settings → Appearance).
                     this.chosen_layout = ui.library_layout;
                     this.layout = ui.library_layout;
-                    if matches!(ui.library_layout, LibraryLayout::Grid | LibraryLayout::List) {
-                        this.last_browse_layout = ui.library_layout;
-                    }
                     this.scroll_to_focused();
                 }
                 if prev.cover_shape != ui.cover_shape && tab_prefs.cover_shape.is_none() {
@@ -353,10 +345,17 @@ impl LibraryView {
                 |this, state, event, window, cx| match event {
                     InputEvent::Change => {
                         let query = state.read(cx).value().to_string();
+                        if !query.is_empty() && !this.search_open {
+                            this.search_open = true;
+                        }
                         this.filters
                             .update(cx, |m, cx| m.update(|f| f.query = query, cx));
                     }
                     InputEvent::PressEnter { .. } => this.enter_results(window, cx),
+                    InputEvent::Blur if state.read(cx).value().is_empty() && this.search_open => {
+                        this.search_open = false;
+                        cx.notify();
+                    }
                     _ => {}
                 },
             ),
@@ -375,17 +374,20 @@ impl LibraryView {
             ),
         ];
 
+        let search_open = !filters.read(cx).filter().query.is_empty();
         let mut view = Self {
             focus_handle: cx.focus_handle(),
             grid_focus,
             nav_focus,
             search,
+            search_open,
             filters,
             filters_panel,
             filters_open: false,
             look_open: crate::take_pending_open_look(cx),
             look_tab: look::LookTab::Layout,
             tabs_manager_open: false,
+            tabs_manager_menu_open: None,
             tile_slider,
             scroll: VirtualListScrollHandle::new(),
             images: LruImageCache::with_budget(IMAGE_CACHE_CAPACITY, GRID_IMAGE_BUDGET_BYTES, cx),
@@ -394,7 +396,6 @@ impl LibraryView {
             found_sources: None,
             active_tab,
             layout: initial_layout,
-            last_browse_layout,
             chosen_layout: initial_layout,
             auto_wide: None,
             cover_shape,
@@ -642,11 +643,6 @@ impl LibraryView {
         cx.notify();
     }
 
-    /// Move keyboard focus to the search field.
-    pub fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.search.update(cx, |s, cx| s.focus(window, cx));
-    }
-
     /// Whether the active layout currently displays compatibility badges.
     pub(super) fn compat_active(&self) -> bool {
         match self.layout {
@@ -755,30 +751,6 @@ impl LibraryView {
         }
     }
 
-    /// Type to search: a printable key the grid or list doesn't use itself
-    /// moves to the search field and adds its character to the query.
-    fn type_to_search(
-        &mut self,
-        event: &KeyDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.grid_focus.is_focused(window) {
-            return;
-        }
-        let Some(text) = typed_search_text(&event.keystroke) else {
-            return;
-        };
-        cx.stop_propagation();
-        self.search.update(cx, |s, cx| {
-            // Puts the caret at the end, where the character goes.
-            let query = s.value();
-            s.set_value(query, window, cx);
-            s.focus(window, cx);
-            s.insert(text, window, cx);
-        });
-    }
-
     // ---- rendering --------------------------------------------------------------
 
     /// Whether a separate Refresh / Add game header band exists above the
@@ -881,10 +853,14 @@ impl LibraryView {
             )
             .child({
                 let view = cx.entity().downgrade();
+                let theme = cx.theme();
+                let info_tint = theme.info;
+                let success_tint = theme.success;
+                let warning_tint = theme.warning;
                 h_flex()
                     .items_center()
                     .rounded_full()
-                    .bg(cx.theme().background)
+                    .bg(theme.background)
                     .border_1()
                     .border_color(border)
                     .overflow_hidden()
@@ -892,7 +868,8 @@ impl LibraryView {
                         Button::new("library-add-game")
                             .small()
                             .ghost()
-                            .rounded(px(0.))
+                            .rounded_l_full()
+                            .rounded_r(px(0.))
                             .pl_2p5()
                             .pr_2()
                             .icon(IconName::Plus)
@@ -906,20 +883,30 @@ impl LibraryView {
                         Button::new("library-add-game-more")
                             .small()
                             .ghost()
-                            .rounded(px(0.))
+                            .rounded_r_full()
+                            .rounded_l(px(0.))
                             .px_1p5()
                             .icon(IconName::ChevronDown)
                             .tooltip(t("library.header.more_add_options"))
                             .dropdown_menu(move |mut menu, _, _| {
                                 let view = view.clone();
+                                let row =
+                                    |icon: IconName, tint: gpui_kit::Hsla, label: SharedString| {
+                                        move |_: &mut Window, cx: &mut App| {
+                                            helpers::add_game_menu_row(
+                                                icon,
+                                                tint,
+                                                label.clone(),
+                                                cx,
+                                            )
+                                        }
+                                    };
                                 menu = menu.item(
-                                    PopupMenuItem::element(move |_, _| {
-                                        h_flex()
-                                            .h(rems(2.05))
-                                            .items_center()
-                                            .child(t("library.sideload.scan_folder"))
-                                    })
-                                    .icon(Icon::new(IconName::FolderPlus))
+                                    PopupMenuItem::element(row(
+                                        IconName::FolderPlus,
+                                        info_tint,
+                                        t("library.sideload.scan_folder"),
+                                    ))
                                     .on_click(
                                         |_, window, cx| {
                                             dialogs::folder::open_add_folder_dialog(window, cx)
@@ -929,13 +916,11 @@ impl LibraryView {
                                 if gog_signed_in {
                                     menu =
                                         menu.item(
-                                            PopupMenuItem::element(move |_, _| {
-                                                h_flex()
-                                                    .h(rems(2.05))
-                                                    .items_center()
-                                                    .child(t("library.header.import_installers"))
-                                            })
-                                            .icon(Icon::new(IconName::FolderInput))
+                                            PopupMenuItem::element(row(
+                                                IconName::FolderInput,
+                                                success_tint,
+                                                t("library.header.import_installers"),
+                                            ))
                                             .on_click(move |_, _, cx| {
                                                 view.update(cx, |_, cx| {
                                                     cx.emit(LibraryEvent::RequestImportInstallers)
@@ -945,13 +930,11 @@ impl LibraryView {
                                         );
                                 }
                                 menu.separator().item(
-                                    PopupMenuItem::element(move |_, _| {
-                                        h_flex()
-                                            .h(rems(2.05))
-                                            .items_center()
-                                            .child(t("library.duplicates.open"))
-                                    })
-                                    .icon(Icon::new(IconName::Copy))
+                                    PopupMenuItem::element(row(
+                                        IconName::Copy,
+                                        warning_tint,
+                                        t("library.duplicates.open"),
+                                    ))
                                     .on_click(
                                         |_, window, cx| {
                                             dialogs::duplicates::open_duplicates_dialog(window, cx)
@@ -965,7 +948,7 @@ impl LibraryView {
             .into_any_element()
     }
 
-    fn render_header(&mut self, _window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn render_header(&mut self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let steam_hint = self.render_steam_hint(cx);
         let steam_band = steam_hint.map(|hint| {
             v_flex()
@@ -1030,7 +1013,7 @@ impl LibraryView {
                 .border_color(band_border)
                 .children(steam_band)
                 .children(top_row)
-                .child(self.render_toolbar_block(&filter, tab_actions, cx))
+                .child(self.render_toolbar_block(&filter, tab_actions, window, cx))
                 .child(irori_ui::tour::mark(
                     irori_ui::tour::anchors::LIBRARY_HEADER,
                 ))
@@ -1195,6 +1178,7 @@ impl LibraryView {
                     this.filters_open = false;
                     this.look_open = false;
                     this.tabs_manager_open = false;
+                    this.tabs_manager_menu_open = None;
                     cx.notify();
                 }
             }))
@@ -1285,11 +1269,8 @@ impl LibraryView {
                 .child(irori_ui::tour::mark(irori_ui::tour::anchors::LIBRARY_GAMES));
         // Keep the floating list toolbar and focus resize handle outside
         // `GRID_CONTEXT` / `grid_focus` so their arrow keys are never stolen by
-        // the game grid.
-        let focus_sidebar_header = self.focus_sidebar_owns_narrowing().then(|| {
-            let filter = self.filters.read(cx).filter().clone();
-            self.render_focus_sidebar_header(&filter, cx)
-        });
+        // the game grid. Search and filters live in the unified top bar across
+        // both Browse and Focus modes so the Focus list starts flush at the top.
         let grid_column = v_flex()
             .debug_selector(|| "library-grid-column".into())
             .relative()
@@ -1299,7 +1280,6 @@ impl LibraryView {
                 LibraryLayout::Focus => el.w(rems(self.frame.focus_rem)).flex_shrink_0(),
                 _ => el.flex_1().min_w_0(),
             })
-            .children(focus_sidebar_header)
             .child(
                 div()
                     .relative()
@@ -1313,12 +1293,12 @@ impl LibraryView {
         let drawer = (layout == LibraryLayout::Grid && self.panels.drawer_open)
             .then(|| self.render_drawer(window, cx));
         let focus_page = (layout == LibraryLayout::Focus).then(|| self.render_focus_page(cx));
-        h_flex()
+        let transition_key = format!("library-transition-{:?}-{:?}", layout, self.active_tab);
+        let body = h_flex()
             .id("library-body")
             .relative()
-            .flex_1()
+            .size_full()
             .min_h_0()
-            .w_full()
             .items_start()
             .on_drag_move(cx.listener(Self::on_drawer_drag))
             .on_drag_move(cx.listener(Self::on_focus_drag))
@@ -1326,7 +1306,15 @@ impl LibraryView {
             .child(grid_column)
             .children(focus_handle)
             .children(focus_page)
-            .children(drawer)
+            .children(drawer);
+        div()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .child(irori_ui::motion::fade_in(
+                gpui_kit::ElementId::Name(transition_key.into()),
+                body,
+            ))
             .into_any_element()
     }
 

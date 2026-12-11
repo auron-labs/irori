@@ -24,6 +24,7 @@ mod login;
 mod mod_store;
 mod news;
 mod onboarding;
+mod popovers;
 mod recomps;
 mod romm_folder;
 mod steam_library;

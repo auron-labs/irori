@@ -234,16 +234,19 @@ impl DealsSection {
         let key_saved = cache.ggdeals_key_saved;
         let cache_entity = self.cache.clone();
         let region = active_region(cx);
-        Button::new(ElementId::Name(format!("watch-{mode}-{}", p.id).into()))
+        let selector = format!("watch-{mode}-{}", p.id);
+        Button::new(ElementId::Name(selector.clone().into()))
+            .debug_selector(move || selector.clone())
             .ghost()
-            .small()
+            .xsmall()
+            .rounded_full()
             .icon(if watching {
                 IconName::BellRing
             } else {
                 IconName::Bell
             })
             .selected(watching)
-            .label(if watching {
+            .accessibility_label(if watching {
                 t("manage.deals.watch.active")
             } else {
                 t("manage.deals.watch.action")

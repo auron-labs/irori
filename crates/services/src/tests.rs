@@ -4298,6 +4298,7 @@ fn art_icon_override_sets_and_clears_custom_art_icon_flag() {
         ..Default::default()
     };
     let store: irori_core::DynStore = Arc::new(ListStore {
+        wishlist: Default::default(),
         runner: Runner::Gog,
         games: vec![Arc::new(game.finalize())],
     });

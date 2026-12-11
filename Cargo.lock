@@ -5070,6 +5070,7 @@ dependencies = [
  "gpui-kit",
  "gpui-pre",
  "gpui-pre-platform",
+ "image",
  "irori-amazon",
  "irori-bigpicture",
  "irori-core",

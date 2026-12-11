@@ -262,6 +262,11 @@ pub fn hooks() -> Hooks {
         verify: Some(Arc::new(|id, window, cx| {
             irori_game::ops::verify(&id, window, cx).detach();
         })),
+        prepare_game: Some(Arc::new(|id, window, cx| {
+            if !crate::shell::block_in_viewer_mode(window, cx) {
+                irori_game::ops::prepare_game(&id, window, cx).detach();
+            }
+        })),
         open_mod_store: Some(Arc::new(|id, _w, cx| {
             irori_manage::request_mod_store(Some(id), cx);
             irori_ui::navigate(irori_ui::Route::Stores, cx);
