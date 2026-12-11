@@ -1,202 +1,145 @@
-# Releasing Irori
+<p align="center">
+  <img alt="Irori" src="../assets/brand/irori-glyph.svg" height="56">
+</p>
 
-Two workflows ship Irori:
+<h1 align="center">Releasing Irori</h1>
 
-- **`release.yml`** builds every package and tests that it installs and starts. Pushing a `vX.Y.Z` tag runs it and leaves a **draft** GitHub release with every package, a `SHA256SUMS` file and build attestations. Manual `workflow_dispatch` runs and pull requests labeled `run-release-matrix` run the full matrix without publishing.
-- **`publish.yml`** runs when you publish that draft. It sends the release to each
-  package channel that is switched on. Each channel is off until its repository
-  variable is `true`, so forks and repositories without the secrets skip it.
+<p align="center"><b>From git tag to signed packages across Linux, macOS, and Windows.</b></p>
 
-`packaging/release_manifests.py` writes every channel's manifest from the release's
-files (the AUR's PKGBUILD, the Homebrew cask, the Scoop manifest, the COPR spec, the
-winget manifests and, given the tag's commit, the Flathub manifest), and
-`packaging/test_release_manifests.py` tests them on every PR in `ci.yml`. Pull requests
-labeled `run-release-matrix` (and manual `workflow_dispatch` runs) also exercise, in
-`release.yml`: the COPR source package rebuilt and installed in Fedora
-(`packaging/copr/build.sh`), the AUR PKGBUILD read by `makepkg --printsrcinfo`
-(`packaging/arch/build.sh`), the Windows setup installed with winget's
-`/CHANNEL=winget` switch, the Flatpak built from the manifest Flathub gets, and the
-Windows zip Scoop unpacks.
+<p align="center">
+  <a href="#cutting-a-release"><b>Cut a Release</b></a> ·
+  <a href="#release-artifacts"><b>Artifacts</b></a> ·
+  <a href="#automated-and-hardware-qa-checklist"><b>QA Checklist</b></a> ·
+  <a href="#one-time-channel-setup"><b>Channel Setup</b></a>
+</p>
 
-Irori never updates itself: a package a channel installed is updated by that
-channel's package manager (`irori-services::app_update` tells them apart; see
-[PLATFORMS.md](PLATFORMS.md#new-versions-of-irori)).
+```mermaid
+flowchart LR
+    T["Push tag (vX.Y.Z)"] --> R["release.yml (Build, Smoke, SBOM, SLSA)"]
+    R --> D["Draft GitHub Release"]
+    D --> Q["Hardware QA Matrix"]
+    Q --> P["Publish Release"]
+    P --> C["publish.yml (Repos, Flathub, Brew, Scoop, winget)"]
+```
 
-## Cutting a release
+Two GitHub Actions workflows handle releases:
 
-1. Audit public docs and the website using [.agents/skills/irori-release-website/SKILL.md](../.agents/skills/irori-release-website/SKILL.md): check `git log` since the previous tag and update `website/` (screenshots, copy, feature cards, comparisons, install tabs), `README.md`, and `docs/FEATURES.md` whenever user-facing features, UI screens, or packaging channels changed. Open or merge the `docs/website-release` PR before publishing the release so `https://irori.app` stays current.
-2. Set `version` in the root `Cargo.toml` and the `<release>` in
-   `packaging/linux/app.irori.Irori.metainfo.xml`. Merge that change.
-3. Tag `main` and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. The
-   workflow fails if the tag and the version differ.
-4. Download the draft's packages and run the checks in
-   [PLATFORMS.md](PLATFORMS.md#verification-and-remaining-machine-tests) on real machines.
-5. Generate grouped release notes with `git-cliff` using the root `cliff.toml`
-   (`git-cliff --unreleased --tag vX.Y.Z --strip header` for draft GitHub release
-   notes, or `git-cliff --tag vX.Y.Z --output CHANGELOG.md` for a full changelog),
-   edit the draft notes, and publish the draft. `publish.yml` takes over.
+- [`.github/workflows/release.yml`](../.github/workflows/release.yml) builds every package on a `vX.Y.Z` tag, verifies install and startup, and creates a draft release with `SHA256SUMS`, a CycloneDX SBOM, and SLSA build attestations. Manual `workflow_dispatch` runs and PRs labeled `run-release-matrix` run the full matrix without publishing.
+- [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) runs when the draft is published and pushes to each enabled channel (channels stay off unless their repository variable is `true`, so forks skip publishing cleanly).
 
-To publish a release again (after adding a channel, say), run **Publish** by hand
-with its tag.
+`packaging/release_manifests.py` generates channel manifests (AUR `PKGBUILD`, Homebrew cask, Scoop, COPR, winget, Flathub), tested on code PRs via `packaging/test_release_manifests.py`. PRs labeled `run-release-matrix` also verify `packaging/copr/build.sh`, `packaging/arch/build.sh`, Windows `/CHANNEL=winget`, Flatpak bundle builds, and Scoop zip layout.
 
-## What each release contains
+### How Updates Work (`crates/app-update`)
 
-| File | Built on | Signed when |
-| --- | --- | --- |
-| `Irori-X.Y.Z-linux.tar.gz`, `Irori-X.Y.Z-linux-arm64.tar.gz` | Ubuntu 22.04 (x86-64, arm64) | — |
-| `Irori-X.Y.Z-x86_64.AppImage`, `Irori-X.Y.Z-aarch64.AppImage` (and `.AppImage.zsync` for AppImageUpdate) | Ubuntu 22.04 (x86-64, arm64) | — |
-| `irori_X.Y.Z-1_amd64.deb`, `irori-sign-in_X.Y.Z-1_amd64.deb` (and `_arm64.deb`) | Ubuntu 22.04 (x86-64, arm64) | The apt repository is signed |
-| `irori-X.Y.Z-1.x86_64.rpm`, `irori-sign-in-X.Y.Z-1.x86_64.rpm` (and `.aarch64.rpm`) | Ubuntu 22.04 (x86-64, arm64) | Signed when published to the dnf repository |
-| `irori-X.Y.Z-1-x86_64.pkg.tar.zst`, `irori-sign-in-X.Y.Z-1-x86_64.pkg.tar.zst` | Arch Linux (x86-64 only, as Arch is) | Signed when published to the pacman repository |
-| `Irori-X.Y.Z-linux.flatpak`, `Irori-X.Y.Z-linux-arm64.flatpak` | GNOME 50 SDK (x86-64, arm64) | — |
-| `Irori-X.Y.Z-macos-arm64.dmg` / `-x86_64.dmg` (and `.zip`) | macOS 15 | `MACOS_*` secrets; notarized with the `APPLE_*` secrets too |
-| `Irori-X.Y.Z-windows-setup.exe`, `Irori-X.Y.Z-windows.zip`, `Irori-X.Y.Z-windows-portable.zip` | Windows Server 2022 (x64) | SignPath is configured |
-| `Irori-X.Y.Z-windows-arm64-setup.exe`, `Irori-X.Y.Z-windows-arm64.zip`, `Irori-X.Y.Z-windows-arm64-portable.zip` | Windows 11 (arm64) | SignPath is configured |
+Update delivery matches how Irori was installed (`crates/app-update/src/lib.rs`):
 
-Every architecture builds natively on GitHub's runners (`ubuntu-22.04-arm`,
-`windows-11-arm` for arm64). x86-64 files keep the names they had before arm64
-builds existed, so AppImageUpdate, the package managers and existing links keep
-finding them. The apt and dnf repositories serve both architectures; Scoop and
-winget get both Windows builds; the x64 setup also installs on arm64 Windows,
-where it runs emulated.
-
-Without signing secrets the workflow still builds every package, unsigned. `SHA256SUMS`
-covers every file, and the release job fails when one of the main packages is missing.
-
-The AppImage's tools are pinned in `release.yml`: appimagetool 1.9.1 and the type 2
-runtime `20251108`, each checked against its SHA-256. To move to newer ones, update the
-URLs and the sums together. The AppImage points AppImageUpdate at the release marked
-*latest*, so publishing a release is what offers it to existing AppImages.
-
-## One-time setup
-
-Secrets go under *Settings → Secrets and variables → Actions → Secrets*, variables
-under *Variables*. Never put their values in the repository.
-
-### macOS signing and notarization
-
-Needs an Apple Developer Program membership. Only `v*` tags sign and notarize.
-Pull requests, branches and manual runs build unsigned packages, so a pushed branch can
-never reach the signing keys.
-
-| Secret | Value |
+| Install type | Update path |
 | --- | --- |
-| `MACOS_CERTIFICATE_P12` | Base64 of a *Developer ID Application* certificate and key exported as `.p12` |
-| `MACOS_CERTIFICATE_PASSWORD` | That export's password |
-| `MACOS_SIGN_IDENTITY` | The certificate's name: `Developer ID Application: Name (TEAMID)` |
-| `APPLE_API_KEY_P8` | Base64 of an App Store Connect API key (`AuthKey_….p8`) with the Developer role |
-| `APPLE_API_KEY_ID` | That key's ID |
-| `APPLE_API_ISSUER_ID` | The issuer ID shown above the keys list |
+| Package managers (`apt`, `dnf`, `zypper`, `pacman`, `flatpak`, `winget`, `brew`, `scoop`) | Never overwrites managed files directly. Linux opens a static command in your terminal (`crates/app-update/src/app_update/terminal.rs`); Windows winget (`Channel=winget` in `install.ini`) offers `winget upgrade`. |
+| Standalone (AppImage, Linux `--user` tarball, macOS `.app`, Windows setup/portable) | Verifies `SHA256SUMS` and applies staged updates with rollback via `irori --apply-update` (`crates/app-update/src/self_update.rs`). |
 
-### Windows signing
+## Cutting a Release
 
-[SignPath Foundation](https://signpath.org) signs open-source projects for free.
-Apply with the repository, then create a project with the slug `irori`, a signing
-policy `release-signing`, and two artifact configurations:
-- `executables` (`.signpath/artifact-configurations/executables.xml`): signs
-  `irori.exe` and `irori-sign-in.exe` in a zip;
-- `installer` (`.signpath/artifact-configurations/installer.xml`): signs the
-  `*-setup.exe` in a zip.
+1. Audit `git log` since the last tag and update `website/` and [README.md](../README.md) whenever features, screens, or install channels changed. Merge before tagging so [irori.app](https://irori.app) stays in sync.
+2. Bump `version` in root `Cargo.toml` and add the matching `<release>` entry in `packaging/linux/app.irori.Irori.metainfo.xml`. Merge to `main`.
+3. Tag `main` and push: `git tag vX.Y.Z && git push origin vX.Y.Z` (`release.yml` fails if tag and `Cargo.toml` differ).
+4. Download the draft artifacts and complete the QA checklist below.
+5. Generate release notes with `git-cliff` (`cliff.toml`): `git-cliff --unreleased --tag vX.Y.Z --strip header` (or `--output CHANGELOG.md`), attach the QA matrix, and publish the draft release to trigger `publish.yml`.
 
-Paste the XML into SignPath, and again when it changes here;
-`packaging/test_signpath.py` checks it matches what `release.yml` uploads.
+To re-run channel publishing for an existing tag, trigger **Publish** via `workflow_dispatch` with that tag.
 
-| Kind | Name | Value |
+## Release Artifacts
+
+| File | Built on | Signing |
 | --- | --- | --- |
-| Secret | `SIGNPATH_API_TOKEN` | A SignPath CI user's API token |
-| Variable | `SIGNPATH_ORGANIZATION_ID` | Your SignPath organization ID |
+| `Irori-X.Y.Z-linux.tar.gz`, `-linux-arm64.tar.gz` | Ubuntu 22.04 (`x86_64`, `arm64`) | `SHA256SUMS` + SLSA |
+| `Irori-X.Y.Z-x86_64.AppImage`, `-aarch64.AppImage` (+ `.zsync`) | Ubuntu 22.04 (`x86_64`, `arm64`) | `SHA256SUMS` + SLSA |
+| `irori_X.Y.Z-1_amd64.deb`, `irori-sign-in_X.Y.Z-1_amd64.deb` (+ `_arm64.deb`) | Ubuntu 22.04 (`x86_64`, `arm64`) | GPG-signed `apt` repo |
+| `irori-X.Y.Z-1.x86_64.rpm`, `irori-sign-in-X.Y.Z-1.x86_64.rpm` (+ `.aarch64.rpm`) | Ubuntu 22.04 (`x86_64`, `arm64`) | GPG-signed `dnf` repo |
+| `irori-X.Y.Z-1-x86_64.pkg.tar.zst`, `irori-sign-in-X.Y.Z-1-x86_64.pkg.tar.zst` | Arch Linux (`x86_64`) | GPG-signed `pacman` repo |
+| `Irori-X.Y.Z-linux.flatpak`, `-linux-arm64.flatpak` | GNOME 50 SDK (`x86_64`, `arm64`) | Signed by Flathub |
+| `Irori-X.Y.Z-macos-arm64.dmg`, `-x86_64.dmg` (+ `.zip`) | macOS 15 (`arm64`, `intel`) | Apple Developer ID + notarized |
+| `Irori-X.Y.Z-windows-setup.exe`, `.zip`, `-portable.zip` | Windows Server 2022 (`x64`) | SignPath (when enabled) |
+| `Irori-X.Y.Z-windows-arm64-setup.exe`, `.zip`, `-portable.zip` | Windows 11 (`arm64`) | SignPath (when enabled) |
 
-### apt, dnf, zypper and pacman repositories
+AppImage tooling in `.github/workflows/release.yml` pins `appimagetool` `1.9.1` and type-2 runtime `20251108` with SHA-256 verification; update URLs and hashes together when bumping them.
 
-Served at `https://packages.irori.app` (`apt/`, `rpm/`, `arch/`, and `install.sh` from `packaging/install-linux.sh`) from this
-repository's GitHub Pages (`PACKAGES_URL` in `publish.yml`).
+## Automated and Hardware QA Checklist
 
-1. Verify `irori.app` for the organization (*Organization settings → Pages →
-   Add a domain*, a `TXT` record), so no other account can serve Pages on its
-   subdomains.
-2. DNS for `irori.app`: a `CNAME` record from `packages` to `irori-app.github.io`,
-   not proxied, so GitHub can issue its certificate.
-3. *Settings → Pages*: **Source** = **GitHub Actions**, **Custom domain** =
-   `packages.irori.app`, then **Enforce HTTPS** once the certificate is issued.
-4. *Settings → Environments → github-pages*: allow the `v*` tag pattern besides
-   `main`, because `publish.yml` runs from the release's tag.
-5. Make a signing key with no passphrase, used only for this. RSA, because
-   older `rpm` releases (openSUSE Leap, for one) cannot verify ed25519
-   signatures: `gpg --quick-gen-key "Irori packages" rsa4096 sign never`.
-   Keep a backup of the private key outside GitHub.
-6. Secret `PACKAGES_GPG_PRIVATE_KEY`: `gpg --armor --export-secret-keys <fingerprint>`.
-7. Variable `PUBLISH_PACKAGE_REPOSITORIES` = `true`.
+Attach a copy of this checklist to every release note, marking each target as tested or `Not tested on physical hardware`.
 
-Users then follow the instructions on that page (`index.html`). Each release
-replaces the repositories, which hold the latest version only.
+### Automated Checks
 
-### AUR (`irori-bin`, `irori-sign-in-bin`)
+- [ ] `cargo fmt --all -- --check`
+- [ ] `cargo clippy --locked --workspace --all-targets --profile ci -- -D warnings`
+- [ ] `xvfb-run -a cargo test --locked --workspace --no-fail-fast --profile ci`
+- [ ] `cargo deny check`
+- [ ] `python3 -m unittest discover -s packaging -p "test_*.py"`
+- [ ] `python3 -m unittest discover -s .github/scripts -p "test_*.py"` and `python3 .github/scripts/check_agent_docs.py`
+- [ ] `appstreamcli validate --pedantic --explain packaging/linux/app.irori.Irori.metainfo.xml`
+- [ ] `flatpak-builder-lint appstream packaging/linux/app.irori.Irori.metainfo.xml` and `flatpak-builder-lint manifest packaging/flatpak/app.irori.Irori.yml` (generate `packaging/flatpak/cargo-sources.json` via `flatpak-cargo-generator.py` first, then remove the untracked JSON)
+- [ ] `sha256sum -c SHA256SUMS` and `gh attestation verify <artifact> --repo irori-app/irori`
 
-Off for now: AUR registration is closed, and Arch users install from the pacman
-repository above. The `aur` job in `publish.yml` stays ready for when it reopens, and
-pull requests check its PKGBUILD with `makepkg --printsrcinfo`.
+### Physical Hardware Smoke Matrix
 
-1. Create an AUR account and add an SSH key to it.
-2. Secret `AUR_SSH_PRIVATE_KEY`: that key's private half.
-3. Variable `AUR_COMMIT_EMAIL`: the address commits to the AUR use.
-4. Variable `PUBLISH_AUR` = `true`.
+| Platform | Target / Package | Status | Notes |
+| --- | --- | --- | --- |
+| 🐧 Linux (Wayland / X11) | AppImage / tarball / `.deb` / `.rpm` / Arch | Not tested yet | Distro, compositor, GPU, `16:9` / `21:9` / `32:9` |
+| 🐧 Linux (Flatpak) | `.flatpak` (`x86_64`) | Not tested yet | `flatpak-spawn --host`, tray, game launch |
+| 🎮 Steam Deck (`1280x800` `16:10`) | `.flatpak` or AppImage in Game Mode | Not tested yet | Big Picture auto-open, 100%-200% scale, D-pad focus |
+| 🍎 macOS (Apple Silicon) | Signed and notarized `.dmg` | Not tested yet | Gatekeeper, CrossOver / GPTK / Wine launch |
+| 🍎 macOS (Intel) | Signed and notarized `.dmg` | Not tested yet | Or `Not tested on physical hardware` |
+| 🪟 Windows 11 (`x64`) | Setup `.exe` and portable `.zip` | Not tested yet | Per-user install, `irori://` handler, clean uninstall |
+| 🪟 Windows 11 (`arm64`) | `windows-arm64-setup.exe` | Not tested on physical hardware | CI smoke only unless physically tested |
 
-### Homebrew and Scoop
+### Core Smoke Scenarios
 
-1. Create the repositories `<owner>/homebrew-tap` and `<owner>/scoop-bucket`.
-2. Give each a deploy key with write access (*Settings → Deploy keys*), and store
-   the private halves as the secrets `HOMEBREW_TAP_DEPLOY_KEY` and
-   `SCOOP_BUCKET_DEPLOY_KEY`. A deploy key can push to its one repository only.
-3. Variables `PUBLISH_HOMEBREW` = `true` and `PUBLISH_SCOOP` = `true`.
+1. Cold-start from a clean `IRORI_HOME`; check rendering, OS locale selection across all shipped languages, and tray behavior.
+2. Connect a store (or scan local Steam); verify cover decoding, search, filters, and `~0%` idle CPU.
+3. Launch and stop a game; verify playtime tracking and clean child-process teardown.
+4. Exercise Downloads: pause/resume a chunked install across restart, test direct HTTP auto-extract, and confirm opt-in `aria2c` BitTorrent stops at 100% with zero seeding and exits on quit.
+5. Open Big Picture (`Ctrl+Shift+B`) and verify gamepad/keyboard navigation across shelves, OSK search, and Game Details.
 
-Users install with `brew install --cask <owner>/tap/irori` and
-`scoop bucket add irori https://github.com/<owner>/scoop-bucket && scoop install irori`.
+## One-Time Channel Setup
 
-### winget
+Configure repository secrets under *Settings -> Secrets and variables -> Actions -> Secrets* and boolean flags under *Variables*. Never commit keys or tokens.
 
-`release_manifests.py` writes all three manifests of each version (`Irori.Irori`, both
-setups, the setup's uninstall key as `ProductCode`) with
-`InstallerSwitches: Custom: /CHANNEL=winget`, so the setup writes `Channel=winget` to
-`install.ini` and Irori offers `winget upgrade` instead of the release page. The `winget`
-job submits them with Microsoft's `wingetcreate submit`, which opens the pull request on
-`microsoft/winget-pkgs`, for the first version too; winget's moderators review new
-packages before they are listed.
+<details>
+<summary><b>🍎 macOS signing and notarization</b></summary>
 
-1. Fork `microsoft/winget-pkgs` to the account that owns the token below.
-2. Secret `WINGET_TOKEN`: a classic token with the `public_repo` scope.
-3. Variable `PUBLISH_WINGET` = `true`.
+Only `v*` tag builds access signing secrets: `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGN_IDENTITY`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, and `APPLE_API_ISSUER_ID`.
 
-### Fedora COPR
+</details>
 
-The `copr` job builds a source package holding both Linux tarballs and the spec
-`release_manifests.py` writes (`irori` and `irori-sign-in`, repackaging the release as
-the AUR's `irori-bin` does), and sends it to COPR, which builds it for each chroot.
+<details>
+<summary><b>🪟 Windows signing (SignPath Foundation)</b></summary>
 
-1. Create a COPR project (for example `irori/irori`) with the `fedora-*-x86_64` and
-   `fedora-*-aarch64` chroots you want to serve.
-2. Secret `COPR_CONFIG`: the contents of the API token file from
-   <https://copr.fedorainfracloud.org/api/> (`~/.config/copr`).
-3. Variable `COPR_PROJECT`: `<owner>/<project>`.
-4. Variable `PUBLISH_COPR` = `true`.
+[SignPath Foundation](https://signpath.org) provides free open-source code signing using Irori's `/code-signing/` policy page:
 
-Users install with `sudo dnf copr enable <owner>/<project> && sudo dnf install irori`.
+1. Create a SignPath account and accept the OSS organization invitation before confirming the CI user's email address.
+2. Create project `irori`, trust this repository's GitHub Actions, and configure policy `release-signing`.
+3. Add the two XML artifact configurations from this repo (both expect `<zip-file>` roots and product name `Irori`; verified by `packaging/test_signpath.py`):
+   - `executables`: `.signpath/artifact-configurations/executables.xml` (`irori.exe`, `irori-sign-in.exe`)
+   - `installer`: `.signpath/artifact-configurations/installer.xml` (`Irori-*-windows*-setup.exe`)
+4. Set secret `SIGNPATH_API_TOKEN` and variable `SIGNPATH_ORGANIZATION_ID`.
+5. Until SignPath imports the production certificate, draft releases sign with the test certificate. Inspect the first signed draft, then ask SignPath to issue the production certificate (no repo changes needed afterward).
 
-### Flathub
+</details>
 
-Flathub builds Irori itself from its repository `flathub/app.irori.Irori`. For each
-release the `flathub` job takes the manifest `release_manifests.py` writes (the tag's
-`packaging/flatpak/app.irori.Irori.yml` with its `dir` source replaced by a `git` source
-pinned to the tag and its commit) and a `cargo-sources.json` generated from the tag's
-`Cargo.lock`, and opens a pull request there; Flathub's bot builds it, and merging it
-publishes.
+<details>
+<summary><b>🐧 Linux package repositories (packages.irori.app)</b></summary>
 
-1. Submit the first version by hand following
-   [Flathub's submission guide](https://docs.flathub.org/docs/for-app-authors/submission),
-   with the files the `manifests` artifact of a **Publish** run holds
-   (`flathub/app.irori.Irori.yml`) and a `cargo-sources.json` made as the job does.
-2. Verify the app id: Flathub gives `app.irori.Irori` a token to publish at
-   `https://irori.app/.well-known/org.flathub.VerifiedApps.txt`. Add it to
-   `website/public/.well-known/` and deploy the site.
-3. Secret `FLATHUB_TOKEN`: a token of an account with write access to
-   `flathub/app.irori.Irori` (`repo` scope), which Flathub grants the app's maintainers.
-4. Variable `PUBLISH_FLATHUB` = `true`.
+Served via GitHub Pages (`packaging/install-linux.sh` and `publish.yml`): verify `irori.app` under Organization Pages, point `CNAME packages` to `irori-app.github.io`, allow `v*` tags on `github-pages`, export a dedicated `rsa4096` key (`gpg --quick-gen-key "Irori packages" rsa4096 sign never`) into `PACKAGES_GPG_PRIVATE_KEY`, and set `PUBLISH_PACKAGE_REPOSITORIES=true`.
+
+</details>
+
+<details>
+<summary><b>📦 AUR, Homebrew, Scoop, winget, COPR, and Flathub</b></summary>
+
+- AUR (`irori-bin`, `irori-sign-in-bin`): set `AUR_SSH_PRIVATE_KEY`, `AUR_COMMIT_EMAIL`, and `PUBLISH_AUR=true`.
+- Homebrew and Scoop (`<owner>/homebrew-tap`, `<owner>/scoop-bucket`): add write deploy keys `HOMEBREW_TAP_DEPLOY_KEY` and `SCOOP_BUCKET_DEPLOY_KEY`, then set `PUBLISH_HOMEBREW=true` and `PUBLISH_SCOOP=true`.
+- winget (`Irori.Irori` with `/CHANNEL=winget`): fork `microsoft/winget-pkgs`, set `WINGET_TOKEN` (`public_repo`), and set `PUBLISH_WINGET=true`.
+- Fedora COPR: create the COPR project with `x86_64` and `aarch64` chroots, set `COPR_CONFIG` and `COPR_PROJECT`, and set `PUBLISH_COPR=true`.
+- Flathub (`flathub/app.irori.Irori` from `packaging/flatpak/app.irori.Irori.yml`): add `.well-known/org.flathub.VerifiedApps.txt` under `website/public/`, set `FLATHUB_TOKEN`, and set `PUBLISH_FLATHUB=true`.
+
+</details>

@@ -86,7 +86,7 @@ flowchart LR
 A few lightweight conventions keep the git history readable and automated checks green (enforced by [`.github/scripts/pr_rules.py`](.github/scripts/pr_rules.py)):
 
 1. Name your branch `<type>/<short-kebab>` (for example `fix/epic-login` or `docs/update-setup`) and match your PR title to `<type>(<scope>): <summary>` or `<type>: <summary>` (72 characters max, lowercase summary, no trailing period).
-2. Fill out both sections in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md): start with `## Plain-language summary` written for players (plain prose, no code blocks) followed by `## Technical details`.
+2. Fill out both sections in [`.github/pull_request_template.md`](.github/pull_request_template.md): start with `## Plain-language summary` written for players (plain prose, no code blocks) followed by `## Technical details`.
 3. Attach light and dark screenshots for UI changes across affected aspect ratios (`website/scripts/screenshots/pr_shot.sh` captures them in an isolated `IRORI_HOME`), or add the `no-visual-change` label if nothing changed visually.
 4. Keep pull requests focused when practical. Pull requests adding more than 1,500 lines of Rust automatically get the advisory `large-pr` label to help reviewers plan their time.
 

@@ -1,38 +1,40 @@
 name: Feature request
-description: Propose a focused improvement within Irori's scope
+description: Suggest an improvement that fits Irori
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Before requesting a new feature, please read **Scope and Non-Goals** in [`CONTRIBUTING.md`](https://github.com/irori-app/irori/blob/main/CONTRIBUTING.md) so effort stays aligned with Irori's architecture as a native GPUI desktop and Big Picture launcher.
-        Describe the user problem in plain language first before suggesting any technical details.
+        Start with the real friction you hit, not an implementation spec.
+        Skim [`CONTRIBUTING.md`](https://github.com/irori-app/irori/blob/main/CONTRIBUTING.md) and [`AGENTS.md`](https://github.com/irori-app/irori/blob/main/AGENTS.md) so the idea fits Irori's native GPUI design and scope.
   - type: textarea
     id: problem
     attributes:
-      label: What problem or friction does this solve?
-      description: Describe the real workflow problem you hit today rather than jumping straight to an implementation.
+      label: What friction or gap does this solve?
+      description: Describe what gets in your way today.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed behaviour
-      description: Explain clearly how the feature should work in Irori's desktop or Big Picture interface.
+      label: How should it work?
+      description: Cover desktop and Big Picture (mouse/keyboard and gamepad) across `16:10`, `16:9`, `21:9`, and `32:9` screens.
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives or workarounds
-      description: Optional note on workarounds you use today or other options you considered.
+      label: Workarounds or alternatives
+      description: Optional note on how you handle this today.
   - type: checkboxes
     id: scope_confirmation
     attributes:
       label: Scope check
       options:
-        - label: I searched existing issues and discussions for similar requests.
+        - label: I searched existing issues and discussions for similar ideas.
           required: true
-        - label: This fits Irori's scope in CONTRIBUTING.md (no parallel UI toolkits or unofficial/piracy download sources).
+        - label: This fits CONTRIBUTING.md (no embedded web engines, parallel UI toolkits, telemetry, or piracy sources).
+          required: true
+        - label: This needs zero background idle polling and translates cleanly across all shipped languages.
           required: true
