@@ -1,7 +1,151 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-use gpui_kit::{App, Bounds, Context, Pixels, SharedString, Window};
-use irori_core::{InstallPlatform, Runner};
+use gpui_kit::{App, Bounds, Context, Entity, Pixels, SharedString, Window};
+use irori_core::{GameId, GameInfo, InstallPlatform, Runner};
+use irori_services::LaunchParams;
+use irori_ui::i18n::t;
+
+use crate::page::GamePage;
+
+/// Build the `Play with >` submenu for the Game Page's unified `Play ▾` menu:
+/// store launch options, cloud play, continuing from a save state, emulator
+/// picker, user actions, sandbox, and one-off launch variants.
+pub(super) fn append_play_with_submenu(
+    menu: PopupMenu,
+    id: &GameId,
+    game: &GameInfo,
+    page_entity: &Entity<GamePage>,
+    playable: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> PopupMenu {
+    let options = {
+        let p = page_entity.read(cx);
+        if p.launch_options.len() > 1 {
+            p.launch_options.clone()
+        } else {
+            Vec::new()
+        }
+    };
+    let resume = page_entity.read(cx).continue_option.clone();
+    let in_cloud = irori_ui::cloud::copy(id, cx).is_some();
+    let online = page_entity.read(cx).is_online(cx);
+    let current = page_entity.read(cx).selected_option.clone();
+    let configured_sandbox = page_entity.read(cx).sandbox;
+    let emulated = id.runner.plays_roms();
+    let can_sandbox = irori_runtime::sandbox::applies_to(id.runner) && game.browser_url.is_none();
+    let variants = if id.runner.manages_installs() {
+        &super::PLAY_VARIANTS[..]
+    } else {
+        &[]
+    };
+
+    let sub_id = id.clone();
+    let sub_page = page_entity.clone();
+    submenu(
+        menu,
+        IconName::Play,
+        t("game.hero.play_with"),
+        window,
+        cx,
+        move |mut sub, _, cx| {
+            for option in &options {
+                let page = sub_page.clone();
+                let chosen = option.clone();
+                sub = sub.item(
+                    PopupMenuItem::new(option.label())
+                        .checked(current.as_ref() == Some(option))
+                        .disabled(!playable)
+                        .on_click(move |_, window, cx| {
+                            let chosen = chosen.clone();
+                            page.update(cx, |p, cx| p.play(Some(chosen), window, cx));
+                        }),
+                );
+            }
+            if !options.is_empty() {
+                sub = sub.separator();
+            }
+            if in_cloud {
+                let i = sub_id.clone();
+                sub = sub
+                    .item(
+                        PopupMenuItem::new(t("game.hero.play_in_cloud"))
+                            .icon(IconName::ExternalLink)
+                            .disabled(!online)
+                            .on_click(move |_, window, cx| {
+                                irori_ui::cloud::open(&i, window, cx);
+                            }),
+                    )
+                    .separator();
+            }
+            if let Some(resume) = &resume {
+                let (page, resume) = (sub_page.clone(), resume.clone());
+                sub = sub
+                    .item(
+                        PopupMenuItem::new(crate::page::continue_states::continue_label(
+                            resume.save_state().as_ref(),
+                        ))
+                        .icon(IconName::Play)
+                        .disabled(!playable)
+                        .on_click(move |_, window, cx| {
+                            let resume = resume.clone();
+                            page.update(cx, |p, cx| p.play(Some(resume), window, cx));
+                        }),
+                    )
+                    .separator();
+            }
+            if emulated {
+                let i = sub_id.clone();
+                sub = sub
+                    .item(
+                        PopupMenuItem::new(t("game.play_with.menu"))
+                            .icon(IconName::Joystick)
+                            .on_click(move |_, window, cx| {
+                                crate::open_play_with_dialog(i.clone(), window, cx)
+                            }),
+                    )
+                    .separator();
+            }
+            sub = irori_ui::user_actions::menu_items(sub, &sub_id, true, cx);
+            if can_sandbox || !variants.is_empty() {
+                sub = sub.separator();
+            }
+            if can_sandbox {
+                let (page, option) = (sub_page.clone(), current.clone());
+                sub = sub.item(
+                    PopupMenuItem::new(t("game.menu.play_sandboxed"))
+                        .icon(IconName::ShieldCheck)
+                        .disabled(!playable)
+                        .on_click(move |_, window, cx| {
+                            let p = crate::page::sandbox::run_sandboxed_params(
+                                configured_sandbox,
+                                option.clone(),
+                            );
+                            page.update(cx, |page, cx| page.play_with(p, window, cx));
+                        }),
+                );
+            }
+            for &(label, icon, params) in variants {
+                let page = sub_page.clone();
+                let option = current.clone();
+                sub = sub.item(
+                    PopupMenuItem::new(t(label))
+                        .icon(icon)
+                        .disabled(!playable)
+                        .on_click(move |_, window, cx| {
+                            let p = params(LaunchParams {
+                                option: option.clone(),
+                                ..Default::default()
+                            });
+                            page.update(cx, |page, cx| page.play_with(p, window, cx));
+                        }),
+                );
+            }
+            sub
+        },
+    )
+    .separator()
+}
 
 /// Attach a submenu built via [`PopupMenu::build`]; `PopupMenu::render` wires
 /// its parent chain and deferred paint priority automatically.

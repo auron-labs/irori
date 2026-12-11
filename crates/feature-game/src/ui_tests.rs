@@ -1288,17 +1288,17 @@ fn play_with_offers_the_cloud_without_launching_or_remembering_it(cx: &mut TestA
 }
 
 #[gpui_kit::test]
-fn a_rom_update_leaves_the_emulator_choice_to_more_actions(cx: &mut TestAppContext) {
+fn a_rom_update_moves_the_game_menu_to_more_actions(cx: &mut TestAppContext) {
     let id = rom_game(Path::new("/")).id();
     let (_b, _handle, page) = open_page(cx, id.clone());
-    assert!(cx.read(|cx| page.read(cx).offers_play_menu(cx)));
+    assert!(cx.read(|cx| page.read(cx).primary_hosts_game_menu(cx)));
 
     // Update takes Play's place, and with it the ▾ menu.
     cx.update(|cx| {
         let library = irori_ui::models(cx).library.clone();
         library.update(cx, |l, _| l.updates = Arc::new([id].into()));
     });
-    assert!(!cx.read(|cx| page.read(cx).offers_play_menu(cx)));
+    assert!(!cx.read(|cx| page.read(cx).primary_hosts_game_menu(cx)));
 }
 
 #[gpui_kit::test]
@@ -1732,17 +1732,26 @@ fn viewer_mode_hides_hero_primary_and_keeps_rating(cx: &mut TestAppContext) {
     };
     redraw(cx);
 
-    // Outside Viewer mode, the hero renders its primary Play/Install button.
+    // Outside Viewer mode, the hero renders its primary Play/Install button,
+    // which hosts the unified menu trigger (`game-more-trigger` inside
+    // `game-primary-action`), eliminating the separate `...` button.
     {
         let mut vcx = VisualTestContext::from_window(handle, cx);
         vcx.run_until_parked();
+        let primary = vcx
+            .debug_bounds("game-primary-action")
+            .expect("hero primary action should render outside Viewer mode");
+        let trigger = vcx
+            .debug_bounds("game-more-trigger")
+            .expect("unified split trigger should render inside primary action");
         assert!(
-            vcx.debug_bounds("game-primary-action").is_some(),
-            "hero primary action should render outside Viewer mode"
+            trigger.left() >= primary.left() && trigger.right() <= primary.right(),
+            "unified menu chevron ({trigger:?}) must sit inside primary button ({primary:?})"
         );
     }
 
-    // Enable Viewer mode: primary action disappears live across page state and hero.
+    // Enable Viewer mode: primary action disappears live across page state and hero,
+    // and the fallback `...` trigger remains available in the tools row.
     cx.update(|cx| {
         let settings = irori_ui::models(cx).settings.clone();
         settings.update(cx, |s, cx| {
@@ -1762,6 +1771,10 @@ fn viewer_mode_hides_hero_primary_and_keeps_rating(cx: &mut TestAppContext) {
         assert!(
             vcx.debug_bounds("game-primary-action").is_none(),
             "hero primary action must be hidden in Viewer mode"
+        );
+        assert!(
+            vcx.debug_bounds("game-more-trigger").is_some(),
+            "fallback More actions button must appear when primary button is hidden"
         );
     }
 
