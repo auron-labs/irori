@@ -1,105 +1,125 @@
-# Contributing to Irori
+<p align="center">
+  <img alt="Irori" src="assets/brand/irori-glyph.svg" height="64">
+</p>
 
-Thanks for helping. Bug reports, translations, docs and code are all welcome. This
-page is a short introduction. [AGENTS.md](AGENTS.md) is the full guide: the
-architecture, conventions and checks every change must pass. It applies to people as
-much as to coding agents.
+<h1 align="center">Contributing to Irori</h1>
 
-Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+<p align="center"><b>Pull up a seat and help build Irori.</b></p>
 
-## Reporting a bug or asking for a feature
+<p align="center">
+  <img alt="Built with Rust and GPUI" src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-ff6b2c">
+  <img alt="Linux, macOS and Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-ff6b2c">
+  <a href="https://discord.gg/SxqY7ExZxY"><img alt="Join the Irori Discord" src="https://img.shields.io/badge/discord-join%20the%20hearth-ff6b2c?logo=discord&logoColor=white"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-ff6b2c"></a>
+</p>
 
-Open an [issue](https://github.com/irori-app/irori/issues). For a bug, include:
+<p align="center">
+  <a href="#ways-to-help"><b>Ways to Help</b></a> ·
+  <a href="#what-fits-irori"><b>Scope</b></a> ·
+  <a href="#local-setup"><b>Local Setup</b></a> ·
+  <a href="#how-a-pull-request-lands"><b>PR Guide</b></a> ·
+  <a href="#engineering-rulebook-and-ai-tools"><b>Rulebook</b></a>
+</p>
 
-- Your OS and version, how you installed Irori, and the Irori version
-  (`irori --version`).
-- The store and game, if it is about one.
-- What you did, what you expected and what happened.
-- The relevant part of the log: `data/logs/irori.log` under Irori's data directory
-  (see [platform paths](docs/PLATFORMS.md#paths-and-desktop-behavior)), and any
-  `crash-*.txt` beside it.
+Whether you want to fix a Rust bug, test a build on your handheld, polish a translation, or improve a doc paragraph, you are welcome here. Everyone participating in Irori follows our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Logs can contain your user name, file paths and game titles. Read them before you post
-them, and never post tokens, cookies or account ids.
+> [!CAUTION]
+> Found a security bug, credential leak, or unsafe script path? Report it privately through [SECURITY.md](SECURITY.md) instead of opening a public issue or pull request.
 
-## Setting up
+## Ways to Help
 
-You need Rust 1.95 or newer and the platform libraries listed in
-[docs/PLATFORMS.md](docs/PLATFORMS.md). Then:
+You do not need to write Rust to make Irori better. Pick whatever matches your skills and time:
+
+| Area | How you can help | Where to start |
+| --- | --- | --- |
+| 🐛 Bugs & Testing | Reproduce issues, test new builds on Linux, Steam Deck, macOS, or Windows, and share clear steps. | Open a [Bug Report](https://github.com/irori-app/irori/issues/new/choose) (strip any tokens or cookies from logs first). |
+| 🌍 Translations | Improve phrasing or fill in missing keys. Code changes only need `en.json`. | Edit flat JSON catalogs under `crates/*/locales/*.json`; see [docs/TRANSLATING.md](docs/TRANSLATING.md). |
+| 📚 Docs & Website | Clarify guides, fix outdated instructions, or improve [irori.app](https://irori.app). | Edit [README.md](README.md), `docs/`, or `website/`. |
+| 🛠️ Code & UI | Fix bugs, improve store protocols, tune performance, or build responsive desktop and Big Picture UX. | Read [AGENTS.md](AGENTS.md) and browse open [Issues](https://github.com/irori-app/irori/issues). |
+
+## What Fits Irori
+
+Irori is a lightweight, native Rust and GPUI game launcher for Linux, macOS, and Windows designed for desktop and Big Picture couch play. It brings multi-store libraries, emulation, mod management, and runtime tuning together around 1-click play, automatic safe defaults, progressive disclosure for advanced controls, and explicit user confirmation before destructive actions, heavy downloads, or community scripts.
+
+| ✅ Fits Irori | ❌ Out of scope |
+| --- | --- |
+| Native Rust and GPUI screens with near-zero idle CPU and low memory usage. | Parallel UI toolkits or rewrites (Electron, Qt, Kirigami, or embedded web engines inside the main window). |
+| Official store protocols, legitimate launcher importers, and open preservation tools. | Unofficial downloaders, DRM bypasses, or piracy sources. |
+| Focused, first-party features that work cleanly with keyboard, mouse, and gamepad. | General-purpose third-party plugin runtimes. |
+| Local-first privacy with transparent, opt-in integrations. | Telemetry, analytics SDKs, or automatic crash uploaders. |
+
+> [!TIP]
+> Thinking about a big new feature or architectural change? Start a thread in [GitHub Discussions](https://github.com/irori-app/irori/discussions) or chat with us on the [Irori Discord](https://discord.gg/SxqY7ExZxY) first so you do not spend hours building something that clashes with existing plans.
+
+## Local Setup
+
+Irori uses Rust edition `2024` with the toolchain version pinned in `rust-toolchain.toml`.
+
+| Environment | What you need |
+| --- | --- |
+| 🐧 Linux | Rust toolchain (`rust-toolchain.toml`) plus GPUI system libraries (Vulkan, Wayland, X11/xcb, `xkbcommon`, `fontconfig`, `freetype`). Add GTK 3 and WebKitGTK 4.1 if you also build `irori-sign-in`. |
+| 🍎 macOS | Xcode Command Line Tools and the pinned Rust toolchain (`rust-toolchain.toml`). |
+| 🪟 Windows | Visual Studio Build Tools (C++ workload) and the pinned Rust toolchain (`rust-toolchain.toml`). |
+| ❄️ Nix | Run `nix develop` for a ready-to-go shell with Rust, system libraries, `cargo-nextest`, `cargo-deny`, `xvfb-run`, and `python3`. |
+
+Build and launch fast during local development with the `quick` profile:
 
 ```bash
-cargo run --release -p irori
+cargo build --locked --profile quick -p irori -p irori-sign-in
+cargo run --profile quick -p irori
 ```
 
-Use `IRORI_HOME=<scratch dir>` while you experiment, so your real library, settings and
-store sign-ins stay untouched.
+> [!TIP]
+> Point `IRORI_HOME` to a scratch directory (for example `IRORI_HOME=/tmp/irori-dev cargo run --profile quick -p irori`) so local experiments never touch your real game library, settings, or logins.
 
-## Making a change
+## How a Pull Request Lands
 
-1. Branch from an up-to-date `main` with a name such as `fix/epic-login` or
-   `feat/big-picture-search` (`<type>/<short-kebab-description>`).
-2. Keep the change to one topic and match the code around it.
-3. Add tests: new behaviour needs them, and a bug fix needs a test that fails
-   without the fix. Tests never touch the network or real user data.
-4. Add or update user-facing strings in `crates/<crate>/locales/en.json`. Other 18
-   locale files fall back cleanly to English at runtime when keys are missing, so
-   code PRs do not need machine-translated catalogs; community translators update
-   other languages through dedicated `i18n(<lang>)` pull requests or Weblate. When
-   translating existing catalogs, keep every `{placeholder}` name exact.
-5. Run the checks:
+```mermaid
+flowchart LR
+    I["Idea or Issue"] --> B["Branch (type/short-kebab)"]
+    B --> T["Build and Test Locally"]
+    T --> P["Open PR (Summary + Shots)"]
+    P --> C["CI and Maintainer Review"]
+    C --> M["Squash Merge to main"]
+```
 
-   ```bash
-   cargo fmt --all
-   cargo clippy --locked --workspace --all-targets --profile ci -- -D warnings
-   cargo test --locked --workspace --no-fail-fast
-   ```
+A few lightweight conventions keep the git history readable and automated checks green (enforced by [`.github/scripts/pr_rules.py`](.github/scripts/pr_rules.py)):
 
-6. If the change shows up in the app, run Irori and try it. Include screenshots in
-   light and dark for UI changes.
+1. Name your branch `<type>/<short-kebab>` (for example `fix/epic-login` or `docs/update-setup`) and match your PR title to `<type>(<scope>): <summary>` or `<type>: <summary>` (72 characters max, lowercase summary, no trailing period).
+2. Fill out both sections in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md): start with `## Plain-language summary` written for players (plain prose, no code blocks) followed by `## Technical details`.
+3. Attach light and dark screenshots for UI changes across affected aspect ratios (`website/scripts/screenshots/pr_shot.sh` captures them in an isolated `IRORI_HOME`), or add the `no-visual-change` label if nothing changed visually.
+4. Keep pull requests focused when practical. Pull requests adding more than 1,500 lines of Rust automatically get the advisory `large-pr` label to help reviewers plan their time.
 
-## AI-Assisted Contributions
+Valid branch and PR types:
 
-AI coding tools can help draft fixes and tests, provided a human contributor stays accountable for the result:
+| Type | Use for | Type | Use for |
+| --- | --- | --- | --- |
+| `feat` | New user-facing capability | `i18n` | Translations and locale catalogs only |
+| `fix` | Bug fix | `build` | Cargo manifests, dependencies, `packaging/` |
+| `perf` | Performance or memory improvement | `ci` | `.github/` workflows and scripts |
+| `refactor` | Code restructuring without behavior change | `chore` | Maintenance that fits no other type |
+| `docs` | Documentation only | `revert` | Reverting a previous change |
+| `test` | Tests only | | |
 
-- Understand and review every line in your diff before opening a pull request.
-- Build and test the change manually on real hardware; never submit unverified generated patches.
-- Disclose significant AI assistance in the pull request description so reviewers know how the change was produced and tested.
-- Keep pull requests small, single-purpose, and reviewable. Pull requests adding more than 1,500 lines across `*.rs` files are tagged `large-pr` automatically (non-blocking) so reviewers know to expect a larger diff.
+Before marking a pull request ready for review, run the checks that match what you changed:
 
-## Scope and Non-Goals
+```bash
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets --profile ci -- -D warnings
+cargo test --locked --workspace --no-fail-fast --profile ci
+python3 .github/scripts/check_agent_docs.py
+python3 .github/scripts/check_security_domains.py
+```
 
-Irori aims to be a lightweight, fast, modern, feature-rich native GPUI desktop and Big Picture game launcher for Linux, macOS, and Windows built around Click-and-Play UX: sensible automatic defaults, 1-click play and recovery, progressive disclosure for power-user options, and explicit 1-click confirmation for destructive actions, heavy downloads, and third-party scripts across official stores, emulators/ROM libraries, Lutris install scripts/imports, and sideloaded apps.
+On headless Linux, prefix `cargo test` with `xvfb-run -a`. See [AGENTS.md](AGENTS.md#verification-commands) for the complete verification matrix (`cargo deny check`, packaging tests, Nix flake builds, and UI capture commands).
 
-Out of scope for the repository:
+## Engineering Rulebook and AI Tools
 
-- Parallel UI toolkits or rewrites (such as Electron, Qt, Kirigami, or embedded web engines in the main window).
-- Unofficial downloaders, DRM bypasses, or piracy sources.
-- Broad third-party plugin engines before core launcher stability and packaging reach maturity.
-- Usage telemetry and analytics.
+[AGENTS.md](AGENTS.md) is the canonical engineering rulebook for both human contributors and AI coding tools. Read it before writing code: it covers our five-layer crate DAG ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)), runtime footprint rules, responsive UI constraints across Steam Deck (`1280x800` `16:10`), `16:9`, `21:9`, and `32:9`, the `en.json`-first localization rules, and deterministic offline testing.
 
-If you want to propose a large new feature, start a conversation on [GitHub Discussions](https://github.com/irori-app/irori/discussions) before writing code.
+> [!IMPORTANT]
+> AI coding tools are welcome, but every contributor remains personally responsible for every line in their diff. Read and understand what you submit, verify behavior on real hardware, and clearly note in the PR description any platforms or flows you could not test directly.
 
-## Pull requests
+## License
 
-- Title the pull request `<type>(<scope>): <summary>`, with the same type as the
-  branch, for example `fix(epic): treat Mac ports released separately as native`.
-  The types are `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `i18n`, `build`,
-  `ci`, `chore` and `revert`. A CI check enforces naming and the PR body
-  structure (`## Plain-language summary` before `## Technical details`), and
-  tags PRs adding more than 1,500 `*.rs` lines with `large-pr`; you can run it
-  locally:
-
-  ```bash
-  python3 .github/scripts/pr_rules.py --title "fix(epic): ..." --head fix/epic-login --body-file pr_body.md
-  ```
-
-- Fill in the pull request template: start with a short plain-language summary of
-  what changes for users before the technical details, list how you checked it and
-  which platforms you didn't try, and attach before-and-after screenshots in both
-  light and dark themes for any UI or UX change.
-- Pull requests are squash-merged, with the title as the commit message.
-
-## Licence
-
-Irori is under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`). By contributing, you agree that your
-contribution is licensed under it too.
+Irori is licensed under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`). By contributing, you agree that your contribution is licensed under `GPL-3.0-or-later`.
