@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "Řazení: {sort}",
   "bigpicture.layout.console": "Konzole",
   "bigpicture.console.recent": "Nedávné",
-  "bigpicture.console.all_systems": "Všechny systémy"
+  "bigpicture.console.all_systems": "Všechny systémy",
+  "bigpicture.exe_picker.title": "Vybrat spustitelný soubor",
+  "bigpicture.exe_picker.subtitle": "Vyberte program, který spustí {title}.",
+  "bigpicture.exe_picker.scanning": "Prohledávám instalační složku…",
+  "bigpicture.exe_picker.empty": "Nebyly nalezeny žádné spustitelné soubory.",
+  "bigpicture.exe_picker.saved": "Spustitelný soubor uložen",
+  "bigpicture.exe_picker.save_failed": "Spustitelný soubor se nepodařilo uložit"
 }

@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "Sıralama: {sort}",
   "bigpicture.layout.console": "Konsol",
   "bigpicture.console.recent": "Son",
-  "bigpicture.console.all_systems": "Tüm sistemler"
+  "bigpicture.console.all_systems": "Tüm sistemler",
+  "bigpicture.exe_picker.title": "Çalıştırılabilir dosya seç",
+  "bigpicture.exe_picker.subtitle": "{title} oyununu başlatacak programı seçin.",
+  "bigpicture.exe_picker.scanning": "Kurulum klasörü taranıyor…",
+  "bigpicture.exe_picker.empty": "Çalıştırılabilir dosya bulunamadı.",
+  "bigpicture.exe_picker.saved": "Çalıştırılabilir dosya kaydedildi",
+  "bigpicture.exe_picker.save_failed": "Çalıştırılabilir dosya kaydedilemedi"
 }

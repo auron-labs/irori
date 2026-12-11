@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "Sortering: {sort}",
   "bigpicture.layout.console": "Konsol",
   "bigpicture.console.recent": "Senaste",
-  "bigpicture.console.all_systems": "Alla system"
+  "bigpicture.console.all_systems": "Alla system",
+  "bigpicture.exe_picker.title": "Välj körbar fil",
+  "bigpicture.exe_picker.subtitle": "Välj vilket program som startar {title}.",
+  "bigpicture.exe_picker.scanning": "Skannar installationsmappen…",
+  "bigpicture.exe_picker.empty": "Inga körbara filer hittades.",
+  "bigpicture.exe_picker.saved": "Körbar fil sparad",
+  "bigpicture.exe_picker.save_failed": "Kunde inte spara körbar fil"
 }

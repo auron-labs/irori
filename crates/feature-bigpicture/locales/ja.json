@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "並べ替え: {sort}",
   "bigpicture.layout.console": "コンソール",
   "bigpicture.console.recent": "最近",
-  "bigpicture.console.all_systems": "すべてのシステム"
+  "bigpicture.console.all_systems": "すべてのシステム",
+  "bigpicture.exe_picker.title": "実行ファイルを選択",
+  "bigpicture.exe_picker.subtitle": "{title} を起動するプログラムを選択してください。",
+  "bigpicture.exe_picker.scanning": "インストール先をスキャン中…",
+  "bigpicture.exe_picker.empty": "実行ファイルが見つかりませんでした。",
+  "bigpicture.exe_picker.saved": "実行ファイルを保存しました",
+  "bigpicture.exe_picker.save_failed": "実行ファイルを保存できませんでした"
 }

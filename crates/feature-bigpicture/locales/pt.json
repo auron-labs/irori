@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "Ordem: {sort}",
   "bigpicture.layout.console": "Consola",
   "bigpicture.console.recent": "Recentes",
-  "bigpicture.console.all_systems": "Todos os sistemas"
+  "bigpicture.console.all_systems": "Todos os sistemas",
+  "bigpicture.exe_picker.title": "Escolher executável",
+  "bigpicture.exe_picker.subtitle": "Escolhe que programa inicia {title}.",
+  "bigpicture.exe_picker.scanning": "A analisar a pasta de instalação…",
+  "bigpicture.exe_picker.empty": "Não foram encontrados executáveis.",
+  "bigpicture.exe_picker.saved": "Executável guardado",
+  "bigpicture.exe_picker.save_failed": "Não foi possível guardar o executável"
 }

@@ -174,6 +174,17 @@ enum Overlay {
     Sources {
         focused: Option<irori_ui::source_problems::Source>,
     },
+    /// Ranked executable picker when a game's executable is missing or
+    /// ambiguous (or when switching manually with a controller).
+    ChooseExecutable {
+        id: GameId,
+        title: String,
+        candidates: Vec<irori_core::ExecutableCandidate>,
+        loading: bool,
+        ix: usize,
+        /// `Some(verbose)` to immediately relaunch once the user picks one.
+        retry_verbose: Option<bool>,
+    },
 }
 
 /// Where Home's focus is for single-strip layouts (`Cinema`, `Spotlight`,
@@ -1588,6 +1599,24 @@ impl BigPictureView {
                 }
                 _ => {}
             },
+            Overlay::ChooseExecutable {
+                id,
+                title,
+                candidates,
+                loading,
+                ix,
+                retry_verbose,
+            } => self.handle_exe_picker_input(
+                input,
+                id,
+                title,
+                candidates,
+                loading,
+                ix,
+                retry_verbose,
+                window,
+                cx,
+            ),
             Overlay::Menu { ix } => {
                 let items = self.menu(cx);
                 let last = items.len().saturating_sub(1);

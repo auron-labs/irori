@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "Sortierung: {sort}",
   "bigpicture.layout.console": "Konsole",
   "bigpicture.console.recent": "Zuletzt",
-  "bigpicture.console.all_systems": "Alle Systeme"
+  "bigpicture.console.all_systems": "Alle Systeme",
+  "bigpicture.exe_picker.title": "Programmdatei wählen",
+  "bigpicture.exe_picker.subtitle": "Wähle das Programm für {title}.",
+  "bigpicture.exe_picker.scanning": "Installationsordner wird durchsucht…",
+  "bigpicture.exe_picker.empty": "Keine ausführbaren Dateien gefunden.",
+  "bigpicture.exe_picker.saved": "Programmdatei gespeichert",
+  "bigpicture.exe_picker.save_failed": "Programmdatei konnte nicht gespeichert werden"
 }

@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "Сортування: {sort}",
   "bigpicture.layout.console": "Консоль",
   "bigpicture.console.recent": "Нещодавні",
-  "bigpicture.console.all_systems": "Усі системи"
+  "bigpicture.console.all_systems": "Усі системи",
+  "bigpicture.exe_picker.title": "Вибрати виконуваний файл",
+  "bigpicture.exe_picker.subtitle": "Виберіть програму для запуску {title}.",
+  "bigpicture.exe_picker.scanning": "Сканування теки встановлення…",
+  "bigpicture.exe_picker.empty": "Виконувані файли не знайдено.",
+  "bigpicture.exe_picker.saved": "Виконуваний файл збережено",
+  "bigpicture.exe_picker.save_failed": "Не вдалося зберегти виконуваний файл"
 }

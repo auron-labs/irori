@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "排序：{sort}",
   "bigpicture.layout.console": "主機",
   "bigpicture.console.recent": "最近",
-  "bigpicture.console.all_systems": "所有系統"
+  "bigpicture.console.all_systems": "所有系統",
+  "bigpicture.exe_picker.title": "選擇執行檔",
+  "bigpicture.exe_picker.subtitle": "選擇用來啟動 {title} 的程式。",
+  "bigpicture.exe_picker.scanning": "正在掃描安裝資料夾…",
+  "bigpicture.exe_picker.empty": "找不到執行檔。",
+  "bigpicture.exe_picker.saved": "已儲存執行檔",
+  "bigpicture.exe_picker.save_failed": "無法儲存執行檔"
 }

@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "排序：{sort}",
   "bigpicture.layout.console": "主机",
   "bigpicture.console.recent": "最近",
-  "bigpicture.console.all_systems": "所有系统"
+  "bigpicture.console.all_systems": "所有系统",
+  "bigpicture.exe_picker.title": "选择可执行文件",
+  "bigpicture.exe_picker.subtitle": "选择用于启动 {title} 的程序。",
+  "bigpicture.exe_picker.scanning": "正在扫描安装文件夹…",
+  "bigpicture.exe_picker.empty": "未找到可执行文件。",
+  "bigpicture.exe_picker.saved": "已保存可执行文件",
+  "bigpicture.exe_picker.save_failed": "无法保存可执行文件"
 }

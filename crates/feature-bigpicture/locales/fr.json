@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "Tri : {sort}",
   "bigpicture.layout.console": "Console",
   "bigpicture.console.recent": "Récents",
-  "bigpicture.console.all_systems": "Tous les systèmes"
+  "bigpicture.console.all_systems": "Tous les systèmes",
+  "bigpicture.exe_picker.title": "Choisir l’exécutable",
+  "bigpicture.exe_picker.subtitle": "Choisissez quel programme lance {title}.",
+  "bigpicture.exe_picker.scanning": "Analyse du dossier d’installation…",
+  "bigpicture.exe_picker.empty": "Aucun exécutable trouvé.",
+  "bigpicture.exe_picker.saved": "Exécutable enregistré",
+  "bigpicture.exe_picker.save_failed": "Impossible d’enregistrer l’exécutable"
 }

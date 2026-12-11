@@ -438,5 +438,11 @@
   "bigpicture.systems.sort_by": "Sortowanie: {sort}",
   "bigpicture.layout.console": "Konsola",
   "bigpicture.console.recent": "Ostatnie",
-  "bigpicture.console.all_systems": "Wszystkie systemy"
+  "bigpicture.console.all_systems": "Wszystkie systemy",
+  "bigpicture.exe_picker.title": "Wybierz plik wykonywalny",
+  "bigpicture.exe_picker.subtitle": "Wybierz program uruchamiający {title}.",
+  "bigpicture.exe_picker.scanning": "Skanowanie folderu instalacji…",
+  "bigpicture.exe_picker.empty": "Nie znaleziono plików wykonywalnych.",
+  "bigpicture.exe_picker.saved": "Zapisano plik wykonywalny",
+  "bigpicture.exe_picker.save_failed": "Nie udało się zapisać pliku wykonywalnego"
 }
