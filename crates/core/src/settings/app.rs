@@ -22,7 +22,8 @@ use super::{
 mod serde_flat;
 mod types;
 pub use types::{
-    DEFAULT_SAVE_SNAPSHOTS, DealsLayout, LauncherImports, LibraryTopSection, TrayIconMode,
+    DEFAULT_SAVE_SNAPSHOTS, DealsLayout, LauncherImports, LibraryTopSection, NotificationTime,
+    TrayIconMode,
 };
 
 serde_flat::define_app_settings! {
@@ -318,6 +319,14 @@ serde_flat::define_app_settings! {
     /// Irori-only.
     #[serde(rename = "iroriAchievementNotices")]
     pub achievement_notices: bool,
+    /// Start desktop notifications with a symbol for what happened (a
+    /// download done or failed, an achievement…). Irori-only.
+    #[serde(rename = "iroriNotificationEmoji")]
+    pub notification_emoji: bool,
+    /// How long notifications with buttons (Play, Retry…) stay up.
+    /// Irori-only.
+    #[serde(rename = "iroriNotificationTime")]
+    pub notification_time: NotificationTime,
     /// How unlocks show while the game runs: over the game, and with which
     /// lines. Irori-only.
     #[serde(rename = "iroriAchievementToast")]
@@ -483,6 +492,8 @@ impl Default for AppSettings {
             screenshots_png: true,
             show_log_on_launch: false,
             achievement_notices: false,
+            notification_emoji: true,
+            notification_time: NotificationTime::Seconds10,
             achievement_toast: AchievementToastPrefs::default(),
             file_achievements: false,
             igdb: false,
