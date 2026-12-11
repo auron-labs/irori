@@ -122,6 +122,7 @@
   "crates/sign-in/src/store.rs": 1033,
   "crates/store-amazon/src/lib.rs": 864,
   "crates/store-emulation/src/lib.rs": 1446,
+  "crates/store-emulation/src/scan.rs": 1048,
   "crates/store-epic/src/lib.rs": 1424,
   "crates/store-gog/src/install.rs": 2099,
   "crates/store-gog/src/library.rs": 862,
