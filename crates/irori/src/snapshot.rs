@@ -36,8 +36,7 @@
 //!
 //! `IRORI_SNAPSHOT_BP_OPEN` opens something over Big Picture before the
 //! screenshot, and is part of the file name: `menu` for the quick menu,
-//! `power_mode` for its power mode chooser, `ingame` for the in-game overlay
-//! over a running game, showing its Home tab.
+//! `power_mode` for its power mode chooser.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Once};
@@ -57,7 +56,7 @@ use irori_core::settings::ThemePreference;
 use irori_core::{
     DynStore, ExtraInfo, GameId, GameInfo, InstallInfo, InstallInfoQuery, InstallPlatform,
     InstallRequest, LaunchPlan, LaunchRequest, LoginFlow, OpContext, Outcome, Paths, RemoveArgs,
-    Runner, StatusKind, Store, UpdateRequest, UserInfo, async_trait,
+    Runner, Store, UpdateRequest, UserInfo, async_trait,
 };
 use irori_services::{
     Backend, BatterySource, BatteryState, PowerMode, PowerProfiles, SystemBattery,
@@ -450,7 +449,6 @@ impl BatterySource for FakeBattery {
 enum BpOpen {
     Menu,
     PowerMode,
-    InGame,
 }
 
 impl BpOpen {
@@ -459,9 +457,8 @@ impl BpOpen {
         Some(match value.as_str() {
             "menu" => Self::Menu,
             "power_mode" => Self::PowerMode,
-            "ingame" => Self::InGame,
             other => {
-                panic!("IRORI_SNAPSHOT_BP_OPEN takes menu, power_mode or ingame, not {other:?}")
+                panic!("IRORI_SNAPSHOT_BP_OPEN takes menu or power_mode, not {other:?}")
             }
         })
     }
@@ -470,7 +467,6 @@ impl BpOpen {
         match self {
             Self::Menu => "menu",
             Self::PowerMode => "power_mode",
-            Self::InGame => "ingame",
         }
     }
 }
@@ -528,46 +524,23 @@ fn type_text(cx: &mut HeadlessAppContext, window: AnyWindowHandle, text: &str) {
     settle(cx, window);
 }
 
-/// Open what `open` names over Big Picture in `window`. Returns the window to
-/// photograph: the in-game overlay has one of its own.
-fn open_over_big_picture(
-    cx: &mut HeadlessAppContext,
-    backend: &Backend,
-    window: AnyWindowHandle,
-    open: BpOpen,
-) -> AnyWindowHandle {
-    use irori_bigpicture::gamepad::{Confirm, Down, Menu};
+/// Open what `open` names over Big Picture in `window`.
+fn open_over_big_picture(cx: &mut HeadlessAppContext, window: AnyWindowHandle, open: BpOpen) {
+    use irori_bigpicture::gamepad::{Confirm, Down, Menu, NextPage};
     match open {
         BpOpen::Menu => press(cx, window, Menu),
         BpOpen::PowerMode => {
             press(cx, window, Menu);
-            // The quick menu's items before Power mode: size, layout, systems
-            // layout, themes, sounds, screenshots, fullscreen and sound
-            // output.
-            for _ in 0..8 {
+            // Power mode sits last on the Performance tab, after the
+            // overlay-door rows (the Linux-only enhancer doors included).
+            press(cx, window, NextPage);
+            let before = if cfg!(target_os = "linux") { 5 } else { 3 };
+            for _ in 0..before {
                 press(cx, window, Down);
             }
             press(cx, window, Confirm);
         }
-        BpOpen::InGame => {
-            // The overlay is for the game Irori started last that runs.
-            backend
-                .statuses
-                .set(&GameId::new(Runner::Gog, "2"), StatusKind::Playing);
-            settle(cx, window);
-            let before = cx.update(|cx| cx.windows());
-            cx.update(irori_bigpicture::overlay::open);
-            cx.run_until_parked();
-            let overlay = cx
-                .update(|cx| cx.windows())
-                .into_iter()
-                .find(|w| !before.contains(w))
-                .expect("the in-game overlay opened");
-            settle(cx, overlay);
-            return overlay;
-        }
     }
-    window
 }
 
 /// `IRORI_SNAPSHOT_<name>` as a comma-separated list, or `default`.
@@ -805,20 +778,14 @@ fn snapshot() {
                 if let Some(text) = &typed {
                     type_text(&mut cx, window, text);
                 }
-                let shown = match open {
-                    Some(open) => open_over_big_picture(&mut cx, &backend, window, open),
-                    None => window,
-                };
-                let image = cx.capture_screenshot(shown).expect("screenshot");
+                if let Some(open) = open {
+                    open_over_big_picture(&mut cx, window, open);
+                }
+                let image = cx.capture_screenshot(window).expect("screenshot");
                 let stem = file_stem(&link, open, &theme, &language);
                 let path = out.join(format!("{stem}.png"));
                 image.save(&path).expect("png written");
                 println!("{}", path.display());
-                if open == Some(BpOpen::InGame) {
-                    cx.update(irori_bigpicture::overlay::close);
-                    backend.statuses.clear(&GameId::new(Runner::Gog, "2"));
-                    cx.run_until_parked();
-                }
                 cx.update_window(window, |_, window, _| window.remove_window())
                     .expect("window closes");
                 cx.run_until_parked();

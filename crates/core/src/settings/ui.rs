@@ -323,7 +323,7 @@ pub struct UiPrefs {
     pub big_picture_scale: u32,
     /// How Big Picture's Home arranges games (`shelves`, `spotlight`,
     /// `cinema`, `wall`, `carousel`, `compact`); unknown values read as
-    /// `shelves`.
+    /// `cinema`.
     pub big_picture_layout: String,
     /// Layout of a system’s games (`list`, `grid`, or `spotlight`).
     pub big_picture_system_layout: String,

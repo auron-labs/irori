@@ -576,7 +576,13 @@ fn an_emulated_games_settings_leave_out_what_they_never_use(cx: &mut TestAppCont
             view.update(cx, |v, cx| v.set_section(hidden, window, cx));
         })
         .unwrap();
-        cx.update(|cx| assert_eq!(view.read(cx).section(), GameSection::DisplayPerformance, "{hidden}"));
+        cx.update(|cx| {
+            assert_eq!(
+                view.read(cx).section(),
+                GameSection::DisplayPerformance,
+                "{hidden}"
+            )
+        });
     }
 
     let (_, form) = open(cx, {

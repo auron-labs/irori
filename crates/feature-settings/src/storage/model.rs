@@ -391,7 +391,9 @@ pub(super) fn kind_confirm_description(kind: CleanupKind) -> SharedString {
         }
         CleanupKind::ArtCache => t("settings.storage.cleanup.art_cache.confirm_description"),
         CleanupKind::Logs => t("settings.storage.cleanup.logs.confirm_description"),
-        CleanupKind::ReplacedSaves => t("settings.storage.cleanup.replaced_saves.confirm_description"),
+        CleanupKind::ReplacedSaves => {
+            t("settings.storage.cleanup.replaced_saves.confirm_description")
+        }
     }
 }
 

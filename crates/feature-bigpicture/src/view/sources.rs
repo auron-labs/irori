@@ -149,7 +149,7 @@ impl BigPictureView {
                     (Ok(()), Source::Import(_)) => models::refresh_library(false, cx),
                     (Err(e), Source::Import(launcher)) => window.push_notification(
                         Notification::error(format!("{e:#}")).title(t_args(
-                            "bigpicture.error.import",
+                            "bigpicture.error.import_source",
                             &[("launcher", launcher.name())],
                         )),
                         cx,

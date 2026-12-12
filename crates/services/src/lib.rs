@@ -13,6 +13,7 @@ pub use irori_app_update::app_update;
 pub mod art_cache;
 pub mod audio;
 mod background;
+mod background_game;
 pub mod backup;
 pub mod backup_paths;
 mod backup_restore;
@@ -36,6 +37,7 @@ pub mod field_rules;
 pub mod file_achievements;
 mod files;
 mod follow;
+pub mod frame_gen;
 pub mod game_window;
 mod games;
 mod ggdeals;
@@ -62,6 +64,7 @@ mod network;
 pub mod news;
 pub mod news_feeds;
 mod nexus_download_watch;
+pub mod now_playing;
 pub mod optiscaler;
 mod other_launchers;
 pub mod play_status;
@@ -337,6 +340,8 @@ pub struct Inner {
     /// Steam shortcut changes waiting, as last told to the Steam card.
     steam_shortcuts_shown: std::sync::atomic::AtomicUsize,
     presence: discord::Presence,
+    /// Event-driven system media player state (MPRIS / SMTC + ytm-rs).
+    now_playing: now_playing::NowPlayingService,
     /// The replay buffer of the session it records, and its shortcut.
     replay: replay::ReplayState,
     /// Stores whose saved login was refused, with the store's reason.
@@ -522,6 +527,7 @@ impl Backend {
             screen_off_hold: AtomicBool::new(false),
             steam_shortcuts_shown: std::sync::atomic::AtomicUsize::new(0),
             presence: discord::Presence::default(),
+            now_playing: now_playing::NowPlayingService::default(),
             replay: replay::ReplayState::default(),
             expired_logins: RwLock::new(BTreeMap::new()),
             sources: Default::default(),
@@ -563,6 +569,9 @@ impl Backend {
                 }));
         }
         backend.spawn_background_tasks(interactive);
+        if interactive && !isolated {
+            backend.start_now_playing_watcher();
+        }
         Ok(backend)
     }
 
