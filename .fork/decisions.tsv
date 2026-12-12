@@ -2,3 +2,4 @@ path:.github/CODEOWNERS	skipped	The fork keeps its existing review ownership. Up
 7e41b125fe633880d10f6e5795763a8bf67c60fb	skipped	Upstream's rewritten copy of the website commit the fork already carries as 6cdb2b35; it differs only by a website/.vscode editor recommendation for the old Vue site.
 e85955e38af5d5e207f93ca25efbfd1c394c8ff4	skipped	Fork's RomM store has save sync, BIOS and firmware, updates, playtime, queued installs, library-folder play and browser sign-in that upstream's emulation-store source lacks
 path:crates/store-emulation/src/romm/	skipped	Upstream's own RomM source; the fork ships crates/store-romm instead
+5630fafeabedcb054168d15107838cd3d622479c	skipped	Only changes upstream's RomM detail pane (accounts/romm_detail), which the fork replaced with accounts/detail.rs; the fork's own RomM UI is recorded in LOCAL.md

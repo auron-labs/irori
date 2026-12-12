@@ -85,6 +85,7 @@ flowchart TD
     subgraph Binaries["Executable binaries"]
         AppBin["irori (crates/irori)"]
         SignInBin["irori-sign-in (crates/sign-in)"]
+        SessionBin["irori-session (crates/session)"]
     end
 
     Core --> Depot

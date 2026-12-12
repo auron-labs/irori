@@ -61,6 +61,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/feature-bigpicture` | `irori-bigpicture` | Big Picture mode, controller input, and in-game overlay |
 | `crates/irori` | `irori` | Application shell and binary: window, sidebar, routing, command palette, quick launch, tray, single instance, CLI, `--sandbox-helper` |
 | `crates/sign-in` | `irori-sign-in` | Standalone store sign-in and store browser window (Wry/Tao) |
+| `crates/session` | `irori-session` | Zero-dependency standalone Linux Wayland gaming session launcher (`kwin_wayland`, `sway`, `gamescope`), packaged as an optional Linux subpackage |
 | `crates/gpui-pre-windows` | `gpui-pre-windows` | Patched GPUI Windows backend via `[patch.crates-io]`, excluded from workspace (Apache-2.0, see `PATCHES.md`) |
 | `crates/gpui-pre-linux` | `gpui-pre-linux` | Patched GPUI Linux backend via `[patch.crates-io]`, excluded from workspace (Apache-2.0, see `PATCHES.md`) |
 | `crates/gpui-pre` | `gpui-pre` | Patched GPUI core crate (`0.3.9`, Apache-2.0; delta in `crates/gpui-pre/PATCHES.md`) |

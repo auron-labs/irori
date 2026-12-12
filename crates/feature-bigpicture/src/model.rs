@@ -1308,6 +1308,35 @@ pub fn menu_items(
     (sounds, screenshots_png): (NavSounds, bool),
     (power_modes, power): (Option<&PowerModes>, &[PowerAction]),
 ) -> Vec<MenuItem> {
+    menu_items_in(
+        has_downloads,
+        paused,
+        scale,
+        layout,
+        system_layout,
+        (sounds, screenshots_png),
+        (power_modes, power),
+        irori_core::platform::in_standalone_session(),
+    )
+}
+
+/// [`menu_items`] with an explicit `standalone_session` flag (for tests).
+///
+/// In a standalone session, `ToggleFullscreen` is omitted (the window owns
+/// the entire display) and one-click `QuitIrori` is omitted when `LogOut`
+/// is offered so closing the session always passes through confirmation and
+/// running-game save sync.
+#[allow(clippy::too_many_arguments)] // Mirrors `menu_items` plus the explicit test flag.
+pub fn menu_items_in(
+    has_downloads: bool,
+    paused: bool,
+    scale: u32,
+    layout: HomeLayout,
+    system_layout: SystemListLayout,
+    (sounds, screenshots_png): (NavSounds, bool),
+    (power_modes, power): (Option<&PowerModes>, &[PowerAction]),
+    standalone_session: bool,
+) -> Vec<MenuItem> {
     let mut out = Vec::with_capacity(12 + power.len());
     if has_downloads {
         out.push(if paused {
@@ -1323,15 +1352,16 @@ pub fn menu_items(
         MenuItem::Themes,
         MenuItem::Sounds(sounds),
         MenuItem::ScreenshotsPng(screenshots_png),
-        MenuItem::ToggleFullscreen,
-        MenuItem::SoundOutput,
     ]);
+    if !standalone_session {
+        out.push(MenuItem::ToggleFullscreen);
+    }
+    out.push(MenuItem::SoundOutput);
     out.extend(power_modes.map(|modes| MenuItem::PowerMode(modes.active)));
-    out.extend([
-        MenuItem::SetUpEmulation,
-        MenuItem::ExitBigPicture,
-        MenuItem::QuitIrori,
-    ]);
+    out.extend([MenuItem::SetUpEmulation, MenuItem::ExitBigPicture]);
+    if !standalone_session || !power.contains(&PowerAction::LogOut) {
+        out.push(MenuItem::QuitIrori);
+    }
     out.extend(power.iter().copied().map(MenuItem::Power));
     out
 }
