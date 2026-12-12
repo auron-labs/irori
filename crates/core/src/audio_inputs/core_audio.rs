@@ -1,5 +1,4 @@
-//! Microphones as Core Audio lists them: PCSX2's audio library names one by
-//! its device UID.
+//! Microphones as Core Audio lists them, by device UID.
 
 use std::mem::size_of;
 use std::ptr::{NonNull, null};
@@ -14,9 +13,10 @@ use objc2_core_audio::{
 };
 use objc2_core_foundation::{CFRetained, CFString};
 
-use super::AudioInput;
+use super::Microphone;
 
-pub(super) fn audio_inputs() -> Result<Vec<AudioInput>> {
+/// Blocking: asks Core Audio for the devices with input streams.
+pub fn microphones() -> Result<Vec<Microphone>> {
     let devices: Vec<AudioObjectID> = list(
         kAudioObjectSystemObject as AudioObjectID,
         kAudioHardwarePropertyDevices,
@@ -33,10 +33,9 @@ pub(super) fn audio_inputs() -> Result<Vec<AudioInput>> {
             .is_ok_and(|streams| !streams.is_empty())
         })
         .filter_map(|device| {
-            Some(AudioInput {
+            Some(Microphone {
                 id: string(device, kAudioDevicePropertyDeviceUID)?,
                 name: string(device, kAudioObjectPropertyName)?,
-                usb: None,
             })
         })
         .collect())

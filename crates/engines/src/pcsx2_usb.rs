@@ -9,19 +9,23 @@ use std::path::Path;
 use anyhow::{Context as _, Result};
 use nusb::MaybeFuture as _;
 
-#[cfg(target_os = "macos")]
-mod core_audio;
 #[cfg(target_os = "linux")]
 mod pulse;
-#[cfg(windows)]
-mod wasapi;
 
-#[cfg(target_os = "macos")]
-use core_audio::audio_inputs;
 #[cfg(target_os = "linux")]
 use pulse::audio_inputs;
-#[cfg(windows)]
-use wasapi::audio_inputs;
+
+#[cfg(any(windows, target_os = "macos"))]
+fn audio_inputs() -> Result<Vec<AudioInput>> {
+    Ok(irori_core::audio_inputs::microphones()?
+        .into_iter()
+        .map(|mic| AudioInput {
+            id: mic.id,
+            name: mic.name,
+            usb: None,
+        })
+        .collect())
+}
 
 /// The accessories Irori sets up. Adding one whose adapter is set up like
 /// one of these takes only a new entry.

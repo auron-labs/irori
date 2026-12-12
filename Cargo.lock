@@ -5235,6 +5235,8 @@ dependencies = [
  "hex",
  "nix",
  "notify",
+ "objc2-core-audio",
+ "objc2-core-foundation",
  "once_cell",
  "parking_lot",
  "plist",
@@ -5252,6 +5254,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "which 8.0.6",
+ "windows 0.62.2",
  "windows-sys 0.61.2",
 ]
 
@@ -5324,8 +5327,6 @@ dependencies = [
  "lzma-rs",
  "md-5",
  "nusb",
- "objc2-core-audio",
- "objc2-core-foundation",
  "once_cell",
  "parking_lot",
  "regex",
@@ -5340,7 +5341,6 @@ dependencies = [
  "url",
  "wait-timeout",
  "which 8.0.6",
- "windows 0.62.2",
  "zip",
  "zstd",
 ]

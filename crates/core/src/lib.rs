@@ -5,6 +5,8 @@ pub mod achievement_cache;
 pub mod achievement_sets;
 pub mod age_rating;
 pub mod archive_guard;
+#[cfg(any(windows, target_os = "macos"))]
+pub mod audio_inputs;
 pub mod big_picture_prefs;
 pub mod controller_prefs;
 pub mod controller_support;

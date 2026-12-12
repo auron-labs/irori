@@ -1,5 +1,4 @@
-//! Microphones as WASAPI lists them: PCSX2's audio library names one by its
-//! endpoint ID.
+//! Microphones as WASAPI lists them, by endpoint ID.
 
 use anyhow::{Context as _, Result};
 use windows::Win32::Devices::FunctionDiscovery::{
@@ -13,9 +12,10 @@ use windows::Win32::System::Com::{
     CoUninitialize, STGM_READ,
 };
 
-use super::AudioInput;
+use super::Microphone;
 
-pub(super) fn audio_inputs() -> Result<Vec<AudioInput>> {
+/// Blocking: asks Windows for its active capture devices.
+pub fn microphones() -> Result<Vec<Microphone>> {
     // SAFETY: COM is set up on this thread around the calls below; when this
     // call set it up, it is torn down once every COM object is dropped.
     let init = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
@@ -27,7 +27,7 @@ pub(super) fn audio_inputs() -> Result<Vec<AudioInput>> {
     inputs
 }
 
-fn endpoints() -> Result<Vec<AudioInput>> {
+fn endpoints() -> Result<Vec<Microphone>> {
     // SAFETY: COM calls on interfaces COM returned; the ID string `GetId`
     // allocates is freed with `CoTaskMemFree`, as it documents.
     unsafe {
@@ -50,10 +50,9 @@ fn endpoints() -> Result<Vec<AudioInput>> {
                 store.GetValue(&PKEY_Device_FriendlyName)?,
                 store.GetValue(&PKEY_DeviceInterface_FriendlyName)?
             );
-            inputs.push(AudioInput {
+            inputs.push(Microphone {
                 id: id.context("reading a microphone's ID")?,
                 name,
-                usb: None,
             });
         }
         Ok(inputs)
