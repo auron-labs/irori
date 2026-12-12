@@ -23,6 +23,7 @@ VENDORED_PREFIXES = (
     "crates/gpui-pre-windows/",
     "crates/gpui-pre-linux/",
     "crates/gpui-pre-wgpu/",
+    "crates/gilrs/",
     "crates/gilrs-core/",
     "crates/comet/",
 )
