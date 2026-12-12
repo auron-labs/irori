@@ -170,7 +170,8 @@
         "retroarch:gambatte",
         "mgba",
         "sameboy",
-        "retroarch:sameboy"
+        "retroarch:sameboy",
+        "retroarch:mgba"
       ]
     },
     {
@@ -202,7 +203,8 @@
         "retroarch:gambatte",
         "mgba",
         "sameboy",
-        "retroarch:sameboy"
+        "retroarch:sameboy",
+        "retroarch:mgba"
       ]
     },
     {
