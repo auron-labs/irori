@@ -1208,5 +1208,13 @@
   "game.hero.exe_ambiguous": "Vários executáveis encontrados para este jogo.",
   "game.hero.choose_exe": "Escolher executável",
   "game.menu.change_executable": "Alterar executável…",
-  "game.aurelia.login_button": "Entrar no Aurelia"
+  "game.aurelia.login_button": "Entrar no Aurelia",
+  "game.play_with.recommended": "Recomendado",
+  "game.play_with.closed_source": "Código fechado",
+  "game.play_with.experimental": "Experimental",
+  "game.play_with.recommended_default": "Recomendado para {system}",
+  "game.play_with.recommended_accuracy": "Recomendado para {system} · melhor precisão",
+  "game.play_with.recommended_compatibility": "Recomendado para {system} · melhor compatibilidade",
+  "game.play_with.recommended_performance": "Recomendado para {system} · melhor desempenho",
+  "game.play_with.recommended_features": "Recomendado para {system} · mais recursos"
 }

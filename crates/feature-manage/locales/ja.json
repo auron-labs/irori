@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "ROM準備済みのみ",
   "manage.mod_store.filter_games": "ゲームを絞り込む…",
   "manage.mod_store.move_up": "ロード順を上げる",
-  "manage.mod_store.move_down": "ロード順を下げる"
+  "manage.mod_store.move_down": "ロード順を下げる",
+  "manage.emulators.platform.recommended": "推奨",
+  "manage.emulators.tag.closed_source": "クローズドソース",
+  "manage.emulators.recommended.default": "{system}に推奨",
+  "manage.emulators.recommended.accuracy": "{system}に推奨 · 最高精度",
+  "manage.emulators.recommended.compatibility": "{system}に推奨 · 最高互換性",
+  "manage.emulators.recommended.performance": "{system}に推奨 · 最高パフォーマンス",
+  "manage.emulators.recommended.features": "{system}に推奨 · 多機能"
 }

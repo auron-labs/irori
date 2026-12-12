@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "僅顯示 ROM 就緒",
   "manage.mod_store.filter_games": "篩選遊戲…",
   "manage.mod_store.move_up": "上移載入順序",
-  "manage.mod_store.move_down": "下移載入順序"
+  "manage.mod_store.move_down": "下移載入順序",
+  "manage.emulators.platform.recommended": "推薦",
+  "manage.emulators.tag.closed_source": "閉源",
+  "manage.emulators.recommended.default": "{system} 推薦",
+  "manage.emulators.recommended.accuracy": "{system} 推薦 · 最高精度",
+  "manage.emulators.recommended.compatibility": "{system} 推薦 · 最佳相容性",
+  "manage.emulators.recommended.performance": "{system} 推薦 · 最佳效能",
+  "manage.emulators.recommended.features": "{system} 推薦 · 功能最全"
 }

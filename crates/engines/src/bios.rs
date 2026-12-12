@@ -7,6 +7,8 @@
 //! the firmware of the user's own RomM server ([`wanted`] says which of its
 //! files the user is missing).
 
+mod link;
+
 use std::collections::BTreeMap;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -17,8 +19,10 @@ use irori_core::json_store;
 use md5::{Digest as _, Md5};
 use serde::{Deserialize, Serialize};
 
-use crate::manifest::FirmwareSpec;
-use crate::systems::{self, BiosFile, BiosRule, System};
+use crate::manifest::{BiosLayout, EngineManifest, FirmwareSpec};
+use crate::systems::{self, BiosFile, BiosRule, BiosSpec, System};
+
+pub use link::{LinkReport, link_into, link_into_with_layout, link_with_layout};
 
 /// Files larger than this are not BIOS images (the largest are a few MiB).
 const MAX_BIOS_SIZE: u64 = 32 << 20;
@@ -96,22 +100,44 @@ pub fn cached_index() -> BiosIndex {
     json_store::read_or_default(&index_file())
 }
 
-/// File names Irori knows as BIOS files of some system, lower case.
+/// File names Irori knows as BIOS files of some system (or engine override),
+/// lower case.
 fn known_names() -> Vec<String> {
-    systems::all()
+    let mut out: Vec<String> = systems::all()
         .iter()
         .flat_map(|s| s.bios.files.iter().map(|f| f.name.to_lowercase()))
-        .collect()
+        .collect();
+    if irori_core::Paths::try_get().is_some() {
+        for m in crate::engines().iter() {
+            for spec in m.bios_layout.system_bios.values() {
+                out.extend(spec.files.iter().map(|f| f.name.to_lowercase()));
+            }
+        }
+    }
+    out
 }
 
 /// The compiled name patterns of every BIOS file that has one.
 fn known_patterns() -> Vec<regex::Regex> {
-    systems::all()
+    let mut out: Vec<regex::Regex> = systems::all()
         .iter()
         .flat_map(|s| s.bios.files.iter())
         .filter_map(|f| f.pattern.as_deref())
         .filter_map(|p| regex::Regex::new(p).ok())
-        .collect()
+        .collect();
+    if irori_core::Paths::try_get().is_some() {
+        for m in crate::engines().iter() {
+            for spec in m.bios_layout.system_bios.values() {
+                out.extend(
+                    spec.files
+                        .iter()
+                        .filter_map(|f| f.pattern.as_deref())
+                        .filter_map(|p| regex::Regex::new(p).ok()),
+                );
+            }
+        }
+    }
+    out
 }
 
 /// Index `root`, reusing digests from `previous` for unchanged files, and
@@ -263,6 +289,12 @@ pub struct SystemBios {
     pub files: Vec<FileStatus>,
 }
 
+/// The [`BiosSpec`] that applies when `system` runs under `layout`: the
+/// engine's per-system override when declared, else `system.bios`.
+pub fn effective_spec<'a>(system: &'a System, layout: &'a BiosLayout) -> &'a BiosSpec {
+    layout.system_bios.get(&system.id).unwrap_or(&system.bios)
+}
+
 /// BIOS status of `system` from `index`. A file is found by its digest
 /// whatever its name, else by its name.
 pub fn status(system: &System, index: &BiosIndex) -> SystemBios {
@@ -273,6 +305,32 @@ pub fn status(system: &System, index: &BiosIndex) -> SystemBios {
 /// system's own BIOS folder) before falling back to other indexed folders.
 pub fn status_with_root(
     system: &System,
+    index: &BiosIndex,
+    preferred_root: Option<&Path>,
+) -> SystemBios {
+    status_for_spec(&system.id, &system.bios, index, preferred_root)
+}
+
+/// BIOS status of `system` when played with `manifest`, applying any
+/// per-engine [`BiosLayout::system_bios`] override.
+pub fn status_for_engine(
+    system: &System,
+    manifest: &EngineManifest,
+    index: &BiosIndex,
+    preferred_root: Option<&Path>,
+) -> SystemBios {
+    status_for_spec(
+        &system.id,
+        effective_spec(system, &manifest.bios_layout),
+        index,
+        preferred_root,
+    )
+}
+
+/// Evaluate `spec` against `index` for `system_id`.
+pub fn status_for_spec(
+    system_id: &str,
+    spec: &BiosSpec,
     index: &BiosIndex,
     preferred_root: Option<&Path>,
 ) -> SystemBios {
@@ -287,8 +345,7 @@ pub fn status_with_root(
         }
         index.files.iter().find(|f| pred(f))
     };
-    let files: Vec<FileStatus> = system
-        .bios
+    let files: Vec<FileStatus> = spec
         .files
         .iter()
         .map(|want| {
@@ -329,7 +386,7 @@ pub fn status_with_root(
     let state = if files.is_empty() {
         SystemState::Ready
     } else {
-        match system.bios.rule {
+        match spec.rule {
             BiosRule::AnyOf if ready > 0 => SystemState::Ready,
             BiosRule::AnyOf if present > 0 => SystemState::Unrecognized,
             BiosRule::AnyOf => SystemState::Missing,
@@ -341,7 +398,7 @@ pub fn status_with_root(
         }
     };
     SystemBios {
-        system: system.id.clone(),
+        system: system_id.to_string(),
         state,
         files,
     }
@@ -621,73 +678,6 @@ fn import_files_into(dest: &Path, files: &[PathBuf]) -> Result<usize> {
         copied += 1;
     }
     Ok(copied)
-}
-
-/// Link every found file of `system` into `target` under its expected
-/// name, replacing older links. Returns how many were linked. Blocking.
-pub fn link_into(system: &System, index: &BiosIndex, target: &Path) -> Result<usize> {
-    let mut linked = 0;
-    for file in status(system, index).files {
-        let Some(found) = file.found else { continue };
-        let dest_dir = match file.subdir.as_deref() {
-            Some(sub)
-                if !sub.is_empty()
-                    && !Path::new(sub).is_absolute()
-                    && Path::new(sub)
-                        .components()
-                        .all(|c| matches!(c, std::path::Component::Normal(_))) =>
-            {
-                let d = target.join(sub);
-                std::fs::create_dir_all(&d).with_context(|| format!("creating {}", d.display()))?;
-                d
-            }
-            _ => {
-                std::fs::create_dir_all(target)
-                    .with_context(|| format!("creating {}", target.display()))?;
-                target.to_path_buf()
-            }
-        };
-        // Files found by a pattern keep their own name.
-        let name = if file.pattern {
-            found
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| file.name.clone())
-        } else {
-            file.name.clone()
-        };
-        let dest = dest_dir.join(&name);
-        if dest == found {
-            continue;
-        }
-        if let Ok(meta) = std::fs::symlink_metadata(&dest) {
-            if !meta.file_type().is_symlink() {
-                // Without symbolic links (Windows) Irori places copies; one of
-                // the same size is already in place. Any other real file is
-                // the user's and is never replaced.
-                if cfg!(not(unix)) && std::fs::metadata(&found).is_ok_and(|f| f.len() == meta.len())
-                {
-                    linked += 1;
-                }
-                continue;
-            }
-            let _ = std::fs::remove_file(&dest);
-        }
-        link(&found, &dest).with_context(|| format!("linking {}", dest.display()))?;
-        linked += 1;
-    }
-    Ok(linked)
-}
-
-#[cfg(unix)]
-fn link(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(from, to)
-}
-
-#[cfg(not(unix))]
-fn link(from: &Path, to: &Path) -> std::io::Result<()> {
-    // Symbolic links need developer mode on Windows; BIOS files are small.
-    std::fs::hard_link(from, to).or_else(|_| std::fs::copy(from, to).map(|_| ()))
 }
 
 #[cfg(test)]

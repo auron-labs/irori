@@ -1208,5 +1208,13 @@
   "game.hero.exe_ambiguous": "Pro tuto hru bylo nalezeno více spustitelných souborů.",
   "game.hero.choose_exe": "Vybrat spustitelný soubor",
   "game.menu.change_executable": "Změnit spustitelný soubor…",
-  "game.aurelia.login_button": "Přihlásit se do Aurelie"
+  "game.aurelia.login_button": "Přihlásit se do Aurelie",
+  "game.play_with.recommended": "Doporučeno",
+  "game.play_with.closed_source": "Uzavřený zdroj",
+  "game.play_with.experimental": "Experimentální",
+  "game.play_with.recommended_default": "Doporučeno pro {system}",
+  "game.play_with.recommended_accuracy": "Doporučeno pro {system} · nejlepší přesnost",
+  "game.play_with.recommended_compatibility": "Doporučeno pro {system} · nejlepší kompatibilita",
+  "game.play_with.recommended_performance": "Doporučeno pro {system} · nejlepší výkon",
+  "game.play_with.recommended_features": "Doporučeno pro {system} · nejvíce funkcí"
 }

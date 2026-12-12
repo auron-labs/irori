@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "Лише з готовим ROM",
   "manage.mod_store.filter_games": "Фільтрувати ігри…",
   "manage.mod_store.move_up": "Вище в порядку завантаження",
-  "manage.mod_store.move_down": "Нижче в порядку завантаження"
+  "manage.mod_store.move_down": "Нижче в порядку завантаження",
+  "manage.emulators.platform.recommended": "Рекомендовано",
+  "manage.emulators.tag.closed_source": "Закритий код",
+  "manage.emulators.recommended.default": "Рекомендовано для {system}",
+  "manage.emulators.recommended.accuracy": "Рекомендовано для {system} · найкраща точність",
+  "manage.emulators.recommended.compatibility": "Рекомендовано для {system} · найкраща сумісність",
+  "manage.emulators.recommended.performance": "Рекомендовано для {system} · найкраща продуктивність",
+  "manage.emulators.recommended.features": "Рекомендовано для {system} · найбільше функцій"
 }

@@ -77,8 +77,8 @@ pub use discovery::{Installation, Origin};
 pub use host::{Host, Os};
 pub use launch::{BiosMissing, EngineMissing, EngineUnavailable, GameFile, Unavailable};
 pub use look::Look;
-pub use manifest::{EngineKind, EngineManifest, EngineOption, OptionKind};
-pub use systems::System;
+pub use manifest::{BiosLayout, EngineKind, EngineManifest, EngineOption, OptionKind};
+pub use systems::{RecommendationReason, System};
 
 /// The manifests shipped with Irori, by id.
 pub const BUILT_IN: &[(&str, &str)] = &[
@@ -177,6 +177,21 @@ pub const BUILT_IN: &[(&str, &str)] = &[
     (
         "lichii",
         include_str!("../../../assets/engines/lichii.json"),
+    ),
+    ("ymir", include_str!("../../../assets/engines/ymir.json")),
+    (
+        "bigpemu",
+        include_str!("../../../assets/engines/bigpemu.json"),
+    ),
+    ("ares", include_str!("../../../assets/engines/ares.json")),
+    ("rmg", include_str!("../../../assets/engines/rmg.json")),
+    (
+        "sameboy",
+        include_str!("../../../assets/engines/sameboy.json"),
+    ),
+    (
+        "openmsx",
+        include_str!("../../../assets/engines/openmsx.json"),
     ),
 ];
 
@@ -318,10 +333,29 @@ pub fn choices_for(system: &str) -> Vec<EngineRef> {
 /// The emulator a game of `system` plays with when it names none:
 /// `chosen` (the user's default for the system) while Irori knows it, else
 /// the first recommended choice that `plays` accepts, else the first
-/// recommended; experimental engines only when nothing else is offered.
+/// recommended choice Irori can install on this host (managed download or
+/// Flathub), else the first recommended; experimental engines only when
+/// nothing else is offered.
 pub fn default_choice(
     system: &str,
     chosen: Option<&str>,
+    plays: impl Fn(&EngineRef) -> bool,
+) -> Option<EngineRef> {
+    default_choice_for_host(
+        system,
+        chosen,
+        Host::current(),
+        flatpak::is_available(),
+        plays,
+    )
+}
+
+/// Deterministic host-aware version of [`default_choice`].
+pub fn default_choice_for_host(
+    system: &str,
+    chosen: Option<&str>,
+    host: Host,
+    has_flatpak: bool,
     plays: impl Fn(&EngineRef) -> bool,
 ) -> Option<EngineRef> {
     if let Some(chosen) = chosen
@@ -331,14 +365,41 @@ pub fn default_choice(
         return Some(chosen);
     }
     let choices = choices_for(system);
-    let experimental = |c: &EngineRef| engine(&c.engine).is_some_and(|m| m.experimental);
+    pick_default_choice(&choices, host, has_flatpak, plays, engine)
+}
+
+/// Primary catalog recommendation among `choices` for `host` (ignoring
+/// installation state): prefers the first non-experimental choice that Irori
+/// can install on `host`, falling back to the first non-experimental choice.
+pub(crate) fn pick_recommended(
+    choices: &[EngineRef],
+    host: Host,
+    has_flatpak: bool,
+) -> Option<EngineRef> {
+    pick_default_choice(choices, host, has_flatpak, |_| false, engine)
+}
+
+pub(crate) fn pick_default_choice(
+    choices: &[EngineRef],
+    host: Host,
+    has_flatpak: bool,
+    plays: impl Fn(&EngineRef) -> bool,
+    lookup: impl Fn(&str) -> Option<Arc<EngineManifest>>,
+) -> Option<EngineRef> {
+    let experimental = |c: &EngineRef| lookup(&c.engine).is_some_and(|m| m.experimental);
+    let installable =
+        |c: &EngineRef| lookup(&c.engine).is_some_and(|m| m.installable_on(host, has_flatpak));
     // Experimental engines are a last resort, never the pick while an
-    // established one plays the system.
+    // established one plays the system. Among uninstalled choices, prefer one
+    // Irori can install on this host so new users aren't stuck on a
+    // Flatpak/Path/Windows-only lead engine that cannot be installed here.
     choices
         .iter()
         .find(|c| plays(c) && !experimental(c))
+        .or_else(|| choices.iter().find(|c| installable(c) && !experimental(c)))
         .or_else(|| choices.iter().find(|c| !experimental(c)))
         .or_else(|| choices.iter().find(|c| plays(c)))
+        .or_else(|| choices.iter().find(|c| installable(c)))
         .or_else(|| choices.first())
         .cloned()
 }
@@ -453,305 +514,4 @@ pub(crate) fn retroarch_home_lock() -> std::sync::MutexGuard<'static, ()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn engine_refs_parse_and_print() {
-        let r = EngineRef::parse("retroarch:snes9x").unwrap();
-        assert_eq!(r.engine, "retroarch");
-        assert_eq!(r.core.as_deref(), Some("snes9x"));
-        assert_eq!(r.to_string(), "retroarch:snes9x");
-        assert_eq!(EngineRef::parse("duckstation").unwrap().core, None);
-        assert!(EngineRef::parse(" ").is_none());
-    }
-
-    #[test]
-    fn every_system_engine_exists() {
-        let _ = test_root("registry");
-        for system in systems::all() {
-            for e in &system.engines {
-                let r = EngineRef::parse(e).unwrap();
-                let m = engine(&r.engine).unwrap_or_else(|| panic!("{}: no {e}", system.id));
-                assert!(
-                    m.systems.contains(&system.id),
-                    "{e} does not list {}",
-                    system.id
-                );
-                if let Some(core) = &r.core {
-                    let c = m.core(core).unwrap_or_else(|| panic!("no core {core}"));
-                    assert!(
-                        c.systems.contains(&system.id),
-                        "{core} does not play {}",
-                        system.id
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn choices_put_the_recommended_engine_first() {
-        let _ = test_root("choices");
-        let psx = choices_for("psx");
-        assert_eq!(psx[0].to_string(), "duckstation");
-        assert!(psx.iter().any(|r| r.to_string() == "retroarch:swanstation"));
-        let gb: Vec<String> = choices_for("gb").iter().map(|r| r.to_string()).collect();
-        assert_eq!(gb, ["retroarch:gambatte", "mgba", "retroarch:mgba"]);
-
-        let n64: Vec<String> = choices_for("n64").iter().map(|r| r.to_string()).collect();
-        assert_eq!(n64, ["retroarch:mupen64plus_next", "gopher64"]);
-        let arcade: Vec<String> = choices_for("arcade")
-            .iter()
-            .map(|r| r.to_string())
-            .collect();
-        assert_eq!(arcade, ["retroarch:fbneo", "retroarch:mame", "mame"]);
-        let switch: Vec<String> = choices_for("switch")
-            .iter()
-            .map(|r| r.to_string())
-            .collect();
-        assert_eq!(switch, ["eden", "lichii"]);
-        let switch2: Vec<String> = choices_for("switch2")
-            .iter()
-            .map(|r| r.to_string())
-            .collect();
-        assert_eq!(switch2, ["lichii"]);
-    }
-
-    #[test]
-    fn a_default_that_is_gone_falls_back_to_the_recommendation() {
-        let _ = test_root("gone-default");
-        let pick = |chosen| default_choice("psx", chosen, |_| true).map(|c| c.to_string());
-        assert_eq!(
-            pick(Some("retroarch:swanstation")).as_deref(),
-            Some("retroarch:swanstation")
-        );
-        assert_eq!(pick(Some("custom-removed")).as_deref(), Some("duckstation"));
-    }
-
-    #[test]
-    fn a_removed_game_emulator_uses_the_system_default() {
-        let _ = test_root("gone-game-engine");
-        let mut app = irori_core::AppSettings::default();
-        app.system_engines
-            .insert("psx".into(), "retroarch:swanstation".into());
-
-        let choice = play::choice_for(&app, "psx", "custom-removed");
-
-        assert_eq!(choice.unwrap().to_string(), "retroarch:swanstation");
-    }
-
-    #[test]
-    fn curated_catalog_keeps_at_most_two_one_click_engines_per_system() {
-        let _ = test_root("curated-catalog");
-        for sys in systems::all() {
-            assert!(
-                !sys.engines.is_empty() && sys.engines.len() <= 2,
-                "{} must list 1..=2 engines, got {:?}",
-                sys.id,
-                sys.engines
-            );
-            // Kept beside the curated pair for games already played with them:
-            // standalone MAME, whose saves sync, and mGBA's core on Game Boy,
-            // whose save states Continue lists. Other tests add engines of
-            // their own to the shared registry.
-            let choices: Vec<String> = choices_for(&sys.id)
-                .iter()
-                .filter(|r| BUILT_IN.iter().any(|(id, _)| *id == r.engine))
-                .map(ToString::to_string)
-                .filter(|c| c != "mame")
-                .filter(|c| c != "retroarch:mgba" || !matches!(sys.id.as_str(), "gb" | "gbc"))
-                .collect();
-            assert!(
-                !choices.is_empty() && choices.len() <= 2,
-                "{} must resolve to 1..=2 choices, got {:?}",
-                sys.id,
-                choices
-            );
-        }
-        for &(id, _) in BUILT_IN.iter().filter(|(id, _)| *id != "mame") {
-            let m = engine(id).unwrap_or_else(|| panic!("no {id}"));
-            assert!(
-                m.sources.iter().any(|s| s.is_managed()),
-                "{id} must have at least one managed 1-click source"
-            );
-        }
-
-        let gopher = engine("gopher64").unwrap();
-        for (os, arch) in [
-            (Os::Linux, "x86_64"),
-            (Os::Linux, "aarch64"),
-            (Os::Macos, "aarch64"),
-            (Os::Windows, "x86_64"),
-            (Os::Windows, "aarch64"),
-        ] {
-            let host = Host { os, arch };
-            let pattern = gopher
-                .sources
-                .iter()
-                .find_map(|s| s.asset_for(host))
-                .unwrap_or_else(|| panic!("no gopher64 build for {os:?} {arch}"));
-            // Gopher64's release assets, as published.
-            let asset = match (os, arch) {
-                (Os::Linux, a) => format!("gopher64-linux-{a}"),
-                (Os::Macos, a) => format!("gopher64-macos-{a}.zip"),
-                (Os::Windows, a) => format!("gopher64-windows-{a}.exe"),
-            };
-            assert!(
-                regex::Regex::new(pattern).unwrap().is_match(&asset),
-                "{asset}"
-            );
-        }
-
-        let lichii_cases: &[(Os, &str, &str)] = &[
-            (Os::Linux, "x86_64", "lichii-linux-x86_64-pgo.AppImage"),
-            (Os::Linux, "aarch64", "lichii-linux-aarch64.AppImage"),
-            (Os::Macos, "aarch64", "lichii-macos-arm64.zip"),
-            (Os::Windows, "x86_64", "lichii-windows-x86_64-pgo.zip"),
-        ];
-        let lichii = engine("lichii").unwrap();
-        for &(os, arch, asset) in lichii_cases {
-            let host = Host { os, arch };
-            let pattern = lichii
-                .sources
-                .iter()
-                .find_map(|s| s.asset_for(host))
-                .unwrap_or_else(|| panic!("no lichii build for {os:?} {arch}"));
-            assert!(
-                regex::Regex::new(pattern).unwrap().is_match(asset),
-                "lichii pattern {pattern} did not match {asset}"
-            );
-        }
-
-        let rpcs3_cases: &[(Os, &str, &str)] = &[
-            (
-                Os::Linux,
-                "x86_64",
-                "rpcs3-v0.0.37-18146-ffeb16fe_linux64.AppImage",
-            ),
-            (
-                Os::Windows,
-                "x86_64",
-                "rpcs3-v0.0.37-18146-ffeb16fe_win64_msvc.7z",
-            ),
-            (
-                Os::Macos,
-                "aarch64",
-                "rpcs3-v0.0.43-20291-ffba2bf0_macos.7z",
-            ),
-            (Os::Macos, "x86_64", "rpcs3-v0.0.43-20291-ffba2bf0_macos.7z"),
-        ];
-        let rpcs3 = engine("rpcs3").unwrap();
-        for &(os, arch, asset) in rpcs3_cases {
-            let host = Host { os, arch };
-            let pattern = rpcs3
-                .sources
-                .iter()
-                .find_map(|s| s.asset_for(host))
-                .unwrap_or_else(|| panic!("no rpcs3 build for {os:?} {arch}"));
-            assert!(
-                regex::Regex::new(pattern).unwrap().is_match(asset),
-                "rpcs3 pattern {pattern} did not match {asset}"
-            );
-        }
-    }
-
-    #[test]
-    fn exo_collection_engine_manifests_match_official_release_assets() {
-        let _ = test_root("exo-manifests");
-        let cases: &[(&str, Os, &str, &str)] = &[
-            (
-                "dosbox-x",
-                Os::Macos,
-                "aarch64",
-                "dosbox-x-macosx-arm64-2026.12.01.zip",
-            ),
-            (
-                "dosbox-x",
-                Os::Windows,
-                "x86_64",
-                "dosbox-x-vsbuild-win64-2026.12.01-portable.zip",
-            ),
-            (
-                "86box",
-                Os::Linux,
-                "x86_64",
-                "86Box-Linux-x86_64-b9001.AppImage",
-            ),
-            (
-                "86box",
-                Os::Linux,
-                "aarch64",
-                "86Box-NDR-Linux-arm64-b9001.AppImage",
-            ),
-            (
-                "86box",
-                Os::Macos,
-                "aarch64",
-                "86Box-macOS-x86_64+arm64-b9001.zip",
-            ),
-            ("86box", Os::Windows, "x86_64", "86Box-Windows-64-b9001.zip"),
-            (
-                "gsplus",
-                Os::Linux,
-                "x86_64",
-                "GSplus-1.38.0-Linux-x86_64.tar.gz",
-            ),
-            (
-                "gsplus",
-                Os::Macos,
-                "aarch64",
-                "GSplus-1.38.0-macOS-universal.dmg",
-            ),
-            ("gsplus", Os::Windows, "x86_64", "GSplus-1.38.0-win64.zip"),
-            ("gargoyle", Os::Linux, "x86_64", "Gargoyle-x86_64.AppImage"),
-            ("gargoyle", Os::Macos, "aarch64", "Gargoyle-2026.2.dmg"),
-            (
-                "gargoyle",
-                Os::Windows,
-                "x86_64",
-                "gargoyle-2026.2-windows-x86_64.zip",
-            ),
-            (
-                "dreamm",
-                Os::Linux,
-                "x86_64",
-                r"releases\dreamm-4.0-linux-x64.tgz",
-            ),
-            (
-                "dreamm",
-                Os::Macos,
-                "aarch64",
-                r"releases\dreamm-4.0-macos.dmg",
-            ),
-            (
-                "dreamm",
-                Os::Windows,
-                "x86_64",
-                r"releases\dreamm-4.0-win32-x64.zip",
-            ),
-        ];
-        for &(id, os, arch, asset) in cases {
-            let m = engine(id).unwrap_or_else(|| panic!("missing manifest {id}"));
-            let host = Host { os, arch };
-            let pattern = m
-                .sources
-                .iter()
-                .find_map(|s| s.asset_for(host))
-                .unwrap_or_else(|| panic!("{id} missing asset pattern for {os:?} {arch}"));
-            assert!(
-                regex::Regex::new(pattern).unwrap().is_match(asset),
-                "{id}: pattern {pattern} did not match {asset}"
-            );
-        }
-
-        // DOSBox-X supports 1-click Flathub install on Linux when flatpak is present.
-        let dosbox_x = engine("dosbox-x").unwrap();
-        let linux_x64 = Host {
-            os: Os::Linux,
-            arch: "x86_64",
-        };
-        assert!(dosbox_x.installable_via_flatpak(linux_x64, true));
-        assert!(!dosbox_x.installable_via_flatpak(linux_x64, false));
-    }
-}
+mod tests;

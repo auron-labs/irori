@@ -1,9 +1,9 @@
 //! Turning a ROM into the [`LaunchPlan`] services run, for every store whose
 //! games are ROMs (the ROM library, RomM).
 //!
-//! The order: the system's BIOS files (no emulator download helps without
-//! them), the emulator (the game's own choice, else the system's default,
-//! else the first recommended one installed), a missing RetroArch core
+//! The order: the emulator (the game's own choice, else the system's default,
+//! else the first recommended one installed), the BIOS files it needs for the
+//! system (no emulator download helps without them), a missing RetroArch core
 //! installed on the way, the installed version (a pinned one if the game
 //! pins it), a converting engine's preparation, then the command.
 
@@ -176,6 +176,15 @@ pub async fn launch_plan(
         .with_context(|| format!("Irori does not know the system {}", game.system))?;
     let settings = request.settings.clone();
 
+    let (sys, chosen) = (game.system.clone(), settings.engine.clone());
+    let choose_app = app.clone();
+    let choice = irori_core::task::spawn_blocking(move || choice_for(&choose_app, &sys, &chosen))
+        .await
+        .context("choosing the emulator stopped")?;
+    let choice = choice.with_context(|| format!("No emulator plays {} games", system.name))?;
+    let manifest = crate::engine(&choice.engine)
+        .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
+
     // Checked first: no emulator download helps a game without its BIOS.
     let bios_roots = bios::roots(&app);
     let preferred_root = app
@@ -183,7 +192,7 @@ pub async fn launch_plan(
         .get(&game.system)
         .filter(|s| !s.trim().is_empty())
         .map(|s| irori_core::paths::expand_home(s));
-    let sys_id = game.system.clone();
+    let (sys_id, manifest_for_bios) = (game.system.clone(), manifest.clone());
     let index = irori_core::task::spawn_blocking(move || -> Result<bios::BiosIndex> {
         let mut index = bios::cached_index();
         if index.all_roots() != bios_roots {
@@ -195,20 +204,11 @@ pub async fn launch_plan(
             irori_core::util::sort_by_key(&mut index.files, |f| !f.path.starts_with(pref));
         }
         let system = crate::systems::get(&sys_id).context("unknown system")?;
-        BiosMissing::check(system, &index)?;
+        BiosMissing::check_for_engine(system, &manifest_for_bios, &index)?;
         Ok(index)
     })
     .await
     .context("checking BIOS files stopped")??;
-
-    let (sys, chosen) = (game.system.clone(), settings.engine.clone());
-    let choose_app = app.clone();
-    let choice = irori_core::task::spawn_blocking(move || choice_for(&choose_app, &sys, &chosen))
-        .await
-        .context("choosing the emulator stopped")?;
-    let choice = choice.with_context(|| format!("No emulator plays {} games", system.name))?;
-    let manifest = crate::engine(&choice.engine)
-        .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
 
     // RetroArch cores are small: fetch a missing one on the way. A state
     // only loads in the core that made it.

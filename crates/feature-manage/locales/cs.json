@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "Pouze připravené ROM",
   "manage.mod_store.filter_games": "Filtrovat hry…",
   "manage.mod_store.move_up": "Posunout výše v pořadí načítání",
-  "manage.mod_store.move_down": "Posunout níže v pořadí načítání"
+  "manage.mod_store.move_down": "Posunout níže v pořadí načítání",
+  "manage.emulators.platform.recommended": "Doporučeno",
+  "manage.emulators.tag.closed_source": "Uzavřený zdroj",
+  "manage.emulators.recommended.default": "Doporučeno pro {system}",
+  "manage.emulators.recommended.accuracy": "Doporučeno pro {system} · nejlepší přesnost",
+  "manage.emulators.recommended.compatibility": "Doporučeno pro {system} · nejlepší kompatibilita",
+  "manage.emulators.recommended.performance": "Doporučeno pro {system} · nejlepší výkon",
+  "manage.emulators.recommended.features": "Doporučeno pro {system} · nejvíce funkcí"
 }

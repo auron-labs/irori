@@ -1208,5 +1208,13 @@
   "game.hero.exe_ambiguous": "Bu oyun için birden fazla çalıştırılabilir dosya bulundu.",
   "game.hero.choose_exe": "Çalıştırılabilir dosya seç",
   "game.menu.change_executable": "Çalıştırılabilir dosyayı değiştir…",
-  "game.aurelia.login_button": "Aurelia'da oturum aç"
+  "game.aurelia.login_button": "Aurelia'da oturum aç",
+  "game.play_with.recommended": "Önerilen",
+  "game.play_with.closed_source": "Kapalı kaynak",
+  "game.play_with.experimental": "Deneysel",
+  "game.play_with.recommended_default": "{system} için önerilen",
+  "game.play_with.recommended_accuracy": "{system} için önerilen · en yüksek doğruluk",
+  "game.play_with.recommended_compatibility": "{system} için önerilen · en yüksek uyumluluk",
+  "game.play_with.recommended_performance": "{system} için önerilen · en iyi performans",
+  "game.play_with.recommended_features": "{system} için önerilen · en fazla özellik"
 }

@@ -1208,5 +1208,13 @@
   "game.hero.exe_ambiguous": "找到此遊戲的多個執行檔。",
   "game.hero.choose_exe": "選擇執行檔",
   "game.menu.change_executable": "變更執行檔…",
-  "game.aurelia.login_button": "登入 Aurelia"
+  "game.aurelia.login_button": "登入 Aurelia",
+  "game.play_with.recommended": "推薦",
+  "game.play_with.closed_source": "閉源",
+  "game.play_with.experimental": "實驗性",
+  "game.play_with.recommended_default": "{system} 推薦",
+  "game.play_with.recommended_accuracy": "{system} 推薦 · 最高精度",
+  "game.play_with.recommended_compatibility": "{system} 推薦 · 最佳相容性",
+  "game.play_with.recommended_performance": "{system} 推薦 · 最佳效能",
+  "game.play_with.recommended_features": "{system} 推薦 · 功能最全"
 }

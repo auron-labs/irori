@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "Endast med redo ROM",
   "manage.mod_store.filter_games": "Filtrera spel…",
   "manage.mod_store.move_up": "Flytta upp i laddningsordningen",
-  "manage.mod_store.move_down": "Flytta ned i laddningsordningen"
+  "manage.mod_store.move_down": "Flytta ned i laddningsordningen",
+  "manage.emulators.platform.recommended": "Rekommenderas",
+  "manage.emulators.tag.closed_source": "Stängd källkod",
+  "manage.emulators.recommended.default": "Rekommenderas för {system}",
+  "manage.emulators.recommended.accuracy": "Rekommenderas för {system} · bäst precision",
+  "manage.emulators.recommended.compatibility": "Rekommenderas för {system} · bäst kompatibilitet",
+  "manage.emulators.recommended.performance": "Rekommenderas för {system} · bäst prestanda",
+  "manage.emulators.recommended.features": "Rekommenderas för {system} · flest funktioner"
 }

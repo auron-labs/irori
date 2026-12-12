@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "Solo con ROM pronta",
   "manage.mod_store.filter_games": "Filtra giochi…",
   "manage.mod_store.move_up": "Sposta prima nell'ordine di caricamento",
-  "manage.mod_store.move_down": "Sposta dopo nell'ordine di caricamento"
+  "manage.mod_store.move_down": "Sposta dopo nell'ordine di caricamento",
+  "manage.emulators.platform.recommended": "Consigliato",
+  "manage.emulators.tag.closed_source": "Codice chiuso",
+  "manage.emulators.recommended.default": "Consigliato per {system}",
+  "manage.emulators.recommended.accuracy": "Consigliato per {system} · massima precisione",
+  "manage.emulators.recommended.compatibility": "Consigliato per {system} · massima compatibilità",
+  "manage.emulators.recommended.performance": "Consigliato per {system} · migliori prestazioni",
+  "manage.emulators.recommended.features": "Consigliato per {system} · più funzioni"
 }

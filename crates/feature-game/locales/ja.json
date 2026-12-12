@@ -1208,5 +1208,13 @@
   "game.hero.exe_ambiguous": "このゲームの実行ファイルが複数見つかりました。",
   "game.hero.choose_exe": "実行ファイルを選択",
   "game.menu.change_executable": "実行ファイルを変更…",
-  "game.aurelia.login_button": "Aurelia にログイン"
+  "game.aurelia.login_button": "Aurelia にログイン",
+  "game.play_with.recommended": "推奨",
+  "game.play_with.closed_source": "クローズドソース",
+  "game.play_with.experimental": "実験的",
+  "game.play_with.recommended_default": "{system}に推奨",
+  "game.play_with.recommended_accuracy": "{system}に推奨 · 最高精度",
+  "game.play_with.recommended_compatibility": "{system}に推奨 · 最高互換性",
+  "game.play_with.recommended_performance": "{system}に推奨 · 最高パフォーマンス",
+  "game.play_with.recommended_features": "{system}に推奨 · 多機能"
 }

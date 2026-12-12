@@ -104,9 +104,17 @@ pub fn system_of(platform_slug: &str) -> Option<&'static str> {
         "lynx" => "lynx",
         "jaguar" => "jaguar",
         "virtualboy" => "virtualboy",
+        "pokemon-mini" => "pokemini",
         "wonderswan" | "wonderswan-color" => "wonderswan",
         "msx" | "msx2" => "msx",
         "colecovision" => "coleco",
+        "pc-fx" => "pcfx",
+        "intellivision" => "intellivision",
+        "odyssey-2" => "odyssey2",
+        "atari800" | "atari8bit" | "atari-xegs" => "atari800",
+        "amiga" | "amiga-cd32" => "amiga",
+        "c64" | "c128" => "c64",
+        "atari-st" => "atarist",
         "3do" => "3do",
         "philips-cd-i" => "cdi",
         "xbox" => "xbox",
@@ -224,12 +232,15 @@ fn main_file(system: &System, files: &[(String, RomFile)]) -> Option<Main> {
     if system.folder_games {
         return (!files.is_empty()).then_some(Main::Folder);
     }
-    // RetroArch reads zipped cartridges itself; other emulators don't.
-    let retroarch = system
-        .engines
-        .first()
-        .is_some_and(|e| e.starts_with("retroarch:"));
-    retroarch.then(|| with("zip")).flatten()
+    // RetroArch reads zipped cartridges itself; other emulators mostly don't.
+    // MSX and Jaguar lead with a standalone emulator but their RetroArch cores
+    // still open the zips.
+    let opens_zip = matches!(system.id.as_str(), "msx" | "jaguar")
+        || system
+            .engines
+            .first()
+            .is_some_and(|e| e.starts_with("retroarch:"));
+    opens_zip.then(|| with("zip")).flatten()
 }
 
 fn nonempty(s: &str) -> Option<&str> {

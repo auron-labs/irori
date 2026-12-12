@@ -6,6 +6,8 @@
 //! tracks it like any other game, so wrappers, playtime, logs and the
 //! failed-start sheet all apply.
 
+mod flatpak;
+
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt;
@@ -21,6 +23,7 @@ use crate::discovery::{Installation, Origin};
 use crate::folders::Folders;
 use crate::host::{Host, Os};
 use crate::manifest::{Arg, EngineKind, EngineManifest, Source};
+use flatpak::{append_flatpak_filesystems, flatpak_sandbox_dirs, resolve_bios_dir};
 
 /// The engine (or the core, or the pinned version) a game needs is not
 /// installed. The UI offers to install it.
@@ -155,6 +158,25 @@ impl BiosMissing {
             files: status.files.into_iter().map(|f| f.name).collect(),
         })
     }
+
+    /// The error for `system` when the required BIOS for `manifest` is
+    /// missing from `index` (respecting any per-engine
+    /// [`crate::BiosLayout::system_bios`]).
+    pub fn check_for_engine(
+        system: &crate::System,
+        manifest: &EngineManifest,
+        index: &BiosIndex,
+    ) -> Result<(), BiosMissing> {
+        let status = crate::bios::status_for_engine(system, manifest, index, None);
+        if status.state != crate::bios::SystemState::Missing {
+            return Ok(());
+        }
+        Err(BiosMissing {
+            system: system.id.clone(),
+            name: system.name.clone(),
+            files: status.files.into_iter().map(|f| f.name).collect(),
+        })
+    }
 }
 
 /// The installation to use: the game's pin when set, else the engine's
@@ -275,11 +297,13 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
         data: data_dir,
         config: config_dir,
     } = crate::folders::folders(manifest, installation);
+    let (flatpak_app_root, ..) = flatpak_sandbox_dirs(installation, &user_home());
     let vars =
         Vars::new(manifest, installation, data_dir.as_deref()).with_game(&game.path, &rom_dir);
 
-    // Folders the Flatpak sandbox must see.
-    let mut shared: Vec<PathBuf> = vec![rom_dir.clone()];
+    // Folders the Flatpak sandbox must see (read-write and read-only).
+    let mut shared_rw: Vec<PathBuf> = vec![rom_dir.clone()];
+    let mut shared_ro: Vec<PathBuf> = Vec::new();
     let system = crate::systems::get(&game.system)
         .with_context(|| format!("Irori does not know the system {}", game.system))?;
 
@@ -294,7 +318,12 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                     core: Some(core.to_string()),
                     pinned: None,
                 })?;
-            crate::bios::link_into(system, bios, &crate::dirs::system())?;
+            let report = crate::bios::link_with_layout(
+                system,
+                bios,
+                &crate::dirs::system(),
+                &manifest.bios_layout,
+            )?;
             let config = home.join("retroarch.cfg");
             let settings = crate::retroarch::managed_settings(values);
             if own_settings {
@@ -339,28 +368,25 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                 ensure_state_exists(game, state)?;
                 args.extend(["--entryslot".into(), state.slot.to_string().into()]);
             }
-            shared.extend([
+            shared_rw.extend([
                 home.clone(),
                 crate::dirs::system(),
                 crate::retroarch::cores_dir(),
             ]);
-            for root in bios.all_roots() {
-                if let Ok(target) = std::fs::canonicalize(root) {
-                    shared.push(target);
-                }
-            }
+            shared_ro.extend(report.source_dirs);
         }
         _ => {
-            if let Some(template) = manifest.bios_dir.get(os) {
-                let dir = PathBuf::from(vars.expand(template));
-                if !dir.as_os_str().is_empty()
-                    && (installation.origin == Origin::Managed
-                        || !template.contains("{engine_dir}"))
-                {
-                    crate::bios::link_into(system, bios, &dir)?;
-                    for root in bios.all_roots() {
-                        shared.push(root.to_path_buf());
+            if let Some(dir) = resolve_bios_dir(manifest, installation, os, &vars) {
+                let report =
+                    crate::bios::link_with_layout(system, bios, &dir, &manifest.bios_layout)?;
+                if installation.origin == Origin::Flatpak && report.linked > 0 {
+                    if flatpak_app_root
+                        .as_deref()
+                        .is_none_or(|root| !dir.starts_with(root))
+                    {
+                        shared_rw.push(dir);
                     }
+                    shared_ro.extend(report.source_dirs);
                 }
             }
             // PCSX2 must know where its settings go before it writes them.
@@ -461,7 +487,7 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
             }
             args.push(arg.into());
         }
-        shared.push(dir);
+        shared_rw.push(dir);
     }
     if let (Some(spec), Some(state)) = (&manifest.states, state) {
         if crate::cheevos::hardcore_enabled(&manifest.id, installation, roots) {
@@ -553,12 +579,16 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                 .flatpak
                 .clone()
                 .context("the Flatpak has no application id")?;
-            let mut spec = CommandSpec::new("flatpak").arg("run");
-            shared.sort();
-            shared.dedup();
-            for dir in shared.iter().filter(|d| !d.as_os_str().is_empty()) {
-                spec = spec.arg(format!("--filesystem={}", dir.display()));
-            }
+            anyhow::ensure!(
+                crate::flatpak::is_valid_app_id(&id),
+                "invalid Flatpak application id: {id}"
+            );
+            let spec = append_flatpak_filesystems(
+                CommandSpec::new("flatpak").arg("run"),
+                flatpak_app_root.as_deref(),
+                &mut shared_rw,
+                &mut shared_ro,
+            );
             spec.arg(id).args(args)
         }
         _ => CommandSpec::new(program_of(&installation.program)?).args(args),
@@ -598,6 +628,10 @@ pub(crate) fn sync_portable_marker(
     Ok(())
 }
 
+fn user_home() -> PathBuf {
+    dirs::home_dir().unwrap_or_default()
+}
+
 /// The executable of `program`: itself, or the binary of an app bundle.
 pub(crate) fn program_of(program: &Path) -> Result<PathBuf> {
     if program.extension().is_some_and(|e| e == "app") {
@@ -614,8 +648,8 @@ fn flag(values: &BTreeMap<String, Value>, id: &str) -> bool {
 }
 
 /// The placeholders manifest templates expand: `{rom}`, `{rom_dir}`, `{rom_dir_name}`, `{home}`,
-/// `{engine_home}`, `{engine_dir}`, `{data_dir}`, `{app_data}`, `{xdg_data}`
-/// and `{xdg_config}`.
+/// `{engine_home}`, `{engine_dir}`, `{data_dir}`, `{app_data}`, `{xdg_data}`,
+/// `{xdg_config}`, `{flatpak_data}` and `{flatpak_config}`.
 pub struct Vars {
     rom: String,
     rom_dir: String,
@@ -627,6 +661,8 @@ pub struct Vars {
     app_data: String,
     xdg_data: String,
     xdg_config: String,
+    flatpak_data: String,
+    flatpak_config: String,
 }
 
 impl Vars {
@@ -639,7 +675,8 @@ impl Vars {
         installation: &Installation,
         data_dir: Option<&Path>,
     ) -> Self {
-        let home = dirs::home_dir().unwrap_or_default();
+        let home = user_home();
+        let (_, flatpak_data, flatpak_config) = flatpak_sandbox_dirs(installation, &home);
         let xdg = |var: &str, fallback: &str| {
             std::env::var(var)
                 .ok()
@@ -661,6 +698,8 @@ impl Vars {
             app_data: dirs::data_dir().unwrap_or_default().display().to_string(),
             xdg_config: xdg("XDG_CONFIG_HOME", ".config"),
             xdg_data: xdg("XDG_DATA_HOME", ".local/share"),
+            flatpak_data,
+            flatpak_config,
         }
     }
 
@@ -685,6 +724,8 @@ impl Vars {
             .replace("{engine_dir}", &self.engine_dir)
             .replace("{data_dir}", &self.data_dir)
             .replace("{app_data}", &self.app_data)
+            .replace("{flatpak_data}", &self.flatpak_data)
+            .replace("{flatpak_config}", &self.flatpak_config)
             .replace("{xdg_data}", &self.xdg_data)
             .replace("{xdg_config}", &self.xdg_config)
             .replace("{home}", &self.home)

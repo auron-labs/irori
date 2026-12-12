@@ -1208,5 +1208,13 @@
   "game.hero.exe_ambiguous": "为此游戏找到多个可执行文件。",
   "game.hero.choose_exe": "选择可执行文件",
   "game.menu.change_executable": "更改可执行文件…",
-  "game.aurelia.login_button": "登录 Aurelia"
+  "game.aurelia.login_button": "登录 Aurelia",
+  "game.play_with.recommended": "推荐",
+  "game.play_with.closed_source": "闭源",
+  "game.play_with.experimental": "实验性",
+  "game.play_with.recommended_default": "{system} 推荐",
+  "game.play_with.recommended_accuracy": "{system} 推荐 · 最高精度",
+  "game.play_with.recommended_compatibility": "{system} 推荐 · 最佳兼容性",
+  "game.play_with.recommended_performance": "{system} 推荐 · 最佳性能",
+  "game.play_with.recommended_features": "{system} 推荐 · 功能最全"
 }

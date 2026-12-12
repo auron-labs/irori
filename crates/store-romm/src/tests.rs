@@ -250,11 +250,11 @@ fn rom_json(server: &Server) -> serde_json::Value {
         },
         {
             "id": 9,
-            "name": "Turrican",
-            "fs_name_no_ext": "Turrican (Europe)",
-            "platform_slug": "amiga",
-            "platform_display_name": "Amiga",
-            "files": [{"id": 90, "file_name": "Turrican (Europe).adf", "file_size_bytes": 8}]
+            "name": "3D Monster Maze",
+            "fs_name_no_ext": "3D Monster Maze (Europe)",
+            "platform_slug": "zx81",
+            "platform_display_name": "Sinclair ZX81",
+            "files": [{"id": 90, "file_name": "3D Monster Maze (Europe).p", "file_size_bytes": 8}]
         },
         {
             "id": 10,
@@ -562,7 +562,7 @@ async fn lists_the_roms_of_systems_irori_plays() {
 
     let games = s.games();
     assert_eq!(games.len(), 10);
-    assert!(s.game("9").is_none(), "Amiga games aren't playable");
+    assert!(s.game("9").is_none(), "ZX81 games aren't playable");
     let metroid = s.game("7").unwrap();
     assert_eq!(metroid.title, "Super Metroid");
     assert_eq!(metroid.system.as_deref(), Some("snes"));
@@ -816,6 +816,10 @@ fn picks_the_file_an_emulator_plays() {
     let zipped = rom("sfam", vec![file(1, "readme.txt"), file(2, "Game.zip")]);
     assert_eq!(main(&zipped).as_deref(), Some("Game.zip"));
     assert!(download_plan(&rom("psx", vec![file(1, "Game.zip")])).is_none());
+    for slug in ["msx", "jaguar"] {
+        let zipped = rom(slug, vec![file(1, "Game.zip")]);
+        assert_eq!(main(&zipped).as_deref(), Some("Game.zip"), "{slug}");
+    }
     // A playlist opens before any of its discs.
     let discs = rom(
         "psx",
@@ -835,7 +839,19 @@ fn picks_the_file_an_emulator_plays() {
     assert_eq!(system_of("saturn"), Some("saturn"));
     assert_eq!(system_of("turbografx-cd"), Some("pcecd"));
     assert_eq!(system_of("sega32"), Some("32x"));
-    assert_eq!(system_of("amiga"), None);
+    for (slug, system) in [
+        ("pc-fx", "pcfx"),
+        ("intellivision", "intellivision"),
+        ("odyssey-2", "odyssey2"),
+        ("pokemon-mini", "pokemini"),
+        ("atari8bit", "atari800"),
+        ("amiga", "amiga"),
+        ("c64", "c64"),
+        ("atari-st", "atarist"),
+    ] {
+        assert_eq!(system_of(slug), Some(system), "{slug}");
+    }
+    assert_eq!(system_of("zx81"), None);
 }
 
 /// RetroArch, as if Irori had installed it, so sync finds its saves.

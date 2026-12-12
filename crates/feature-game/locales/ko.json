@@ -1208,5 +1208,13 @@
   "game.hero.exe_ambiguous": "이 게임에 대해 여러 실행 파일이 발견되었습니다.",
   "game.hero.choose_exe": "실행 파일 선택",
   "game.menu.change_executable": "실행 파일 변경…",
-  "game.aurelia.login_button": "Aurelia에 로그인"
+  "game.aurelia.login_button": "Aurelia에 로그인",
+  "game.play_with.recommended": "권장",
+  "game.play_with.closed_source": "클로즈드 소스",
+  "game.play_with.experimental": "실험적",
+  "game.play_with.recommended_default": "{system}에 권장",
+  "game.play_with.recommended_accuracy": "{system}에 권장 · 최고 정확도",
+  "game.play_with.recommended_compatibility": "{system}에 권장 · 최고 호환성",
+  "game.play_with.recommended_performance": "{system}에 권장 · 최고 성능",
+  "game.play_with.recommended_features": "{system}에 권장 · 가장 많은 기능"
 }

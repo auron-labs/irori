@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "Только с готовым ROM",
   "manage.mod_store.filter_games": "Фильтр игр…",
   "manage.mod_store.move_up": "Выше в порядке загрузки",
-  "manage.mod_store.move_down": "Ниже в порядке загрузки"
+  "manage.mod_store.move_down": "Ниже в порядке загрузки",
+  "manage.emulators.platform.recommended": "Рекомендуется",
+  "manage.emulators.tag.closed_source": "Закрытый код",
+  "manage.emulators.recommended.default": "Рекомендуется для {system}",
+  "manage.emulators.recommended.accuracy": "Рекомендуется для {system} · лучшая точность",
+  "manage.emulators.recommended.compatibility": "Рекомендуется для {system} · лучшая совместимость",
+  "manage.emulators.recommended.performance": "Рекомендуется для {system} · лучшая производительность",
+  "manage.emulators.recommended.features": "Рекомендуется для {system} · больше функций"
 }

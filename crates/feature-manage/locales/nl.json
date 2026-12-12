@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "Alleen met gereed ROM",
   "manage.mod_store.filter_games": "Spellen filteren…",
   "manage.mod_store.move_up": "Eerder in laadvolgorde",
-  "manage.mod_store.move_down": "Later in laadvolgorde"
+  "manage.mod_store.move_down": "Later in laadvolgorde",
+  "manage.emulators.platform.recommended": "Aanbevolen",
+  "manage.emulators.tag.closed_source": "Gesloten bron",
+  "manage.emulators.recommended.default": "Aanbevolen voor {system}",
+  "manage.emulators.recommended.accuracy": "Aanbevolen voor {system} · beste nauwkeurigheid",
+  "manage.emulators.recommended.compatibility": "Aanbevolen voor {system} · beste compatibiliteit",
+  "manage.emulators.recommended.performance": "Aanbevolen voor {system} · beste prestaties",
+  "manage.emulators.recommended.features": "Aanbevolen voor {system} · meeste functies"
 }

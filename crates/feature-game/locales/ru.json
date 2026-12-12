@@ -1208,5 +1208,13 @@
   "game.hero.exe_ambiguous": "Для этой игры найдено несколько исполняемых файлов.",
   "game.hero.choose_exe": "Выбрать файл",
   "game.menu.change_executable": "Сменить исполняемый файл…",
-  "game.aurelia.login_button": "Войти в Aurelia"
+  "game.aurelia.login_button": "Войти в Aurelia",
+  "game.play_with.recommended": "Рекомендуется",
+  "game.play_with.closed_source": "Закрытый код",
+  "game.play_with.experimental": "Экспериментальный",
+  "game.play_with.recommended_default": "Рекомендуется для {system}",
+  "game.play_with.recommended_accuracy": "Рекомендуется для {system} · лучшая точность",
+  "game.play_with.recommended_compatibility": "Рекомендуется для {system} · лучшая совместимость",
+  "game.play_with.recommended_performance": "Рекомендуется для {system} · лучшая производительность",
+  "game.play_with.recommended_features": "Рекомендуется для {system} · больше функций"
 }

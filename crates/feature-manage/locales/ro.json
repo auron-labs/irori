@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "Doar cu ROM gata",
   "manage.mod_store.filter_games": "Filtrează jocuri…",
   "manage.mod_store.move_up": "Mută mai sus în ordinea de încărcare",
-  "manage.mod_store.move_down": "Mută mai jos în ordinea de încărcare"
+  "manage.mod_store.move_down": "Mută mai jos în ordinea de încărcare",
+  "manage.emulators.platform.recommended": "Recomandat",
+  "manage.emulators.tag.closed_source": "Sursă închisă",
+  "manage.emulators.recommended.default": "Recomandat pentru {system}",
+  "manage.emulators.recommended.accuracy": "Recomandat pentru {system} · cea mai bună precizie",
+  "manage.emulators.recommended.compatibility": "Recomandat pentru {system} · cea mai bună compatibilitate",
+  "manage.emulators.recommended.performance": "Recomandat pentru {system} · cea mai bună performanță",
+  "manage.emulators.recommended.features": "Recomandat pentru {system} · cele mai multe funcții"
 }

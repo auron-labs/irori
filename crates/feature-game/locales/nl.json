@@ -1208,5 +1208,13 @@
   "game.hero.exe_ambiguous": "Meerdere uitvoerbare bestanden gevonden voor dit spel.",
   "game.hero.choose_exe": "Uitvoerbaar bestand kiezen",
   "game.menu.change_executable": "Uitvoerbaar bestand wijzigen…",
-  "game.aurelia.login_button": "Aanmelden bij Aurelia"
+  "game.aurelia.login_button": "Aanmelden bij Aurelia",
+  "game.play_with.recommended": "Aanbevolen",
+  "game.play_with.closed_source": "Gesloten bron",
+  "game.play_with.experimental": "Experimenteel",
+  "game.play_with.recommended_default": "Aanbevolen voor {system}",
+  "game.play_with.recommended_accuracy": "Aanbevolen voor {system} · beste nauwkeurigheid",
+  "game.play_with.recommended_compatibility": "Aanbevolen voor {system} · beste compatibiliteit",
+  "game.play_with.recommended_performance": "Aanbevolen voor {system} · beste prestaties",
+  "game.play_with.recommended_features": "Aanbevolen voor {system} · meeste functies"
 }

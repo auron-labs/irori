@@ -225,3 +225,143 @@ fn links_subdir_bios_files_into_expected_subfolders() {
     assert_eq!(link_into(cdi, &index, &sys_dir).unwrap(), 1);
     assert!(sys_dir.join("same_cdi/bios/cdimono1.zip").exists());
 }
+
+#[test]
+fn bios_layout_ignores_retroarch_subdir_for_standalone_engines() {
+    let dir = tempfile::tempdir().unwrap();
+    let src_root = dir.path().join("bios");
+    std::fs::create_dir_all(&src_root).unwrap();
+    let naomi_zip = src_root.join("naomi.zip");
+    std::fs::write(&naomi_zip, b"PKnaomi").unwrap();
+    let index = scan_roots_in_memory(std::slice::from_ref(&src_root), &BiosIndex::default());
+    let naomi = systems::get("naomi").unwrap();
+
+    // RetroArch default layout keeps `subdir: "dc"`.
+    let ra_target = dir.path().join("ra-system");
+    assert_eq!(link_into(naomi, &index, &ra_target).unwrap(), 1);
+    assert!(ra_target.join("dc/naomi.zip").exists());
+    assert!(!ra_target.join("naomi.zip").exists());
+
+    // Standalone Flycast sets `ignore_system_subdir: true` so `naomi.zip` lands at root.
+    let flycast_target = dir.path().join("flycast-data");
+    let layout = BiosLayout {
+        ignore_system_subdir: true,
+        ..Default::default()
+    };
+    let report = link_with_layout(naomi, &index, &flycast_target, &layout).unwrap();
+    assert_eq!(report.linked, 1);
+    assert!(flycast_target.join("naomi.zip").exists());
+    assert!(!flycast_target.join("dc/naomi.zip").exists());
+    let canon_src = std::fs::canonicalize(&src_root).unwrap();
+    assert!(report.source_dirs.contains(&canon_src));
+}
+
+#[test]
+fn bios_layout_supports_system_subdirs_and_filename_mapping() {
+    let dir = tempfile::tempdir().unwrap();
+    let src_root = dir.path().join("bios");
+    std::fs::create_dir_all(&src_root).unwrap();
+    let scd_us = src_root.join("bios_CD_U.bin");
+    std::fs::write(&scd_us, b"segacd-us").unwrap();
+    let index = BiosIndex {
+        root: src_root.clone(),
+        roots: vec![src_root.clone()],
+        files: vec![IndexedFile {
+            path: scd_us,
+            size: 9,
+            mtime: 0,
+            md5: "2efd74e3232ff260e371b99f84024f7f".into(),
+        }],
+    };
+    let segacd = systems::get("segacd").unwrap();
+    let mut layout = BiosLayout {
+        ignore_system_subdir: true,
+        ..Default::default()
+    };
+    layout
+        .system_subdirs
+        .insert("segacd".into(), "Mega CD".into());
+    layout
+        .file_names
+        .insert("bios_cd_u.bin".into(), "bios.us.rom".into());
+
+    let ares_firmware = dir.path().join("ares-firmware");
+    assert_eq!(
+        link_into_with_layout(segacd, &index, &ares_firmware, &layout).unwrap(),
+        1
+    );
+    assert_eq!(
+        std::fs::read(ares_firmware.join("Mega CD/bios.us.rom")).unwrap(),
+        b"segacd-us"
+    );
+    assert!(!ares_firmware.join("bios_CD_U.bin").exists());
+}
+
+#[test]
+fn bios_layout_system_bios_override_replaces_rule_and_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let src_root = dir.path().join("bios");
+    std::fs::create_dir_all(&src_root).unwrap();
+    let alt = src_root.join("custom_bios.rom");
+    std::fs::write(&alt, b"alt-rom").unwrap();
+    let index = BiosIndex {
+        root: src_root.clone(),
+        roots: vec![src_root],
+        files: vec![IndexedFile {
+            path: alt,
+            size: 7,
+            mtime: 0,
+            md5: "00".into(),
+        }],
+    };
+    let saturn = systems::get("saturn").unwrap();
+    assert_eq!(status(saturn, &index).state, SystemState::Missing);
+
+    let mut manifest = EngineManifest::parse(
+        r#"{
+            "id": "custom-saturn",
+            "name": "Custom Saturn",
+            "license": "MIT",
+            "systems": ["saturn"],
+            "sources": []
+        }"#,
+    )
+    .unwrap();
+    manifest.bios_layout.ignore_system_subdir = true;
+    manifest.bios_layout.system_bios.insert(
+        "saturn".into(),
+        BiosSpec {
+            rule: BiosRule::Optional,
+            files: vec![BiosFile {
+                name: "custom_bios.rom".into(),
+                region: None,
+                md5: vec![],
+                pattern: None,
+                subdir: Some("ipl".into()),
+            }],
+        },
+    );
+
+    // Optional override makes missing system BIOS non-blocking, and finds the custom file.
+    let empty_status = status_for_engine(saturn, &manifest, &BiosIndex::default(), None);
+    assert_eq!(empty_status.state, SystemState::Optional);
+    assert!(
+        crate::launch::BiosMissing::check_for_engine(saturn, &manifest, &BiosIndex::default())
+            .is_ok()
+    );
+
+    let found_status = status_for_engine(saturn, &manifest, &index, None);
+    assert_eq!(found_status.state, SystemState::Ready);
+
+    // Engine's own `systemBios` subdir is kept even when `ignoreSystemSubdir` is true.
+    let target = dir.path().join("engine-bios");
+    assert_eq!(
+        link_into_with_layout(saturn, &index, &target, &manifest.bios_layout).unwrap(),
+        1
+    );
+    assert_eq!(
+        std::fs::read(target.join("ipl/custom_bios.rom")).unwrap(),
+        b"alt-rom"
+    );
+    assert!(!target.join("custom_bios.rom").exists());
+}

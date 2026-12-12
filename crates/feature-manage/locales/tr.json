@@ -1506,5 +1506,12 @@
   "manage.recomps.filters.ready_only": "Yalnızca ROM hazır",
   "manage.mod_store.filter_games": "Oyunları filtrele…",
   "manage.mod_store.move_up": "Yükleme sırasında yukarı taşı",
-  "manage.mod_store.move_down": "Yükleme sırasında aşağı taşı"
+  "manage.mod_store.move_down": "Yükleme sırasında aşağı taşı",
+  "manage.emulators.platform.recommended": "Önerilen",
+  "manage.emulators.tag.closed_source": "Kapalı kaynak",
+  "manage.emulators.recommended.default": "{system} için önerilen",
+  "manage.emulators.recommended.accuracy": "{system} için önerilen · en yüksek doğruluk",
+  "manage.emulators.recommended.compatibility": "{system} için önerilen · en yüksek uyumluluk",
+  "manage.emulators.recommended.performance": "{system} için önerilen · en iyi performans",
+  "manage.emulators.recommended.features": "{system} için önerilen · en fazla özellik"
 }
