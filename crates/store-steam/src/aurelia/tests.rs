@@ -1236,6 +1236,7 @@ fn build_aurelia_launch_options_composes_env_wrappers_args_quoting_and_redaction
         extra_args: Vec::new(),
         offline: false,
         skip_version_check: false,
+        state: None,
         log_file: PathBuf::new(),
     };
     let empty_built = build_aurelia_launch_options(&app, &game, &empty_req, true, &host);
@@ -1281,6 +1282,7 @@ fn build_aurelia_launch_options_composes_env_wrappers_args_quoting_and_redaction
         extra_args: vec!["--extra".into(), "value with space".into()],
         offline: false,
         skip_version_check: false,
+        state: None,
         log_file: PathBuf::new(),
     };
 
@@ -1399,6 +1401,7 @@ async fn try_aurelia_launch_applies_targets_steam_mode_wrappers_and_skips_proton
         extra_args: Vec::new(),
         offline: false,
         skip_version_check: false,
+        state: None,
         log_file: game_log.clone(),
     };
     let plan_arena = store
@@ -1453,6 +1456,7 @@ async fn try_aurelia_launch_applies_targets_steam_mode_wrappers_and_skips_proton
         extra_args: Vec::new(),
         offline: false,
         skip_version_check: false,
+        state: None,
         log_file: dir.path().join("hitman.log"),
     };
     let plan_hitman = store
@@ -1496,6 +1500,7 @@ async fn try_aurelia_launch_applies_targets_steam_mode_wrappers_and_skips_proton
         extra_args: Vec::new(),
         offline: false,
         skip_version_check: false,
+        state: None,
         log_file: dir.path().join("blueshift.log"),
     };
     let plan_bs = store
