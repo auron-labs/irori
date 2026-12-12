@@ -15,6 +15,19 @@ tests already run. Use isolated test data and stand-in servers, never real store
 accounts or the user's library. Keep the corresponding documentation and all
 19 translation catalogs with the behaviour they describe.
 
+## RomM is the fork's own store
+
+RomM runs as its own store (`crates/store-romm`, protocol client `crates/romm`).
+Upstream ships a different RomM source inside its emulation store, with API
+token sign-in, manual sync and downloads; it has none of the save sync,
+firmware, updates, playtime, queued installs or library-folder play below, so
+the fork does not take it. Upstream's replaces the fork's only once it is
+comparable and no feature recorded here would be lost.
+
+- Paths: `crates/store-romm/`, `crates/romm/`, `crates/store-emulation/src/romm/` (upstream only).
+- Check: `test ! -e crates/store-emulation/src/romm` and `cargo test --locked -p irori-romm -p irori-romm-api`.
+- Upstream changes: skip upstream's RomM source, its settings, UI and locale keys, including changes to them inside shared files; both use `crates/romm`, so never take upstream's files there. Port the parts of a mixed commit that are not about RomM. When upstream's source gains save sync or other features recorded below, compare again and ask.
+
 ## RomM sign-in and offline library
 
 Users can connect their own RomM 5.0+ server, approve Irori in their browser and
@@ -172,6 +185,17 @@ links render those screens.
 - Check: `IRORI_SNAPSHOT_OUT=/tmp/irori-fork-snapshots IRORI_SNAPSHOT_LINKS=irori://library,irori://game/gog/3,irori://bigpicture IRORI_SNAPSHOT_THEMES=dark,light IRORI_SNAPSHOT_LANGS=en,de cargo test --locked -p irori snapshot -- --ignored --nocapture`; inspect the resulting PNGs. This fixture does not exercise RomM, emulator logos or controller filtering.
 - Upstream changes: adapt the harness to shell, routing, GPUI and dependency changes while retaining isolated headless rendering and its environment-variable interface. Keep it test-only and preserve the screenshot skill and instructions. `BpOpen::PowerMode` presses Down once per quick-menu row above Power mode; update that count when upstream adds or removes rows.
 - Local commits: `647e5b13a6c51826f6359bdce79e328fe32f46a4`, `36b81bd41bc926bed9c094c57bc2f804400ed303`, `d95515dc`, `42652fbe`, `7a62ae09`, `6046dc34`.
+
+## Split documentation and agent skills
+
+The fork keeps the per-topic documents in `docs/`, the design notes, `DESIGN.md`
+and the `irori-*` agent skills that upstream folded into `AGENTS.md`,
+`docs/ARCHITECTURE.md` and `docs/RELEASING.md`. Records here, code comments and
+`check_agent_docs.py` point at them.
+
+- Paths: `AGENTS.md`, `DESIGN.md`, `docs/`, `.agents/skills/irori-*`, `.github/scripts/check_agent_docs.py`.
+- Check: `python3 .github/scripts/check_agent_docs.py`.
+- Upstream changes: port changes upstream makes to its consolidated documents into the fork's matching topic document. Skip deletions of documents or skills that something still uses, and checks that forbid them.
 
 ## Blueline design sources
 
