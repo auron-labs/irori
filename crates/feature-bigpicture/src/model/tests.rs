@@ -422,7 +422,12 @@ fn library_filters_sort_and_search() {
         .insert("gog:bravo two".into(), "2026-12-01T10:00:00Z".into());
     filter.sort = Sort::RecentActivity;
     assert_eq!(
-        titles(&library_games(&lib, &user, &filter)),
+        titles(&library_games(
+            &lib,
+            &user,
+            &filter,
+            &CategoryIndex::default()
+        )),
         vec!["ALPHA", "CHARLIE", "BRAVO TWO"]
     );
     filter.status = StatusFilter::Installed;
