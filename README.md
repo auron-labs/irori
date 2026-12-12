@@ -290,7 +290,7 @@ After browsing 10 game pages, Settings, all 5 Stores tabs, and Downloads on the 
 | Amazon Games, itch.io, ZOOM, PSN (read-only), Emulators (52 platforms), eXo, PC Mod Store | Beta | Native installs, read-only PS4/PS5 trophies, CHD v5/RVZ scanning and per-folder overrides, full eXo suite, Thunderstore/GameBanana/Nexus/Workshop |
 | PC Recompilations, Deals, News & RSS, Direct/BitTorrent downloads, Windows Sandbox | Beta | 1,700+ SHA-256 verified PC ports, 14-store deal tracker, RSS Reader Mode, opt-in `aria2c` zero-seeding downloads, restricted Windows sandbox |
 | Xbox / PC Game Pass on Linux, Lutris scripts, OptiScaler, RenoDX | Experimental | Opt-in Linux Xbox runtime, script preview/approval, per-game OptiScaler, surgical `ReShade.ini`, and 1-click RenoDX HDR |
-| Non-English translations (18 languages besides English) | Complete | Full UI coverage across all 18 non-English locales; English is maintained directly and community reviews are welcome |
+| Translations (19 languages) | Active | Live switching with automatic OS language detection and English fallback |
 
 ## Building
 
