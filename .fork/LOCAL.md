@@ -175,15 +175,15 @@ links render those screens.
 
 ## Blueline design sources
 
-Maintainers have editable Irori Day and Night design tokens, screen mockups,
-and the implemented Big Picture design (`.blueline/Big Picture.ble`) with their
-artwork and a list of snapshot routes.
+Maintainers have editable Irori Day and Night design tokens, the current
+design file (`.blueline/Untitled.ble`) with its artwork, and a list of snapshot
+routes. The earlier per-screen mockup files were replaced by that design file.
 The project MCP configuration lets maintainers open the sources with Blueline.
 
 - Paths: `.blueline/`, `.mcp.json`.
 - Check: confirm the Blueline library, mockups, artwork, route list, and `blueline-cli` MCP entry are present. Render `irori://bigpicture` through the snapshot check above.
 - Upstream changes: preserve the editable design sources and their assets while taking application UI changes. Keep the snapshot routes working when navigation changes.
-- Local commits: `36b81bd41bc926bed9c094c57bc2f804400ed303`, `eac35eb0a9bb90957831817313047df0354e8e5d`, `a4df10d0d3fcbfecbe72fe2391e5f11e97874fbb`, `c3a335d8`.
+- Local commits: `36b81bd41bc926bed9c094c57bc2f804400ed303`, `eac35eb0a9bb90957831817313047df0354e8e5d`, `a4df10d0d3fcbfecbe72fe2391e5f11e97874fbb`, `c3a335d8`, `0c240630`.
 
 ## Big Picture Systems and Console home
 
