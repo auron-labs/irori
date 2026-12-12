@@ -59,7 +59,7 @@ fn lookup_target(game: &GameInfo, steam_app: Option<u32>) -> Option<(&'static st
             .parse::<u32>()
             .ok()
             .map(|app| ("steam", app.to_string())),
-        Runner::Emulation => None,
+        Runner::Emulation | Runner::Romm => None,
         _ => steam_app.map(|app| ("steam", app.to_string())),
     }
 }

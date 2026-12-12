@@ -125,7 +125,7 @@ fn entries(sources: Sources, exists: impl Fn(&Path) -> bool) -> Vec<PrefixEntry>
 /// Whether a game of this platform and runner runs in a prefix Irori makes.
 pub(crate) fn uses_prefix(runner: Runner, platform: InstallPlatform, browser: bool) -> bool {
     runner != Runner::Steam
-        && runner != Runner::Emulation
+        && !runner.plays_roms()
         && !browser
         && HostPlatform::current().needs_wine(platform)
 }
@@ -305,6 +305,7 @@ mod tests {
     fn games_outside_wine_use_no_prefix() {
         assert!(!uses_prefix(Runner::Steam, InstallPlatform::Windows, false));
         assert!(!uses_prefix(Runner::Gog, InstallPlatform::Windows, true));
+        assert!(!uses_prefix(Runner::Romm, InstallPlatform::Windows, false));
         assert!(!uses_prefix(
             Runner::Gog,
             HostPlatform::current().native(),

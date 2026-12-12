@@ -356,7 +356,7 @@ fn start_dir_input_for(backend: &Backend, id: &GameId, game: &GameInfo) -> ExeSt
         .installed_platform()
         .unwrap_or(InstallPlatform::Windows);
     let uses_wine = game.browser_url.is_none()
-        && id.runner != Runner::Emulation
+        && !id.runner.plays_roms()
         && HostPlatform::current().needs_wine(platform);
     let wine_prefix = uses_wine.then(|| irori_runtime::prefix_path(&app, &settings, game));
     let steam_proton_prefix =
@@ -396,7 +396,7 @@ impl Backend {
         let Some(game) = self.game(id) else {
             return Vec::new();
         };
-        if !game.is_installed || game.browser_url.is_some() || id.runner == Runner::Emulation {
+        if !game.is_installed || game.browser_url.is_some() || id.runner.plays_roms() {
             return Vec::new();
         }
         let Some(install_dir) = game.install_path() else {

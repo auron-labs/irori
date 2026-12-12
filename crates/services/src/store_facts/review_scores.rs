@@ -139,7 +139,7 @@ impl Backend {
         steam_lang: &str,
     ) -> ReviewScores {
         let mut scores = ReviewScores::default();
-        if game.runner() != Runner::Emulation {
+        if !game.runner().plays_roms() {
             let wiki_ids = self.wiki_ids(game);
             if let Some(info) = wiki::cached(&wiki_ids).await
                 && let Some(pcgw) = info.pcgamingwiki.as_ref()
@@ -222,7 +222,7 @@ impl Backend {
                 {
                     scores.metacritic = ReviewScores::normalize(mc);
                 }
-                if scores.is_empty() && game.runner() != Runner::Emulation {
+                if scores.is_empty() && !game.runner().plays_roms() {
                     scores.update_from(fetch_pcgamingwiki_scores(&game).await);
                 }
                 if scores.is_empty()
@@ -247,12 +247,12 @@ impl Backend {
                         }
                     }
                 }
-                if scores.metacritic.is_none() && game.runner() != Runner::Emulation {
+                if scores.metacritic.is_none() && !game.runner().plays_roms() {
                     scores.update_from(fetch_pcgamingwiki_scores(&game).await);
                 }
             }
             ScoreProvider::OpenCritic => {
-                if game.runner() != Runner::Emulation {
+                if !game.runner().plays_roms() {
                     scores.update_from(fetch_pcgamingwiki_scores(&game).await);
                 }
             }
@@ -269,7 +269,7 @@ impl Backend {
                         tracing::debug!("IGDB score fetch for {}: {e:#}", game.id().key());
                     }
                 }
-                if scores.igdb.is_none() && game.runner() != Runner::Emulation {
+                if scores.igdb.is_none() && !game.runner().plays_roms() {
                     scores.update_from(fetch_pcgamingwiki_scores(&game).await);
                 }
             }
