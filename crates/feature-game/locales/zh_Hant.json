@@ -1207,5 +1207,6 @@
   "game.news.show_less": "收合",
   "game.hero.exe_ambiguous": "找到此遊戲的多個執行檔。",
   "game.hero.choose_exe": "選擇執行檔",
-  "game.menu.change_executable": "變更執行檔…"
+  "game.menu.change_executable": "變更執行檔…",
+  "game.aurelia.login_button": "登入 Aurelia"
 }

@@ -1207,5 +1207,6 @@
   "game.news.show_less": "Daha az göster",
   "game.hero.exe_ambiguous": "Bu oyun için birden fazla çalıştırılabilir dosya bulundu.",
   "game.hero.choose_exe": "Çalıştırılabilir dosya seç",
-  "game.menu.change_executable": "Çalıştırılabilir dosyayı değiştir…"
+  "game.menu.change_executable": "Çalıştırılabilir dosyayı değiştir…",
+  "game.aurelia.login_button": "Aurelia'da oturum aç"
 }

@@ -1207,5 +1207,6 @@
   "game.news.show_less": "收起",
   "game.hero.exe_ambiguous": "为此游戏找到多个可执行文件。",
   "game.hero.choose_exe": "选择可执行文件",
-  "game.menu.change_executable": "更改可执行文件…"
+  "game.menu.change_executable": "更改可执行文件…",
+  "game.aurelia.login_button": "登录 Aurelia"
 }

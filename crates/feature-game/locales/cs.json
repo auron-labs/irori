@@ -1207,5 +1207,6 @@
   "game.news.show_less": "Zobrazit méně",
   "game.hero.exe_ambiguous": "Pro tuto hru bylo nalezeno více spustitelných souborů.",
   "game.hero.choose_exe": "Vybrat spustitelný soubor",
-  "game.menu.change_executable": "Změnit spustitelný soubor…"
+  "game.menu.change_executable": "Změnit spustitelný soubor…",
+  "game.aurelia.login_button": "Přihlásit se do Aurelie"
 }

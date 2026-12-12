@@ -1207,5 +1207,6 @@
   "game.news.show_less": "간략히 보기",
   "game.hero.exe_ambiguous": "이 게임에 대해 여러 실행 파일이 발견되었습니다.",
   "game.hero.choose_exe": "실행 파일 선택",
-  "game.menu.change_executable": "실행 파일 변경…"
+  "game.menu.change_executable": "실행 파일 변경…",
+  "game.aurelia.login_button": "Aurelia에 로그인"
 }

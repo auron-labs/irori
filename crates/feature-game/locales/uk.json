@@ -1207,5 +1207,6 @@
   "game.news.show_less": "Показати менше",
   "game.hero.exe_ambiguous": "Для цієї гри знайдено кілька виконуваних файлів.",
   "game.hero.choose_exe": "Вибрати файл",
-  "game.menu.change_executable": "Змінити виконуваний файл…"
+  "game.menu.change_executable": "Змінити виконуваний файл…",
+  "game.aurelia.login_button": "Увійти в Aurelia"
 }

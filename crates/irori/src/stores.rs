@@ -275,6 +275,7 @@ pub fn hooks() -> Hooks {
             irori_manage::request_store_runner(irori_core::Runner::Steam, cx);
             irori_ui::navigate(irori_ui::Route::Stores, cx);
         })),
+        open_aurelia_login: Some(Arc::new(irori_manage::open_aurelia_login_dialog)),
         add_to_library: Some(Arc::new(irori_library::open_sideload_dialog_for_path)),
         sign_in_again: Some(Arc::new(irori_manage::sign_in_again)),
         show_route_tab: Some(Arc::new(|route, cx| {

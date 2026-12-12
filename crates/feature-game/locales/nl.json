@@ -1207,5 +1207,6 @@
   "game.news.show_less": "Minder tonen",
   "game.hero.exe_ambiguous": "Meerdere uitvoerbare bestanden gevonden voor dit spel.",
   "game.hero.choose_exe": "Uitvoerbaar bestand kiezen",
-  "game.menu.change_executable": "Uitvoerbaar bestand wijzigen…"
+  "game.menu.change_executable": "Uitvoerbaar bestand wijzigen…",
+  "game.aurelia.login_button": "Aanmelden bij Aurelia"
 }

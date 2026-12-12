@@ -1207,5 +1207,6 @@
   "game.news.show_less": "一部を表示",
   "game.hero.exe_ambiguous": "このゲームの実行ファイルが複数見つかりました。",
   "game.hero.choose_exe": "実行ファイルを選択",
-  "game.menu.change_executable": "実行ファイルを変更…"
+  "game.menu.change_executable": "実行ファイルを変更…",
+  "game.aurelia.login_button": "Aurelia にログイン"
 }

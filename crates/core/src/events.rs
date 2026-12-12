@@ -51,6 +51,8 @@ pub struct Notice {
     pub args: Vec<(&'static str, String)>,
     /// Offer a 1-click "Add GitHub token…" shortcut to Settings on this notice.
     pub github_token_action: bool,
+    /// Offer a 1-click "Log in to Aurelia" shortcut on this notice.
+    pub aurelia_login_action: bool,
 }
 
 impl Notice {
@@ -68,6 +70,7 @@ impl Notice {
             message_key: None,
             args: Vec::new(),
             github_token_action: false,
+            aurelia_login_action: false,
         }
     }
 
@@ -118,6 +121,12 @@ impl Notice {
     /// Attach a 1-click shortcut to configure a GitHub API token in Settings.
     pub fn with_github_token_action(mut self) -> Self {
         self.github_token_action = true;
+        self
+    }
+
+    /// Attach a 1-click shortcut to open the Aurelia login flow.
+    pub fn with_aurelia_login_action(mut self) -> Self {
+        self.aurelia_login_action = true;
         self
     }
 }

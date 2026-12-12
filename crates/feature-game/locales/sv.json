@@ -1207,5 +1207,6 @@
   "game.news.show_less": "Visa färre",
   "game.hero.exe_ambiguous": "Flera körbara filer hittades för det här spelet.",
   "game.hero.choose_exe": "Välj körbar fil",
-  "game.menu.change_executable": "Byt körbar fil…"
+  "game.menu.change_executable": "Byt körbar fil…",
+  "game.aurelia.login_button": "Logga in på Aurelia"
 }

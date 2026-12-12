@@ -1207,5 +1207,6 @@
   "game.news.show_less": "Mostrar menos",
   "game.hero.exe_ambiguous": "Se encontraron varios ejecutables para este juego.",
   "game.hero.choose_exe": "Elegir ejecutable",
-  "game.menu.change_executable": "Cambiar ejecutable…"
+  "game.menu.change_executable": "Cambiar ejecutable…",
+  "game.aurelia.login_button": "Iniciar sesión en Aurelia"
 }
