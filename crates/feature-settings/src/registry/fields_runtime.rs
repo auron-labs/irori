@@ -1,7 +1,7 @@
 use super::options::{
-    FPS_LIMIT_HELP, FPS_LIMIT_METHOD, FPS_LIMITER, NEEDS_FPS_LIMIT, NEEDS_GAMESCOPE, NEEDS_LIMITER,
-    NEEDS_MANGOHUD, NEEDS_REPLAY, NEEDS_UPSCALING, POWER_MODE, REPLAY_AUDIO, REPLAY_CAPTURE,
-    REPLAY_CODEC, REPLAY_FPS, REPLAY_QUALITY, REPLAY_RESOLUTION, REPLAY_SECONDS, UPSCALE_METHOD,
+    FPS_LIMIT_METHOD, FPS_LIMITER, NEEDS_FPS_LIMIT, NEEDS_GAMESCOPE, NEEDS_LIMITER, NEEDS_MANGOHUD,
+    NEEDS_REPLAY, NEEDS_UPSCALING, POWER_MODE, REPLAY_AUDIO, REPLAY_CAPTURE, REPLAY_CODEC,
+    REPLAY_FPS, REPLAY_QUALITY, REPLAY_RESOLUTION, REPLAY_SECONDS, REPLAY_STORAGE, UPSCALE_METHOD,
     VSYNC_MODES, WINDOW_TYPE,
 };
 use super::types::{
@@ -59,7 +59,6 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.system",
         Toggle,
     )
-    .help("settings.field.use_game_mode.help")
     .tooltip("settings.field.use_game_mode.tip")
     .keywords(&["gamemode", "feral", "performance", "cpu governor"]),
     game(
@@ -89,7 +88,6 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.system",
         Toggle,
     )
-    .help("settings.field.show_mangohud.help")
     .tooltip("settings.field.show_mangohud.tip")
     .keywords(&["mangohud", "overlay", "fps", "hud"]),
     game(
@@ -99,7 +97,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.system",
         Toggle,
     )
-    .help("settings.field.mangohud_hidden.help")
+    .tooltip("settings.field.mangohud_hidden.help")
     .keywords(&["mangohud", "hidden", "overlay", "no_display", "hud"])
     .requires(NEEDS_MANGOHUD),
     game(
@@ -119,7 +117,6 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.replay_buffer",
         Toggle,
     )
-    .help("settings.field.replay_enabled.help")
     .tooltip("settings.field.replay_enabled.tip")
     .keywords(&["replay", "clip", "record", "video", "instant replay"]),
     game(
@@ -156,7 +153,6 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.replay_buffer",
         Choice(REPLAY_QUALITY),
     )
-    .help("settings.field.replay_quality.help")
     .tooltip("settings.field.replay_quality.tip")
     .keywords(&["replay", "clip", "quality", "bitrate"])
     .requires(NEEDS_REPLAY),
@@ -177,7 +173,6 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.replay_buffer",
         Choice(REPLAY_CAPTURE),
     )
-    .help("settings.field.replay_capture.help")
     .tooltip("settings.field.replay_capture.tip")
     .keywords(&["replay", "clip", "monitor", "screen", "portal", "wayland"])
     .requires(NEEDS_REPLAY),
@@ -208,7 +203,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.replay_buffer",
         Choice(REPLAY_CODEC),
     )
-    .help("settings.field.replay_codec.help")
+    .tooltip("settings.field.replay_codec.help")
     .keywords(&["replay", "clip", "codec", "h264", "hevc", "av1", "encoder"])
     .requires(NEEDS_REPLAY),
     game(
@@ -218,7 +213,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.replay_buffer",
         Choice(REPLAY_RESOLUTION),
     )
-    .help("settings.field.replay_resolution.help")
+    .tooltip("settings.field.replay_resolution.help")
     .keywords(&["replay", "clip", "resolution", "size", "1080p", "scale"])
     .requires(NEEDS_REPLAY),
     game(
@@ -229,7 +224,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         Text(TextKind::Plain),
     )
     .placeholder(Key("settings.field.replay_monitor.placeholder"))
-    .help("settings.field.replay_monitor.help")
+    .tooltip("settings.field.replay_monitor.help")
     .keywords(&[
         "replay",
         "clip",
@@ -240,13 +235,43 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     ])
     .requires(NEEDS_REPLAY),
     game(
+        "iroriReplay.storage",
+        "settings.field.replay_storage.label",
+        Performance,
+        "settings.group.replay_buffer",
+        Choice(REPLAY_STORAGE),
+    )
+    .tooltip("settings.field.replay_storage.tip")
+    .keywords(&["replay", "clip", "storage", "ram", "disk", "memory"])
+    .requires(NEEDS_REPLAY),
+    game(
+        "iroriReplay.hdr",
+        "settings.field.replay_hdr.label",
+        Performance,
+        "settings.group.replay_buffer",
+        Toggle,
+    )
+    .tooltip("settings.field.replay_hdr.tip")
+    .keywords(&["replay", "clip", "hdr", "10bit", "hevc", "av1"])
+    .requires(NEEDS_REPLAY),
+    game(
+        "iroriReplay.cursor",
+        "settings.field.replay_cursor.label",
+        Performance,
+        "settings.group.replay_buffer",
+        Toggle,
+    )
+    .tooltip("settings.field.replay_cursor.tip")
+    .keywords(&["replay", "clip", "cursor", "mouse", "pointer"])
+    .requires(NEEDS_REPLAY),
+    game(
         "iroriReplay.restart",
         "settings.field.replay_restart.label",
         Performance,
         "settings.group.replay_buffer",
         Toggle,
     )
-    .help("settings.field.replay_restart.help")
+    .tooltip("settings.field.replay_restart.help")
     .keywords(&["replay", "clip", "restart", "crash", "recorder"])
     .requires(NEEDS_REPLAY),
     game(
@@ -256,7 +281,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.replay_buffer",
         Toggle,
     )
-    .help("settings.field.replay_journal.help")
+    .tooltip("settings.field.replay_journal.help")
     .keywords(&["replay", "clip", "journal", "note", "diary"])
     .requires(NEEDS_REPLAY),
     game(
@@ -266,7 +291,6 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.frame_rate",
         Toggle,
     )
-    .help(FPS_LIMIT_HELP)
     .tooltip("settings.field.enable_dxvk_fps_limit.tip")
     .keywords(&[
         "fps",
@@ -275,6 +299,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "dxvk",
         "frame rate",
         "mangohud",
+        "gamescope",
         "fps_limit",
     ]),
     game(
@@ -285,7 +310,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         Text(TextKind::Digits { max_len: 4 }),
     )
     .tooltip("settings.field.dxvk_fps_cap.tip")
-    .placeholder(Verbatim("60"))
+    .placeholder(Verbatim("FPS"))
     .keywords(&["fps", "limit", "cap"])
     .requires(NEEDS_FPS_LIMIT),
     // Linux only (`supported_on_host`): DXVK is the only limiter elsewhere.
@@ -296,20 +321,9 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.frame_rate",
         Choice(FPS_LIMITER),
     )
-    .help("settings.field.fps_limiter.help")
+    .tooltip("settings.field.fps_limiter.help")
     .keywords(&["fps", "limit", "limiter", "gamescope", "mangohud", "dxvk"])
     .requires(NEEDS_FPS_LIMIT),
-    game(
-        "gamescope.fpsLimiterNoFocus",
-        "settings.field.gamescope_fps_limiter_no_focus.label",
-        Performance,
-        "settings.group.frame_rate",
-        Text(TextKind::Digits { max_len: 3 }),
-    )
-    .tooltip("settings.field.gamescope_fps_limiter_no_focus.tip")
-    .placeholder(Verbatim("30"))
-    .keywords(&["gamescope", "fps", "limit", "focus", "background"])
-    .requires(NEEDS_GAMESCOPE),
     game(
         "iroriFpsLimitMethod",
         "settings.hud.fps_limit_method.pacing",
@@ -317,7 +331,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.frame_rate",
         Choice(FPS_LIMIT_METHOD),
     )
-    .help("settings.hud.fps_limit_method.help")
+    .tooltip("settings.hud.fps_limit_method.help")
     .keywords(&[
         "fps", "limit", "pacing", "late", "early", "latency", "mangohud",
     ])
@@ -329,7 +343,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.frame_rate",
         Choice(VSYNC_MODES),
     )
-    .help("settings.hud.vsync.help")
+    .tooltip("settings.hud.vsync.help")
     .keywords(&[
         "vsync",
         "sync",
@@ -345,7 +359,6 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.gamescope",
         Toggle,
     )
-    .help("settings.field.gamescope_enabled.help")
     .tooltip("settings.field.gamescope_enabled.tip")
     .keywords(&["gamescope", "compositor", "presenter", "window"]),
     game(
@@ -355,7 +368,6 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.gamescope",
         Toggle,
     )
-    .help("settings.field.gamescope_enable_upscaling.help")
     .tooltip("settings.field.gamescope_enable_upscaling.tip")
     .keywords(&["gamescope", "upscale", "resolution"])
     .requires(NEEDS_GAMESCOPE),
@@ -445,6 +457,17 @@ pub(super) const FIELDS: &[FieldSpec] = &[
     .keywords(&["gamescope", "fps", "limit"])
     .requires(NEEDS_LIMITER),
     game(
+        "gamescope.fpsLimiterNoFocus",
+        "settings.field.gamescope_fps_limiter_no_focus.label",
+        Performance,
+        "settings.group.gamescope",
+        Text(TextKind::Digits { max_len: 3 }),
+    )
+    .tooltip("settings.field.gamescope_fps_limiter_no_focus.tip")
+    .placeholder(Verbatim("30"))
+    .keywords(&["gamescope", "fps", "limit", "focus", "background"])
+    .requires(NEEDS_GAMESCOPE),
+    game(
         "gamescope.enableForceGrabCursor",
         "settings.field.gamescope_enable_force_grab_cursor.label",
         Performance,
@@ -461,8 +484,60 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "settings.group.gamescope",
         Toggle,
     )
-    .help("settings.field.gamescope_enable_hdr.help")
+    .tooltip("settings.field.gamescope_enable_hdr.help")
     .keywords(&["gamescope", "hdr", "high dynamic range", "hdr-enabled"])
+    .requires(NEEDS_GAMESCOPE),
+    game(
+        "gamescope.enableAdaptiveSync",
+        "settings.field.gamescope_adaptive_sync.label",
+        Performance,
+        "settings.group.gamescope",
+        Toggle,
+    )
+    .tooltip("settings.field.gamescope_adaptive_sync.tip")
+    .keywords(&["gamescope", "vrr", "adaptive sync", "freesync", "gsync"])
+    .requires(NEEDS_GAMESCOPE),
+    game(
+        "gamescope.sharpness",
+        "settings.field.gamescope_sharpness.label",
+        Performance,
+        "settings.group.gamescope",
+        Text(TextKind::Digits { max_len: 2 }),
+    )
+    .tooltip("settings.field.gamescope_sharpness.tip")
+    .placeholder(Verbatim("5"))
+    .keywords(&["gamescope", "sharpness", "fsr", "nis", "sharpening"])
+    .requires(NEEDS_UPSCALING),
+    game(
+        "gamescope.preferOutput",
+        "settings.field.gamescope_prefer_output.label",
+        Performance,
+        "settings.group.gamescope",
+        Text(TextKind::Plain),
+    )
+    .tooltip("settings.field.gamescope_prefer_output.tip")
+    .placeholder(Verbatim("DP-1"))
+    .keywords(&["gamescope", "display", "monitor", "output", "prefer-output"])
+    .requires(NEEDS_GAMESCOPE),
+    game(
+        "gamescope.exposeWayland",
+        "settings.field.gamescope_expose_wayland.label",
+        Performance,
+        "settings.group.gamescope",
+        Toggle,
+    )
+    .tooltip("settings.field.gamescope_expose_wayland.tip")
+    .keywords(&["gamescope", "wayland", "expose-wayland"])
+    .requires(NEEDS_GAMESCOPE),
+    game(
+        "gamescope.steamIntegration",
+        "settings.field.gamescope_steam_integration.label",
+        Performance,
+        "settings.group.gamescope",
+        Toggle,
+    )
+    .tooltip("settings.field.gamescope_steam_integration.tip")
+    .keywords(&["gamescope", "steam", "overlay", "integration"])
     .requires(NEEDS_GAMESCOPE),
     game(
         "gamescope.additionalOptions",
@@ -472,7 +547,7 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         Text(TextKind::Plain),
     )
     .tooltip("settings.field.gamescope_additional_options.tip")
-    .placeholder(Verbatim("--adaptive-sync"))
+    .placeholder(Verbatim("--immediate-flips"))
     .keywords(&["gamescope", "options", "arguments"])
     .requires(NEEDS_GAMESCOPE),
 ];

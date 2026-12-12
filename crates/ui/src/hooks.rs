@@ -86,6 +86,7 @@ type GameViewFn = Arc<dyn Fn(GameId, &mut Window, &mut App) -> AnyView>;
 type PathFn = Arc<dyn Fn(PathBuf, &mut Window, &mut App)>;
 type SignInFn = Arc<dyn Fn(Runner, &mut Window, &mut App)>;
 type ViewFn = Arc<dyn Fn(&mut Window, &mut App) -> AnyView>;
+type ViewTabFn = Arc<dyn Fn(&AnyView, &str, &mut Window, &mut App)>;
 type EmulatedLibraryFn = Arc<dyn Fn(Option<String>, &mut App)>;
 type AddEmulatedGameFn = Arc<dyn Fn(String, &mut Window, &mut App)>;
 
@@ -143,6 +144,8 @@ pub struct Hooks {
     pub found_sources: Option<ViewFn>,
     /// Make the Wine & Proton manager view shown inside Settings.
     pub wine_manager_view: Option<ViewFn>,
+    /// Switch the active tab of the embedded Wine & Proton manager view.
+    pub set_wine_manager_tab: Option<ViewTabFn>,
     /// Make the Emulators view shown inside Settings.
     pub emulators_view: Option<ViewFn>,
     /// Play one game (its copy) as the game page does: saves conflicts and
@@ -299,6 +302,17 @@ pub fn wine_manager_view(window: &mut Window, cx: &mut App) -> Option<AnyView> {
         .try_global::<Hooks>()
         .and_then(|h| h.wine_manager_view.clone())?;
     Some(hook(window, cx))
+}
+
+/// Switch the active tab of the embedded Wine & Proton manager view (`"builds"`,
+/// `"prefixes"`, `"settings"`). No-op when the hook is absent (tests).
+pub fn set_wine_manager_tab(view: &AnyView, tab: &str, window: &mut Window, cx: &mut App) {
+    if let Some(hook) = cx
+        .try_global::<Hooks>()
+        .and_then(|h| h.set_wine_manager_tab.clone())
+    {
+        hook(view, tab, window, cx);
+    }
 }
 
 /// The Emulators view embedded inside Settings; `None` without the hook (tests).

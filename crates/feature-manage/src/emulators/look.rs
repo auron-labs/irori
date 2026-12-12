@@ -12,7 +12,7 @@ use irori_engines::{EngineRef, Look, System};
 use irori_ui::backend;
 use irori_ui::i18n::{t, t_args};
 
-use super::muted_xs;
+use super::ui::muted_xs;
 use super::platform_dialog::PlatformDialog;
 
 /// One Look in a system's picker.
