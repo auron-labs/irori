@@ -222,9 +222,14 @@ impl SettingsForm {
                             irori_core::HudBackend::MangoHud,
                         ),
                         irori_core::ResolvedHud::MangoHudProfile(_)
+                            | irori_core::ResolvedHud::MangoHudUserConfig
                     )
                 }
-                _ => app.hud.mode == irori_core::GlobalHudMode::IroriProfile,
+                _ => matches!(
+                    app.hud.mode,
+                    irori_core::GlobalHudMode::IroriProfile
+                        | irori_core::GlobalHudMode::MangoHudUserConfig
+                ),
             }
         };
         // An emulator starts without Wine, so DXVK can't limit a ROM game.

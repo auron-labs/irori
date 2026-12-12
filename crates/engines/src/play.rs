@@ -420,6 +420,9 @@ fn apply_hud_to_flatpak_launch(
             injected.push(format!("--filesystem={}:ro", dir.display()).into());
         }
     }
+    if ro_dirs.is_empty() && env.env.get("MANGOHUD").is_some_and(|v| v == "1") {
+        injected.push("--filesystem=xdg-config/MangoHud:ro".into());
+    }
     for key in &env.env_remove {
         if is_flatpak_hud_var(key) {
             injected.push(format!("--unset-env={key}").into());
@@ -524,6 +527,37 @@ mod flatpak_hud_tests {
         assert!(run_idx < cfg_idx && cfg_idx < app_idx);
         assert!(run_idx < presets_idx && presets_idx < app_idx);
         assert!(run_idx < unset_idx && unset_idx < app_idx);
+    }
+
+    #[test]
+    fn flatpak_launch_mounts_user_mangohud_config_when_no_configfile_set() {
+        let mut env = LaunchEnvironment::default();
+        env.env.insert("MANGOHUD".into(), "1".into());
+        env.env_remove.push("DISABLE_MANGOHUD".into());
+        env.wrappers = vec![vec!["/usr/bin/mangohud".into(), "--dlsym".into()]];
+
+        let mut spec = CommandSpec::new("flatpak").args(["run", "org.libretro.RetroArch"]);
+        let remaining = apply_hud_to_flatpak_launch(&mut spec, &env);
+        assert!(remaining.is_empty());
+
+        let args: Vec<String> = spec
+            .args
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        let run_idx = args.iter().position(|a| a == "run").unwrap();
+        let app_idx = args
+            .iter()
+            .position(|a| a == "org.libretro.RetroArch")
+            .unwrap();
+        let fs_idx = args
+            .iter()
+            .position(|a| a == "--filesystem=xdg-config/MangoHud:ro")
+            .unwrap();
+        let env_idx = args.iter().position(|a| a == "--env=MANGOHUD=1").unwrap();
+        assert!(run_idx < fs_idx && fs_idx < app_idx);
+        assert!(run_idx < env_idx && env_idx < app_idx);
+        assert!(!args.iter().any(|a| a.contains("MANGOHUD_CONFIGFILE")));
     }
 }
 
