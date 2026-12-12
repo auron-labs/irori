@@ -720,6 +720,7 @@ async fn steam_store_ops_and_automatic_vac_fallback_end_to_end() {
         extra_args: Vec::new(),
         offline: false,
         skip_version_check: false,
+        state: None,
         log_file: dir.path().join("game.log"),
     };
 
