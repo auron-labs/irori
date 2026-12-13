@@ -181,6 +181,7 @@ fn general_subtab(path: &str) -> Option<&'static str> {
         | "iroriWebDownloads.autoExtract"
         | "iroriWebDownloads.deleteArchiveAfterExtract"
         | "iroriWebDownloads.autoAddToLibrary"
+        | "panel.web-debrid"
         | "iroriWebDownloads.bittorrent"
         | "iroriWebDownloads.aria2Path"
         | "checkForUpdatesOnStartup"
