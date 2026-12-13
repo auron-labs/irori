@@ -334,6 +334,8 @@
   "manage.login.window.missing": "Okno logowania Irori nie jest zainstalowane, więc strona otworzyła się w przeglądarce.",
   "manage.login.window.failed": "Nie udało się otworzyć okna logowania, więc strona otworzyła się w przeglądarce.",
   "manage.steam.intro": "Zainstalowane gry ze Steam działają już bez łączenia konta. Wybierz jeden z dwóch sposobów poniżej, aby dodać całą bibliotekę, czas gry, znajomych i osiągnięcia.",
+  "manage.steam.silent_launch.tip": "Uruchamia klienta Steam w zasobniku systemowym (-silent) przy włączaniu gier ze Steam, aby główne okno nie pojawiało się na ekranie.",
+  "manage.steam.silent_launch.title": "Uruchamiaj Steam po cichu",
   "manage.steam.tab_web": "Strona Steam",
   "manage.steam.tab_api_key": "Klucz Steam Web API",
   "manage.steam.web.summary": "Otwiera oficjalną stronę logowania Steam w oknie logowania Irori. Możesz użyć kodu QR z aplikacji Steam Mobile lub Steam Guard; Irori nigdy nie widzi Twojego hasła. Obsługuje prywatne profile oraz Rodziny Steam.",

@@ -334,6 +334,8 @@
   "manage.login.window.missing": "未安装 Irori 的登录窗口，因此已在浏览器中打开页面。",
   "manage.login.window.failed": "无法打开登录窗口，因此已在浏览器中打开页面。",
   "manage.steam.intro": "已安装的 Steam 游戏无需连接账号即可使用。选择以下两种方式之一，即可添加完整游戏库、游玩时间、好友和成就。",
+  "manage.steam.silent_launch.tip": "启动 Steam 游戏时在系统托盘中启动 Steam 客户端 (-silent)，避免弹出主窗口。",
+  "manage.steam.silent_launch.title": "静默启动 Steam",
   "manage.steam.tab_web": "Steam 网站",
   "manage.steam.tab_api_key": "Steam Web API 密钥",
   "manage.steam.web.summary": "在 Irori 的登录窗口中打开 Steam 官方登录页面。你可以使用 Steam 手机端二维码或 Steam 令牌，Irori 永远不会看到你的密码。支持私密个人资料和 Steam 家庭。",

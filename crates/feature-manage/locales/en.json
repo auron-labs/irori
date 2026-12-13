@@ -349,6 +349,8 @@
   "manage.login.window.missing": "Irori's sign-in window isn't installed, so the page opened in your browser.",
   "manage.login.window.failed": "The sign-in window couldn't open, so the page opened in your browser.",
   "manage.steam.intro": "Installed Steam games already work without connecting. Choose one of the two ways below to add your full library, playtime, friends and achievements.",
+  "manage.steam.silent_launch.tip": "Start the Steam client in the system tray (-silent) when launching Steam games so its main window does not pop up.",
+  "manage.steam.silent_launch.title": "Start Steam silently",
   "manage.steam.tab_web": "Steam website",
   "manage.steam.tab_api_key": "Steam Web API key",
   "manage.steam.web.summary": "Opens Steam’s official sign-in page in Irori’s sign-in window. You can use the Steam Mobile QR code or Steam Guard; Irori never sees your password. Supports private profiles and Steam Family.",

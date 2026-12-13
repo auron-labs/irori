@@ -334,6 +334,8 @@
   "manage.login.window.missing": "Fereastra de conectare Irori nu este instalată, așa că pagina s-a deschis în browser.",
   "manage.login.window.failed": "Fereastra de conectare nu s-a putut deschide, așa că pagina s-a deschis în browser.",
   "manage.steam.intro": "Jocurile Steam instalate funcționează deja fără conectare. Alege una dintre cele două metode de mai jos pentru a adăuga întreaga bibliotecă, timpul de joc, prietenii și realizările.",
+  "manage.steam.silent_launch.tip": "Pornește clientul Steam în zona de notificare (-silent) la lansarea jocurilor Steam, pentru ca fereastra principală să nu apară.",
+  "manage.steam.silent_launch.title": "Pornește Steam silențios",
   "manage.steam.tab_web": "Site-ul Steam",
   "manage.steam.tab_api_key": "Cheie Steam Web API",
   "manage.steam.web.summary": "Deschide pagina oficială de conectare Steam în fereastra de conectare Irori. Poți folosi codul QR Steam Mobile sau Steam Guard; Irori nu vede niciodată parola ta. Compatibil cu profiluri private și Steam Family.",

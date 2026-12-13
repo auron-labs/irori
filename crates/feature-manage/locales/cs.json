@@ -334,6 +334,8 @@
   "manage.login.window.missing": "Přihlašovací okno Irori není nainstalované, proto se stránka otevřela v prohlížeči.",
   "manage.login.window.failed": "Přihlašovací okno se nepodařilo otevřít, proto se stránka otevřela v prohlížeči.",
   "manage.steam.intro": "Nainstalované hry ze Steamu fungují i bez připojení účtu. Vyberte jednu ze dvou možností níže pro přidání celé knihovny, odehraného času, přátel a úspěchů.",
+  "manage.steam.silent_launch.tip": "Spustí klienta Steam v oznamovací oblasti (-silent) při spouštění her ze Steamu, aby se neotevíralo jeho hlavní okno.",
+  "manage.steam.silent_launch.title": "Spouštět Steam tiše",
   "manage.steam.tab_web": "Web Steamu",
   "manage.steam.tab_api_key": "Klíč Steam Web API",
   "manage.steam.web.summary": "Otevře oficiální přihlašovací stránku Steamu v přihlašovacím okně Irori. Můžete použít QR kód aplikace Steam Mobile nebo Steam Guard; Irori vaše heslo nikdy nevidí. Podporuje soukromé profily i Steam Family.",

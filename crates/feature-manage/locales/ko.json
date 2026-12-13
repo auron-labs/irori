@@ -334,6 +334,8 @@
   "manage.login.window.missing": "Irori 로그인 창이 설치되어 있지 않아 브라우저에서 페이지를 열었습니다.",
   "manage.login.window.failed": "로그인 창을 열 수 없어 브라우저에서 페이지를 열었습니다.",
   "manage.steam.intro": "설치된 Steam 게임은 계정을 연결하지 않아도 이미 작동합니다. 전체 라이브러리, 플레이 시간, 친구, 도전 과제를 추가하려면 아래 두 가지 방법 중 하나를 선택하세요.",
+  "manage.steam.silent_launch.tip": "Steam 게임을 실행할 때 Steam 클라이언트를 시스템 트레이로 시작하여(-silent) 메인 창이 열리지 않게 합니다.",
+  "manage.steam.silent_launch.title": "Steam을 조용히 시작",
   "manage.steam.tab_web": "Steam 웹사이트",
   "manage.steam.tab_api_key": "Steam Web API 키",
   "manage.steam.web.summary": "Irori 로그인 창에서 Steam 공식 로그인 페이지를 엽니다. Steam 모바일 QR 코드나 Steam Guard를 사용할 수 있으며 Irori는 비밀번호를 절대 보지 않습니다. 비공개 프로필과 Steam 가족을 지원합니다.",

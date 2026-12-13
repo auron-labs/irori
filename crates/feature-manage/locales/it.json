@@ -334,6 +334,8 @@
   "manage.login.window.missing": "La finestra di accesso di Irori non è installata, quindi la pagina si è aperta nel browser.",
   "manage.login.window.failed": "Non è stato possibile aprire la finestra di accesso, quindi la pagina si è aperta nel browser.",
   "manage.steam.intro": "I giochi Steam installati funzionano già senza collegare l’account. Scegli uno dei due metodi qui sotto per aggiungere l’intera libreria, il tempo di gioco, gli amici e gli obiettivi.",
+  "manage.steam.silent_launch.tip": "Avvia il client Steam nell'area di notifica (-silent) all'avvio dei giochi Steam, evitando che si apra la finestra principale.",
+  "manage.steam.silent_launch.title": "Avvia Steam in silenzio",
   "manage.steam.tab_web": "Sito web di Steam",
   "manage.steam.tab_api_key": "Chiave Web API di Steam",
   "manage.steam.web.summary": "Apre la pagina ufficiale di accesso di Steam nella finestra di accesso di Irori. Puoi usare il codice QR di Steam Mobile o Steam Guard; Irori non vede mai la tua password. Supporta profili privati e Gruppi famiglia di Steam.",

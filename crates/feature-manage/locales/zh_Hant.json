@@ -334,6 +334,8 @@
   "manage.login.window.missing": "未安裝 Irori 的登入視窗，因此已在瀏覽器中開啟頁面。",
   "manage.login.window.failed": "無法開啟登入視窗，因此已在瀏覽器中開啟頁面。",
   "manage.steam.intro": "已安裝的 Steam 遊戲無須連結帳號即可使用。選擇以下兩種方式之一，即可加入完整遊戲庫、遊玩時間、好友與成就。",
+  "manage.steam.silent_launch.tip": "啟動 Steam 遊戲時在系統匣中啟動 Steam 用戶端 (-silent)，避免彈出主視窗。",
+  "manage.steam.silent_launch.title": "靜默啟動 Steam",
   "manage.steam.tab_web": "Steam 網站",
   "manage.steam.tab_api_key": "Steam Web API 金鑰",
   "manage.steam.web.summary": "在 Irori 的登入視窗中開啟 Steam 官方登入頁面。你可以使用 Steam 行動應用程式 QR 碼或 Steam Guard；Irori 永遠不會看到你的密碼。支援私密個人檔案與 Steam 家庭。",

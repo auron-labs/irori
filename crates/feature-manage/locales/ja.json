@@ -334,6 +334,8 @@
   "manage.login.window.missing": "Irori のサインインウィンドウがインストールされていないため、ブラウザーでページを開きました。",
   "manage.login.window.failed": "サインインウィンドウを開けなかったため、ブラウザーでページを開きました。",
   "manage.steam.intro": "インストール済みの Steam ゲームは接続しなくてもそのまま動作します。ライブラリ全体、プレイ時間、フレンド、実績を追加するには下の 2 つの方法から選んでください。",
+  "manage.steam.silent_launch.tip": "Steamゲームを起動するときにSteamクライアントをシステムトレイで起動し(-silent)、メインウィンドウが開かないようにします。",
+  "manage.steam.silent_launch.title": "Steamをサイレント起動",
   "manage.steam.tab_web": "Steam ウェブサイト",
   "manage.steam.tab_api_key": "Steam Web API キー",
   "manage.steam.web.summary": "Irori のサインインウィンドウで Steam 公式サインインページを開きます。Steam モバイルの QR コードや Steam ガードが使え、Irori がパスワードを見ることはありません。非公開プロフィールと Steam ファミリーに対応しています。",

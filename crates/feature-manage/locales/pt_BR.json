@@ -333,6 +333,8 @@
   "manage.login.window.missing": "A janela de login do Irori não está instalada, então a página foi aberta no navegador.",
   "manage.login.window.failed": "Não foi possível abrir a janela de login, então a página foi aberta no navegador.",
   "manage.steam.intro": "Os jogos instalados do Steam já funcionam sem conectar a conta. Escolha uma das duas opções abaixo para adicionar sua biblioteca completa, tempo de jogo, amigos e conquistas.",
+  "manage.steam.silent_launch.tip": "Inicia o cliente do Steam na bandeja do sistema (-silent) ao abrir jogos do Steam, evitando que a janela principal apareça.",
+  "manage.steam.silent_launch.title": "Iniciar o Steam silenciosamente",
   "manage.steam.tab_web": "Site do Steam",
   "manage.steam.tab_api_key": "Chave da Web API do Steam",
   "manage.steam.web.summary": "Abre a página oficial de login do Steam na janela de login do Irori. Você pode usar o código QR do Steam Mobile ou o Steam Guard; o Irori nunca vê sua senha. Compatível com perfis privados e Grupos Familiares do Steam.",

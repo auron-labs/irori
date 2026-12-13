@@ -334,6 +334,8 @@
   "manage.login.window.missing": "Окно входа Irori не установлено, поэтому страница открылась в браузере.",
   "manage.login.window.failed": "Не удалось открыть окно входа, поэтому страница открылась в браузере.",
   "manage.steam.intro": "Установленные игры Steam уже работают без подключения аккаунта. Выберите один из двух способов ниже, чтобы добавить всю библиотеку, время игры, друзей и достижения.",
+  "manage.steam.silent_launch.tip": "Запускает клиент Steam в системном трее (-silent) при запуске игр Steam, чтобы главное окно не открывалось.",
+  "manage.steam.silent_launch.title": "Запускать Steam в тихом режиме",
   "manage.steam.tab_web": "Сайт Steam",
   "manage.steam.tab_api_key": "Ключ Steam Web API",
   "manage.steam.web.summary": "Открывает официальную страницу входа Steam в окне входа Irori. Можно использовать QR-код Steam Mobile или Steam Guard; Irori никогда не видит ваш пароль. Поддерживает приватные профили и Семейные группы Steam.",
