@@ -112,5 +112,21 @@
     "file": "^{serial} \\([0-9A-F]{8}\\)\\.(?P<slot>\\d+)\\.p2s$",
     "load": ["-statefile", "{state}"]
   },
+  "portableLayout": {
+    "kind": "markerAndLink",
+    "marker": "portable.ini",
+    "linkDirs": [
+      "bios",
+      "cheats",
+      "cheats_ws",
+      "covers",
+      "gamesettings",
+      "inis",
+      "memcards",
+      "patches",
+      "sstates",
+      "textures"
+    ]
+  },
   "exitHotkey": "Esc"
 }

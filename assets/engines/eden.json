@@ -11,7 +11,7 @@
   "sources": [
     {
       "type": "forgejo",
-      "server": "git.eden-emu.dev",
+      "host": "git.eden-emu.dev",
       "repo": "eden-emu/eden",
       "assets": {
         "linux-x86_64": "^Eden-Linux-v[\\d.]+-amd64-gcc-standard\\.AppImage$",

@@ -1597,5 +1597,16 @@
   "library.search.op.exclude_exo": "Exclui uma coleção eXo local",
   "library.search.op.multi_tip": "Combine vários valores por vírgula (ex: tag:rpg,indie).",
   "library.search.op.collection": "Jogos em uma coleção",
-  "library.search.op.top_tags": "Tags comuns na sua biblioteca"
+  "library.search.op.top_tags": "Tags comuns na sua biblioteca",
+  "library.achievements.status.in_progress": "Em andamento",
+  "library.achievements.status.mastered": "Dominado",
+  "library.achievements.status.not_started": "Não iniciado",
+  "library.achievements.status.perfect": "Perfeito",
+  "library.filters.has_achievements": "Tem conquistas",
+  "library.filters.section.achievements": "Conquistas",
+  "library.smart.has_achievements_hint": "Jogos com conquistas acompanhadas",
+  "library.smart.ra_supported_hint": "Jogos emulados em sistemas compatíveis com RetroAchievements",
+  "library.smart.rule.achievement_status": "Status de conquistas",
+  "library.smart.rule.has_achievements": "Tem conquistas",
+  "library.smart.rule.ra_supported": "Compatível com RetroAchievements"
 }

@@ -40,6 +40,8 @@ sevenz-rust2.workspace = true
 nusb = { version = "0.2", default-features = false }
 # Stops PCSX2 if writing its default settings hangs.
 wait-timeout = "0.2"
+fs4.workspace = true
+uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # Links game folders into converted games without developer mode.

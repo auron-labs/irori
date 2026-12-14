@@ -28,6 +28,8 @@ pub struct Roots {
     pub local_app_data: PathBuf,
     /// Irori's folder for RetroArch's settings.
     pub retroarch_home: PathBuf,
+    /// Base directory for isolated portable engine homes (`<data>/engines/home`).
+    pub engine_homes: PathBuf,
 }
 
 impl Roots {
@@ -44,8 +46,14 @@ impl Roots {
             xdg_config_set: xdg_config.is_some(),
             xdg_config: xdg_config.unwrap_or_else(|| home.join(".config")),
             retroarch_home: crate::retroarch::home(),
+            engine_homes: irori_core::Paths::get().data.join("engines").join("home"),
             home,
         }
+    }
+
+    /// Persistent isolated home folder for `engine` (`<data>/engines/home/<id>`).
+    pub(crate) fn engine_home(&self, engine: &str) -> PathBuf {
+        self.engine_homes.join(engine)
     }
 
     /// A Flatpak's `~/.config`.
@@ -76,6 +84,7 @@ impl Roots {
             roaming_app_data: tmp.join("home/AppData/Roaming"),
             local_app_data: tmp.join("home/AppData/Local"),
             retroarch_home: tmp.join("irori/retroarch"),
+            engine_homes: tmp.join("irori/engines/home"),
         }
     }
 }
@@ -92,6 +101,22 @@ pub fn settings_dir(engine: &str, install: &Installation, roots: &Roots) -> Opti
     })
 }
 
+/// If `install` is a managed installation whose manifest declares an active
+/// [`crate::portable::PortableLayout`] on `roots.os`, its isolated
+/// `<data>/engines/home/<id>` folder together with the layout.
+fn isolated_home(
+    engine: &str,
+    install: &Installation,
+    roots: &Roots,
+) -> Option<(PathBuf, crate::portable::PortableLayout)> {
+    if install.origin != Origin::Managed {
+        return None;
+    }
+    let manifest = crate::engine(engine)?;
+    let layout = crate::portable::active_layout(&manifest, roots.os)?.clone();
+    Some((roots.engine_home(engine), layout))
+}
+
 /// Whether a managed Windows install runs in portable mode (its settings
 /// beside the program), as Irori sets them up.
 fn portable_dir(install: &Installation, roots: &Roots) -> Option<PathBuf> {
@@ -102,6 +127,9 @@ fn portable_dir(install: &Installation, roots: &Roots) -> Option<PathBuf> {
 
 /// Settings folder of PCSX2 (holding `inis/`).
 pub(crate) fn pcsx2_root(install: &Installation, roots: &Roots) -> PathBuf {
+    if let Some((dir, _)) = isolated_home("pcsx2", install, roots) {
+        return dir;
+    }
     if let Some(dir) = portable_dir(install, roots) {
         return dir;
     }
@@ -115,7 +143,9 @@ pub(crate) fn pcsx2_root(install: &Installation, roots: &Roots) -> PathBuf {
 
 /// PPSSPP's `PSP/SYSTEM` folder.
 pub(crate) fn ppsspp_system(install: &Installation, roots: &Roots) -> PathBuf {
-    let root = if let Some(dir) = portable_dir(install, roots) {
+    let root = if let Some((dir, _)) = isolated_home("ppsspp", install, roots) {
+        dir.join("memstick")
+    } else if let Some(dir) = portable_dir(install, roots) {
         dir.join("memstick")
     } else {
         match (roots.os, install.origin) {
@@ -131,6 +161,9 @@ pub(crate) fn ppsspp_system(install: &Installation, roots: &Roots) -> PathBuf {
 
 /// Dolphin's folder of `.ini` files.
 pub(crate) fn dolphin_config(install: &Installation, roots: &Roots) -> PathBuf {
+    if let Some((dir, _)) = isolated_home("dolphin", install, roots) {
+        return dir.join("Config");
+    }
     if let Some(dir) = portable_dir(install, roots) {
         return dir.join("User").join("Config");
     }
@@ -167,6 +200,13 @@ pub(crate) fn dolphin_config(install: &Installation, roots: &Roots) -> PathBuf {
 
 /// DuckStation's folder holding `settings.ini`.
 pub(crate) fn duckstation_root(install: &Installation, roots: &Roots) -> PathBuf {
+    // `MarkerAndLink` links subfolders only: `settings.ini` stays beside the
+    // program. A `UserDirArg` layout moves the whole user folder.
+    if let Some((dir, crate::portable::PortableLayout::UserDirArg { .. })) =
+        isolated_home("duckstation", install, roots)
+    {
+        return dir;
+    }
     let beside = || beside_program(install, &["portable.txt", "settings.ini"]);
     if let Some(dir) =
         portable_dir(install, roots).or_else(|| beside().filter(|_| roots.os != Os::Macos))
@@ -183,6 +223,23 @@ pub(crate) fn duckstation_root(install: &Installation, roots: &Roots) -> PathBuf
         (Os::Macos, _) => roots.home.join("Library/Application Support/DuckStation"),
         (Os::Windows, _) => roots.documents_or("DuckStation", &roots.local_app_data),
     }
+}
+
+/// Flycast's `emu.cfg`.
+pub(crate) fn flycast_config(install: &Installation, roots: &Roots) -> PathBuf {
+    if let Some((dir, _)) = isolated_home("flycast", install, roots) {
+        return dir.join("emu.cfg");
+    }
+    if let Some(dir) = portable_dir(install, roots) {
+        return dir.join("emu.cfg");
+    }
+    let root = match (roots.os, install.origin) {
+        (Os::Linux, Origin::Flatpak) => roots.flatpak_config("org.flycast.Flycast").join("flycast"),
+        (Os::Linux, _) => roots.xdg_config.join("flycast"),
+        (Os::Macos, _) => roots.home.join("Library/Application Support/Flycast"),
+        (Os::Windows, _) => roots.home.join("AppData/Roaming/Flycast"),
+    };
+    root.join("emu.cfg")
 }
 
 /// The folder of a program (an AppImage included) with one of `markers`
@@ -297,7 +354,7 @@ mod tests {
     }
 
     #[test]
-    fn managed_windows_installs_keep_their_settings_beside_the_program() {
+    fn managed_windows_installs_keep_their_settings_where_their_manifest_isolates_them() {
         let tmp = tempfile::tempdir().unwrap();
         let roots = Roots::under(tmp.path(), Os::Windows);
         let dir = tmp.path().join("engines/emu/1");
@@ -306,9 +363,14 @@ mod tests {
         for folder in ["DuckStation", "Dolphin Emulator", "PCSX2"] {
             std::fs::create_dir_all(roots.documents.join(folder)).unwrap();
         }
+        // `settings.ini` stays beside the program; the manifests of PCSX2 and
+        // Dolphin move their user folders into the engine's home.
         assert_eq!(duckstation_root(&managed, &roots), dir);
-        assert_eq!(pcsx2_root(&managed, &roots), dir);
-        assert_eq!(dolphin_config(&managed, &roots), dir.join("User/Config"));
+        assert_eq!(pcsx2_root(&managed, &roots), roots.engine_home("pcsx2"));
+        assert_eq!(
+            dolphin_config(&managed, &roots),
+            roots.engine_home("dolphin").join("Config")
+        );
         assert_eq!(
             ppsspp_system(&managed, &roots),
             dir.join("memstick/PSP/SYSTEM")

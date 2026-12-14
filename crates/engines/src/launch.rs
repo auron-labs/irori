@@ -112,6 +112,7 @@ impl EngineUnavailable {
             .iter()
             .filter_map(|s| match s {
                 Source::Github { assets, .. }
+                | Source::Gitlab { assets, .. }
                 | Source::Forgejo { assets, .. }
                 | Source::Buildbot { assets, .. }
                 | Source::Page { assets, .. } => Some(assets.keys().cloned()),
@@ -376,6 +377,15 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
             shared_ro.extend(report.source_dirs);
         }
         _ => {
+            let portable_args = crate::portable::prepare(
+                manifest,
+                installation,
+                &engine_dir,
+                &home,
+                own_settings,
+                os,
+            )?;
+            args.extend(portable_args);
             if let Some(dir) = resolve_bios_dir(manifest, installation, os, &vars) {
                 let report =
                     crate::bios::link_with_layout(system, bios, &dir, &manifest.bios_layout)?;
@@ -389,8 +399,6 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                     shared_ro.extend(report.source_dirs);
                 }
             }
-            // PCSX2 must know where its settings go before it writes them.
-            sync_portable_marker(manifest, installation, &engine_dir, own_settings)?;
             if !own_settings && manifest.id == "pcsx2" {
                 let pcsx2 = match installation.origin {
                     Origin::Flatpak => CommandSpec::new("flatpak").arg("run").arg(
@@ -603,29 +611,6 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
         rom_dir
     });
     Ok(spec)
-}
-
-/// A managed version keeps its settings beside itself (the manifest's
-/// portable marker) while Irori manages them, and in the engine's usual
-/// place when the user keeps their own.
-pub(crate) fn sync_portable_marker(
-    manifest: &EngineManifest,
-    installation: &Installation,
-    engine_dir: &Path,
-    own_settings: bool,
-) -> Result<()> {
-    if installation.origin == Origin::Managed
-        && let Some(marker) = manifest.portable_marker.get(Os::current())
-    {
-        let marker = engine_dir.join(marker);
-        if !own_settings && !marker.exists() {
-            std::fs::write(&marker, b"")
-                .with_context(|| format!("creating {}", marker.display()))?;
-        } else if own_settings && marker.exists() {
-            let _ = std::fs::remove_file(&marker);
-        }
-    }
-    Ok(())
 }
 
 fn user_home() -> PathBuf {

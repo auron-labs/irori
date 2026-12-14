@@ -768,15 +768,29 @@ impl Store for EmulationStore {
         app_name: &str,
         _language: &str,
     ) -> Result<Vec<irori_core::Achievement>> {
-        let Some(entry) = self.entry(app_name) else {
-            return Ok(Vec::new());
-        };
-        // Multi-disc games are known by their first disc.
-        let file = entry.discs.first().unwrap_or(&entry.path);
-        if file.is_dir() {
-            return Ok(Vec::new());
+        retro::batch::achievements_for_app(self, app_name).await
+    }
+
+    async fn achievement_summaries(
+        &self,
+        app_names: &[String],
+    ) -> Result<HashMap<String, irori_core::AchievementSummary>> {
+        retro::batch::summaries_for_apps(self, app_names).await
+    }
+
+    async fn search_achievement_games(
+        &self,
+        system: &str,
+        query: &str,
+    ) -> Vec<irori_core::AchievementGameCandidate> {
+        self.retro.search_games(system, query).await
+    }
+
+    async fn achievement_signal(&self, app_name: &str) -> irori_core::AchievementSignal {
+        match self.entry(app_name) {
+            Some(entry) => retro::achievement_signal_for(&entry).await,
+            None => irori_core::AchievementSignal::None,
         }
-        self.retro.achievements(app_name, &entry.system, file).await
     }
 
     async fn forget_achievements(&self, app_name: &str) {

@@ -103,5 +103,21 @@
     "file": "^{serial}_(?P<slot>\\d+)\\.sav$",
     "load": ["-statefile", "{state}"]
   },
+  "portableLayout": {
+    "kind": "markerAndLink",
+    "marker": "portable.txt",
+    "linkDirs": [
+      "bios",
+      "cheats",
+      "covers",
+      "gamesettings",
+      "inputprofiles",
+      "memcards",
+      "savestates",
+      "screenshots",
+      "shaders",
+      "textures"
+    ]
+  },
   "exitHotkey": "Esc"
 }

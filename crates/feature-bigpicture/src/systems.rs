@@ -239,7 +239,14 @@ pub fn games(
     let mut filter = entry.filter();
     filter.sort = sort;
     let since = now - Duration::days(RECENT_DAYS);
-    let mut games = library_games(library, user, &filter, index);
+    // A system's games are never filtered by achievements.
+    let mut games = library_games(
+        library,
+        user,
+        &irori_services::AchievementIndex::default(),
+        &filter,
+        index,
+    );
     games.retain(|g| chip.keeps(g, user, since));
     games
 }

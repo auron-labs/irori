@@ -71,8 +71,9 @@
       "default": true
     }
   ],
-  "portableMarker": {
-    "windows": "portable.txt"
+  "portableLayout": {
+    "kind": "userDirArg",
+    "argTemplate": "--user={engine_home}"
   },
   "dataDir": {
     "linux": "{xdg_data}/dolphin-emu",

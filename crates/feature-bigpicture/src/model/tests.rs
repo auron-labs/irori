@@ -359,7 +359,10 @@ fn the_system_chip_offers_the_library_systems_in_catalog_order() {
     lib.hidden_locked = true;
     let systems = system_options(&lib, &user);
     assert_eq!(systems, ["snes", "psx"]);
-    assert!(Chip::shown(&chip_options(&lib, &user)).contains(&Chip::System));
+    assert!(
+        Chip::shown(&chip_options(&lib, &user, &AchievementIndex::default()))
+            .contains(&Chip::System)
+    );
     assert!(!Chip::shown(&ChipOptions::default()).contains(&Chip::System));
 
     assert_eq!(next_system(&systems, None).as_deref(), Some("snes"));
@@ -373,6 +376,7 @@ fn the_system_chip_offers_the_library_systems_in_catalog_order() {
         titles(&library_games(
             &lib,
             &user,
+            &AchievementIndex::default(),
             &filter,
             &CategoryIndex::default()
         )),
@@ -408,11 +412,13 @@ fn library_filters_sort_and_search() {
             ..Default::default()
         },
     );
+    let ach = AchievementIndex::default();
     let mut filter = LibraryFilter::default();
     assert_eq!(
         titles(&library_games(
             &lib,
             &user,
+            &ach,
             &filter,
             &CategoryIndex::default()
         )),
@@ -423,6 +429,7 @@ fn library_filters_sort_and_search() {
         titles(&library_games(
             &lib,
             &user,
+            &ach,
             &filter,
             &CategoryIndex::default()
         )),
@@ -433,6 +440,7 @@ fn library_filters_sort_and_search() {
         titles(&library_games(
             &lib,
             &user,
+            &ach,
             &filter,
             &CategoryIndex::default()
         )),
@@ -451,6 +459,7 @@ fn library_filters_sort_and_search() {
         titles(&library_games(
             &lib,
             &user,
+            &ach,
             &filter,
             &CategoryIndex::default()
         )),
@@ -461,6 +470,7 @@ fn library_filters_sort_and_search() {
         titles(&library_games(
             &lib,
             &user,
+            &ach,
             &filter,
             &CategoryIndex::default()
         )),
@@ -471,6 +481,7 @@ fn library_filters_sort_and_search() {
         titles(&library_games(
             &lib,
             &user,
+            &ach,
             &filter,
             &CategoryIndex::default()
         )),
@@ -484,6 +495,7 @@ fn library_filters_sort_and_search() {
         titles(&library_games(
             &lib,
             &user,
+            &ach,
             &hidden,
             &CategoryIndex::default()
         )),
@@ -497,6 +509,7 @@ fn library_filters_sort_and_search() {
         titles(&library_games(
             &lib,
             &user,
+            &ach,
             &favourites,
             &CategoryIndex::default()
         )),
@@ -510,6 +523,7 @@ fn library_filters_sort_and_search() {
         titles(&library_games(
             &lib,
             &user,
+            &ach,
             &epic,
             &CategoryIndex::default()
         )),
@@ -517,7 +531,7 @@ fn library_filters_sort_and_search() {
     );
 
     assert_eq!(
-        show_options(&lib, &user),
+        show_options(&lib, &user, &ach),
         vec![
             Show::All,
             Show::Favourites,
@@ -527,8 +541,33 @@ fn library_filters_sort_and_search() {
         ]
     );
     assert_eq!(
-        show_options(&lib, &UserData::default()).last(),
+        show_options(&lib, &UserData::default(), &ach).last(),
         Some(&Show::Store(Runner::Gog))
+    );
+
+    let mut with_ach = AchievementIndex::default();
+    with_ach.games.insert(
+        "gog:bravo two".into(),
+        irori_services::GameAchievements {
+            unlocked: 5,
+            total: 20,
+            ..Default::default()
+        },
+    );
+    assert!(show_options(&lib, &user, &with_ach).contains(&Show::Achievements));
+    let ach_filter = LibraryFilter {
+        show: Show::Achievements,
+        ..Default::default()
+    };
+    assert_eq!(
+        titles(&library_games(
+            &lib,
+            &user,
+            &with_ach,
+            &ach_filter,
+            &CategoryIndex::default()
+        )),
+        vec!["BRAVO TWO"]
     );
     assert_eq!(cycle(&Sort::ALL, Sort::RecentlyAdded), Sort::RecentActivity);
     assert_eq!(cycle(&Sort::ALL, Sort::RecentActivity), Sort::Title);

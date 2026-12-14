@@ -33,6 +33,7 @@
 
 pub mod archive;
 pub mod bios;
+pub mod catalog;
 pub mod chd;
 pub mod cheevos;
 pub mod content;
@@ -42,6 +43,7 @@ pub mod discovery;
 pub mod firmware;
 pub mod flatpak;
 pub mod folders;
+pub mod forges;
 pub mod host;
 pub mod install;
 pub mod iso9660;
@@ -52,6 +54,7 @@ pub mod open;
 mod pcsx2_defaults;
 mod pcsx2_usb;
 pub mod play;
+pub mod portable;
 pub mod releases;
 pub mod relink;
 pub mod retroarch;
@@ -77,7 +80,10 @@ pub use discovery::{Installation, Origin};
 pub use host::{Host, Os};
 pub use launch::{BiosMissing, EngineMissing, EngineUnavailable, GameFile, Unavailable};
 pub use look::Look;
-pub use manifest::{BiosLayout, EngineKind, EngineManifest, EngineOption, OptionKind};
+pub use manifest::{
+    BiosLayout, EngineKind, EngineManifest, EngineOption, OptionKind, ReleaseChannel,
+};
+pub use portable::PortableLayout;
 pub use systems::{RecommendationReason, System};
 
 /// The manifests shipped with Irori, by id.
