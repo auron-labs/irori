@@ -1405,6 +1405,8 @@
   "manage.accounts.priority.move_down": "Sposta giù",
   "manage.accounts.priority.move_top": "Sposta in cima",
   "manage.gog.comet.label": "Obiettivi e funzioni online",
+  "manage.gog.galaxy_launch.label": "Avvia installazioni Galaxy tramite GOG Galaxy",
+  "manage.gog.galaxy_launch.tip": "Su Windows affida i giochi installati da GOG Galaxy a GalaxyClient.exe invece di avviare direttamente l'eseguibile. Utile per i giochi che si chiudono fuori da GOG Galaxy.",
   "manage.epic.eos.title": "Overlay Epic",
   "manage.epic.egl.title": "Sincronizza con Epic Games Launcher",
   "manage.onboarding.launcher.locate": "Individua un altro launcher…",

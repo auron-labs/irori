@@ -1405,6 +1405,8 @@
   "manage.accounts.priority.move_down": "아래로 이동",
   "manage.accounts.priority.move_top": "맨 위로 이동",
   "manage.gog.comet.label": "도전 과제 및 온라인 기능",
+  "manage.gog.galaxy_launch.label": "Galaxy 설치 게임을 GOG Galaxy로 실행",
+  "manage.gog.galaxy_launch.tip": "Windows에서 GOG Galaxy가 설치한 게임을 직접 실행하지 않고 GalaxyClient.exe에 넘깁니다. GOG Galaxy 밖에서 충돌하는 게임에 유용합니다.",
   "manage.epic.eos.title": "Epic 오버레이",
   "manage.epic.egl.title": "Epic Games Launcher와 동기화",
   "manage.onboarding.launcher.locate": "다른 런처 찾기…",

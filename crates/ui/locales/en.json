@@ -752,6 +752,7 @@
   "ui.diagnostics.fix.dxvk": "Enable DXVK and play",
   "ui.diagnostics.fix.vkd3d": "Enable VKD3D and play",
   "ui.diagnostics.fix.fsync": "Use Fsync & play",
+  "ui.diagnostics.fix.gog_galaxy": "Launch through GOG Galaxy",
   "ui.diagnostics.fix.wineserver": "Restart wineserver and play",
   "ui.diagnostics.fix.redist_url": "Download {name}",
   "ui.diagnostics.fix.try_wine": "Try with {name}",

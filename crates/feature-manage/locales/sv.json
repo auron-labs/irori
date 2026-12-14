@@ -1405,6 +1405,8 @@
   "manage.accounts.priority.move_down": "Flytta ned",
   "manage.accounts.priority.move_top": "Flytta överst",
   "manage.gog.comet.label": "Prestationer & onlinefunktioner",
+  "manage.gog.galaxy_launch.label": "Starta Galaxy-installationer via GOG Galaxy",
+  "manage.gog.galaxy_launch.tip": "På Windows lämnas spel installerade via GOG Galaxy över till GalaxyClient.exe i stället för att köra filen direkt. Användbart för spel som kraschar utanför GOG Galaxy.",
   "manage.epic.eos.title": "Epic-överlägg",
   "manage.epic.egl.title": "Synka med Epic Games Launcher",
   "manage.onboarding.launcher.locate": "Hitta en annan launcher…",

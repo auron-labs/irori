@@ -1405,6 +1405,8 @@
   "manage.accounts.priority.move_down": "Posunout dolů",
   "manage.accounts.priority.move_top": "Přesunout na začátek",
   "manage.gog.comet.label": "Úspěchy a online funkce",
+  "manage.gog.galaxy_launch.label": "Spouštět instalace z Galaxy přes GOG Galaxy",
+  "manage.gog.galaxy_launch.tip": "Ve Windows předá hry nainstalované přes GOG Galaxy klientu GalaxyClient.exe místo přímého spuštění. Užitečné pro hry, které mimo GOG Galaxy padají.",
   "manage.epic.eos.title": "Překrytí Epic",
   "manage.epic.egl.title": "Synchronizovat s Epic Games Launcher",
   "manage.onboarding.launcher.locate": "Najít jiný launcher…",

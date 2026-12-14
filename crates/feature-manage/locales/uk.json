@@ -1405,6 +1405,8 @@
   "manage.accounts.priority.move_down": "Перемістити вниз",
   "manage.accounts.priority.move_top": "Перемістити на початок",
   "manage.gog.comet.label": "Досягнення та онлайн-функції",
+  "manage.gog.galaxy_launch.label": "Запускати ігри Galaxy через GOG Galaxy",
+  "manage.gog.galaxy_launch.tip": "У Windows передає запуск ігор, установлених через GOG Galaxy, клієнту GalaxyClient.exe замість прямого запуску. Корисно для ігор, які аварійно закриваються поза GOG Galaxy.",
   "manage.epic.eos.title": "Оверлей Epic",
   "manage.epic.egl.title": "Синхронізація з Epic Games Launcher",
   "manage.onboarding.launcher.locate": "Вказати інший лаунчер…",

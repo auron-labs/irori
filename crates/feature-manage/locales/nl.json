@@ -1405,6 +1405,8 @@
   "manage.accounts.priority.move_down": "Omlaag verplaatsen",
   "manage.accounts.priority.move_top": "Naar boven verplaatsen",
   "manage.gog.comet.label": "Prestaties & online functies",
+  "manage.gog.galaxy_launch.label": "Galaxy-installaties via GOG Galaxy starten",
+  "manage.gog.galaxy_launch.tip": "Draagt op Windows games die door GOG Galaxy zijn geïnstalleerd over aan GalaxyClient.exe in plaats van het uitvoerbare bestand direct te starten. Handig voor games die buiten GOG Galaxy crashen.",
   "manage.epic.eos.title": "Epic-overlay",
   "manage.epic.egl.title": "Synchroniseren met Epic Games Launcher",
   "manage.onboarding.launcher.locate": "Andere launcher zoeken…",

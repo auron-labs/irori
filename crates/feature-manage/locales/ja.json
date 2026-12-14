@@ -1405,6 +1405,8 @@
   "manage.accounts.priority.move_down": "下へ移動",
   "manage.accounts.priority.move_top": "先頭へ移動",
   "manage.gog.comet.label": "実績とオンライン機能",
+  "manage.gog.galaxy_launch.label": "Galaxy導入ゲームをGOG Galaxy経由で起動",
+  "manage.gog.galaxy_launch.tip": "WindowsでGOG Galaxyがインストールしたゲームを直接実行せずGalaxyClient.exeに引き渡します。GOG Galaxy外でクラッシュするゲームに有効です。",
   "manage.epic.eos.title": "Epic オーバーレイ",
   "manage.epic.egl.title": "Epic Games Launcher と同期",
   "manage.onboarding.launcher.locate": "別のランチャーを探す…",
