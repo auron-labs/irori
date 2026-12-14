@@ -202,6 +202,8 @@ pub struct SettingsForm {
     displays: Option<Arc<irori_services::displays::DisplayReport>>,
     /// Probed `gamescope --version` on Linux: `None` before probe, `Some(None)` if missing.
     gamescope_version: Option<Option<String>>,
+    /// Probed `gamemoderun` availability on Linux: `None` before probe.
+    gamemode_available: Option<bool>,
     /// Game target: the prefixes it could use instead of its own, once
     /// looked for.
     prefix_choices: Option<Arc<Vec<irori_services::PrefixChoice>>>,
@@ -318,6 +320,7 @@ impl SettingsForm {
             game_looks: None,
             displays: None,
             gamescope_version: None,
+            gamemode_available: None,
             prefix_choices: None,
             exe_candidates: None,
             exe_scan_install_path: None,
