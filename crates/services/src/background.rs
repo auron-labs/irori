@@ -199,8 +199,10 @@ impl Backend {
         let mut steam_local = initial_app.steam_local;
         let mut default_steam_path = initial_app.default_steam_path.clone();
         // Opt-in stores show their account and games only while on.
-        let switches = |a: &irori_core::AppSettings| [a.zoom_platform, a.itch_io, a.xbox, a.psn];
+        let switches =
+            |a: &irori_core::AppSettings| [a.zoom_platform, a.itch_io, a.game_jolt, a.xbox, a.psn];
         let mut on = switches(&initial_app);
+        let mut game_jolt_browser_only = initial_app.game_jolt_show_browser_only;
         let mut copies = initial_app.ui.group_copies;
         let mut regions = initial_app.preferred_regions.clone();
         let mut store_priority = initial_app.ui.effective_store_priority();
@@ -280,10 +282,15 @@ impl Backend {
                             }
                         }
                         let now = switches(&app);
-                        for (runner, (was, is)) in
-                            [Runner::Zoom, Runner::Itch, Runner::Xbox, Runner::Psn]
-                                .into_iter()
-                                .zip(on.iter().zip(now))
+                        for (runner, (was, is)) in [
+                            Runner::Zoom,
+                            Runner::Itch,
+                            Runner::GameJolt,
+                            Runner::Xbox,
+                            Runner::Psn,
+                        ]
+                        .into_iter()
+                        .zip(on.iter().zip(now))
                         {
                             if *was != is {
                                 b.bus.emit(Event::AccountChanged(runner));
@@ -315,6 +322,7 @@ impl Backend {
                         }
                         let next_store_priority = app.ui.effective_store_priority();
                         if now != on
+                            || app.game_jolt_show_browser_only != game_jolt_browser_only
                             || app.ui.group_copies != copies
                             || app.preferred_regions != regions
                             || next_store_priority != store_priority
@@ -322,6 +330,7 @@ impl Backend {
                             || app.steam_tag_limit != tag_limit
                         {
                             on = now;
+                            game_jolt_browser_only = app.game_jolt_show_browser_only;
                             copies = app.ui.group_copies;
                             regions = app.preferred_regions.clone();
                             store_priority = next_store_priority;

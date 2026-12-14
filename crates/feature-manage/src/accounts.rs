@@ -31,12 +31,13 @@ use crate::romm_folder::RommFolder;
 
 /// Stores with an entry on the Stores Hub, in display order. Steam is
 /// detected on this computer and also supports optional multi-account sign-in.
-pub(crate) const ACCOUNT_STORES: [Runner; 9] = [
+pub(crate) const ACCOUNT_STORES: [Runner; 10] = [
     Runner::Legendary,
     Runner::Gog,
     Runner::Nile,
     Runner::Zoom,
     Runner::Itch,
+    Runner::GameJolt,
     Runner::Xbox,
     Runner::Romm,
     Runner::Steam,

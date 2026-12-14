@@ -1542,6 +1542,7 @@ async fn try_aurelia_launch_applies_targets_steam_mode_wrappers_and_skips_proton
         },
         environment: Default::default(),
         option: None,
+        state: None,
         extra_args: Vec::new(),
         offline: false,
         skip_version_check: false,

@@ -18,6 +18,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/gog` | `irori-gog-api` | GOG protocol (port of gogdl): auth, content system, depots, Linux installers, saves |
 | `crates/amazon` | `irori-amazon-api` | Amazon Games protocol (port of nile): device sign-in, library, signed manifests |
 | `crates/itch` | `irori-itch-api` | itch.io public API: API-key login, owned keys, uploads, download links |
+| `crates/gamejolt` | `irori-gamejolt-api` | Game Jolt site-API client (cookie auth, library collections, builds, sync, trophies) |
 | `crates/romm` | `irori-romm-api` | RomM 5.0+ device sign-in, ROM library, downloads, firmware, save sync and pushed installs |
 | `crates/steam` | `irori-steam-api` | Steam Web API: web session cookie refresh (`/jwt/refresh`) and personal API key auth, owned and Family games, store art/pages, achievements, friends |
 | `crates/retroachievements` | `irori-retroachievements-api` | RetroAchievements Web API, emulator token login, rcheevos-compatible ROM hashes |
@@ -32,6 +33,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/store-gog` | `irori-gog` | GOG `Store` (`Runner::Gog`) |
 | `crates/store-amazon` | `irori-amazon` | Amazon `Store` (`Runner::Nile`) |
 | `crates/store-zoom` | `irori-zoom` | ZOOM Platform `Store`, opt-in through `zoomPlatform` |
+| `crates/store-gamejolt` | `irori-gamejolt` | Game Jolt `Store` (`Runner::GameJolt`), opt-in through `iroriGameJolt` |
 | `crates/store-itch` | `irori-itch` | itch.io `Store` (`Runner::Itch`), opt-in through `iroriItchIo`; handles archives, macOS disk images, silent Windows installers (Inno Setup, NSIS, MSI), and itch app receipts |
 | `crates/store-xbox` | `irori-xbox` | Xbox `Store` (`Runner::Xbox`, Linux), opt-in through `iroriXbox`; Microsoft Store and PC Game Pass installs, decrypted launch view, in-game account service |
 | `crates/store-romm` | `irori-romm` | Self-hosted ROM library, installations and emulator save sync |
@@ -90,11 +92,11 @@ irori-core                        (zero internal deps)
   |- irori-file-achievements (core, irori-steam-api; Steam API emulator unlock discovery and parsing)
   |- irori-sync (core; folder/WebDAV/rclone sync transports and generic LWW register CRDTs)
   |- irori-troubleshoot (extras; safe PE import reader, log analysis, and launch fix recommendations)
-  |- protocol crates: irori-epic-api, irori-gog-api, irori-amazon-api, irori-itch-api,
+  |- protocol crates: irori-epic-api, irori-gog-api, irori-amazon-api, irori-itch-api, irori-gamejolt-api,
   |                   irori-steam-api, irori-retroachievements-api, irori-xbox-api,
   |                   irori-msstore-api, irori-msixvc, irori-recomp-api, irori-psn-api
   |                   (never depend directly on irori-core; epic/gog/amazon use depot, gog uses secrets)
-  |- store crates:    irori-epic, irori-gog, irori-amazon, irori-zoom, irori-itch,
+  |- store crates:    irori-epic, irori-gog, irori-amazon, irori-zoom, irori-itch, irori-gamejolt,
   |                   irori-steam, irori-sideload, irori-xbox, irori-emulation,
   |                   irori-launchers, irori-recomp, irori-psn
   `- irori-services   (core, secrets, depot, runtime, extras, engines, scripts, mods, reshade,
@@ -188,8 +190,8 @@ Read `crates/core/src/{store,events,paths,settings,process,launch}.rs` before mo
 ### Stores (`crates/store-*`, `crates/irori/src/stores.rs`)
 
 - Every store crate exposes `pub struct <Name>Store`, `new(bus, settings) -> Arc<Self>`, `import_from_heroic(&Path) -> Result<()>`, and path/endpoint test constructors (`with_paths`, `with_endpoints`, `with_layout`).
-- Multi-account support lives outside individual store crates: the shell wraps Epic, GOG, Amazon, ZOOM, and itch.io in `irori_services::MultiAccountStore` (main slot uses default paths; extra slots use `for_account` with `Paths::account_config_dir`/`account_cache_dir`).
-- Registration order in `crates/irori/src/stores.rs`: Epic, GOG, Amazon, ZOOM, itch.io, Xbox (Linux only), Steam, Launchers, Emulation, RomM, Sideload. ZOOM and itch.io stay registered so toggling `zoomPlatform` or `iroriItchIo` takes effect live without restarting Irori.
+- Multi-account support lives outside individual store crates: the shell wraps Epic, GOG, Amazon, ZOOM, itch.io, and Game Jolt in `irori_services::MultiAccountStore` (main slot uses default paths; extra slots use `for_account` with `Paths::account_config_dir`/`account_cache_dir`).
+- Registration order in `crates/irori/src/stores.rs`: Epic, GOG, Amazon, ZOOM, itch.io, Game Jolt, Xbox (Linux only), Steam, Launchers, Emulation, RomM, Sideload. ZOOM and itch.io stay registered so toggling `zoomPlatform` or `iroriItchIo` takes effect live without restarting Irori.
 - On Windows, `crates/store-gog/src/galaxy.rs` imports owned GOG Galaxy installs from `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games` read-only once per folder (`galaxy-imports.json`).
 
 ### Shell (`crates/irori`)

@@ -110,9 +110,12 @@ pub(super) fn store_accent(runner: Runner, cx: &App) -> gpui_kit::Hsla {
     match runner {
         Runner::Steam | Runner::Psn => theme.info,
         Runner::Xbox => theme.success,
-        Runner::Legendary | Runner::Gog | Runner::Nile | Runner::Zoom | Runner::Itch => {
-            theme.primary
-        }
+        Runner::Legendary
+        | Runner::Gog
+        | Runner::Nile
+        | Runner::Zoom
+        | Runner::Itch
+        | Runner::GameJolt => theme.primary,
         _ => theme.primary,
     }
 }
@@ -265,6 +268,7 @@ pub(crate) fn store_icon(runner: Runner) -> Icon {
             Runner::Nile => IconName::ShoppingBag,
             Runner::Zoom => IconName::Package,
             Runner::Itch => IconName::Gem,
+            Runner::GameJolt => IconName::Zap,
             Runner::Xbox => IconName::GamepadDirectional,
             Runner::Steam => IconName::Joystick,
             Runner::Sideload => IconName::FolderOpen,
@@ -281,7 +285,7 @@ pub(crate) fn store_icon(runner: Runner) -> Icon {
 pub(super) fn store_is_opt_in(runner: Runner) -> bool {
     matches!(
         runner,
-        Runner::Zoom | Runner::Itch | Runner::Xbox | Runner::Psn
+        Runner::Zoom | Runner::Itch | Runner::GameJolt | Runner::Xbox | Runner::Psn
     )
 }
 
@@ -289,6 +293,7 @@ pub(crate) fn set_store_enabled(app: &mut irori_core::AppSettings, runner: Runne
     match runner {
         Runner::Zoom => app.zoom_platform = on,
         Runner::Itch => app.itch_io = on,
+        Runner::GameJolt => app.game_jolt = on,
         Runner::Xbox => app.xbox = on,
         Runner::Psn => app.psn = on,
         _ => {}

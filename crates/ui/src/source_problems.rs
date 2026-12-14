@@ -57,6 +57,7 @@ pub fn store_enabled(app: &AppSettings, runner: Runner) -> bool {
     match runner {
         Runner::Zoom => app.zoom_platform,
         Runner::Itch => app.itch_io,
+        Runner::GameJolt => app.game_jolt,
         Runner::Xbox => app.xbox,
         Runner::Psn => app.psn,
         _ => true,

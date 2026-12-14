@@ -583,6 +583,7 @@ async fn disabling_steam_silent_launch_restores_rungameid_link() {
         settings: Default::default(),
         environment: Default::default(),
         option: None,
+        state: None,
         extra_args: Vec::new(),
         offline: false,
         skip_version_check: false,
