@@ -4354,6 +4354,7 @@ fn recent_games_excludes_hidden_games_without_pin() {
             installed("visible-recent-1", "Visible Recent 1"),
             installed("visible-recent-2", "Visible Recent 2"),
         ],
+        wishlist: Default::default(),
     });
     let b = Backend::start_for_tests(move |_, _| vec![store]).unwrap();
     assert!(!b.hidden_locked(), "test must exercise the no-PIN path");
