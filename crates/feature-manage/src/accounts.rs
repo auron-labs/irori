@@ -78,6 +78,7 @@ pub struct AccountsView {
     hidden_open: bool,
     online: bool,
     syncing_all: bool,
+    syncing_steam_playtime: bool,
     disconnecting_all: bool,
     /// Accounts being refreshed or logged out, by store and slot.
     refreshing: BTreeSet<(Runner, String)>,
@@ -185,6 +186,7 @@ impl AccountsView {
             hidden_open: false,
             online: true,
             syncing_all: false,
+            syncing_steam_playtime: false,
             disconnecting_all: false,
             refreshing: BTreeSet::new(),
             logging_out: BTreeSet::new(),
