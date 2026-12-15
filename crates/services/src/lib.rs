@@ -161,7 +161,7 @@ pub use games::{
     resolve_game_exe_path, scan_game_executables,
 };
 pub use igdb::IgdbStatus;
-pub use installer_run::format_installer_failure;
+pub use installer_run::{InstallerFailure, analyze_installer_failure};
 pub use irori_engines::Look;
 pub use irori_engines::rom_sources::{Plan as RomPlan, RomSource, SourceKind as RomSourceKind};
 pub use irori_extras::news_feeds::{
