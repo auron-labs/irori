@@ -195,16 +195,28 @@ pub async fn launch_plan(
     let (sys_id, manifest_for_bios) = (game.system.clone(), manifest.clone());
     let index = irori_core::task::spawn_blocking(move || -> Result<bios::BiosIndex> {
         let mut index = bios::cached_index();
-        if index.all_roots() != bios_roots {
-            index = bios::scan_roots(&bios_roots, &index)?;
-        }
         // Prefer files inside the system's own BIOS folder when both a
         // per-system folder and the shared folder contain matching files.
-        if let Some(pref) = &preferred_root {
-            irori_core::util::sort_by_key(&mut index.files, |f| !f.path.starts_with(pref));
+        let prefer_own_folder = |index: &mut bios::BiosIndex| {
+            if let Some(pref) = &preferred_root {
+                irori_core::util::sort_by_key(&mut index.files, |f| !f.path.starts_with(pref));
+            }
+        };
+        let rescan = index.all_roots() != bios_roots || index.is_stale();
+        if rescan {
+            index = bios::scan_roots(&bios_roots, &index)?;
         }
+        prefer_own_folder(&mut index);
         let system = crate::systems::get(&sys_id).context("unknown system")?;
-        BiosMissing::check_for_engine(system, &manifest_for_bios, &index)?;
+        if let Err(missing) = BiosMissing::check_for_engine(system, &manifest_for_bios, &index) {
+            if rescan {
+                return Err(missing.into());
+            }
+            // The file may have been added since the last scan.
+            index = bios::scan_roots(&bios_roots, &index)?;
+            prefer_own_folder(&mut index);
+            BiosMissing::check_for_engine(system, &manifest_for_bios, &index)?;
+        }
         Ok(index)
     })
     .await

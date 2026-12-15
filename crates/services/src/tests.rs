@@ -4358,6 +4358,8 @@ fn recent_games_excludes_hidden_games_without_pin() {
         wishlist: Default::default(),
     });
     let b = Backend::start_for_tests(move |_, _| vec![store]).unwrap();
+    let rt = b.runtime();
+    assert!(rt.block_on(b.wait_until_stores_ready(std::time::Duration::from_secs(5))));
     assert!(!b.hidden_locked(), "test must exercise the no-PIN path");
 
     b.settings.update_app(|s| s.max_recent_games = 2);

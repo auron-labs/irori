@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result};
 
-use super::{BiosIndex, effective_spec, status_for_spec};
+use super::{BiosIndex, effective_spec, ps2, status_for_spec};
 use crate::manifest::BiosLayout;
 use crate::systems::System;
 
@@ -93,6 +93,9 @@ pub fn link_with_layout(
                 if cfg!(not(unix)) && std::fs::metadata(&found).is_ok_and(|f| f.len() == meta.len())
                 {
                     report.linked += 1;
+                    if system.id == "ps2" {
+                        ps2::stage_companions(&found, &dest_dir, link, &mut report)?;
+                    }
                 }
                 continue;
             }
@@ -101,11 +104,14 @@ pub fn link_with_layout(
         link(&found, &dest).with_context(|| format!("linking {}", dest.display()))?;
         report.linked += 1;
         record_source_dir(&found, &mut report.source_dirs);
+        if system.id == "ps2" {
+            ps2::stage_companions(&found, &dest_dir, link, &mut report)?;
+        }
     }
     Ok(report)
 }
 
-fn record_source_dir(found: &Path, source_dirs: &mut Vec<PathBuf>) {
+pub(super) fn record_source_dir(found: &Path, source_dirs: &mut Vec<PathBuf>) {
     if let Some(parent) = found.parent() {
         let dir = std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
         if !dir.as_os_str().is_empty() && !source_dirs.contains(&dir) {
