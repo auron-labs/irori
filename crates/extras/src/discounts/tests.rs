@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use super::*;
 
 #[test]
@@ -38,25 +36,20 @@ fn resolves_regions_and_builds_urls() {
     assert_eq!(eu.code, "EU");
     assert_eq!(eu.store_country, "NL");
     assert_eq!(eu.currency_code, "EUR");
-    assert_eq!(eu.gg_deals_slug, "eu");
+    assert_eq!(eu.price_caps, [10, 20]);
     assert_eq!(resolve_region("PT", None).code, "EU");
     assert_eq!(resolve_region("fr", None).code, "EU");
     let eu_cat = CatalogLocale::from(eu);
     assert_eq!(eu_cat.country_code, "NL");
     assert_eq!(eu_cat.currency_code, "EUR");
     assert_eq!(eu_cat.locale, "en-US");
-    assert_eq!(gg_deals_browse_url(eu), "https://gg.deals/eu/deals/");
     assert_eq!(resolve_region("unknown", None).code, "US");
     let br = resolve_region("BR", None);
     let br_cat = CatalogLocale::from(br);
     assert_eq!(br_cat.country_code, "BR");
     assert_eq!(br_cat.currency_code, "BRL");
     assert_eq!(br_cat.locale, "en-US");
-    assert_eq!(gg_deals_browse_url(br), "https://gg.deals/br/deals/");
-    assert_eq!(
-        gg_deals_search_url("Shadow of Mordor", br),
-        "https://gg.deals/br/games/?title=Shadow%20of%20Mordor"
-    );
+    assert_eq!(br.price_caps, [50, 100]);
     assert_eq!(
         protondb_app_url("241930"),
         "https://www.protondb.com/app/241930"
@@ -122,7 +115,7 @@ fn parses_steam_featured_and_search() {
 }
 
 #[test]
-fn curates_gmg_and_ranks_humble_featured() {
+fn ranks_fallback_featured_deals() {
     let make = |id: &str, title: &str, store: DealStore, cur: &str, base: &str, disc: &str| {
         CatalogProduct {
             id: id.into(),
@@ -144,40 +137,6 @@ fn curates_gmg_and_ranks_humble_featured() {
             ..Default::default()
         }
     };
-    let mut gmg = vec![
-        make("g1", "Tiny Jigsaws", DealStore::Gmg, "1.00", "2.99", "-67%"),
-        make(
-            "g2",
-            "Disco Elysium - The Final Cut",
-            DealStore::Gmg,
-            "10.00",
-            "39.99",
-            "-75%",
-        ),
-        make("g3", "God of War", DealStore::Gmg, "20.00", "49.99", "-60%"),
-    ];
-    let mut idx = HashMap::new();
-    idx.insert(
-        irori_core::sort_key("Disco Elysium - The Final Cut"),
-        search::CuratedEntry {
-            score: 520.0,
-            steam_app_id: Some("632470".into()),
-        },
-    );
-    idx.insert(
-        irori_core::sort_key("God of War"),
-        search::CuratedEntry {
-            score: 490.0,
-            steam_app_id: Some("1593500".into()),
-        },
-    );
-    curate_gmg_deals(&mut gmg, &idx);
-    assert_eq!(gmg[0].id, "g2");
-    assert_eq!(gmg[0].steam_app_id.as_deref(), Some("632470"));
-    assert_eq!(gmg[1].id, "g3");
-    assert_eq!(gmg[1].steam_app_id.as_deref(), Some("1593500"));
-    assert_eq!(gmg[2].id, "g1");
-
     let mut humble = vec![
         make(
             "h1",
@@ -204,7 +163,7 @@ fn curates_gmg_and_ranks_humble_featured() {
             "-50%",
         ),
     ];
-    rank_humble_featured(&mut humble);
+    rank_featured(&mut humble);
     assert_eq!(humble[0].id, "h2");
     assert_eq!(humble[1].id, "h3");
     assert_eq!(humble[2].id, "h1");
@@ -216,74 +175,78 @@ fn parses_epic_and_gamerpower_freebies() {
         {"id":"e1","title":"Free Now","keyImages":[{"type":"OfferImageWide","url":"https://e/1.jpg"}],
          "catalogNs":{"mappings":[{"pageSlug":"free-now"}]},
          "price":{"totalPrice":{"discountPrice":0,"originalPrice":1999,"fmtPrice":{"originalPrice":"$19.99"}}},
-         "promotions":{"promotionalOffers":[{"promotionalOffers":[{"endDate":"2026-12-03T16:00:00Z","discountSetting":{"discountPercentage":0}}]}]}},
-        {"id":"e2","title":"Next Week","keyImages":[],
-         "productSlug":"next-week",
-         "price":{"totalPrice":{"discountPrice":1999,"originalPrice":1999,"fmtPrice":{"originalPrice":"$19.99"}}},
-         "promotions":{"upcomingPromotionalOffers":[{"promotionalOffers":[{"startDate":"2026-12-03T16:00:00Z","discountSetting":{"discountPercentage":0}}]}]}}
+         "promotions":{"promotionalOffers":[{"promotionalOffers":[{"startDate":"2026-12-01T16:00:00Z","endDate":"2026-12-17T16:00:00Z","discountSetting":{"discountPercentage":0}}]}]}},
+        {"id":"e-mystery","title":"Skull and Bones Deluxe Edition","keyImages":[{"type":"OfferImageWide","url":"https://e/sb.jpg"}],
+         "productSlug":"skull-and-bones--deluxe-edition",
+         "price":{"totalPrice":{"discountPrice":0,"originalPrice":0,"fmtPrice":{"originalPrice":"0"}}},
+         "promotions":{"promotionalOffers":[{"promotionalOffers":[{"startDate":"2026-12-10T16:00:00Z","endDate":"2026-12-17T16:00:00Z","discountSetting":{"discountPercentage":0}}]}]}},
+        {"id":"e2","title":"Mystery Game 2 - Holiday Sale 2026","keyImages":[],
+         "productSlug":"[]",
+         "price":{"totalPrice":{"discountPrice":0,"originalPrice":0,"fmtPrice":{"originalPrice":"0"}}},
+         "promotions":{"upcomingPromotionalOffers":[{"promotionalOffers":[{"startDate":"2026-12-17T16:00:00Z","discountSetting":{"discountPercentage":0}}]}]}}
     ]}}}}"#;
-    let epic_list = parse_epic_free_games(epic.as_bytes()).unwrap();
+    let now = time::OffsetDateTime::parse(
+        "2026-12-14T18:00:00Z",
+        &time::format_description::well_known::Rfc3339,
+    )
+    .unwrap();
+    let epic_list = parse_epic_free_games_at(epic.as_bytes(), now).unwrap();
     assert_eq!(epic_list.len(), 2);
     assert!(!epic_list[0].upcoming);
     assert_eq!(
         epic_list[0].claim_url,
         "https://store.epicgames.com/en-US/p/free-now"
     );
-    assert!(epic_list[1].upcoming);
+    assert_eq!(epic_list[1].title, "Skull and Bones Deluxe Edition");
+    assert!(!epic_list[1].upcoming);
+    assert_eq!(
+        epic_list[1].claim_url,
+        "https://store.epicgames.com/en-US/p/skull-and-bones--deluxe-edition"
+    );
 
-    let gp = r#"[{"id": 42, "title": "Some Indie (Steam) Giveaway", "worth": "$9.99",
-        "image": "https://gp/img.jpg", "platforms": "PC, Steam", "end_date": "2026-12-01 23:59:00",
-        "open_giveaway_url": "https://store.steampowered.com/app/12345/Indie/", "status": "Active"}]"#;
+    let gp = r#"[{"id": 42, "title": "Will Glow the Wisp (itchio) Giveaway", "worth": "$2.99",
+        "image": "https://gp/img.jpg", "platforms": "PC, Itch.io", "end_date": "2027-01-05 23:59:00",
+        "open_giveaway_url": "https://dev.itch.io/will-glow", "status": "Active"}]"#;
     let gp_list = parse_gamerpower_free_games(gp.as_bytes()).unwrap();
     assert_eq!(gp_list.len(), 1);
-    assert_eq!(gp_list[0].store, FreeStore::Steam);
-    assert_eq!(gp_list[0].steam_app_id.as_deref(), Some("12345"));
+    assert_eq!(gp_list[0].title, "Will Glow the Wisp");
+    assert_eq!(gp_list[0].store, FreeStore::Itch);
     assert!(gp_list[0].from_gamerpower);
 }
 
 #[test]
-fn parses_cheapshark_and_ggdeals() {
-    let mut stores = HashMap::new();
-    stores.insert("15".into(), "Fanatical".into());
-    stores.insert("25".into(), "Epic Games Store".into());
-    stores.insert("27".into(), "Gamesplanet".into());
-    stores.insert("13".into(), "Uplay".into());
-    let cs = r#"[
-        {"title":"Shadow of Mordor","dealID":"abc123","storeID":"15","salePrice":"3.99","normalPrice":"19.99","savings":"80.04","steamAppID":"241930","dealRating":"9.4"},
-        {"title":"Alan Wake 2","dealID":"def456","storeID":"25","salePrice":"24.99","normalPrice":"49.99","savings":"50.00","steamAppID":null,"dealRating":"9.1"},
-        {"title":"Hogwarts Legacy","dealID":"ghi789","storeID":"27","salePrice":"13.99","normalPrice":"59.99","savings":"76.68","steamAppID":"990080","dealRating":"8.8"},
-        {"title":"Anno 1800","dealID":"jkl012","storeID":"13","salePrice":"5.99","normalPrice":"59.99","savings":"90.00","steamAppID":"916440","dealRating":"9.0"}
-    ]"#;
-    let deals = parse_cheapshark_deals(cs.as_bytes(), &stores).unwrap();
-    assert_eq!(deals.len(), 4);
-    assert_eq!(deals[0].store, DealStore::Fanatical);
-    assert_eq!(deals[0].store_name, None);
-    assert_eq!(deals[0].steam_app_id.as_deref(), Some("241930"));
-    assert_eq!(deals[0].price.r#final, "$3.99");
-    assert_eq!(deals[1].store, DealStore::Epic);
-    assert_eq!(deals[2].store, DealStore::Other);
-    assert_eq!(deals[2].store_name.as_deref(), Some("Gamesplanet"));
-    assert_eq!(deals[3].store, DealStore::Other);
-    assert_eq!(deals[3].store_name.as_deref(), Some("Ubisoft Store"));
-
-    let gg = r#"{"success": true, "data": {
-        "241930": {"url": "https://gg.deals/game/shadow/",
-            "prices": {"currentRetail": "17.99", "currentKeyshops": "11.50", "historicalRetail": "8.99", "currency": "BRL"}},
-        "999999": [],
-        "888888": {"url": "https://gg.deals/game/other/", "prices": []},
-        "777777": {"url": "https://gg.deals/game/no-cur/", "prices": {"currentRetail": 10, "currency": null}}
-    }}"#;
-    let map = parse_ggdeals_prices(gg.as_bytes(), "BRL").unwrap();
-    assert_eq!(map.len(), 2);
-    let p = &map["241930"];
-    assert_eq!(p.retail.as_deref(), Some("R$ 17,99"));
-    assert_eq!(p.keyshop.as_deref(), Some("R$ 11,50"));
-    assert_eq!(p.historical_retail.as_deref(), Some("R$ 8,99"));
-    assert_eq!(p.retail_cents, Some(1799));
-    assert_eq!(p.keyshop_cents, Some(1150));
-    assert_eq!(p.historical_retail_cents, Some(899));
-    assert_eq!(map["777777"].retail.as_deref(), Some("R$ 10,00"));
-    assert_eq!(map["777777"].currency, "BRL");
+fn dedupes_free_games_ignoring_punctuation_and_preserving_art() {
+    let direct = FreeGame {
+        id: "epic-sb".into(),
+        title: "Skull and Bones Deluxe Edition".into(),
+        store: FreeStore::Epic,
+        image_url: Some("https://cdn1.epicgames.com/sb.jpg".into()),
+        claim_url: "https://store.epicgames.com/en-US/p/skull-and-bones--deluxe-edition".into(),
+        original_price: None,
+        ends_at: None,
+        upcoming: false,
+        steam_app_id: None,
+        from_gamerpower: false,
+    };
+    let itad_dup = FreeGame {
+        id: "itad-ga-1".into(),
+        title: "Skull and Bones: Deluxe Edition free on EGS".into(),
+        store: FreeStore::Epic,
+        image_url: None,
+        claim_url: "https://store.epicgames.com/p/skull-and-bones--deluxe-edition".into(),
+        original_price: None,
+        ends_at: Some("2026-12-17T16:00:00Z".into()),
+        upcoming: false,
+        steam_app_id: None,
+        from_gamerpower: false,
+    };
+    let merged = dedupe_free_games(vec![direct, itad_dup]);
+    assert_eq!(merged.len(), 1);
+    assert_eq!(
+        merged[0].image_url.as_deref(),
+        Some("https://cdn1.epicgames.com/sb.jpg")
+    );
+    assert_eq!(merged[0].ends_at.as_deref(), Some("2026-12-17T16:00:00Z"));
 }
 
 #[test]

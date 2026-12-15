@@ -1,13 +1,13 @@
-//! Supported country/currency regions for store deals and GG.deals URLs.
+//! Supported country/currency regions for store deals across all 12 currencies.
 
 use crate::util;
 
-/// A country and currency pair used across Steam, GOG, Epic, GMG and GG.deals.
+/// A country and currency pair used across Steam, GOG, Epic, GMG and ITAD feeds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DealsRegion {
     /// Two-letter ISO 3166-1 alpha-2 country code (`BR`, `US`, `EU`…).
     pub code: &'static str,
-    /// Two-letter ISO 3166-1 alpha-2 country code sent to store APIs (Steam, GOG, Epic).
+    /// Two-letter ISO 3166-1 alpha-2 country code sent to store APIs (Steam, GOG, Epic, ITAD).
     pub store_country: &'static str,
     /// Currency code (`BRL`, `USD`, `EUR`…).
     pub currency_code: &'static str,
@@ -17,6 +17,9 @@ pub struct DealsRegion {
     pub gg_deals_slug: &'static str,
     /// Compact display label (`Brazil (BRL)`).
     pub label: &'static str,
+    /// Two regional quick price-cap filter thresholds in major currency units
+    /// (e.g. `[50, 100]` for BRL, `[10, 20]` for USD/EUR/GBP).
+    pub price_caps: [u64; 2],
 }
 
 const EUROZONE_COUNTRIES: &[&str] = &[
@@ -32,6 +35,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "pt-BR",
         gg_deals_slug: "br",
         label: "Brazil (BRL)",
+        price_caps: [50, 100],
     },
     DealsRegion {
         code: "US",
@@ -40,6 +44,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "en-US",
         gg_deals_slug: "us",
         label: "United States (USD)",
+        price_caps: [10, 20],
     },
     DealsRegion {
         code: "GB",
@@ -48,6 +53,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "en-GB",
         gg_deals_slug: "uk",
         label: "United Kingdom (GBP)",
+        price_caps: [10, 20],
     },
     DealsRegion {
         code: "EU",
@@ -56,6 +62,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "en-US",
         gg_deals_slug: "eu",
         label: "Europe (EUR)",
+        price_caps: [10, 20],
     },
     DealsRegion {
         code: "CA",
@@ -64,6 +71,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "en-CA",
         gg_deals_slug: "ca",
         label: "Canada (CAD)",
+        price_caps: [15, 30],
     },
     DealsRegion {
         code: "AU",
@@ -72,6 +80,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "en-AU",
         gg_deals_slug: "au",
         label: "Australia (AUD)",
+        price_caps: [15, 30],
     },
     DealsRegion {
         code: "PL",
@@ -80,6 +89,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "pl-PL",
         gg_deals_slug: "pl",
         label: "Poland (PLN)",
+        price_caps: [40, 80],
     },
     DealsRegion {
         code: "JP",
@@ -88,6 +98,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "ja-JP",
         gg_deals_slug: "jp",
         label: "Japan (JPY)",
+        price_caps: [1500, 3000],
     },
     DealsRegion {
         code: "KR",
@@ -96,6 +107,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "ko-KR",
         gg_deals_slug: "kr",
         label: "South Korea (KRW)",
+        price_caps: [15000, 30000],
     },
     DealsRegion {
         code: "TR",
@@ -104,6 +116,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "tr-TR",
         gg_deals_slug: "tr",
         label: "Turkey (USD)",
+        price_caps: [10, 20],
     },
     DealsRegion {
         code: "SE",
@@ -112,6 +125,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "sv-SE",
         gg_deals_slug: "se",
         label: "Sweden (SEK)",
+        price_caps: [100, 200],
     },
     DealsRegion {
         code: "CN",
@@ -120,6 +134,7 @@ pub const DEALS_REGIONS: &[DealsRegion] = &[
         locale: "zh-CN",
         gg_deals_slug: "cn",
         label: "China (CNY)",
+        price_caps: [50, 100],
     },
 ];
 
@@ -174,15 +189,6 @@ pub fn resolve_region(setting: &str, system_locale: Option<&str>) -> &'static De
 /// Regional deals browse URL on GG.deals.
 pub fn gg_deals_browse_url(region: &DealsRegion) -> String {
     format!("https://gg.deals/{}/deals/", region.gg_deals_slug)
-}
-
-/// Regional search URL on GG.deals for comparing official stores and keyshops.
-pub fn gg_deals_search_url(title: &str, region: &DealsRegion) -> String {
-    format!(
-        "https://gg.deals/{}/games/?title={}",
-        region.gg_deals_slug,
-        util::encode_component(title.trim())
-    )
 }
 
 /// ProtonDB app report URL for a Steam app ID.

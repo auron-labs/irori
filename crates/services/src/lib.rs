@@ -52,6 +52,7 @@ pub mod how_it_starts;
 mod igdb;
 mod inhibit;
 mod installer_run;
+mod itad;
 pub mod journal;
 mod keyring_unlock;
 mod library;
@@ -387,8 +388,9 @@ pub struct Inner {
     igdb: igdb::IgdbState,
     /// The VNDB client, shared so requests stay spaced.
     vndb: vndb::VndbState,
-    /// Optional personal API keys (`irori_secrets`: GG.deals, GitHub, SteamGridDB).
+    /// Optional personal API keys (`irori_secrets`: GG.deals, ITAD BYOK, GitHub, SteamGridDB).
     ggdeals: ggdeals::GgDealsState,
+    itad: itad::ItadState,
     /// When watched prices were last checked.
     price_watch: price_watch::PriceWatchState,
     /// True while startup `Store::init` tasks are running; suppresses premature
@@ -558,6 +560,7 @@ impl Backend {
             igdb: Default::default(),
             vndb: Default::default(),
             ggdeals: Default::default(),
+            itad: Default::default(),
             price_watch: price_watch::PriceWatchState::load(),
             init_in_progress: AtomicBool::new(false),
             refresh_in_progress: std::sync::atomic::AtomicUsize::new(0),

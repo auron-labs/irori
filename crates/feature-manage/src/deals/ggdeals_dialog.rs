@@ -17,7 +17,6 @@ use irori_ui::backend;
 use irori_ui::i18n::t;
 use irori_ui::style::{TEXT_CONTRAST, legible};
 use irori_ui::surface::{icon_halo, surface_inset};
-use irori_ui::tooltip::info_tip;
 
 use crate::common::{capsule_input, notify_error, notify_success};
 
@@ -138,12 +137,7 @@ pub(super) fn open_ggdeals_key_dialog(
                                     .text_sm()
                                     .text_color(muted_fg)
                                     .child(t("manage.deals.ggdeals.key_connected_description")),
-                            )
-                            .child(info_tip(
-                                "ggdeals-key-connected-info",
-                                t("manage.deals.detail.keyshop_disclaimer"),
-                                cx,
-                            )),
+                            ),
                     ),
                 )
                 .into_any_element()
@@ -161,13 +155,8 @@ pub(super) fn open_ggdeals_key_dialog(
                                 .min_w_0()
                                 .text_sm()
                                 .text_color(muted_fg)
-                                .child(t("manage.deals.ggdeals.dialog_description")),
-                        )
-                        .child(info_tip(
-                            "ggdeals-key-setup-disclaimer",
-                            t("manage.deals.detail.keyshop_disclaimer"),
-                            cx,
-                        )),
+                                .child(t("manage.deals.ggdeals.alerts_description")),
+                        ),
                 )
                 .child(
                     v_flex()
@@ -262,9 +251,6 @@ pub(super) fn open_ggdeals_key_dialog(
                                         Ok(()) => {
                                             let _ = target.update(cx, |c, cx| {
                                                 c.ggdeals_key_saved = false;
-                                                c.ggdeals.clear();
-                                                c.ggdeals_requested.clear();
-                                                c.ggdeals_error = None;
                                                 cx.notify();
                                             });
                                             notify_success(
@@ -314,9 +300,6 @@ pub(super) fn open_ggdeals_key_dialog(
                                     Ok(()) => {
                                         let _ = target.update(cx, |c, cx| {
                                             c.ggdeals_key_saved = true;
-                                            c.ggdeals.clear();
-                                            c.ggdeals_requested.clear();
-                                            c.ggdeals_error = None;
                                             cx.notify();
                                         });
                                         notify_success(

@@ -4430,18 +4430,20 @@ fn deals_free_claim_and_store_deals_open_default_browser(cx: &mut TestAppContext
     });
     vcx.run_until_parked();
 
+    click(&mut vcx, "deal-grid-art-gog-deal");
+    click(&mut vcx, "deals-buy-best");
+    assert_eq!(
+        vcx.opened_url().as_deref(),
+        Some("https://www.gog.com/en/game/hades"),
+        "clicking Buy on a connected GOG deal falls back to default browser without helper"
+    );
+
+    click(&mut vcx, "deals-tab-free");
     click(&mut vcx, "free-claim-epic-free");
     assert_eq!(
         vcx.opened_url().as_deref(),
         Some("https://store.epicgames.com/en-US/p/bread-and-fred"),
-        "clicking Claim on a connected Epic free game opens the default browser"
-    );
-
-    click(&mut vcx, "deal-grid-art-gog-deal");
-    assert_eq!(
-        vcx.opened_url().as_deref(),
-        Some("https://www.gog.com/en/game/hades"),
-        "clicking a connected GOG deal opens the default browser"
+        "clicking Claim on the Free tab falls back to default browser without helper"
     );
 }
 
@@ -4597,6 +4599,61 @@ fn news_section_caps_reader_width_and_collapses_empty_release_days(cx: &mut Test
         vcx.debug_bounds("releases-highlights").is_none(),
         "selecting a single day should hide the Week Highlights Bento"
     );
+}
+
+#[gpui_kit::test]
+fn deals_watched_tab_lists_the_games_watched_from_their_cards(cx: &mut TestAppContext) {
+    use irori_extras::discounts::{CatalogProduct, DealStore};
+
+    let make_deal = |id: &str, title: &str, app_id: &str| CatalogProduct {
+        id: id.into(),
+        title: title.into(),
+        store: DealStore::Steam,
+        steam_app_id: Some(app_id.into()),
+        store_link: "https://example.com/deal".into(),
+        ..Default::default()
+    };
+
+    setup_with(cx, Vec::new);
+    let _settings_guard = write_settings_lock();
+    cx.update(|cx| {
+        crate::deals::seed_deals_cache_for_test(
+            Vec::new(),
+            vec![
+                make_deal("watched-deal", "Hades", "1145360"),
+                make_deal("other-deal", "It Takes Two", "1426210"),
+            ],
+            cx,
+        );
+    });
+    let options = cx.update(|cx| WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(1400.), px(900.)),
+            cx,
+        ))),
+        ..Default::default()
+    });
+    let (handle, _view) = cx.update(|cx| {
+        gpui_kit::open_window(options, cx, |window, cx| {
+            cx.new(|cx| crate::deals::DealsSection::new(window, cx))
+        })
+        .expect("window opens")
+    });
+    let mut vcx = VisualTestContext::from_window(handle, cx);
+    vcx.run_until_parked();
+    vcx.update(|window, cx| {
+        let _ = window.draw(cx);
+    });
+    vcx.run_until_parked();
+
+    click(&mut vcx, "watch-grid-watched-deal");
+    click(&mut vcx, "deals-tab-wishlist");
+    assert!(vcx.debug_bounds("watched-steam:1145360").is_some());
+    assert!(vcx.debug_bounds("deal-grid-art-watched-deal").is_some());
+    assert!(vcx.debug_bounds("deal-grid-art-other-deal").is_none());
+
+    cx.update(|cx| irori_ui::backend(cx).unwatch_price("steam:1145360"));
 }
 
 #[gpui_kit::test]

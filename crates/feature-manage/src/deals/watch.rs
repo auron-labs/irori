@@ -1,5 +1,5 @@
-//! Deals: watching a game's price. The "Watch price" toggle on deal rows and
-//! the "Watched" section above the deals.
+//! Deals: watching a game's price. The "Watch price" toggle on deal cards and
+//! the price comparison panel, and the list on the Watched tab.
 
 mod wishlist;
 
@@ -23,13 +23,12 @@ use irori_extras::discounts::{
     CatalogProduct, DealStore, format_money, gg_deals_browse_url, watch_key,
 };
 use irori_services::price_watch::{WatchCondition, WatchEntry, parse_target_amount};
-use irori_ui::components::SectionTitle;
 use irori_ui::i18n::{t, t_args};
 use irori_ui::{backend, models};
 
 use super::{
-    DealsCache, DealsSection, DealsState, PAGE, SearchState, active_region,
-    open_ggdeals_key_dialog, product_final_cents, run_global_search, store_label,
+    DealsCache, DealsScopeTab, DealsSection, DealsState, PAGE, SearchState, active_region,
+    open_ggdeals_key_dialog, run_global_search, store_label,
 };
 use crate::common::backend_op;
 
@@ -74,6 +73,11 @@ pub(super) struct WatchList {
 }
 
 impl WatchList {
+    /// The watched games, by watch key.
+    pub(super) fn entries(&self) -> &BTreeMap<String, WatchEntry> {
+        &self.entries
+    }
+
     /// The key the game `key` / `title` is watched under, if it is.
     fn watched_key(&self, key: &str, title: &str) -> Option<String> {
         watched_key(&self.entries, key, title)
@@ -81,13 +85,40 @@ impl WatchList {
 }
 
 /// The key the game with watch `key` is watched under: its own, or the title
-/// key it was watched under before its Steam or GOG id was known.
+/// key it was watched under before its Steam or GOG id was known. Deals from
+/// IsThereAnyDeal carry no GOG product id, so a `gog:` watch also matches by
+/// title.
 fn watched_key(entries: &BTreeMap<String, WatchEntry>, key: &str, title: &str) -> Option<String> {
     let by_title = watch_key(None, None, title);
     [key, by_title.as_str()]
         .into_iter()
         .find(|k| entries.contains_key(*k))
         .map(str::to_string)
+        .or_else(|| {
+            let wanted = sort_key(title);
+            entries
+                .iter()
+                .find(|(k, entry)| k.starts_with("gog:") && sort_key(&entry.title) == wanted)
+                .map(|(k, _)| k.clone())
+        })
+}
+
+/// Whether the deal `p` is of a watched game.
+pub(super) fn is_watched(
+    entries: &BTreeMap<String, WatchEntry>,
+    p: &CatalogProduct,
+    resolved: &HashMap<String, String>,
+) -> bool {
+    watched_key(entries, &product_key(p, resolved), &p.title).is_some()
+}
+
+fn product_final_cents(p: &CatalogProduct, expected_currency: &str) -> Option<u64> {
+    let m = p.price.final_money.as_ref()?;
+    if !m.currency.trim().eq_ignore_ascii_case(expected_currency) {
+        return None;
+    }
+    let amt: f64 = m.amount.trim().parse().ok()?;
+    (amt.is_finite() && amt >= 0.0).then(|| (amt * 100.0).round() as u64)
 }
 
 /// The Steam app id GG.deals prices `p` by: the store's own, else the one
@@ -101,8 +132,8 @@ fn steam_id<'a>(p: &'a CatalogProduct, resolved: &'a HashMap<String, String>) ->
 
 /// The watch key of `p`, shared with the price check.
 fn product_key(p: &CatalogProduct, resolved: &HashMap<String, String>) -> String {
-    // CheapShark ids are per-deal and don't name a GOG product.
-    let gog = (p.store == DealStore::Gog && !p.id.starts_with("cs-")).then_some(p.id.as_str());
+    // IsThereAnyDeal ids don't name a GOG product.
+    let gog = (p.store == DealStore::Gog && p.itad_id.is_none()).then_some(p.id.as_str());
     watch_key(steam_id(p, resolved), gog, &p.title)
 }
 
@@ -192,8 +223,13 @@ impl DealsSection {
             .get(&Runner::Gog)
             .is_some_and(Option::is_some);
         self.watch.keep_gog_wishlist = models.settings.read(cx).app.watch_gog_wishlist;
-        self.watch.entries = backend(cx).price_watches();
+        let entries = backend(cx).price_watches();
+        let changed = entries != self.watch.entries;
+        self.watch.entries = entries;
         self.rebuild_watch_rows(cx);
+        if changed && self.scope_tab == DealsScopeTab::Wishlist {
+            self.refilter(cx);
+        }
     }
 
     /// Prices the watched games from the loaded deals (after they changed).
@@ -219,6 +255,7 @@ impl DealsSection {
         self.search
             .update(cx, |s, cx| s.set_value(entry.title.clone(), window, cx));
         self.shown = PAGE;
+        self.scope_tab = DealsScopeTab::Featured;
         self.refilter(cx);
         run_global_search(self.cache.clone(), entry.title, active_region(cx), cx);
         cx.notify();
@@ -322,8 +359,10 @@ impl DealsSection {
                 amount: row.target_amount.clone(),
                 currency: region.currency_code,
             };
+            let selector = format!("watched-{}", row.key);
             h_flex()
-                .id(ElementId::Name(format!("watched-{}", row.key).into()))
+                .id(ElementId::Name(selector.clone().into()))
+                .debug_selector(move || selector.clone())
                 .w_full()
                 .items_center()
                 .gap_3()
@@ -387,7 +426,6 @@ impl DealsSection {
         Some(
             v_flex()
                 .gap_3()
-                .child(SectionTitle::new(t("manage.deals.watch.title")))
                 .when(self.watch.gog, |col| {
                     col.child(self.render_gog_wishlist(cx))
                 })
@@ -433,7 +471,7 @@ impl DealsSection {
                                         .ghost()
                                         .small()
                                         .label(t_args(
-                                            "manage.deals.show_more",
+                                            "manage.deals.more",
                                             &[("count", &(total - shown).to_string())],
                                         ))
                                         .on_click(cx.listener(|this, _, _, cx| {
@@ -589,194 +627,4 @@ fn notify_watching(
 }
 
 #[cfg(test)]
-mod tests {
-    use irori_extras::discounts::{CatalogPrice, Money};
-
-    use super::*;
-
-    fn product(
-        id: &str,
-        title: &str,
-        store: DealStore,
-        steam: Option<&str>,
-        price: &str,
-    ) -> CatalogProduct {
-        CatalogProduct {
-            id: id.into(),
-            title: title.into(),
-            store,
-            steam_app_id: steam.map(str::to_string),
-            price: CatalogPrice {
-                r#final: format!("${price}"),
-                final_money: Some(Money {
-                    amount: price.into(),
-                    currency: "USD".into(),
-                }),
-                ..Default::default()
-            },
-            ..Default::default()
-        }
-    }
-
-    fn watching(products: &[&CatalogProduct]) -> BTreeMap<String, WatchEntry> {
-        let none = HashMap::new();
-        products
-            .iter()
-            .map(|p| (product_key(p, &none), product_entry(p, &none)))
-            .collect()
-    }
-
-    #[test]
-    fn the_same_game_in_two_stores_is_one_watch() {
-        let none = HashMap::new();
-        let steam = product(
-            "steam-1145360",
-            "Hades",
-            DealStore::Steam,
-            Some("1145360"),
-            "12.49",
-        );
-        let gog = product(
-            "1207658924",
-            "Hades",
-            DealStore::Gog,
-            Some("1145360"),
-            "12.99",
-        );
-        assert_eq!(product_key(&steam, &none), "steam:1145360");
-        assert_eq!(product_key(&steam, &none), product_key(&gog, &none));
-        let gog_only = product("1207658924", "Hades", DealStore::Gog, None, "12.99");
-        assert_eq!(product_key(&gog_only, &none), "gog:1207658924");
-        let resolved = HashMap::from([("1207658924".to_string(), "1145360".to_string())]);
-        assert_eq!(product_key(&gog_only, &resolved), "steam:1145360");
-        let shop = product("cs-abc", "Hades", DealStore::Gog, None, "9.00");
-        assert!(product_key(&shop, &none).starts_with("title:"));
-    }
-
-    #[test]
-    fn watched_rows_show_the_lowest_known_price_and_what_cannot_be_priced() {
-        let hades = product(
-            "steam-1145360",
-            "Hades",
-            DealStore::Steam,
-            Some("1145360"),
-            "12.49",
-        );
-        let cheaper = product(
-            "1207658924",
-            "Hades",
-            DealStore::Gog,
-            Some("1145360"),
-            "9.99",
-        );
-        let humble = product("humble-celeste", "Celeste", DealStore::Humble, None, "4.99");
-        let unlisted = product("steam-1", "Abzu", DealStore::Steam, Some("384190"), "9.99");
-        let entries = watching(&[&hades, &humble]);
-        let rows = watched_rows(
-            &entries,
-            &[&[hades, cheaper, humble.clone(), unlisted]],
-            &HashMap::new(),
-            "USD",
-        );
-        let by_title: Vec<(&str, Option<&str>, bool)> = rows
-            .iter()
-            .map(|r| (r.title.as_ref(), r.price.as_deref(), r.no_steam_id))
-            .collect();
-        assert_eq!(
-            by_title,
-            vec![
-                ("Celeste", Some("$4.99"), true),
-                ("Hades", Some("$9.99"), false)
-            ]
-        );
-    }
-
-    #[test]
-    fn a_watched_game_with_no_loaded_deal_has_no_price() {
-        let hades = product(
-            "steam-1145360",
-            "Hades",
-            DealStore::Steam,
-            Some("1145360"),
-            "12.49",
-        );
-        let entries = watching(&[&hades]);
-        let rows = watched_rows(&entries, &[], &HashMap::new(), "USD");
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].price, None);
-        assert!(watched_rows(&BTreeMap::new(), &[&[hades]], &HashMap::new(), "USD").is_empty());
-    }
-
-    #[test]
-    fn a_game_watched_by_title_stays_watched_once_its_steam_id_resolves() {
-        let resolved = HashMap::from([("1207658924".to_string(), "1145360".to_string())]);
-        let gog_only = product("1207658924", "Hades", DealStore::Gog, None, "9.99");
-        let title_key = watch_key(None, None, "Hades");
-
-        // Watched before any id was known: only the title says which game.
-        let by_title: BTreeMap<String, WatchEntry> = BTreeMap::from([(
-            title_key.clone(),
-            WatchEntry {
-                title: "Hades".into(),
-                ..WatchEntry::default()
-            },
-        )]);
-        let new_key = product_key(&gog_only, &resolved);
-        assert_eq!(new_key, "steam:1145360");
-        assert_eq!(
-            watched_key(&by_title, &new_key, "Hades"),
-            Some(title_key.clone())
-        );
-        let rows = watched_rows(
-            &by_title,
-            &[std::slice::from_ref(&gog_only)],
-            &resolved,
-            "USD",
-        );
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].price.as_deref(), Some("$9.99"));
-
-        // Its own key wins, and an unwatched game is not watched.
-        let both = BTreeMap::from([
-            (title_key, WatchEntry::default()),
-            (new_key.clone(), WatchEntry::default()),
-        ]);
-        assert_eq!(watched_key(&both, &new_key, "Hades"), Some(new_key));
-        assert_eq!(watched_key(&by_title, "steam:1", "Celeste"), None);
-    }
-
-    #[test]
-    fn the_target_editor_starts_from_the_target_in_the_deals_currency() {
-        let celeste = product("humble-celeste", "Celeste", DealStore::Humble, None, "4.99");
-        let mut entries = watching(&[&celeste]);
-        entries.values_mut().next().unwrap().condition = WatchCondition::Target {
-            cents: 950,
-            currency: "USD".into(),
-        };
-        let amount = |currency| {
-            watched_rows(&entries, &[], &HashMap::new(), currency)[0]
-                .target_amount
-                .clone()
-        };
-        assert_eq!(amount("USD").as_deref(), Some("9.50"));
-        assert_eq!(amount("EUR"), None);
-    }
-
-    #[test]
-    fn a_game_with_a_target_price_needs_no_ggdeals_key() {
-        let celeste = product("humble-celeste", "Celeste", DealStore::Humble, None, "4.99");
-        let mut entries = watching(&[&celeste]);
-        let key = product_key(&celeste, &HashMap::new());
-        let rows = watched_rows(&entries, &[], &HashMap::new(), "USD");
-        assert_eq!(rows[0].target, None);
-        assert!(rows[0].needs_key());
-
-        entries.get_mut(&key).unwrap().condition = WatchCondition::Target {
-            cents: 999,
-            currency: "USD".into(),
-        };
-        let rows = watched_rows(&entries, &[], &HashMap::new(), "USD");
-        assert_eq!(rows[0].target.as_deref(), Some("$9.99"));
-        assert!(!rows[0].needs_key());
-    }
-}
+mod tests;
