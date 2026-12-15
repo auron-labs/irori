@@ -26,7 +26,7 @@ comparable and no feature recorded here would be lost.
 
 - Paths: `crates/store-romm/`, `crates/romm/`, `crates/store-emulation/src/romm/` (upstream only).
 - Check: `test ! -e crates/store-emulation/src/romm` and `cargo test --locked -p irori-romm -p irori-romm-api`.
-- Upstream changes: skip upstream's RomM source, its settings, UI and locale keys, including changes to them inside shared files; both use `crates/romm`, so never take upstream's files there. Port the parts of a mixed commit that are not about RomM. When upstream's source gains save sync or other features recorded below, compare again and ask.
+- Upstream changes: skip upstream's RomM source, its settings, UI and locale keys, including changes to them inside shared files; both use `crates/romm`, so never take upstream's files there. Port the parts of a mixed commit that are not about RomM. When upstream's source gains save sync or other features recorded below, compare again and ask. Upstream's RomM mark belongs to the fork's store: `StoreLogo::Romm` stands for `Runner::Romm`.
 
 ## RomM sign-in and offline library
 
@@ -173,9 +173,9 @@ Maintainers can render real application routes to PNG without a display using
 an isolated in-memory backend. The ignored snapshot test accepts route, theme,
 language, size and output-folder settings and keeps normal application startup
 and tests unchanged. It uses GPUI's offscreen renderer without introducing a
-second application binary. `IRORI_SNAPSHOT_BP_OPEN` (`menu`, `power_mode`,
-`ingame`) opens Big Picture's quick menu, power mode chooser or in-game overlay
-over a stand-in computer with every power mode and a charging battery;
+second application binary. `IRORI_SNAPSHOT_BP_OPEN` (`menu`, `power_mode`)
+opens Big Picture's quick menu or its power mode row over a stand-in computer
+with every power mode and a charging battery;
 `IRORI_SNAPSHOT_LOOKS`, `IRORI_SNAPSHOT_WATCHES`, `IRORI_SNAPSHOT_CLICK` and
 `IRORI_SNAPSHOT_TYPE` seed and open emulator Looks and watched deals, and the
 `irori://game-settings/...`, `irori://deal/...` and `irori://settings/<section>/<tab>`
@@ -183,7 +183,7 @@ links render those screens.
 
 - Paths: `crates/irori/src/snapshot.rs`, `crates/irori/src/main.rs`, `crates/irori/Cargo.toml`, `Cargo.lock`, `.agents/skills/irori-screenshots/`, `.gitignore`, `AGENTS.md`.
 - Check: `IRORI_SNAPSHOT_OUT=/tmp/irori-fork-snapshots IRORI_SNAPSHOT_LINKS=irori://library,irori://game/gog/3,irori://bigpicture IRORI_SNAPSHOT_THEMES=dark,light IRORI_SNAPSHOT_LANGS=en,de cargo test --locked -p irori snapshot -- --ignored --nocapture`; inspect the resulting PNGs. This fixture does not exercise RomM, emulator logos or controller filtering.
-- Upstream changes: adapt the harness to shell, routing, GPUI and dependency changes while retaining isolated headless rendering and its environment-variable interface. Keep it test-only and preserve the screenshot skill and instructions. `BpOpen::PowerMode` presses Down once per quick-menu row above Power mode; update that count when upstream adds or removes rows.
+- Upstream changes: adapt the harness to shell, routing, GPUI and dependency changes while retaining isolated headless rendering and its environment-variable interface. Keep it test-only and preserve the screenshot skill and instructions. `BpOpen::PowerMode` moves to the quick menu's Performance tab and presses Down once per row above Power mode; update that count when upstream adds or removes rows.
 - Local commits: `647e5b13a6c51826f6359bdce79e328fe32f46a4`, `36b81bd41bc926bed9c094c57bc2f804400ed303`, `d95515dc`, `42652fbe`, `7a62ae09`, `6046dc34`.
 
 ## Split documentation and agent skills
@@ -318,8 +318,9 @@ stops the launch with a plain reason. Covers local ROMs and RomM.
 
 ## Power mode and system battery
 
-On Linux with power-profiles-daemon, Big Picture's quick menu and in-game
-overlay switch between Power saver, Balanced and Performance. A game can have
+On Linux with power-profiles-daemon, Big Picture's quick menu (Performance tab)
+switches between Power saver, Balanced and Performance. Upstream removed the
+interactive in-game overlay, so the in-game row is gone. A game can have
 its own power mode, applied at launch and restored when the last game exits
 (a mode changed by hand during play is kept; after a crash the previous mode
 returns at next start). Big Picture's header shows the battery level and
@@ -327,9 +328,9 @@ charging state from UPower signals, without polling. Everything hides where the
 system lacks power modes or a battery, and in Steam's Game Mode. A failed switch
 shows a notice and never blocks a launch.
 
-- Paths: `crates/services/src/power_profiles/`, `crates/services/src/system_battery/`, `crates/services/src/{lib,games}.rs`, `crates/core/src/settings/game.rs`, `crates/feature-settings/src/registry/`, `crates/feature-bigpicture/src/{model.rs,view/power_mode.rs,view/system_battery.rs,view/chrome.rs,overlay/}`, `packaging/flatpak/app.irori.Irori.yml`, the feature-bigpicture, feature-settings and irori locales, `docs/RUNTIME_AND_STORES.md`, `docs/FEATURES.md`, `docs/RELEASE_QA.md`.
-- Check: `cargo test --locked -p irori-services -- power_profiles system_battery`; on Linux `xvfb-run -a cargo test --locked -p irori-bigpicture -- power_mode battery` and `xvfb-run -a cargo test --locked -p irori-settings power_mode_is_stored_per_game_and_resets`; render `IRORI_SNAPSHOT_BP_OPEN=menu,power_mode,ingame` through the snapshot check.
-- Upstream changes: port quick menu, overlay, header and launch-session changes while keeping the controls, the header battery, the `iroriPowerMode` key, the crash restore from `state/power-mode.json` and the Flatpak `--system-talk-name` entries. Keep the `PowerProfiles` and `BatterySource` seams so tests never touch the real system. Apply a game's mode only to sessions Irori owns.
+- Paths: `crates/services/src/power_profiles/`, `crates/services/src/system_battery/`, `crates/services/src/{lib,games}.rs`, `crates/core/src/settings/game.rs`, `crates/feature-settings/src/registry/`, `crates/feature-bigpicture/src/{model.rs,quick_access/,view/power_mode.rs,view/system_battery.rs,view/chrome.rs}`, `packaging/flatpak/app.irori.Irori.yml`, the feature-bigpicture, feature-settings and irori locales, `docs/RUNTIME_AND_STORES.md`, `docs/FEATURES.md`, `docs/RELEASE_QA.md`.
+- Check: `cargo test --locked -p irori-services -- power_profiles system_battery`; on Linux `xvfb-run -a cargo test --locked -p irori-bigpicture -- power_mode battery` and `xvfb-run -a cargo test --locked -p irori-settings power_mode_is_stored_per_game_and_resets`; render `IRORI_SNAPSHOT_BP_OPEN=menu,power_mode` through the snapshot check.
+- Upstream changes: port quick menu, header and launch-session changes while keeping the controls, the header battery, the `iroriPowerMode` key, the crash restore from `state/power-mode.json` and the Flatpak `--system-talk-name` entries. Keep the `PowerProfiles` and `BatterySource` seams so tests never touch the real system. Apply a game's mode only to sessions Irori owns.
 - Local commits: `c1f3ebb7`, `0725f04b`, `94323d33`, `baa2ddf0`, `7c18669a`, `d95515dc`, `24a77631`, `c6efcd6d`.
 
 ## Big Picture game settings cover the page
@@ -494,7 +495,7 @@ leaves user-configured ports and an unwritten `PCSX2.ini` alone.
 
 - Paths: `crates/engines/src/pcsx2_usb.rs`, `crates/engines/src/pcsx2_usb/`, `crates/core/src/audio_inputs.rs`, `crates/core/src/audio_inputs/`, `crates/engines/src/pcsx2_defaults.rs`, `crates/engines/src/{launch,play,custom,relink,saves}.rs`, `crates/engines/Cargo.toml`, `Cargo.lock`, `crates/store-emulation/src/lib.rs`, `crates/store-romm/src/lib.rs`, `SECURITY.md`, `docs/FEATURES.md`.
 - Check: `cargo test --locked -p irori-engines -- pcsx2_usb pcsx2_defaults`. By hand, plug in a Buzz! or SingStar adapter, start a matching then a non-matching game and check `[USB1]`/`[USB2]`.
-- Upstream changes: port PCSX2 manifest, settings-file and launch changes, keeping the defaults run after the portable marker sync and before any settings write, `GameFile::title` filled by every store, and writes limited to free or Irori-written USB sections. With own settings on, none of this runs. Prefer an upstream first-run or USB implementation that keeps these guarantees. Core Audio and WASAPI microphone listing lives in `irori_core::audio_inputs` (a shared `Microphone` type), and `irori-engines` carries no Windows or macOS audio dependencies; port upstream changes to that listing there.
+- Upstream changes: port PCSX2 manifest, settings-file and launch changes, keeping the defaults run after `portable::prepare` and before any settings write, `GameFile::title` filled by every store, and writes limited to free or Irori-written USB sections. With own settings on, none of this runs. Prefer an upstream first-run or USB implementation that keeps these guarantees. Core Audio and WASAPI microphone listing lives in `irori_core::audio_inputs` (a shared `Microphone` type), and `irori-engines` carries no Windows or macOS audio dependencies; port upstream changes to that listing there.
 - Local commits: `5b692952`, `f8ba86b1`, `4e425aae`, `ad7b6eb8`, `bd23ee0e`.
 
 ## Settings tab links and window inventory
