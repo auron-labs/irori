@@ -377,8 +377,9 @@ Ultimate member's Xbox refresh, and a failed lookup keeps the last known set.
 
 ## Deal price watch and GOG wishlist import
 
-Users can watch any deal or search result in Deals. A Watched section shows each
-game's best current price with one-click unwatch. Once a day, while Deals is on
+Users can watch any deal or search result in Deals, from its card or the price
+comparison panel. The Watched tab lists each game's best current price with
+one-click unwatch and the deals for it. Once a day, while Deals is on
 and Irori is online and not on a spared metered connection, Irori alerts when a
 watched game reaches its lowest price ever (GG.deals with the user's key) or a
 target price (also without a key, from Steam and GOG listings). Each drop alerts
@@ -388,7 +389,7 @@ can be imported or watched daily; games the user unwatched stay off.
 
 - Paths: `crates/services/src/price_watch.rs`, `crates/services/src/price_watch/`, `crates/services/src/{lib,userdata,backup,accounts}.rs`, `crates/services/src/sync/merge.rs`, `crates/extras/src/discounts/`, `crates/extras/src/util.rs`, `crates/core/src/{events,store}.rs`, `crates/core/src/settings/app.rs`, `crates/gog/src/wishlist.rs`, `crates/store-gog/src/wishlist.rs`, `crates/feature-manage/src/deals.rs`, `crates/feature-manage/src/deals/`, `crates/feature-manage/src/stores.rs`, `crates/ui/src/{nav,system_notify}.rs`, `crates/irori/src/{pages,snapshot}.rs`, the affected locales, `SECURITY.md`, `docs/FEATURES.md`.
 - Check: `cargo test --locked -p irori-services -- price_watch watched_prices the_wishlists_of_every_account_are_one`; `cargo test --locked -p irori-extras -- discounts::owned discounts::current`; `cargo test --locked -p irori-gog wishlist`; on Linux `xvfb-run -a cargo test --locked -p irori-manage deals::watch` and `xvfb-run -a cargo test --locked -p irori-ui a_deal_notice_opens_deals_on_that_game`.
-- Upstream changes: port Deals, GG.deals and GOG fixes, keeping the watch list in synced and backed-up user data, `state/price-check.json` local, the daily and network gating, one alert per drop and the GOG token inside the store (`Store::wishlist`). Upstream Deals owned and historical-low rules belong in `crates/extras/src/discounts/owned.rs`; changes to upstream's `irori_extras::discounts::gog_wishlist` belong in `crates/gog/src/wishlist.rs`. A Deals redesign must keep the watch toggle and Watched section reachable; the toggle sits on the grid and list deal cards (`deals/sections.rs` calls `watch_toggle`).
+- Upstream changes: port Deals, GG.deals and GOG fixes, keeping the watch list in synced and backed-up user data, `state/price-check.json` local, the daily and network gating, one alert per drop and the GOG token inside the store (`Store::wishlist`). Upstream Deals owned and historical-low rules belong in `crates/extras/src/discounts/owned.rs`; changes to upstream's `irori_extras::discounts::gog_wishlist` belong in `crates/gog/src/wishlist.rs`. A Deals redesign must keep the watch toggle and the Watched list reachable; the toggle sits on the deal cards and the comparison panel (`deals/sections.rs` and `deals/comparison_panel.rs` call `watch_toggle`) and the list is the Watched tab (`deals/watch.rs`). Deals follow upstream's IsThereAnyDeal hub; upstream's local wishlist, Steam/GOG wishlist sync and price alerts (`deals_wishlist`) are not taken, because the price watch is the fork's version of them. GG.deals stays only as the watch's price source and its key dialog (`deals/ggdeals_dialog.rs`); upstream's hub does not show GG.deals prices. Skip upstream's `deals-feed` workflow.
 - Local commits: `8f883ddf`, `9380aae5`, `f5445b0d`, `54e06672`, `53476b52`, `3199ad80`, `5d0a1ddf`.
 
 ## ROM versions as one library entry
