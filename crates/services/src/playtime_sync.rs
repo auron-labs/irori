@@ -512,6 +512,9 @@ mod tests {
         let snap = b.userdata.snapshot();
         assert_eq!(snap.playtime[&steam_key].total_minutes, 95);
         assert!(!snap.playtime.contains_key(&gog_key));
+        // The settings file is shared with every other backend test.
+        b.settings
+            .update_app(|a| a.network_mode = irori_core::net::NetworkMode::Online);
 
         // Explicit sync_store_playtime_now refreshes Steam and returns updated count.
         steam.playtime.lock().insert("400".into(), 120);
