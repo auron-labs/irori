@@ -27,14 +27,14 @@ pub enum GamepadInput {
     Search,
     /// Start / Options / + (or Select), opening the quick menu.
     Menu,
-    /// Left trigger (LT / L2 / ZL).
-    PrevTrigger,
-    /// Right trigger (RT / R2 / ZR).
-    NextTrigger,
     /// Left shoulder (LB / L1 / L).
     PrevPage,
     /// Right shoulder (RB / R1 / R).
     NextPage,
+    /// Left trigger (LT / L2 / ZL).
+    PrevTrigger,
+    /// Right trigger (RT / R2 / ZR).
+    NextTrigger,
     /// Guide / PS / Home / Steam button.
     Guide,
 }

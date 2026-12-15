@@ -171,6 +171,7 @@ pub use irori_extras::news_feeds::{
     validate_feed_url,
 };
 pub use irori_mods::fomod as mod_fomod;
+pub use irori_reshade::ExistingDllKind;
 pub use irori_steam_api::{
     NewsKind, ReleaseFeedKind, SteamNewsItem, StoreHit as SteamHit, StoreReleaseItem,
 };
@@ -189,7 +190,7 @@ pub use mod_store::{
 pub use mods::{FomodPrompt, InstallOutcome, ModProgress, ModsView, ScriptExtender, supports_mods};
 pub use news::{GameNewsEntry, GameNewsResult, NewsFeedSnapshot, NewsScope};
 pub use news_feeds::ReleasesSnapshot;
-pub use optiscaler::{OptiscalerInstallParams, OptiscalerStatus};
+pub use optiscaler::{OptiscalerInstallParams, OptiscalerStatus, optiscaler_dll_taken_name};
 pub use play_status::{EffectiveStatus, PlayStatus, PlayStatusRecord, StatusChange, StatusHistory};
 pub use power::{Permission, PowerAction, PowerSystem};
 pub use power_profiles::{PowerMode, PowerModes, PowerProfiles};

@@ -95,6 +95,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("]", gamepad::NextTrigger, ctx),
         KeyBinding::new("pageup", gamepad::PrevPage, ctx),
         KeyBinding::new("pagedown", gamepad::NextPage, ctx),
+        KeyBinding::new("[", gamepad::PrevTrigger, ctx),
+        KeyBinding::new("]", gamepad::NextTrigger, ctx),
         KeyBinding::new("escape", CloseSearch, Some(SEARCH_CONTEXT)),
         KeyBinding::new("down", CloseSearch, Some(SEARCH_CONTEXT)),
     ]);

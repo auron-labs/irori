@@ -123,14 +123,14 @@ actions!(
         Search,
         /// Open the context or quick menu (Start / Options / +).
         Menu,
-        /// Left trigger (LT / L2).
-        PrevTrigger,
-        /// Right trigger (RT / R2).
-        NextTrigger,
         /// Previous page (LB / L1).
         PrevPage,
         /// Next page (RB / R1).
         NextPage,
+        /// Previous shelf or collection (LT / L2 / ZL).
+        PrevTrigger,
+        /// Next shelf or collection (RT / R2 / ZR).
+        NextTrigger,
         /// Guide / PS / Home button.
         Guide,
         /// Resume the minimized running game from Big Picture (`Select + Start`).
@@ -910,10 +910,10 @@ pub fn action_for(input: GamepadInput) -> Box<dyn Action> {
         GamepadInput::Alt => Box::new(Alt),
         GamepadInput::Search => Box::new(Search),
         GamepadInput::Menu => Box::new(Menu),
-        GamepadInput::PrevTrigger => Box::new(PrevTrigger),
-        GamepadInput::NextTrigger => Box::new(NextTrigger),
         GamepadInput::PrevPage => Box::new(PrevPage),
         GamepadInput::NextPage => Box::new(NextPage),
+        GamepadInput::PrevTrigger => Box::new(PrevTrigger),
+        GamepadInput::NextTrigger => Box::new(NextTrigger),
         GamepadInput::Guide => Box::new(Guide),
     }
 }

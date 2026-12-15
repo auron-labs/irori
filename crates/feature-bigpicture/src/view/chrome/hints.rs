@@ -1,20 +1,22 @@
-//! The bottom bar of button hints: what each button does for what is focused.
+//! Bottom controller/keyboard hint bar for every Big Picture screen.
 
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Role,
-    StatefulInteractiveElement as _, Styled as _, div, linear_color_stop, linear_gradient, rems,
+    StatefulInteractiveElement as _, Styled as _, div, rems,
 };
 use irori_ui::i18n::t;
 use irori_ui::models;
 
+use super::super::{
+    BigPictureView, Colors, HomeFocus, LibraryFocus, Overlay, PageView, Tab, uses_shelf_rail,
+};
 use super::{Hint, active_kind, glyph};
 use crate::gamepad::GamepadInput;
 use crate::layout::Metrics;
 use crate::model::{Chip, GameAction, main_action};
 use crate::osk::OskLayer;
-use crate::view::{BigPictureView, Colors, HomeFocus, LibraryFocus, Overlay, Tab, uses_shelf_rail};
 
 impl BigPictureView {
     /// The hints for what is focused now.
@@ -26,13 +28,19 @@ impl BigPictureView {
         let main_hint = |out: &mut Vec<Hint>, game: Option<&irori_core::GameInfo>, page: bool| {
             if let Some(game) = game {
                 let state = Self::game_state(game, cx);
-                match main_action(state) {
-                    GameAction::Play => out.push(one(Alt, "bigpicture.hint.play")),
-                    GameAction::PlayInCloud if page => out.push(one(Alt, "bigpicture.hint.play")),
-                    GameAction::Install if state.installable => {
-                        out.push(one(Alt, "bigpicture.hint.install"))
+                if state.playing {
+                    out.push(one(Alt, "bigpicture.action.back_to_game"));
+                } else {
+                    match main_action(state) {
+                        GameAction::Play => out.push(one(Alt, "bigpicture.hint.play")),
+                        GameAction::PlayInCloud if page => {
+                            out.push(one(Alt, "bigpicture.hint.play"))
+                        }
+                        GameAction::Install if state.installable => {
+                            out.push(one(Alt, "bigpicture.hint.install"))
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 }
             }
         };
@@ -105,7 +113,6 @@ impl BigPictureView {
             Some(Overlay::InstallSheet { .. } | Overlay::ManageGame { .. }) => {
                 return vec![
                     one(Confirm, "bigpicture.hint.select"),
-                    (vec![Left, Right], t("bigpicture.hint.change")),
                     one(Back, "bigpicture.hint.close"),
                 ];
             }
@@ -203,15 +210,6 @@ impl BigPictureView {
             }
             Some(Overlay::PerfStudio) => {
                 let mut out = vec![one(Confirm, "bigpicture.hint.select")];
-                let rows = self.perf_studio_rows(cx);
-                let ix = self
-                    .perf_studio
-                    .as_ref()
-                    .map_or(0, |s| s.ix)
-                    .min(rows.len().saturating_sub(1));
-                if rows.get(ix).is_some_and(|r| r.is_stepper()) {
-                    out.push((vec![Left, Right], t("bigpicture.hint.change")));
-                }
                 if self
                     .perf_studio
                     .as_ref()
@@ -223,33 +221,57 @@ impl BigPictureView {
                 out.push(one(Back, "bigpicture.hint.close"));
                 return out;
             }
-            Some(Overlay::Menu { ix }) => {
-                let mut out = vec![one(Confirm, "bigpicture.hint.select")];
-                let rows = self.quick_rows(cx);
-                if rows
-                    .get((*ix).min(rows.len().saturating_sub(1)))
-                    .is_some_and(|r| r.has_value())
-                {
-                    out.push((vec![Left, Right], t("bigpicture.hint.change")));
+            Some(Overlay::HudCustomizer) => {
+                return vec![
+                    one(Confirm, "bigpicture.hint.select"),
+                    (vec![PrevPage, NextPage], t("bigpicture.perf.preset")),
+                    one(Alt, "bigpicture.perf.reset"),
+                    one(Back, "bigpicture.hint.done"),
+                ];
+            }
+            Some(Overlay::Picker) => {
+                let is_slider = self.picker.as_ref().is_some_and(|p| {
+                    matches!(p.kind, super::super::picker::PickerKind::Slider { .. })
+                });
+                if is_slider {
+                    return vec![
+                        (vec![Left, Right], t("bigpicture.hint.change")),
+                        one(Confirm, "bigpicture.hint.select"),
+                        one(Back, "bigpicture.hint.cancel"),
+                    ];
                 }
-                out.push((vec![PrevPage, NextPage], t("bigpicture.hint.switch_tab")));
-                out.push(one(Back, "bigpicture.hint.close"));
-                return out;
+                let is_confirm = self.picker.as_ref().is_some_and(|p| {
+                    matches!(
+                        p.kind,
+                        super::super::picker::PickerKind::RestoreConfirm { .. }
+                    )
+                });
+                if is_confirm {
+                    return vec![
+                        one(Confirm, "bigpicture.hint.select"),
+                        one(Back, "bigpicture.hint.cancel"),
+                    ];
+                }
+                return vec![
+                    (vec![Up, Down], t("bigpicture.hint.choose")),
+                    one(Confirm, "bigpicture.hint.select"),
+                    one(Back, "bigpicture.hint.cancel"),
+                ];
+            }
+            Some(Overlay::Menu { .. }) => {
+                return vec![
+                    one(Confirm, "bigpicture.hint.select"),
+                    (vec![PrevPage, NextPage], t("bigpicture.hint.switch_tab")),
+                    one(Back, "bigpicture.hint.close"),
+                ];
             }
             None => {}
         }
         if let Some(editor) = &self.look.editor {
-            if editor.naming {
-                return vec![one(Confirm, "bigpicture.hint.done")];
-            }
-            let rows = editor.rows();
-            let row = rows.get(editor.ix.min(rows.len().saturating_sub(1)));
-            let mut out = vec![(vec![Up, Down], t("bigpicture.hint.choose"))];
-            if row.is_some_and(|r| r.has_value()) {
-                out.push((vec![Left, Right], t("bigpicture.hint.change")));
-            } else {
-                out.push(one(Confirm, "bigpicture.hint.select"));
-            }
+            let mut out = vec![
+                (vec![Up, Down], t("bigpicture.hint.choose")),
+                one(Confirm, "bigpicture.hint.select"),
+            ];
             if !editor.history.is_empty() {
                 out.push(one(PrevPage, "bigpicture.hint.undo"));
             }
@@ -269,22 +291,76 @@ impl BigPictureView {
         }
         let mut out = Vec::new();
         if let Some(page) = &self.page {
-            out.push(one(Confirm, "bigpicture.hint.select"));
-            if let Some(game) = self.page_game(cx) {
-                let rows = self.current_page_rows(&game, cx);
-                let row = rows.get(page.ix.min(rows.len().saturating_sub(1)));
-                if row.is_some_and(|r| r.has_value()) {
-                    out.push((vec![Left, Right], t("bigpicture.hint.change")));
+            if page.screenshot_lightbox.is_some() {
+                return vec![
+                    (vec![Left, Right], t("bigpicture.activity.hint.step")),
+                    (vec![PrevPage, NextPage], t("bigpicture.activity.hint.step")),
+                    one(Back, "bigpicture.hint.close"),
+                ];
+            }
+            match page.view {
+                PageView::Hero => {
+                    out.push(one(Confirm, "bigpicture.hint.select"));
+                    if let Some(game) = self.page_game(cx) {
+                        let state = Self::game_state(&game, cx);
+                        main_hint(&mut out, Some(&game), true);
+                        if main_action(state) == GameAction::Play {
+                            out.push(one(Search, "bigpicture.action.play_with_log"));
+                        }
+                    }
+                    if self.log.is_some() {
+                        out.push((vec![PrevPage, NextPage], t("bigpicture.hint.scroll_log")));
+                    }
+                    out.push(one(Back, "bigpicture.hint.back"));
+                    out.push(one(Menu, "bigpicture.hint.menu"));
                 }
-                main_hint(&mut out, Some(&game), true);
+                PageView::Options => {
+                    out.push(one(Confirm, "bigpicture.hint.select"));
+                    if page.opt_tab.is_perf() {
+                        out.push(one(Alt, "bigpicture.perf.reset"));
+                    }
+                    let needs_restart = self
+                        .page_game(cx)
+                        .is_some_and(|g| Self::game_state(&g, cx).playing)
+                        && self.enhancer_restart_needed;
+                    if needs_restart {
+                        out.push(one(Search, "bigpicture.quick.save_and_restart"));
+                    } else if let Some(
+                        super::super::perf_studio::steam_sync::SteamSyncStatus::OutOfSync {
+                            can_close_steam,
+                            ..
+                        },
+                    ) = self.perf_studio.as_ref().map(|s| &s.steam_sync)
+                    {
+                        out.push(one(
+                            Search,
+                            if !can_close_steam {
+                                "bigpicture.perf.steam_copy_btn"
+                            } else {
+                                "bigpicture.perf.steam_apply_btn"
+                            },
+                        ));
+                    }
+                    out.push((vec![PrevPage, NextPage], t("bigpicture.hint.switch_tab")));
+                    out.push(one(Back, "bigpicture.hint.back"));
+                }
+                PageView::Achievements => {
+                    out.push(one(Confirm, "bigpicture.hint.select"));
+                    out.push((
+                        vec![PrevPage, NextPage],
+                        t("bigpicture.activity.hint.filter"),
+                    ));
+                    out.push(one(Back, "bigpicture.hint.back"));
+                }
+                PageView::News => {
+                    out.push((vec![Left, Right], t("bigpicture.news.hint_switch")));
+                    out.push((
+                        vec![PrevPage, NextPage],
+                        t("bigpicture.activity.hint.filter"),
+                    ));
+                    out.push(one(Back, "bigpicture.hint.back"));
+                }
             }
-            if self.log.is_some() {
-                out.push((vec![PrevPage, NextPage], t("bigpicture.hint.scroll_log")));
-            } else {
-                out.push((vec![PrevPage, NextPage], t("bigpicture.hint.switch_info")));
-            }
-            out.push(one(Back, "bigpicture.hint.back"));
-            out.push(one(Menu, "bigpicture.hint.menu"));
             return out;
         }
         if self.tab == Tab::Systems {
@@ -372,15 +448,12 @@ impl BigPictureView {
             .flex_shrink_0()
             .h(rems(metrics.hints))
             .px(rems(metrics.gutter))
-            .gap_12()
+            .gap_6()
             .items_center()
-            .justify_end()
             .overflow_hidden()
-            .bg(linear_gradient(
-                180.,
-                linear_color_stop(c.background.opacity(0.0), 0.),
-                linear_color_stop(c.background.opacity(0.7), 1.),
-            ))
+            .border_t_1()
+            .border_color(c.border.opacity(0.5))
+            .bg(c.background.opacity(0.55))
             .text_base()
             .child(h_flex().gap_6().items_center().children(left))
             .when(!right.is_empty(), |d| {

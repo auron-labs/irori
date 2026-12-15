@@ -26,7 +26,7 @@ use irori_core::big_picture_prefs::NavSounds;
 
 /// A shelf of games on Home.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum RowKind {
+pub(crate) enum RowKind {
     ContinuePlaying,
     Favourites,
     Installed,
@@ -48,12 +48,12 @@ pub enum RowKind {
 
 impl RowKind {
     /// Whether this shelf is a user-created collection rather than a built-in shelf.
-    pub fn is_collection(&self) -> bool {
+    pub(crate) fn is_collection(&self) -> bool {
         matches!(self, RowKind::Category(..))
     }
 
     /// Icon for the shelf or user collection (honoring custom collection icons).
-    pub fn icon(&self, user: &UserData) -> IconName {
+    pub(crate) fn icon(&self, user: &UserData) -> IconName {
         match self {
             RowKind::ContinuePlaying => IconName::Clock,
             RowKind::Installed => IconName::HardDrive,
@@ -74,7 +74,7 @@ impl RowKind {
     }
 
     /// Accent tint of a user collection, resolved legibly for the active theme.
-    pub fn colour(&self, user: &UserData, cx: &App) -> Option<Hsla> {
+    pub(crate) fn colour(&self, user: &UserData, cx: &App) -> Option<Hsla> {
         match self {
             RowKind::Category(cat, _) => {
                 irori_ui::categories::colour(user.category_look(cat).colour.as_deref(), cx)
@@ -84,7 +84,7 @@ impl RowKind {
     }
 
     /// Translated shelf heading.
-    pub fn title(&self) -> SharedString {
+    pub(crate) fn title(&self) -> SharedString {
         match self {
             RowKind::ContinuePlaying => t("bigpicture.shelf.continue_playing"),
             RowKind::Installed => t("bigpicture.shelf.installed"),
@@ -104,7 +104,7 @@ impl RowKind {
     }
 
     /// Stable element id prefix of the row.
-    pub fn id(&self) -> SharedString {
+    pub(crate) fn id(&self) -> SharedString {
         SharedString::new_static(match self {
             RowKind::ContinuePlaying => "continue",
             RowKind::Installed => "installed",
@@ -128,9 +128,9 @@ impl RowKind {
 
 /// One shelf and its games, in display order.
 #[derive(Debug, Clone)]
-pub struct Row {
-    pub kind: RowKind,
-    pub games: Vec<Arc<GameInfo>>,
+pub(crate) struct Row {
+    pub(crate) kind: RowKind,
+    pub(crate) games: Vec<Arc<GameInfo>>,
 }
 
 fn parse_key(key: &str) -> Option<GameId> {
@@ -156,7 +156,7 @@ fn played_on(record: Option<&irori_core::PlaytimeRecord>) -> Option<chrono::Naiv
 /// category of either kind (`index` holds the smart ones' games). Hidden
 /// games are left out and empty shelves dropped; "All games" stands in when
 /// nothing else has a game, so a new library still shows something to play.
-pub fn build_rows(
+pub(crate) fn build_rows(
     library: &LibrarySnapshot,
     user: &UserData,
     max_recent: usize,
@@ -169,7 +169,7 @@ pub fn build_rows(
 
 /// [`build_rows`] as of `today`, which the forgotten games and the pick of
 /// the day depend on.
-pub fn build_rows_on(
+pub(crate) fn build_rows_on(
     library: &LibrarySnapshot,
     user: &UserData,
     max_recent: usize,
@@ -427,7 +427,7 @@ impl RowKind {
 
 /// Which games the Library tab lists.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum Show {
+pub(crate) enum Show {
     #[default]
     All,
     Favourites,
@@ -439,7 +439,7 @@ pub enum Show {
 }
 
 impl Show {
-    pub fn label(self) -> SharedString {
+    pub(crate) fn label(self) -> SharedString {
         match self {
             Show::All => t("bigpicture.show.all"),
             Show::Favourites => t("bigpicture.show.favourites"),
@@ -452,7 +452,7 @@ impl Show {
 
 /// The Library tab's order.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum Sort {
+pub(crate) enum Sort {
     #[default]
     Title,
     RecentlyPlayed,
@@ -462,7 +462,7 @@ pub enum Sort {
 }
 
 impl Sort {
-    pub const ALL: [Sort; 5] = [
+    pub(crate) const ALL: [Sort; 5] = [
         Sort::Title,
         Sort::RecentlyPlayed,
         Sort::MostPlayed,
@@ -470,7 +470,7 @@ impl Sort {
         Sort::RecentActivity,
     ];
 
-    pub fn label(self) -> SharedString {
+    pub(crate) fn label(self) -> SharedString {
         t(match self {
             Sort::Title => "bigpicture.sort.title",
             Sort::RecentlyPlayed => "bigpicture.sort.recent",
@@ -484,7 +484,7 @@ impl Sort {
 /// The Library tab's install filter. Play statuses join it once the library
 /// records them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum StatusFilter {
+pub(crate) enum StatusFilter {
     #[default]
     Any,
     Installed,
@@ -492,13 +492,13 @@ pub enum StatusFilter {
 }
 
 impl StatusFilter {
-    pub const ALL: [StatusFilter; 3] = [
+    pub(crate) const ALL: [StatusFilter; 3] = [
         StatusFilter::Any,
         StatusFilter::Installed,
         StatusFilter::NotInstalled,
     ];
 
-    pub fn label(self) -> SharedString {
+    pub(crate) fn label(self) -> SharedString {
         t(match self {
             StatusFilter::Any => "bigpicture.status_filter.any",
             StatusFilter::Installed => "bigpicture.status_filter.installed",
@@ -517,7 +517,7 @@ impl StatusFilter {
 
 /// The Library tab's filter chips, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Chip {
+pub(crate) enum Chip {
     Show,
     Sort,
     Status,
@@ -526,7 +526,7 @@ pub enum Chip {
 }
 
 impl Chip {
-    pub const ALL: [Chip; 5] = [
+    pub(crate) const ALL: [Chip; 5] = [
         Chip::Show,
         Chip::Sort,
         Chip::Status,
@@ -535,14 +535,14 @@ impl Chip {
     ];
 
     /// The chips shown for `options`: System only when a game has one.
-    pub fn shown(options: &ChipOptions) -> Vec<Chip> {
+    pub(crate) fn shown(options: &ChipOptions) -> Vec<Chip> {
         Chip::ALL
             .into_iter()
             .filter(|c| *c != Chip::System || !options.systems.is_empty())
             .collect()
     }
 
-    pub fn label(self) -> SharedString {
+    pub(crate) fn label(self) -> SharedString {
         t(match self {
             Chip::Show => "bigpicture.chip.show",
             Chip::Sort => "bigpicture.chip.sort",
@@ -552,7 +552,7 @@ impl Chip {
         })
     }
 
-    pub fn icon(self) -> IconName {
+    pub(crate) fn icon(self) -> IconName {
         match self {
             Chip::Show => IconName::ListFilter,
             Chip::Sort => IconName::ArrowDownUp,
@@ -562,7 +562,7 @@ impl Chip {
         }
     }
 
-    pub fn id(self) -> &'static str {
+    pub(crate) fn id(self) -> &'static str {
         match self {
             Chip::Show => "bp-chip-show",
             Chip::Sort => "bp-chip-sort",
@@ -575,16 +575,16 @@ impl Chip {
 
 /// Everything the Library tab filters and sorts by.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
-pub struct LibraryFilter {
-    pub show: Show,
-    pub sort: Sort,
-    pub status: StatusFilter,
+pub(crate) struct LibraryFilter {
+    pub(crate) show: Show,
+    pub(crate) sort: Sort,
+    pub(crate) status: StatusFilter,
     /// Only the games of this category, of either kind (the Systems tab's
     /// category sources; the Library tab offers no category chip).
-    pub category: Option<CategoryRef>,
+    pub(crate) category: Option<CategoryRef>,
     /// Only the games of this system (`snes`, `psx`, …).
-    pub system: Option<String>,
-    pub query: String,
+    pub(crate) system: Option<String>,
+    pub(crate) query: String,
 }
 
 /// What the Library tab's chips offer for this library.
@@ -668,7 +668,7 @@ pub fn show_options(
 }
 
 /// The option after `current` in `options`, wrapping to the first.
-pub fn cycle<T: PartialEq + Copy>(options: &[T], current: T) -> T {
+pub(crate) fn cycle<T: PartialEq + Copy>(options: &[T], current: T) -> T {
     let next = options
         .iter()
         .position(|o| *o == current)
@@ -678,7 +678,7 @@ pub fn cycle<T: PartialEq + Copy>(options: &[T], current: T) -> T {
 
 /// Filter a single Home shelf or collection by a case-insensitive multi-word
 /// query (matching the same title logic as [`library_games`]).
-pub fn filter_row_games(games: &[Arc<GameInfo>], query: &str) -> Vec<Arc<GameInfo>> {
+pub(crate) fn filter_row_games(games: &[Arc<GameInfo>], query: &str) -> Vec<Arc<GameInfo>> {
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     if words.is_empty() {
         return games.to_vec();
@@ -696,7 +696,7 @@ pub fn filter_row_games(games: &[Arc<GameInfo>], query: &str) -> Vec<Arc<GameInf
 /// The Library tab's games for `filter`. Hidden games appear only under
 /// [`Show::Hidden`]. The search matches every word of the query anywhere in
 /// the title, ignoring case.
-pub fn library_games(
+pub(crate) fn library_games(
     library: &LibrarySnapshot,
     user: &UserData,
     achievements: &AchievementIndex,
@@ -786,36 +786,36 @@ pub(crate) fn sort_key(game: &GameInfo) -> String {
 
 /// What the game page needs to know about a game's current state.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct GameState {
-    pub installed: bool,
-    pub installable: bool,
-    pub playing: bool,
+pub(crate) struct GameState {
+    pub(crate) installed: bool,
+    pub(crate) installable: bool,
+    pub(crate) playing: bool,
     /// Current operation, if any (installing, launching, verifying…).
-    pub busy: Option<StatusKind>,
+    pub(crate) busy: Option<StatusKind>,
     /// Queued or downloading in the download queue.
-    pub in_queue: bool,
-    pub has_update: bool,
-    pub favourite: bool,
-    pub hidden: bool,
+    pub(crate) in_queue: bool,
+    pub(crate) has_update: bool,
+    pub(crate) favourite: bool,
+    pub(crate) hidden: bool,
     /// First-launch prefix/store preparation or PE-matched bundled redists are
     /// pending for this game (pre-computed off the UI thread).
-    pub needs_prepare: bool,
+    pub(crate) needs_prepare: bool,
     /// Another launcher (Steam) installs and removes it.
-    pub external: bool,
+    pub(crate) external: bool,
     /// A copy of the game streams in the cloud.
-    pub cloud: bool,
+    pub(crate) cloud: bool,
     /// Some copy of the game, this one included, is installed or can be
     /// installed here.
-    pub local_copy: bool,
+    pub(crate) local_copy: bool,
     /// Irori may not use the network now.
-    pub offline: bool,
+    pub(crate) offline: bool,
     /// Read-only source (PlayStation Network): no install, launch, or game settings.
-    pub read_only: bool,
+    pub(crate) read_only: bool,
 }
 
 /// A command that runs through the backend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GameAction {
+pub(crate) enum GameAction {
     Play,
     /// Prepare the prefix and store prerequisites without opening the game.
     Prepare,
@@ -836,7 +836,7 @@ pub enum GameAction {
 
 impl GameAction {
     /// Translated label.
-    pub fn label(self) -> SharedString {
+    pub(crate) fn label(self) -> SharedString {
         t(match self {
             GameAction::Play => "bigpicture.action.play",
             GameAction::Prepare => "bigpicture.action.prepare",
@@ -852,7 +852,7 @@ impl GameAction {
         })
     }
 
-    pub fn icon(self) -> IconName {
+    pub(crate) fn icon(self) -> IconName {
         match self {
             GameAction::Play => IconName::Play,
             GameAction::Prepare => IconName::Wrench,
@@ -872,7 +872,7 @@ impl GameAction {
 /// The game's main command: Stop while it runs, Cancel launch while its
 /// launch is prepared, else Play, Cancel download while it downloads, else
 /// Play in the cloud when it streams and no copy runs here, else Install.
-pub fn main_action(state: GameState) -> GameAction {
+pub(crate) fn main_action(state: GameState) -> GameAction {
     if state.playing {
         GameAction::Stop
     } else if state.busy == Some(StatusKind::Launching) {
@@ -889,8 +889,10 @@ pub fn main_action(state: GameState) -> GameAction {
 }
 
 /// A row of the game page's action list.
+#[cfg(test)]
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PageRow {
+pub(crate) enum PageRow {
     Action(GameAction),
     /// Start from the save state at this place in the list, newest first.
     Continue(usize),
@@ -918,9 +920,11 @@ pub enum PageRow {
     Manage,
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 impl PageRow {
     /// Stable element id.
-    pub fn id(self) -> SharedString {
+    pub(crate) fn id(self) -> SharedString {
         match self {
             PageRow::Action(GameAction::Play) => SharedString::new_static("bp-row-play"),
             PageRow::Action(GameAction::Prepare) => SharedString::new_static("bp-row-prepare"),
@@ -959,7 +963,7 @@ impl PageRow {
     }
 
     /// Whether the row starts the "Manage" group.
-    pub fn starts_manage(self) -> bool {
+    pub(crate) fn starts_manage(self) -> bool {
         matches!(
             self,
             PageRow::Action(GameAction::Uninstall) | PageRow::Hidden
@@ -967,7 +971,7 @@ impl PageRow {
     }
 
     /// Whether Left and Right change the row's value.
-    pub fn has_value(self) -> bool {
+    pub(crate) fn has_value(self) -> bool {
         matches!(
             self,
             PageRow::Platform
@@ -984,8 +988,10 @@ impl PageRow {
 
 /// Info tabs shown beside the game page's action list, switched with the
 /// shoulder buttons (`LB`/`RB`) when the game log isn't showing.
+#[cfg(test)]
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum PagePaneTab {
+pub(crate) enum PagePaneTab {
     #[default]
     Overview,
     Achievements,
@@ -993,15 +999,17 @@ pub enum PagePaneTab {
     Details,
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 impl PagePaneTab {
-    pub const ALL: [PagePaneTab; 4] = [
+    pub(crate) const ALL: [PagePaneTab; 4] = [
         PagePaneTab::Overview,
         PagePaneTab::Achievements,
         PagePaneTab::Compatibility,
         PagePaneTab::Details,
     ];
 
-    pub fn label(self) -> SharedString {
+    pub(crate) fn label(self) -> SharedString {
         t(match self {
             PagePaneTab::Overview => "bigpicture.page.tab.overview",
             PagePaneTab::Achievements => "bigpicture.page.tab.achievements",
@@ -1010,7 +1018,7 @@ impl PagePaneTab {
         })
     }
 
-    pub fn icon(self) -> IconName {
+    pub(crate) fn icon(self) -> IconName {
         match self {
             PagePaneTab::Overview => IconName::LayoutGrid,
             PagePaneTab::Achievements => IconName::Trophy,
@@ -1019,7 +1027,7 @@ impl PagePaneTab {
         }
     }
 
-    pub fn id(self) -> &'static str {
+    pub(crate) fn id(self) -> &'static str {
         match self {
             PagePaneTab::Overview => "bp-pane-overview",
             PagePaneTab::Achievements => "bp-pane-achievements",
@@ -1029,7 +1037,7 @@ impl PagePaneTab {
     }
 
     /// Move `step` tabs forward (`1`) or back (`-1`), wrapping around [`Self::ALL`].
-    pub fn step(self, step: isize) -> Self {
+    pub(crate) fn step(self, step: isize) -> Self {
         let len = Self::ALL.len() as isize;
         let ix = Self::ALL.iter().position(|t| *t == self).unwrap_or(0) as isize;
         let next = (ix + step).rem_euclid(len) as usize;
@@ -1045,7 +1053,8 @@ impl PagePaneTab {
 /// 1-click Mods toggle before Favourite, with inline per-mod sub-rows while
 /// `mods_expanded`. `platforms` is how many platforms the game installs for;
 /// `states` how many save states Continue lists (one row each, under Play).
-pub fn page_rows(
+#[cfg(test)]
+pub(crate) fn page_rows(
     state: GameState,
     platforms: usize,
     states: usize,
@@ -1102,7 +1111,7 @@ pub fn page_rows(
 }
 
 /// Whether `action` can run now, and if not, why (translated).
-pub fn disabled_reason(action: GameAction, state: GameState) -> Option<SharedString> {
+pub(crate) fn disabled_reason(action: GameAction, state: GameState) -> Option<SharedString> {
     let busy = state
         .busy
         .filter(|k| *k != StatusKind::Queued && *k != StatusKind::Playing);
@@ -1127,16 +1136,19 @@ pub fn disabled_reason(action: GameAction, state: GameState) -> Option<SharedStr
 /// Whether a click acts: a click on a cover opens its game page at once,
 /// so the second click of a double click lands on the page that opened and
 /// must not run the row under the pointer (Play, Uninstall).
-pub fn click_acts(click_count: usize) -> bool {
+pub(crate) fn click_acts(click_count: usize) -> bool {
     click_count <= 1
 }
 
 /// The command a cover runs without opening the game's page (its button
-/// under the mouse, and Alt): Play or Install when it can run now. Anything
-/// else (Stop, a download, a busy game) is left to the page.
-pub fn cover_action(state: GameState) -> Option<GameAction> {
+/// under the mouse, and Alt): Resume (BackToGame) while running, or Play /
+/// Install when it can run now. Stop and busy operations stay on the page.
+pub(crate) fn cover_action(state: GameState) -> Option<GameAction> {
     if state.read_only {
         return None;
+    }
+    if state.playing {
+        return Some(GameAction::BackToGame);
     }
     let main = main_action(state);
     (matches!(main, GameAction::Play | GameAction::Install)
@@ -1145,7 +1157,7 @@ pub fn cover_action(state: GameState) -> Option<GameAction> {
 }
 
 /// Platforms the game installs for, in the order the platform row cycles.
-pub fn install_platforms(game: &GameInfo) -> Vec<InstallPlatform> {
+pub(crate) fn install_platforms(game: &GameInfo) -> Vec<InstallPlatform> {
     game.platforms
         .iter()
         .copied()
@@ -1157,7 +1169,7 @@ pub fn install_platforms(game: &GameInfo) -> Vec<InstallPlatform> {
 
 /// Entries of the quick menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MenuItem {
+pub(crate) enum MenuItem {
     /// Opens the sources whose games may be missing; listed only while there
     /// are some.
     Sources,
@@ -1166,8 +1178,8 @@ pub enum MenuItem {
     /// Switches the sound output (Left and Right too); its label names the
     /// output in use, which the view knows.
     SoundOutput,
-    /// Cycles Big Picture's interface size; carries the current percent.
-    InterfaceSize(u32),
+    /// Cycles Big Picture's interface size; `None` = Auto, `Some(pct)` = manual percent.
+    InterfaceSize(Option<u32>),
     /// Cycles Home's layout; carries the current one.
     Layout(HomeLayout),
     /// Cycles the layout of a system's games; carries the current one.
@@ -1192,12 +1204,15 @@ pub enum MenuItem {
 
 impl MenuItem {
     /// Translated entry label.
-    pub fn label(self) -> SharedString {
+    pub(crate) fn label(self) -> SharedString {
         if let MenuItem::InterfaceSize(percent) = self {
-            return t_args(
-                "bigpicture.menu.interface_size",
-                &[("percent", percent.to_string().as_str())],
-            );
+            return match percent {
+                Some(pct) => t_args(
+                    "bigpicture.menu.interface_size",
+                    &[("percent", pct.to_string().as_str())],
+                ),
+                None => t("bigpicture.menu.interface_size_auto"),
+            };
         }
         if let MenuItem::Sounds(sounds) = self {
             return t_args(
@@ -1251,7 +1266,7 @@ impl MenuItem {
         })
     }
 
-    pub fn icon(self) -> IconName {
+    pub(crate) fn icon(self) -> IconName {
         match self {
             MenuItem::Sources => IconName::TriangleAlert,
             MenuItem::PauseDownloads => IconName::CircleStop,
@@ -1275,7 +1290,7 @@ impl MenuItem {
         }
     }
 
-    pub fn id(self) -> &'static str {
+    pub(crate) fn id(self) -> &'static str {
         match self {
             MenuItem::Sources => "bp-menu-sources",
             MenuItem::PauseDownloads => "bp-menu-pause",
@@ -1302,7 +1317,7 @@ impl MenuItem {
 
 /// The catalog key naming a power action, on its menu entry and its
 /// confirmation's button.
-pub fn power_label(action: PowerAction) -> &'static str {
+pub(crate) fn power_label(action: PowerAction) -> &'static str {
     match action {
         PowerAction::PowerOff => "bigpicture.menu.power_off",
         PowerAction::Restart => "bigpicture.menu.restart",
@@ -1321,7 +1336,7 @@ pub fn power_mode_label(mode: PowerMode) -> SharedString {
 }
 
 /// The name of a navigation sounds choice.
-pub fn sounds_label(sounds: NavSounds) -> SharedString {
+pub(crate) fn sounds_label(sounds: NavSounds) -> SharedString {
     t(match sounds {
         NavSounds::Off => "bigpicture.sounds.off",
         NavSounds::Soft => "bigpicture.sounds.soft",
@@ -1330,12 +1345,13 @@ pub fn sounds_label(sounds: NavSounds) -> SharedString {
 }
 
 /// The navigation sounds after `current`: off, soft, classic, off.
-pub fn next_sounds(current: NavSounds) -> NavSounds {
+#[cfg(test)]
+pub(crate) fn next_sounds(current: NavSounds) -> NavSounds {
     step_sounds(current, 1)
 }
 
 /// Step navigation sounds by `step` (`-1` Left, `+1` Right), wrapping cleanly.
-pub fn step_sounds(current: NavSounds, step: isize) -> NavSounds {
+pub(crate) fn step_sounds(current: NavSounds, step: isize) -> NavSounds {
     const ALL: [NavSounds; 3] = [NavSounds::Off, NavSounds::Soft, NavSounds::Classic];
     let ix = ALL.iter().position(|s| *s == current).unwrap_or(0) as isize;
     ALL[(ix + step).rem_euclid(ALL.len() as isize) as usize]
@@ -1349,10 +1365,10 @@ pub fn step_sounds(current: NavSounds, step: isize) -> NavSounds {
 /// actions, to stay within clippy's argument limit. The power mode entry appears only when the
 /// system offers modes, after Sound output; the power actions the system
 /// allows come last, after leaving Big Picture and quitting Irori.
-pub fn menu_items(
+pub(crate) fn menu_items(
     has_downloads: bool,
     paused: bool,
-    scale: u32,
+    scale: Option<u32>,
     layout: HomeLayout,
     system_layout: SystemListLayout,
     (sounds, screenshots_png): (NavSounds, bool),
@@ -1377,10 +1393,10 @@ pub fn menu_items(
 /// is offered so closing the session always passes through confirmation and
 /// running-game save sync.
 #[allow(clippy::too_many_arguments)] // Mirrors `menu_items` plus the explicit test flag.
-pub fn menu_items_in(
+pub(crate) fn menu_items_in(
     has_downloads: bool,
     paused: bool,
-    scale: u32,
+    scale: Option<u32>,
     layout: HomeLayout,
     system_layout: SystemListLayout,
     (sounds, screenshots_png): (NavSounds, bool),
@@ -1416,37 +1432,52 @@ pub fn menu_items_in(
     out
 }
 
-/// The interface size after `current` in [`BIG_PICTURE_SCALES`], wrapping
-/// back to the smallest.
-pub fn next_scale(current: u32) -> u32 {
-    BIG_PICTURE_SCALES
-        .iter()
-        .copied()
-        .find(|s| *s > current)
-        .unwrap_or(BIG_PICTURE_SCALES[0])
+/// All offered interface sizes: `None` (Auto) followed by [`BIG_PICTURE_SCALES`].
+pub(crate) fn scale_slots() -> [Option<u32>; 6] {
+    [
+        None,
+        Some(BIG_PICTURE_SCALES[0]),
+        Some(BIG_PICTURE_SCALES[1]),
+        Some(BIG_PICTURE_SCALES[2]),
+        Some(BIG_PICTURE_SCALES[3]),
+        Some(BIG_PICTURE_SCALES[4]),
+    ]
 }
 
-/// Step the interface size in [`BIG_PICTURE_SCALES`] by `step` (`-1` Left to
-/// decrease, `+1` Right to increase), clamping cleanly at the smallest and
-/// largest supported scales.
-pub fn step_scale(current: u32, step: isize) -> u32 {
-    let ix = BIG_PICTURE_SCALES
-        .iter()
-        .position(|s| *s >= current)
-        .unwrap_or(BIG_PICTURE_SCALES.len().saturating_sub(1));
-    let target = (ix as isize + step).clamp(0, BIG_PICTURE_SCALES.len().saturating_sub(1) as isize);
-    BIG_PICTURE_SCALES[target as usize]
+/// The interface size after `current` (`Auto`, `100`, …, `200`), wrapping
+/// back to `Auto`.
+#[cfg(test)]
+pub(crate) fn next_scale(current: Option<u32>) -> Option<u32> {
+    match current {
+        None => Some(BIG_PICTURE_SCALES[0]),
+        Some(pct) => BIG_PICTURE_SCALES.iter().copied().find(|s| *s > pct),
+    }
+}
+
+/// Step the interface size (`Auto`, `100`, …, `200`) by `step` (`-1` Left to
+/// decrease, `+1` Right to increase), clamping cleanly at `Auto` and `200`.
+pub(crate) fn step_scale(current: Option<u32>, step: isize) -> Option<u32> {
+    let slots = scale_slots();
+    let ix = match current {
+        None => 0,
+        Some(pct) => slots
+            .iter()
+            .position(|s| s.is_some_and(|v| v >= pct))
+            .unwrap_or(slots.len().saturating_sub(1)),
+    };
+    let target = (ix as isize + step).clamp(0, slots.len().saturating_sub(1) as isize);
+    slots.get(target as usize).copied().flatten()
 }
 
 /// Platform to install when the user picks no options (see
 /// [`GameInfo::default_platform`]).
-pub fn default_platform(game: &GameInfo) -> InstallPlatform {
+pub(crate) fn default_platform(game: &GameInfo) -> InstallPlatform {
     game.default_platform()
 }
 
 /// Install request with default options (see
 /// [`InstallRequest::with_defaults`]).
-pub fn default_install_request(
+pub(crate) fn default_install_request(
     info: &InstallInfo,
     install_dir: &Path,
     platform: InstallPlatform,
