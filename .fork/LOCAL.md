@@ -492,10 +492,10 @@ Logitech USB Microphone are put in a free USB port with bindings. Irori frees
 the ports it set up when the accessory is unplugged or another game starts, and
 leaves user-configured ports and an unwritten `PCSX2.ini` alone.
 
-- Paths: `crates/engines/src/pcsx2_usb.rs`, `crates/engines/src/pcsx2_usb/`, `crates/engines/src/pcsx2_defaults.rs`, `crates/engines/src/{launch,play,custom,relink,saves}.rs`, `crates/engines/Cargo.toml`, `Cargo.lock`, `crates/store-emulation/src/lib.rs`, `crates/store-romm/src/lib.rs`, `SECURITY.md`, `docs/FEATURES.md`.
+- Paths: `crates/engines/src/pcsx2_usb.rs`, `crates/engines/src/pcsx2_usb/`, `crates/core/src/audio_inputs.rs`, `crates/core/src/audio_inputs/`, `crates/engines/src/pcsx2_defaults.rs`, `crates/engines/src/{launch,play,custom,relink,saves}.rs`, `crates/engines/Cargo.toml`, `Cargo.lock`, `crates/store-emulation/src/lib.rs`, `crates/store-romm/src/lib.rs`, `SECURITY.md`, `docs/FEATURES.md`.
 - Check: `cargo test --locked -p irori-engines -- pcsx2_usb pcsx2_defaults`. By hand, plug in a Buzz! or SingStar adapter, start a matching then a non-matching game and check `[USB1]`/`[USB2]`.
-- Upstream changes: port PCSX2 manifest, settings-file and launch changes, keeping the defaults run after the portable marker sync and before any settings write, `GameFile::title` filled by every store, and writes limited to free or Irori-written USB sections. With own settings on, none of this runs. Prefer an upstream first-run or USB implementation that keeps these guarantees.
-- Local commits: `5b692952`, `f8ba86b1`, `4e425aae`, `ad7b6eb8`.
+- Upstream changes: port PCSX2 manifest, settings-file and launch changes, keeping the defaults run after the portable marker sync and before any settings write, `GameFile::title` filled by every store, and writes limited to free or Irori-written USB sections. With own settings on, none of this runs. Prefer an upstream first-run or USB implementation that keeps these guarantees. Core Audio and WASAPI microphone listing lives in `irori_core::audio_inputs` (a shared `Microphone` type), and `irori-engines` carries no Windows or macOS audio dependencies; port upstream changes to that listing there.
+- Local commits: `5b692952`, `f8ba86b1`, `4e425aae`, `ad7b6eb8`, `bd23ee0e`.
 
 ## Settings tab links and window inventory
 
