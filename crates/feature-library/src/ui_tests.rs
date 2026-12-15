@@ -147,7 +147,7 @@ static UI_TEST_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
 /// Holds the [`Backend`] together with [`UI_TEST_LOCK`] for the lifetime of a
 /// UI test so the shared temp directory stays isolated until the test exits.
-struct TestBackend {
+pub(crate) struct TestBackend {
     backend: Backend,
     _guard: parking_lot::MutexGuard<'static, ()>,
 }
@@ -173,7 +173,7 @@ fn isolate_paths() -> std::path::PathBuf {
 
 /// Start a backend over the in-memory store, install the UI layer and wait
 /// until the library model holds the store's games.
-fn start(cx: &mut TestAppContext) -> TestBackend {
+pub(crate) fn start(cx: &mut TestAppContext) -> TestBackend {
     start_over(cx, MemoryStore::new())
 }
 
