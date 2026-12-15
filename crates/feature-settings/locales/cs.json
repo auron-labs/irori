@@ -3237,7 +3237,7 @@
   "settings.dll_overrides.detected_label": "Nalezené DLL modů",
   "settings.field.auto_proxy_dlls.label": "Automaticky načítat DLL modů",
   "settings.field.auto_proxy_dlls.help": "Automatically lets Wine load mod and fix DLLs placed next to the game instead of adding overrides by hand.",
-  "settings.field.auto_proxy_dlls.tip": "Checks the game folder for common mod DLLs (like winmm, version, or dinput8) and DLLs paired with .ini/.cfg/.asi files, and loads them first (native,builtin).",
+  "settings.field.auto_proxy_dlls.tip": "Checks the game folder for Windows/Wine system DLLs commonly replaced by mods (like winmm, version, d3d9, or dinput8) and loads the game's copy first (native,builtin).",
   "settings.framegen.title": "Frame Generation",
   "settings.framegen.turn_off_engine": "Vypnout {engine}",
   "settings.framegen.update_lsfg": "Aktualizovat LSFG-VK",

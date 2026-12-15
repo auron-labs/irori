@@ -3237,7 +3237,7 @@
   "settings.dll_overrides.detected_label": "DLLs de mod detetadas",
   "settings.field.auto_proxy_dlls.label": "Carregar DLLs de mods",
   "settings.field.auto_proxy_dlls.help": "Faz o Wine carregar automaticamente DLLs de mods e correções colocadas na pasta do jogo, sem precisar configurar manualmente.",
-  "settings.field.auto_proxy_dlls.tip": "Procura na pasta do jogo DLLs comuns de mods (como winmm, version ou dinput8) e DLLs acompanhadas de ficheiros .ini/.cfg/.asi, carregando a versão do jogo primeiro.",
+  "settings.field.auto_proxy_dlls.tip": "Procura na pasta do jogo DLLs de sistema do Windows/Wine usadas por mods (como winmm, version, d3d9 ou dinput8) e carrega a cópia do jogo primeiro (native,builtin).",
   "settings.framegen.title": "Geração de quadros",
   "settings.framegen.turn_off_engine": "Desativar {engine}",
   "settings.framegen.update_lsfg": "Atualizar LSFG-VK",
