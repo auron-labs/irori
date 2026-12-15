@@ -76,6 +76,17 @@ Graphics mods (ReShade, RenoDX) are not offered.
 - Launch code upstream adds to `crates/store-emulation/src/lib.rs` belongs in `irori_engines::play::launch_plan`; preparation only one store needs (eXo collections) passes a `play::Prepare` hook instead.
 - Local commits: `a9f182d2c610f17664d1228c0c51bc1a31eb6bc1`, `f0642cf4`, `23b90525`, `f74a7d42`, `6fef6286`.
 
+## Big Picture follows upstream's design
+
+Big Picture takes upstream's layout and navigation: header, hint bar, game page,
+Options view, pickers, Perf Studio and triggers. The fork adds its features into
+that design (entries below) and can revisit their placement later. ROM games'
+Options leave out Compatibility, Post-FX, Saves and Mods.
+
+- Paths: `crates/feature-bigpicture/`.
+- Check: `xvfb-run -a cargo test --locked -p irori-bigpicture`, including `a_rom_games_options_leave_out_what_an_emulator_never_uses`.
+- Upstream changes: take upstream's design without asking; move the fork's additions to the matching place in it instead of keeping a replaced layout.
+
 ## Big Picture system filter
 
 The Library tab offers a controller- and mouse-accessible System chip when games
@@ -219,7 +230,7 @@ design keeps it editable.
 
 - Paths: `crates/feature-bigpicture/` (including `model/tests.rs` and `view/launch/tests.rs`), `crates/core/src/settings/`, `crates/irori/src/`, `assets/systems/`, `.blueline/`.
 - Check: `xvfb-run -a cargo test --locked -p irori-bigpicture`; render Big Picture with the headless snapshot check above.
-- Upstream changes: port overlay, appearance, navigation and controller improvements while preserving system browsing, the Console home layout and the local controls in those views. The fork keeps its Big Picture header, and maps the triggers to `PrevTrigger`/`NextTrigger` on every layout, Nintendo included; Y is Search and Start is Menu as upstream names them.
+- Upstream changes: port overlay, appearance, navigation and controller improvements while preserving system browsing, the Console home layout and the local controls in those views. The header gains only the Systems tab and the system battery. Triggers are `PrevTrigger`/`NextTrigger` on every layout; Y is Search and Start is Menu as upstream names them.
 - Local commits: `a8d23d8a`, `5c56b7de`, `e4a4a868`, `e5692f65`, `708622a2`.
 
 ## RomM save sync
@@ -306,8 +317,8 @@ RetroArch states load in the core that made them, from Irori's folder or, with
 "own settings", read-only from the user's own states folder. DuckStation and
 PCSX2 states are found by disc serial; multi-disc games list states by
 playlist. The newest state appears as "Continue from <time>" in Play with, and
-Big Picture's game page lists the states as controller rows, reloaded after a
-session or failed launch. Library cards still start normally. States are
+Big Picture lists the states at the top of the game's Options → Manage tab,
+reloaded after a session or failed launch. Library cards still start normally. States are
 hidden and refused while RetroAchievements hardcore is on, and a deleted state
 stops the launch with a plain reason. Covers local ROMs and RomM.
 
@@ -332,16 +343,6 @@ shows a notice and never blocks a launch.
 - Check: `cargo test --locked -p irori-services -- power_profiles system_battery`; on Linux `xvfb-run -a cargo test --locked -p irori-bigpicture -- power_mode battery` and `xvfb-run -a cargo test --locked -p irori-settings power_mode_is_stored_per_game_and_resets`; render `IRORI_SNAPSHOT_BP_OPEN=menu,power_mode` through the snapshot check.
 - Upstream changes: port quick menu, header and launch-session changes while keeping the controls, the header battery, the `iroriPowerMode` key, the crash restore from `state/power-mode.json` and the Flatpak `--system-talk-name` entries. Keep the `PowerProfiles` and `BatterySource` seams so tests never touch the real system. Apply a game's mode only to sessions Irori owns.
 - Local commits: `c1f3ebb7`, `0725f04b`, `94323d33`, `baa2ddf0`, `7c18669a`, `d95515dc`, `24a77631`, `c6efcd6d`.
-
-## Big Picture game settings cover the page
-
-While a game's settings are open inside Big Picture, the game page underneath
-is not drawn, so its last rows no longer show below the shorter settings panel.
-
-- Paths: `crates/feature-bigpicture/src/view/mod.rs`, `crates/feature-bigpicture/src/view/page.rs`.
-- Check: `xvfb-run -a cargo test --locked -p irori-bigpicture game_settings_open_inside_big_picture` on Linux.
-- Upstream changes: take an upstream fix for the same overlap if it passes the check, then retire this entry.
-- Local commits: `375e969a`, `f920f46c`.
 
 ## Emulator Looks per system and per game
 
