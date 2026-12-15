@@ -103,6 +103,7 @@ impl DetectedSource {
                 Runner::Sideload
                 | Runner::Launchers
                 | Runner::Emulation
+                | Runner::Romm
                 | Runner::Recomp
                 | Runner::Psn => "Local".to_owned(),
             },
