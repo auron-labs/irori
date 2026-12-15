@@ -407,7 +407,7 @@
   "ui.tour.sidebar.body": "Jump between Library, Downloads, Stores, Stats, saved views, and pinned collections.",
   "ui.tour.back": "Back",
   "ui.tour.big_picture.title": "From the couch",
-  "ui.tour.big_picture.body": "Controller-first fullscreen mode for TV or handheld. Open here or press Guide.",
+  "ui.tour.big_picture.body": "Controller-first fullscreen mode for TV or handheld. Open here or use your controller shortcut.",
   "ui.tour.next": "Next",
   "ui.tour.not_shown": "This part isn’t shown in the window right now.",
   "ui.tour.done": "Done",
