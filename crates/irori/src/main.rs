@@ -37,6 +37,7 @@ mod shell;
 mod sidebar;
 #[cfg(test)]
 mod snapshot;
+mod steam_collections;
 mod stores;
 mod strings;
 mod title_bar;
@@ -321,6 +322,9 @@ fn main() -> Result<()> {
         irori_ui::theme::apply(&prefs, None, cx);
 
         launcher_sync::start(backend.clone());
+        if let Some(steam) = stores::STEAM.get() {
+            steam_collections::start_auto_sync(backend.clone(), steam.clone());
+        }
         let app = Arc::new(Mutex::new(AppHandles::default()));
         #[cfg(unix)]
         {
