@@ -154,7 +154,7 @@ Apply a hybrid layout policy matched to each surface type, always computing resp
 - Pointer hiding (`gamepad/pointer.rs`, `iroriController.hidePointer`): GPUI has no public hide-cursor API, so controller input synthesizes an unbound `F24` key press followed by a global action to trigger `CursorHideMode::OnTypingAndAction`. Never bind `F24`.
 - Button mapping (`gamepad/bindings.rs`, `iroriController`): a single app-wide map (`confirmButton`, `glyphs`, `buttons`) feeds the reader thread, overlay evdev reader, and button hints (`ControllerKind::glyph`). Reject maps that leave confirm or back unbound. Guide, D-pad, and sticks retain fixed roles.
 - Guide tap and hold-to-open: `input::GuideTap` releases a stuck Guide hold after 5 s, disconnect, or focus change (`HoldHintView`). Holding Start or Select (`iroriUi.bigPictureHoldButton`, `bigPictureHoldMs` 300 to 3000, default 1000) opens Big Picture when active and no game is running (`input::HoldTimer`).
-- Every desktop and Big Picture screen must remain navigable with arrows, Enter, and Escape. Keep search inputs and embedded game settings outside the `BigPicture` key context (`SEARCH_CONTEXT`, `view/settings.rs`) so typed letters reach controls.
+- Every desktop and Big Picture screen must remain navigable with arrows, Enter, and Escape. Keep search inputs and embedded game settings outside the `BigPicture` key context (`SEARCH_CONTEXT`) so typed letters reach controls.
 
 ### Big Picture UI (`crates/feature-bigpicture/src/`)
 

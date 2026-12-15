@@ -22,6 +22,7 @@ mod focus_body;
 mod focus_screenshots;
 mod game_modes;
 mod hero;
+mod hint_bar;
 mod info;
 mod journal;
 mod kpi;
@@ -48,13 +49,12 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::select::SelectEvent;
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, StyledExt as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
-    Hsla, InteractiveElement as _, IntoElement, MouseButton, ParentElement, Pixels, Render,
-    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled, Subscription, Window,
-    canvas, div, px,
+    App, AppContext as _, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, Hsla,
+    InteractiveElement as _, IntoElement, MouseButton, ParentElement, Pixels, Render, ScrollHandle,
+    SharedString, StatefulInteractiveElement as _, Styled, Subscription, Window, canvas, div, px,
 };
 use irori_core::{Achievement, ExtraInfo, GameId, GameInfo, LaunchOption};
 use irori_services::LaunchParams;
@@ -974,39 +974,6 @@ impl GamePage {
         if let Some((tab, _)) = tabs.get(next) {
             self.select_tab(*tab, window, cx);
         }
-    }
-
-    fn render_controller_hint_bar(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let st = irori_ui::controller_hint::current(cx);
-        if !st.active || self.panel.is_some() {
-            return None;
-        }
-        let ([ok, back, x, y, lb, rb], th) = (st.family.glyphs(), cx.theme());
-        let fav = models(cx).library.read(cx).is_favourite(&self.id);
-        let (a, b) = ("game.hero.favourite", "game.hero.add_favourite");
-        let tabs: SharedString = format!("{lb} / {rb}").into();
-        let items: [(SharedString, SharedString, Hsla); 5] = [
-            (ok.into(), t("game.controller.activate"), th.success),
-            (back.into(), t("game.page.back"), th.danger),
-            (x.into(), t("game.hero.settings"), th.info),
-            (y.into(), t(if fav { a } else { b }), th.warning),
-            (tabs, t("game.controller.switch_tabs"), th.muted_foreground),
-        ];
-        let mut bar = h_flex().id("game-controller-hints").absolute().bottom_0();
-        bar = bar.debug_selector(|| "game-controller-hints".into());
-        bar = bar.left_0().right_0().px_8().py_2().gap_4().flex_wrap();
-        bar = bar
-            .bg(th.sidebar)
-            .border_t_1()
-            .border_color(irori_ui::surface::hairline_color(cx));
-        for (key, lbl, acc) in items {
-            let mut k = div().px_1p5().py_0p5().rounded(th.radius).bg(th.secondary);
-            k = k.border_1().border_color(acc).text_xs().font_bold();
-            let l = div().text_xs().font_medium().text_color(th.foreground);
-            let row = h_flex().items_center().gap_1p5();
-            bar = bar.child(row.child(k.text_color(acc).child(key)).child(l.child(lbl)));
-        }
-        Some(bar.into_any_element())
     }
 }
 
