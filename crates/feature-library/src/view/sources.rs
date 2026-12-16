@@ -4,7 +4,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::{AnyElement, App, InteractiveElement as _, IntoElement as _, Styled as _};
 use irori_ui::i18n::{t, t_args};
 use irori_ui::navigate;
@@ -21,7 +21,9 @@ pub(super) fn entry(cx: &mut App) -> Option<AnyElement> {
     };
     let button = Button::new("library-source-problems")
         .debug_selector(|| "library-source-problems".into())
+        .small()
         .outline()
+        .rounded_full()
         .icon(Icon::new(IconName::TriangleAlert).text_color(cx.theme().warning))
         .tooltip(hint.clone())
         .accessibility_label(hint);
