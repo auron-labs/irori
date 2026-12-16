@@ -8,7 +8,21 @@ use anyhow::Result;
 use gpui_kit::{App, Global, Task};
 
 use crate::BackendTask;
-use crate::hooks::SteamCollectionsImportSummary;
+
+/// Summary of an on-demand or automated import of Steam favourites and manual
+/// collections.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SteamCollectionsImportSummary {
+    /// True when Steam's local cloudstorage or client library collections were
+    /// readable.
+    pub known: bool,
+    pub favourites_added: usize,
+    pub collections_added: usize,
+    pub collections_extended: usize,
+    pub collections_skipped: usize,
+    /// Favourites in Steam that are not currently in Irori's Steam library.
+    pub unlisted_favourites: usize,
+}
 
 /// Selection of Steam favourites and manual collections to import or remove.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

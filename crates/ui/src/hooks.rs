@@ -12,6 +12,7 @@ use irori_core::{GameId, Runner};
 use irori_services::LaunchParams;
 
 use crate::BackendTask;
+pub use crate::steam_collections_hooks::SteamCollectionsImportSummary;
 
 /// What a Heroic import brought over, for the confirmation message.
 #[derive(Debug, Clone, Default)]
@@ -57,21 +58,6 @@ pub struct LutrisSummary {
     pub playtime_games: usize,
     /// Lutris files that could not be read.
     pub warnings: Vec<String>,
-}
-
-/// Summary of an on-demand or automated import of Steam favourites and manual
-/// collections.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SteamCollectionsImportSummary {
-    /// True when Steam's local cloudstorage or client library collections were
-    /// readable.
-    pub known: bool,
-    pub favourites_added: usize,
-    pub collections_added: usize,
-    pub collections_extended: usize,
-    pub collections_skipped: usize,
-    /// Favourites in Steam that are not currently in Irori's Steam library.
-    pub unlisted_favourites: usize,
 }
 
 /// How the library shows a game without leaving the library.

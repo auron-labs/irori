@@ -25,11 +25,9 @@ ZERO_SHA = "0" * 40
 DOCS_ONLY_EXACT = frozenset({
     "AGENTS.md",
     "CLAUDE.md",
-    "DESIGN.md",
     "README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
-    "MAINTAINERS.md",
     "CODE_OF_CONDUCT.md",
     "THIRD-PARTY-NOTICES.md",
     "fuzz/README.md",
@@ -42,6 +40,12 @@ DOCS_ONLY_EXACT = frozenset({
     ".github/workflows/pr-large-label.yml",
     ".github/workflows/website.yml",
     ".github/workflows/check-aria2-release.yml",
+    ".github/workflows/deals-feed.yml",
+    ".github/workflows/engine-catalog.yml",
+    "scripts/build_deals_feed.py",
+    "scripts/test_build_deals_feed.py",
+    "scripts/build_engine_catalog.py",
+    "scripts/test_build_engine_catalog.py",
 })
 
 DOCS_ONLY_PREFIXES = (

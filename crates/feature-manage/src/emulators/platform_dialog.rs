@@ -123,6 +123,8 @@ pub(super) struct PlatformDialog {
     seen_revision: u64,
     ticking: bool,
     pub(super) look_select: Option<Entity<SelectState<Vec<super::look::LookChoice>>>>,
+    pub(super) _load: Option<Task<()>>,
+    pub(super) _releases_load: Option<Task<()>>,
     _ticker: Option<Task<()>>,
     pub(super) _subscriptions: Vec<Subscription>,
 }
@@ -167,6 +169,8 @@ impl PlatformDialog {
             seen_revision,
             ticking: false,
             look_select: None,
+            _load: None,
+            _releases_load: None,
             _ticker: None,
             _subscriptions: subscriptions,
         };
@@ -188,7 +192,7 @@ impl PlatformDialog {
                 .find(|s| s.system == sys_id);
             Ok((statuses, bios))
         });
-        cx.spawn_in(window, async move |this, cx| {
+        self._load = Some(cx.spawn_in(window, async move |this, cx| {
             let Ok((statuses, bios)) = task.await else {
                 return;
             };
@@ -199,8 +203,7 @@ impl PlatformDialog {
                 this.sync_look_select(window, cx);
                 cx.notify();
             });
-        })
-        .detach();
+        }));
     }
 
     fn load_releases(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -226,7 +229,7 @@ impl PlatformDialog {
             }
             Ok(out)
         });
-        cx.spawn_in(window, async move |this, cx| {
+        self._releases_load = Some(cx.spawn_in(window, async move |this, cx| {
             let Ok(lists) = task.await else { return };
             let _ = this.update(cx, |this, cx| {
                 for (id, list) in lists {
@@ -234,8 +237,7 @@ impl PlatformDialog {
                 }
                 cx.notify();
             });
-        })
-        .detach();
+        }));
     }
 
     fn ensure_ticker(&mut self, window: &mut Window, cx: &mut Context<Self>) {

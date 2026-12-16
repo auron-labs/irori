@@ -552,6 +552,7 @@ fn slot_ids_on_disk(dir: &Path) -> Vec<String> {
     ids.into_iter().map(|n| n.to_string()).collect()
 }
 
+mod forward;
 mod store_impl;
 
 #[cfg(test)]
