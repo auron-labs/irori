@@ -28,7 +28,6 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/recomp` | `irori-recomp-api` | PC recompilations catalog protocol: tolerant `pc-catalog.json` schema, competing-port title grouping, declarative `recomplauncher.json` manifest parser, and release asset matcher (`#![forbid(unsafe_code)]`, zero `irori-core` dep) |
 | `crates/psn` | `irori-psn-api` | PlayStation Network unofficial API client (NPSSO OAuth exchange, token refresh, played titles, playtime, play counts) |
 | `crates/gog-galaxy` | `irori-gog-galaxy` | Hosts comet (Galaxy achievements, stats, leaderboards) on `127.0.0.1:9977` for games Irori started |
-| `crates/comet` | `comet` | Vendored fork of comet (Apache-2.0); `README.md` lists changes from upstream |
 | `crates/store-epic` | `irori-epic` | Epic `Store` (`Runner::Legendary`) |
 | `crates/store-gog` | `irori-gog` | GOG `Store` (`Runner::Gog`) |
 | `crates/store-amazon` | `irori-amazon` | Amazon `Store` (`Runner::Nile`) |
@@ -69,6 +68,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/gpui-pre` | `gpui-pre` | Patched GPUI core crate (`0.3.9`, Apache-2.0; delta in `crates/gpui-pre/PATCHES.md`) |
 | `crates/gpui-pre-wgpu` | `gpui-pre-wgpu` | Patched GPUI `wgpu` renderer via `[patch.crates-io]`, excluded from workspace (Apache-2.0, see `PATCHES.md`) |
 | `crates/gilrs-core` | `gilrs-core` | Patched gilrs Windows.Gaming.Input layer via `[patch.crates-io]`, excluded from workspace (MIT, see `PATCHES.md`) |
+| `crates/comet` | `comet` | Vendored fork of comet, excluded from workspace and linked by path from `crates/gog-galaxy` (Apache-2.0; `README.md` lists changes from upstream) |
 
 Other top-level paths: `assets/` (bundled theme JSONs, Manrope font, `assets/engines/` manifests, `assets/brand/stores/` Simple Icons), `packaging/` (`package.py`, tests, installers, icons, entitlements, channel scripts), `docs/` (technical docs and `design/`), `website/` (project site), and `.github/` (CI, PR rules, templates).
 
@@ -78,7 +78,7 @@ Never add a dependency pointing upward:
 
 ```text
 irori-secrets                     (zero internal deps; usable by protocol crates)
-comet, irori-launchers-data       (zero internal deps; irori-gog-galaxy wraps comet)
+irori-launchers-data              (zero internal deps)
 irori-core                        (zero internal deps)
   |- irori-depot, irori-runtime, irori-extras
   |- irori-engines   (core, runtime, depot)

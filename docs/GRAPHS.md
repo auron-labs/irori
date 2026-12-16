@@ -33,7 +33,6 @@ flowchart TD
         Msixvc["irori-msixvc (crates/msixvc)"]
         RecompApi["irori-recomp-api (crates/recomp)"]
         PsnApi["irori-psn-api (crates/psn)"]
-        Comet["comet (crates/comet)"]
         GogGalaxy["irori-gog-galaxy (crates/gog-galaxy)"]
         LaunchersData["irori-launchers-data (crates/launchers)"]
     end
@@ -93,7 +92,6 @@ flowchart TD
     Core --> Depot
     Secrets --> Protocols
     Depot --> Protocols
-    Comet --> GogGalaxy
 
     Core --> Domain
     Depot --> Engines
