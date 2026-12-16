@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "{count} dolda i Steam",
   "manage.steam_library.more_actions": "Fler åtgärder",
   "manage.emulators.cheevos_tooltip": "Stöder RetroAchievements",
+  "manage.emulators.clear_program": "Ta bort valt program",
   "manage.emulators.cores.button": "Kärnor ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "Behöver emulator",
   "manage.retro.account_title": "Konto",

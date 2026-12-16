@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "{count} 款在 Steam 中已隐藏",
   "manage.steam_library.more_actions": "更多操作",
   "manage.emulators.cheevos_tooltip": "支持 RetroAchievements",
+  "manage.emulators.clear_program": "移除已选程序",
   "manage.emulators.cores.button": "核心 ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "需要模拟器",
   "manage.retro.account_title": "账号",

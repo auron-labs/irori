@@ -1063,6 +1063,7 @@
   "manage.steam_hidden.chip_other": "{count} ocultos no Steam",
   "manage.steam_library.more_actions": "Mais ações",
   "manage.emulators.cheevos_tooltip": "Compatível com RetroAchievements",
+  "manage.emulators.clear_program": "Remover programa escolhido",
   "manage.emulators.cores.button": "Cores ({installed}/{total})",
   "manage.emulators.download_page": "Página de download",
   "manage.emulators.remove_flatpak_title": "Desinstalar {engine}?",

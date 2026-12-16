@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "Скрыто в Steam: {count}",
   "manage.steam_library.more_actions": "Другие действия",
   "manage.emulators.cheevos_tooltip": "Поддерживает RetroAchievements",
+  "manage.emulators.clear_program": "Убрать выбранную программу",
   "manage.emulators.cores.button": "Ядра ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "Нужен эмулятор",
   "manage.retro.account_title": "Аккаунт",

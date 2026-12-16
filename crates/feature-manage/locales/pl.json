@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "Ukryte na Steam: {count}",
   "manage.steam_library.more_actions": "Więcej akcji",
   "manage.emulators.cheevos_tooltip": "Obsługuje RetroAchievements",
+  "manage.emulators.clear_program": "Usuń wybrany program",
   "manage.emulators.cores.button": "Rdzenie ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "Wymaga emulatora",
   "manage.retro.account_title": "Konto",

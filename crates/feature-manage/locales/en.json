@@ -1145,6 +1145,7 @@
   "manage.steam_hidden.chip_other": "{count} hidden in Steam",
   "manage.steam_library.more_actions": "More actions",
   "manage.emulators.cheevos_tooltip": "Supports RetroAchievements",
+  "manage.emulators.clear_program": "Remove chosen program",
   "manage.emulators.cores.button": "RetroArch cores ({installed}/{total})",
   "manage.emulators.download_page": "Download page",
   "manage.emulators.remove_flatpak_title": "Uninstall {engine}?",

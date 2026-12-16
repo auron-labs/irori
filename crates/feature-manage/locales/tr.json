@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "Steam'de {count} gizli",
   "manage.steam_library.more_actions": "Diğer işlemler",
   "manage.emulators.cheevos_tooltip": "RetroAchievements destekler",
+  "manage.emulators.clear_program": "Seçilen programı kaldır",
   "manage.emulators.cores.button": "Çekirdekler ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "Emülatör gerekiyor",
   "manage.retro.account_title": "Hesap",

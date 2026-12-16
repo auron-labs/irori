@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "{count} skrytých na Steamu",
   "manage.steam_library.more_actions": "Další akce",
   "manage.emulators.cheevos_tooltip": "Podporuje RetroAchievements",
+  "manage.emulators.clear_program": "Odebrat vybraný program",
   "manage.emulators.cores.button": "Jádra ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "Vyžaduje emulátor",
   "manage.retro.account_title": "Účet",

@@ -185,7 +185,20 @@ pub async fn launch_plan(
     let manifest = crate::engine(&choice.engine)
         .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
 
-    // Checked first: no emulator download helps a game without its BIOS.
+    let (m, pin) = (manifest.clone(), settings.engine_version.clone());
+    let installation = irori_core::task::spawn_blocking(move || installation_for(&m, &pin))
+        .await
+        .context("finding the emulator stopped")??;
+
+    // Only gate on BIOS when Irori manages the emulator's BIOS folder:
+    // external emulators and `own_settings` handle their own.
+    let own_settings = settings.engine_own_settings;
+    let check_bios = crate::launch::should_check_bios(
+        &manifest,
+        &installation,
+        own_settings,
+        crate::Os::current(),
+    );
     let bios_roots = bios::roots(&app);
     let preferred_root = app
         .system_bios_folders
@@ -207,6 +220,9 @@ pub async fn launch_plan(
             index = bios::scan_roots(&bios_roots, &index)?;
         }
         prefer_own_folder(&mut index);
+        if !check_bios {
+            return Ok(index);
+        }
         let system = crate::systems::get(&sys_id).context("unknown system")?;
         if let Err(missing) = BiosMissing::check_for_engine(system, &manifest_for_bios, &index) {
             if rescan {
@@ -255,16 +271,7 @@ pub async fn launch_plan(
             .unwrap_or_default(),
     );
     let (system_id, game_look) = (game.system.clone(), settings.look.clone());
-    let (pin, own_settings, core) = (
-        settings.engine_version.clone(),
-        settings.engine_own_settings,
-        core_choice,
-    );
     let state = request.state.clone();
-    let m2 = m.clone();
-    let installation = irori_core::task::spawn_blocking(move || installation_for(&m2, &pin))
-        .await
-        .context("finding the emulator stopped")??;
 
     if manifest.kind == EngineKind::Relinker {
         if crate::relink::udmabuf_denied() && !UDMABUF_WARNED.swap(true, Ordering::Relaxed) {
@@ -299,7 +306,7 @@ pub async fn launch_plan(
                 manifest: &m,
                 installation: &installation,
                 game,
-                core: core.as_deref(),
+                core: core_choice.as_deref(),
                 values: &values,
                 bios: &index,
                 own_settings,

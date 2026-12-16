@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "Steamで{count}本非表示",
   "manage.steam_library.more_actions": "その他の操作",
   "manage.emulators.cheevos_tooltip": "RetroAchievements対応",
+  "manage.emulators.clear_program": "選択したプログラムを解除",
   "manage.emulators.cores.button": "コア ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "エミュレータが必要",
   "manage.retro.account_title": "アカウント",

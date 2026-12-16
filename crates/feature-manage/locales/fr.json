@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "{count} masqués dans Steam",
   "manage.steam_library.more_actions": "Plus d'actions",
   "manage.emulators.cheevos_tooltip": "Prend en charge RetroAchievements",
+  "manage.emulators.clear_program": "Retirer le programme choisi",
   "manage.emulators.cores.button": "Cœurs ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "Émulateur requis",
   "manage.retro.account_title": "Compte",

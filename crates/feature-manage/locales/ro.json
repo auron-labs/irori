@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "{count} ascunse în Steam",
   "manage.steam_library.more_actions": "Mai multe acțiuni",
   "manage.emulators.cheevos_tooltip": "Suportă RetroAchievements",
+  "manage.emulators.clear_program": "Elimină programul ales",
   "manage.emulators.cores.button": "Nuclee ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "Necesită emulator",
   "manage.retro.account_title": "Cont",

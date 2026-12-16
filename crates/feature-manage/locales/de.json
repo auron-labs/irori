@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "{count} in Steam ausgeblendet",
   "manage.steam_library.more_actions": "Weitere Aktionen",
   "manage.emulators.cheevos_tooltip": "Unterstützt RetroAchievements",
+  "manage.emulators.clear_program": "Gewähltes Programm entfernen",
   "manage.emulators.cores.button": "Kerne ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "Emulator erforderlich",
   "manage.retro.account_title": "Konto",

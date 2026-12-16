@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "Приховано в Steam: {count}",
   "manage.steam_library.more_actions": "Інші дії",
   "manage.emulators.cheevos_tooltip": "Підтримує RetroAchievements",
+  "manage.emulators.clear_program": "Прибрати вибрану програму",
   "manage.emulators.cores.button": "Ядра ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "Потрібен емулятор",
   "manage.retro.account_title": "Обліковий запис",

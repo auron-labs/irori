@@ -1033,6 +1033,7 @@
   "manage.steam_hidden.chip_other": "Steam에서 {count}개 숨김",
   "manage.steam_library.more_actions": "추가 작업",
   "manage.emulators.cheevos_tooltip": "RetroAchievements 지원",
+  "manage.emulators.clear_program": "선택한 프로그램 제거",
   "manage.emulators.cores.button": "코어 ({installed}/{total})",
   "manage.emulators.systems.needs_emulator": "에뮬레이터 필요",
   "manage.retro.account_title": "계정",
