@@ -311,7 +311,7 @@
   "ui.wine.select_prefix": "Select",
   "ui.lutris.summary.title": "Imported from Lutris",
   "ui.lutris.summary.games": "{found} games in Lutris: {imported} added to Irori, {matched} already here.",
-  "ui.lutris.summary.data": "Favourites: {favourites} · Category entries: {categories} · Games with playtime: {playtime}",
+  "ui.lutris.summary.data": "Favorites: {favourites} · Category entries: {categories} · Games with playtime: {playtime}",
   "ui.lutris.summary.store_games": "Log in to see these",
   "ui.lutris.summary.log_in": "Log in to {store} in Irori; its games come with your account.",
   "ui.lutris.summary.wine_missing": "These use your default Wine build",

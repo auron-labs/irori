@@ -255,7 +255,7 @@ impl DealsSection {
         self.search
             .update(cx, |s, cx| s.set_value(entry.title.clone(), window, cx));
         self.shown = PAGE;
-        self.scope_tab = DealsScopeTab::Featured;
+        self.scope_tab = DealsScopeTab::Sales;
         self.refilter(cx);
         run_global_search(self.cache.clone(), entry.title, active_region(cx), cx);
         cx.notify();

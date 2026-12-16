@@ -389,7 +389,6 @@ impl BigPictureView {
                 main_hint(&mut out, self.tab_game().map(|g| &**g), false);
             }
         }
-        out.push((vec![PrevPage, NextPage], t("bigpicture.hint.tabs")));
         out.push(one(Search, "bigpicture.hint.search"));
         out.push(match self.tab {
             Tab::Home if on_shelf_rail => one(Back, "bigpicture.hint.back"),
@@ -451,9 +450,6 @@ impl BigPictureView {
             .gap_6()
             .items_center()
             .overflow_hidden()
-            .border_t_1()
-            .border_color(c.border.opacity(0.5))
-            .bg(c.background.opacity(0.55))
             .text_base()
             .child(h_flex().gap_6().items_center().children(left))
             .when(!right.is_empty(), |d| {

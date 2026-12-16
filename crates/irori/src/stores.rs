@@ -355,6 +355,34 @@ pub fn hooks() -> Hooks {
     }
 }
 
+pub(crate) fn steam_collections_hooks() -> irori_ui::steam_collections_hooks::SteamCollectionsHooks
+{
+    irori_ui::steam_collections_hooks::SteamCollectionsHooks {
+        import_steam_selected: Some(Arc::new(|selection, cx| {
+            let backend = irori_ui::backend(cx);
+            let steam = STEAM.get().cloned();
+            irori_ui::run(cx, async move {
+                let steam = steam.ok_or_else(|| anyhow::anyhow!("Steam is not available"))?;
+                crate::steam_collections::import_selected(&backend, &steam, selection).await
+            })
+        })),
+        remove_steam_imported: Some(Arc::new(|selection, cx| {
+            let backend = irori_ui::backend(cx);
+            irori_ui::run(cx, async move {
+                crate::steam_collections::remove_imported(&backend, selection).await
+            })
+        })),
+        steam_sync_snapshot: Some(Arc::new(|cx| {
+            let backend = irori_ui::backend(cx);
+            let task = irori_ui::state::run_infallible(cx, async move {
+                crate::steam_collections::sync_snapshot(&backend).await
+            });
+            cx.background_executor()
+                .spawn(async move { task.await.unwrap_or_default() })
+        })),
+    }
+}
+
 fn canonical_key(path: &std::path::Path) -> String {
     let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let text = resolved.to_string_lossy().into_owned();

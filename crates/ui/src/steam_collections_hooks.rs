@@ -1,0 +1,101 @@
+//! Cross-crate UI hooks for selective Steam collections import and bulk
+//! removal.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use anyhow::Result;
+use gpui_kit::{App, Global, Task};
+
+use crate::hooks::SteamCollectionsImportSummary;
+
+/// Selection of Steam favourites and manual collections to import or remove.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SteamCollectionsSelection {
+    pub favourites: bool,
+    pub collections: BTreeSet<String>,
+}
+
+/// Snapshot of what Steam collections/favourites are currently recorded as
+/// imported or excluded in `state/steam-collections-sync.json`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SteamCollectionsSyncSnapshot {
+    pub imported_favourites: usize,
+    pub imported_collections: Vec<(String, usize)>,
+    pub excluded_favourites: bool,
+    pub excluded_collections: BTreeSet<String>,
+}
+
+/// Counts produced by removing previously imported Steam collections/favourites.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SteamCollectionsRemoveSummary {
+    pub favourites_removed: usize,
+    pub collections_deleted: usize,
+    pub collections_trimmed: usize,
+}
+
+pub type ImportSteamSelectedFn = Arc<
+    dyn Fn(SteamCollectionsSelection, &mut App) -> Task<Result<SteamCollectionsImportSummary>>
+        + Send
+        + Sync,
+>;
+pub type RemoveSteamImportedFn = Arc<
+    dyn Fn(SteamCollectionsSelection, &mut App) -> Task<Result<SteamCollectionsRemoveSummary>>
+        + Send
+        + Sync,
+>;
+pub type SteamSyncSnapshotFn =
+    Arc<dyn Fn(&mut App) -> Task<SteamCollectionsSyncSnapshot> + Send + Sync>;
+
+#[derive(Clone, Default)]
+pub struct SteamCollectionsHooks {
+    pub import_steam_selected: Option<ImportSteamSelectedFn>,
+    pub remove_steam_imported: Option<RemoveSteamImportedFn>,
+    pub steam_sync_snapshot: Option<SteamSyncSnapshotFn>,
+}
+
+impl Global for SteamCollectionsHooks {}
+
+pub fn install(hooks: SteamCollectionsHooks, cx: &mut App) {
+    cx.set_global(hooks);
+}
+
+/// Import a user-selected subset of Steam favourites and manual collections.
+pub fn import_steam_collections_selected(
+    selection: SteamCollectionsSelection,
+    cx: &mut App,
+) -> Task<Result<SteamCollectionsImportSummary>> {
+    let f = cx
+        .try_global::<SteamCollectionsHooks>()
+        .and_then(|h| h.import_steam_selected.clone());
+    match f {
+        Some(f) => f(selection, cx),
+        None => Task::ready(Err(anyhow::anyhow!("Steam import is not available"))),
+    }
+}
+
+/// Remove a user-selected subset of previously imported Steam collections or
+/// favourites without touching non-Steam games in merged collections.
+pub fn remove_steam_collections(
+    selection: SteamCollectionsSelection,
+    cx: &mut App,
+) -> Task<Result<SteamCollectionsRemoveSummary>> {
+    let f = cx
+        .try_global::<SteamCollectionsHooks>()
+        .and_then(|h| h.remove_steam_imported.clone());
+    match f {
+        Some(f) => f(selection, cx),
+        None => Task::ready(Err(anyhow::anyhow!("Steam removal is not available"))),
+    }
+}
+
+/// Read the current imported/excluded Steam collections sync state off the UI thread.
+pub fn steam_collections_sync_snapshot(cx: &mut App) -> Task<SteamCollectionsSyncSnapshot> {
+    let f = cx
+        .try_global::<SteamCollectionsHooks>()
+        .and_then(|h| h.steam_sync_snapshot.clone());
+    match f {
+        Some(f) => f(cx),
+        None => Task::ready(SteamCollectionsSyncSnapshot::default()),
+    }
+}

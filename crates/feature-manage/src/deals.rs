@@ -11,11 +11,13 @@ mod controls;
 mod filters_popover;
 mod free_grid;
 mod ggdeals_dialog;
+mod links;
 mod price_chart;
 mod sections;
 mod watch;
 
 use ggdeals_dialog::open_ggdeals_key_dialog;
+use links::{open_deal_url, open_external_url, open_free_url};
 use sections::owned_titles;
 
 use std::cell::Cell;
@@ -41,10 +43,10 @@ use gpui_kit::{
     IntoElement, ListAlignment, ListState, ParentElement as _, Pixels, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, black, div, px, rems,
 };
-use irori_core::{Runner, sort_key};
+use irori_core::sort_key;
 use irori_extras::discounts::{
     self, CatalogLocale, CatalogProduct, DEALS_REGIONS, DealBundle, DealStore, DealsRegion,
-    FreeGame, FreeStore, PriceHistoryPoint, is_owned_base_game,
+    FreeGame, PriceHistoryPoint, is_owned_base_game,
 };
 use irori_extras::wiki::{self, ProtonDbLookup, ProtonDbTier};
 use irori_services::price_watch::WatchEntry;
@@ -58,7 +60,6 @@ use irori_ui::{backend, models};
 use crate::common::{
     backend_op, capsule_input, card_grid_columns, notify_info, tonal_pill_surface, wrapped_tooltip,
 };
-use crate::store_window::open_store_window;
 
 /// Canonical order and display labels for official storefronts in the Filters popover.
 /// Only storefronts present in the active catalog are shown as filter chips.
@@ -100,56 +101,7 @@ const SEARCH_DEBOUNCE: Duration = Duration::from_millis(350);
 /// Minimum viewport width inside Deals for a pinned side-by-side comparison panel.
 const SIDE_PANEL_MIN_PX: f32 = 1040.0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum DealsScopeTab {
-    #[default]
-    Featured,
-    HistoricalLows,
-    Free,
-    Wishlist,
-    Bundles,
-}
-
-impl DealsScopeTab {
-    pub(crate) fn is_deal_tab(self) -> bool {
-        matches!(
-            self,
-            DealsScopeTab::Featured | DealsScopeTab::HistoricalLows | DealsScopeTab::Wishlist
-        )
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum DealSort {
-    #[default]
-    Featured,
-    Discount,
-    LowestPrice,
-    HighestPrice,
-    TopRated,
-}
-
-impl DealSort {
-    fn id(self) -> &'static str {
-        match self {
-            DealSort::Discount => "discount",
-            DealSort::Featured => "featured",
-            DealSort::LowestPrice => "lowest_price",
-            DealSort::HighestPrice => "highest_price",
-            DealSort::TopRated => "top_rated",
-        }
-    }
-
-    fn label(self) -> SharedString {
-        match self {
-            DealSort::Discount => t("manage.deals.sort.discount"),
-            DealSort::Featured => t("manage.deals.sort.featured"),
-            DealSort::LowestPrice => t("manage.deals.sort.lowest_price"),
-            DealSort::HighestPrice => t("manage.deals.sort.highest_price"),
-            DealSort::TopRated => t("manage.deals.sort.top_rated"),
-        }
-    }
-}
+pub(crate) use controls::{DealSort, DealsScopeTab};
 
 #[derive(Debug, Clone, PartialEq)]
 struct SelectChoice {
@@ -655,6 +607,7 @@ pub(crate) struct DealQuery<'a> {
     pub global_search_active: bool,
     pub hide_owned: bool,
     pub base_only: bool,
+    pub historical_lows_only: bool,
     pub proton_only: bool,
     pub max_price_major: Option<u64>,
     pub region: &'static DealsRegion,
@@ -682,12 +635,12 @@ pub(crate) fn filter_and_sort_deals(
                     .contains(&deal_store_key(p.store, p.store_name.as_deref()))
         })
         .filter(|(_, p)| match filter.scope_tab {
-            DealsScopeTab::HistoricalLows => p.is_historical_low,
             DealsScopeTab::Wishlist => {
                 watch::is_watched(filter.watches, p, filter.resolved_steam_ids)
             }
             _ => true,
         })
+        .filter(|(_, p)| !filter.historical_lows_only || p.is_historical_low)
         .filter(|(_, p)| {
             filter.global_search_active
                 || q.is_empty()
@@ -910,109 +863,6 @@ fn store_display_for_key(key: &str) -> String {
         .unwrap_or_else(|| key.to_string())
 }
 
-pub(super) fn open_external_url(url: &str, cx: &mut App) {
-    if let Some(valid) = irori_ui::web_url(url) {
-        cx.open_url(&valid);
-    }
-}
-
-fn is_direct_host(url: &str, suffix: &str) -> bool {
-    let trimmed = url.trim();
-    let rest = trimmed
-        .strip_prefix("https://")
-        .or_else(|| trimmed.strip_prefix("http://"))
-        .unwrap_or("");
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let host = authority
-        .rsplit('@')
-        .next()
-        .unwrap_or("")
-        .split(':')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    !host.is_empty() && (host == suffix || host.ends_with(&format!(".{suffix}")))
-}
-
-/// Open a deal URL in the most convenient signed-in surface:
-/// - Direct Steam URL -> `steam://store/<appid>` when Steam is connected/installed,
-///   else default browser.
-/// - Direct Epic / GOG URL -> Irori persistent `store_window` (keeps cookies +
-///   auto-refreshes library on close; falls back to browser when helper absent).
-/// - ITAD affiliate links & partner stores -> OS browser (preserving ITAD URLs).
-pub(super) fn open_deal_url(
-    store: DealStore,
-    url: &str,
-    steam_app_id: Option<&str>,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let Some(valid) = irori_ui::web_url(url) else {
-        return;
-    };
-    match store {
-        DealStore::Steam if is_direct_host(&valid, "steampowered.com") => {
-            if let Some(sid) = steam_app_id
-                .map(str::trim)
-                .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()))
-                && backend(cx)
-                    .store(Runner::Steam)
-                    .and_then(|s| s.user())
-                    .is_some()
-            {
-                cx.open_url(&format!("steam://store/{sid}"));
-                return;
-            }
-            cx.open_url(&valid);
-        }
-        DealStore::Gog if is_direct_host(&valid, "gog.com") => {
-            open_store_window(Runner::Gog, Some(valid), window, cx);
-        }
-        DealStore::Epic if is_direct_host(&valid, "epicgames.com") => {
-            open_store_window(Runner::Legendary, Some(valid), window, cx);
-        }
-        _ => cx.open_url(&valid),
-    }
-}
-
-pub(super) fn open_free_url(
-    store: FreeStore,
-    url: &str,
-    steam_app_id: Option<&str>,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let Some(valid) = irori_ui::web_url(url) else {
-        return;
-    };
-    match store {
-        FreeStore::Epic if is_direct_host(&valid, "epicgames.com") => {
-            open_store_window(Runner::Legendary, Some(valid), window, cx);
-        }
-        FreeStore::Gog if is_direct_host(&valid, "gog.com") => {
-            open_store_window(Runner::Gog, Some(valid), window, cx);
-        }
-        FreeStore::Itch if is_direct_host(&valid, "itch.io") => {
-            open_store_window(Runner::Itch, Some(valid), window, cx);
-        }
-        FreeStore::Steam if is_direct_host(&valid, "steampowered.com") => {
-            if let Some(sid) = steam_app_id
-                .map(str::trim)
-                .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()))
-                && backend(cx)
-                    .store(Runner::Steam)
-                    .and_then(|s| s.user())
-                    .is_some()
-            {
-                cx.open_url(&format!("steam://store/{sid}"));
-                return;
-            }
-            cx.open_url(&valid);
-        }
-        _ => cx.open_url(&valid),
-    }
-}
-
 pub(super) fn tonal_button_variant(tone: Hsla, cx: &App) -> ButtonCustomVariant {
     let theme = cx.theme();
     let fg = legible(
@@ -1187,7 +1037,9 @@ pub(crate) struct DealsSection {
     sort: DealSort,
     hide_owned: bool,
     base_only: bool,
+    historical_lows_only: bool,
     proton_only: bool,
+    expanded_bundles: HashSet<String>,
     hidden_stores: Vec<String>,
     owned: HashSet<String>,
     shown: usize,
@@ -1361,13 +1213,15 @@ impl DealsSection {
             search,
             region_select,
             price_slider,
-            scope_tab: DealsScopeTab::Featured,
+            scope_tab: DealsScopeTab::Sales,
             selected_stores: HashSet::new(),
             max_price_step: 0,
             sort: DealSort::Featured,
             hide_owned: initial_hide_owned,
             base_only: true,
+            historical_lows_only: false,
             proton_only: false,
+            expanded_bundles: HashSet::new(),
             hidden_stores: initial_hidden_stores,
             owned: owned_titles(cx),
             shown: PAGE,
@@ -1376,7 +1230,7 @@ impl DealsSection {
             selected_deal_id: None,
             grid_width: Rc::new(Cell::new(px(0.))),
             list_state: ListState::new(0, ListAlignment::Top, px(240.)),
-            list_key: (DealsScopeTab::Featured, 0, false, false, false, 0),
+            list_key: (DealsScopeTab::Sales, 0, false, false, false, 0),
             list_count: 0,
             placeholder_language: irori_ui::i18n::language(),
             images: LruImageCache::with_budget(48, STORES_IMAGE_BUDGET_BYTES, cx),
@@ -1479,8 +1333,16 @@ impl DealsSection {
         self.max_price_step = 0;
         self.price_slider
             .update(cx, |s, cx| s.set_value(0.0, window, cx));
+        self.sort = DealSort::Featured;
+        self.historical_lows_only = false;
         self.proton_only = false;
         self.base_only = true;
+        if !self.hide_owned {
+            self.hide_owned = true;
+            backend_op(cx, |b| {
+                b.settings.update_app(|s| s.deals_hide_owned = true);
+            });
+        }
         self.search.update(cx, |input, cx| {
             input.set_value("", window, cx);
         });
@@ -1546,6 +1408,7 @@ impl DealsSection {
                 global_search_active,
                 hide_owned: self.hide_owned,
                 base_only: self.base_only,
+                historical_lows_only: self.historical_lows_only,
                 proton_only: self.proton_only,
                 max_price_major,
                 region,
@@ -1577,18 +1440,7 @@ impl DealsSection {
         let gg_browse_url = discounts::gg_deals_browse_url(region);
         let cache_for_dialog = self.cache.clone();
         let gg_tip = t("manage.deals.ggdeals.alerts_tooltip");
-        let muted = cx.theme().muted_foreground;
-        let count_text = t_args(
-            "manage.deals.hub_region_badge",
-            &[("code", region.code), ("currency", region.currency_code)],
-        );
         vec![
-            div()
-                .font_family(cx.theme().mono_font_family.clone())
-                .text_xs()
-                .text_color(muted)
-                .child(count_text)
-                .into_any_element(),
             tonal_pill_surface("deals-ggdeals-key", ggdeals_key_saved, success, cx)
                 .h(rems(1.9))
                 .tooltip(move |w, cx| wrapped_tooltip(gg_tip.clone(), w, cx))
@@ -1773,32 +1625,14 @@ impl Render for DealsSection {
             (theme.muted_foreground, theme.primary, theme.danger)
         };
 
-        let (free_games, bundles, lows_count): (Arc<Vec<FreeGame>>, Arc<Vec<DealBundle>>, usize) =
-            match &state {
-                DealsState::Loaded {
-                    free_games,
-                    products,
-                    bundles,
-                    ..
-                } => {
-                    let unique_lows: HashSet<String> = products
-                        .iter()
-                        .filter(|p| p.is_historical_low && (!self.base_only || !product_is_dlc(p)))
-                        .map(|p| {
-                            p.itad_id
-                                .clone()
-                                .or_else(|| p.steam_app_id.clone())
-                                .unwrap_or_else(|| sort_key(&p.title))
-                        })
-                        .collect();
-                    (
-                        Arc::clone(free_games),
-                        Arc::clone(bundles),
-                        unique_lows.len(),
-                    )
-                }
-                _ => (Arc::new(Vec::new()), Arc::new(Vec::new()), 0),
-            };
+        let (free_games, bundles): (Arc<Vec<FreeGame>>, Arc<Vec<DealBundle>>) = match &state {
+            DealsState::Loaded {
+                free_games,
+                bundles,
+                ..
+            } => (Arc::clone(free_games), Arc::clone(bundles)),
+            _ => (Arc::new(Vec::new()), Arc::new(Vec::new())),
+        };
 
         let standalone_header = (!self.embedded).then(|| {
             let actions = self.render_hub_actions(window, cx);
@@ -1853,8 +1687,8 @@ impl Render for DealsSection {
                 .visible
                 .iter()
                 .take(self.shown)
-                .map(|&i| {
-                    let raw = &products[i];
+                .filter_map(|&i| products.get(i))
+                .map(|raw| {
                     self.alt_offers
                         .get(&raw.id)
                         .and_then(|v| v.first())
@@ -1934,13 +1768,8 @@ impl Render for DealsSection {
                     }),
                 ) => {
                     let is_deal_tab = self.scope_tab.is_deal_tab();
-                    let scope_tabs = self.render_scope_tabs(
-                        lows_count,
-                        free_games.len(),
-                        watched_count,
-                        bundles.len(),
-                        cx,
-                    );
+                    let scope_tabs =
+                        self.render_scope_tabs(free_games.len(), watched_count, bundles.len(), cx);
                     let filters_pop = is_deal_tab
                         .then(|| self.render_filters_popover(region, available_stores, window, cx));
                     let sort_pop = is_deal_tab.then(|| self.render_sort_popover(cx));
@@ -2056,6 +1885,7 @@ impl Render for DealsSection {
                                     .cloned()
                                     .collect()
                             };
+                            let view_for_bundles = cx.entity().downgrade();
                             v_flex()
                                 .id("deals-bundles-scroll")
                                 .size_full()
@@ -2064,6 +1894,8 @@ impl Render for DealsSection {
                                 .child(bundles_view::render_bundles_grid(
                                     &filtered_bundles,
                                     bundle_cols,
+                                    &self.expanded_bundles,
+                                    view_for_bundles,
                                     cx,
                                 ))
                                 .into_any_element()
@@ -2072,6 +1904,7 @@ impl Render for DealsSection {
                             let total = self.visible.len();
                             let has_active_chips = !self.selected_stores.is_empty()
                                 || self.max_price_step > 0
+                                || self.historical_lows_only
                                 || self.proton_only
                                 || !self.base_only
                                 || !self.hidden_stores.is_empty();

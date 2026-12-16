@@ -27,6 +27,7 @@ mod onboarding;
 mod popovers;
 mod recomps;
 mod romm_folder;
+mod steam_collections_popover;
 mod steam_library;
 mod store_window;
 mod stores;

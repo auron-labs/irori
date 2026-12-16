@@ -230,7 +230,9 @@ impl DealsSection {
                                         }),
                                 ),
                             )
-                            .child(render_price_group(p, divergent_cur, false, cx)),
+                            .when(!p.price.r#final.trim().is_empty(), |row| {
+                                row.child(render_price_group(p, divergent_cur, false, cx))
+                            }),
                     ),
             )
             .into_any_element()

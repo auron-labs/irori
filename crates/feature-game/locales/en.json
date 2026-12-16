@@ -198,7 +198,7 @@
   "game.menu.sync_saves": "Sync saves now",
   "game.menu.back_up_saves": "Back up saves now",
   "game.menu.save_backups": "Save backups…",
-  "game.hero.favourite": "Favourite",
+  "game.hero.favourite": "Favorite",
   "game.hero.files_missing": "Game files weren't found at {path}. Locate them, or uninstall to remove the entry.",
   "game.hero.launch_option_placeholder": "Launch option",
   "game.hero.more_actions": "More actions",

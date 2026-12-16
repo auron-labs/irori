@@ -8,6 +8,7 @@ mod current;
 mod endpoints;
 mod free;
 mod free_direct;
+mod free_filter;
 mod ggdeals;
 mod itad;
 mod owned;

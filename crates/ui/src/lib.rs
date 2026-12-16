@@ -52,6 +52,7 @@ pub mod save_backups_menu;
 pub mod save_conflict;
 pub mod source_problems;
 pub mod state;
+pub mod steam_collections_hooks;
 pub mod steam_switch_problem;
 pub mod style;
 pub mod surface;
