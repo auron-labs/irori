@@ -7,9 +7,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use anyhow::Result;
-use gpui_kit::{AnyView, App, Global, Task, Window};
+use gpui_kit::{AnyView, App, Global, Window};
 use irori_core::{GameId, Runner};
 use irori_services::LaunchParams;
+
+use crate::BackendTask;
 
 /// What a Heroic import brought over, for the confirmation message.
 #[derive(Debug, Clone, Default)]
@@ -85,10 +87,10 @@ pub enum GamePanel {
 /// What a view shown inside another screen calls to close itself.
 pub type CloseFn = Rc<dyn Fn(&mut Window, &mut App)>;
 
-type ImportFn = Arc<dyn Fn(&mut App) -> Task<Result<ImportSummary>>>;
+type ImportFn = Arc<dyn Fn(&mut App) -> BackendTask<Result<ImportSummary>>>;
 type GamePanelFn = Arc<dyn Fn(GameId, GamePanel, &mut Window, &mut App) -> AnyView>;
 type GameSettingsFn = Arc<dyn Fn(GameId, CloseFn, &mut Window, &mut App) -> AnyView>;
-type LutrisFn = Arc<dyn Fn(&mut App) -> Task<Result<LutrisSummary>>>;
+type LutrisFn = Arc<dyn Fn(&mut App) -> BackendTask<Result<LutrisSummary>>>;
 type OpenFn = Arc<dyn Fn(&mut Window, &mut App)>;
 type RouteFn = Arc<dyn Fn(&crate::Route, &mut App)>;
 type StorePageFn = Arc<dyn Fn(Runner, String, &mut Window, &mut App)>;
@@ -148,11 +150,11 @@ pub struct SteamLaunchState {
     pub can_close_steam: bool,
 }
 
-type SteamLaunchStateFn = Arc<dyn Fn(String, &mut App) -> Task<Result<SteamLaunchState>>>;
+type SteamLaunchStateFn = Arc<dyn Fn(String, &mut App) -> BackendTask<Result<SteamLaunchState>>>;
 type ApplySteamLaunchFn =
-    Arc<dyn Fn(String, Option<String>, bool, bool, &mut App) -> Task<Result<()>>>;
+    Arc<dyn Fn(String, Option<String>, bool, bool, &mut App) -> BackendTask<Result<()>>>;
 type SteamCollectionsImportFn =
-    Arc<dyn Fn(&mut App) -> Task<Result<SteamCollectionsImportSummary>>>;
+    Arc<dyn Fn(&mut App) -> BackendTask<Result<SteamCollectionsImportSummary>>>;
 
 type GameFn = Arc<dyn Fn(GameId, &mut Window, &mut App)>;
 type BeforeLaunchFn = Arc<dyn Fn(&GameId, &LaunchParams, &mut Window, &mut App) -> bool>;
@@ -304,13 +306,13 @@ pub fn sign_in_again(runner: Runner, window: &mut Window, cx: &mut App) {
 }
 
 /// Import accounts, installs, settings and library data from Heroic.
-pub fn import_from_heroic(cx: &mut App) -> Task<Result<ImportSummary>> {
+pub fn import_from_heroic(cx: &mut App) -> BackendTask<Result<ImportSummary>> {
     let hook = cx
         .try_global::<Hooks>()
         .and_then(|h| h.import_from_heroic.clone());
     match hook {
         Some(f) => f(cx),
-        None => Task::ready(Err(anyhow::anyhow!("import is not available"))),
+        None => BackendTask::ready(Err(anyhow::anyhow!("import is not available"))),
     }
 }
 
@@ -417,46 +419,46 @@ pub fn emulators_view(window: &mut Window, cx: &mut App) -> Option<AnyView> {
 }
 
 /// Import games and library data from Lutris.
-pub fn import_from_lutris(cx: &mut App) -> Task<Result<LutrisSummary>> {
+pub fn import_from_lutris(cx: &mut App) -> BackendTask<Result<LutrisSummary>> {
     let hook = cx
         .try_global::<Hooks>()
         .and_then(|h| h.import_from_lutris.clone());
     match hook {
         Some(f) => f(cx),
-        None => Task::ready(Err(anyhow::anyhow!("import is not available"))),
+        None => BackendTask::ready(Err(anyhow::anyhow!("import is not available"))),
     }
 }
 
 /// Import the programs set up in Bottles.
-pub fn import_from_bottles(cx: &mut App) -> Task<Result<LutrisSummary>> {
+pub fn import_from_bottles(cx: &mut App) -> BackendTask<Result<LutrisSummary>> {
     match cx
         .try_global::<Hooks>()
         .and_then(|h| h.import_from_bottles.clone())
     {
         Some(f) => f(cx),
-        None => Task::ready(Err(anyhow::anyhow!("import is not available"))),
+        None => BackendTask::ready(Err(anyhow::anyhow!("import is not available"))),
     }
 }
 
 /// Import the games set up in Faugus Launcher.
-pub fn import_from_faugus(cx: &mut App) -> Task<Result<LutrisSummary>> {
+pub fn import_from_faugus(cx: &mut App) -> BackendTask<Result<LutrisSummary>> {
     match cx
         .try_global::<Hooks>()
         .and_then(|h| h.import_from_faugus.clone())
     {
         Some(f) => f(cx),
-        None => Task::ready(Err(anyhow::anyhow!("import is not available"))),
+        None => BackendTask::ready(Err(anyhow::anyhow!("import is not available"))),
     }
 }
 
 /// Import the games of Playnite (Windows).
-pub fn import_from_playnite(cx: &mut App) -> Task<Result<LutrisSummary>> {
+pub fn import_from_playnite(cx: &mut App) -> BackendTask<Result<LutrisSummary>> {
     match cx
         .try_global::<Hooks>()
         .and_then(|h| h.import_from_playnite.clone())
     {
         Some(f) => f(cx),
-        None => Task::ready(Err(anyhow::anyhow!("import is not available"))),
+        None => BackendTask::ready(Err(anyhow::anyhow!("import is not available"))),
     }
 }
 
@@ -765,7 +767,10 @@ pub fn open_nexus_window(
 }
 
 /// Inspect a Steam app's `localconfig.vdf` launch options and Steam running state.
-pub fn steam_launch_state(app_id: String, cx: &mut App) -> Option<Task<Result<SteamLaunchState>>> {
+pub fn steam_launch_state(
+    app_id: String,
+    cx: &mut App,
+) -> Option<BackendTask<Result<SteamLaunchState>>> {
     let f = cx
         .try_global::<Hooks>()
         .and_then(|h| h.steam_launch_state.clone())?;
@@ -780,7 +785,7 @@ pub fn apply_steam_launch(
     close_steam: bool,
     relaunch_silent: bool,
     cx: &mut App,
-) -> Option<Task<Result<()>>> {
+) -> Option<BackendTask<Result<()>>> {
     let f = cx
         .try_global::<Hooks>()
         .and_then(|h| h.apply_steam_launch.clone())?;
@@ -788,12 +793,14 @@ pub fn apply_steam_launch(
 }
 
 /// Import Steam favourites and manual collections into Irori.
-pub fn import_steam_collections(cx: &mut App) -> Task<Result<SteamCollectionsImportSummary>> {
+pub fn import_steam_collections(
+    cx: &mut App,
+) -> BackendTask<Result<SteamCollectionsImportSummary>> {
     let hook = cx
         .try_global::<Hooks>()
         .and_then(|h| h.import_steam_collections.clone());
     match hook {
         Some(f) => f(cx),
-        None => Task::ready(Err(anyhow::anyhow!("Steam import is not available"))),
+        None => BackendTask::ready(Err(anyhow::anyhow!("Steam import is not available"))),
     }
 }

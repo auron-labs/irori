@@ -301,7 +301,8 @@ fn row_of(problems: &[SourceProblem], focused: Option<&Source>) -> usize {
 
 fn refresh(runner: Runner, full: bool, cx: &App) -> Task<Result<()>> {
     let b = irori_ui::backend(cx);
-    irori_ui::run(cx, async move { b.refresh_store(runner, full).await })
+    let task = irori_ui::run(cx, async move { b.refresh_store(runner, full).await });
+    cx.spawn(async move |_| task.await)
 }
 
 /// The import the launcher's "Try again" in Settings runs.

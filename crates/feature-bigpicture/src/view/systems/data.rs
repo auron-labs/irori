@@ -136,7 +136,7 @@ impl BigPictureView {
 fn fetch_detail(
     game: Arc<GameInfo>,
     cx: &mut Context<BigPictureView>,
-) -> gpui_kit::Task<Option<Detail>> {
+) -> irori_ui::BackendTask<Option<Detail>> {
     let b = irori_ui::backend(cx);
     irori_ui::state::run_infallible(cx, async move {
         let achievements = b

@@ -147,6 +147,7 @@ enum SearchState {
 
 /// Session cache of deals, bundles, 12-month history, and ProtonDB
 /// compatibility. Cleared to 0 MB when hiding to the tray.
+#[derive(Default)]
 pub(crate) struct DealsCache {
     pub region_code: String,
     pub state: DealsState,
@@ -159,24 +160,6 @@ pub(crate) struct DealsCache {
     history_requested: HashSet<String>,
     itad_key_saved: bool,
     ggdeals_key_saved: bool,
-}
-
-impl Default for DealsCache {
-    fn default() -> Self {
-        Self {
-            region_code: String::new(),
-            state: DealsState::Idle,
-            search_state: SearchState::Idle,
-            loaded_hidden: Vec::new(),
-            resolved_steam_ids: HashMap::new(),
-            protondb: HashMap::new(),
-            enrichment_requested: HashSet::new(),
-            history: HashMap::new(),
-            history_requested: HashSet::new(),
-            itad_key_saved: false,
-            ggdeals_key_saved: false,
-        }
-    }
 }
 
 struct DealsCacheHandle(Entity<DealsCache>);
@@ -1045,6 +1028,12 @@ pub(crate) struct DealsSection {
     shown: usize,
     visible: Vec<usize>,
     alt_offers: HashMap<String, Vec<CatalogProduct>>,
+    cached_active_loaded: bool,
+    cached_empty_products: bool,
+    cached_failed: Vec<&'static str>,
+    cached_available_stores: Vec<(String, String)>,
+    cached_visible_products: Vec<CatalogProduct>,
+    cached_shown: usize,
     selected_deal_id: Option<String>,
     grid_width: Rc<Cell<Pixels>>,
     list_state: ListState,
@@ -1227,6 +1216,12 @@ impl DealsSection {
             shown: PAGE,
             visible: Vec::new(),
             alt_offers: HashMap::new(),
+            cached_active_loaded: false,
+            cached_empty_products: true,
+            cached_failed: Vec::new(),
+            cached_available_stores: Vec::new(),
+            cached_visible_products: Vec::new(),
+            cached_shown: PAGE,
             selected_deal_id: None,
             grid_width: Rc::new(Cell::new(px(0.))),
             list_state: ListState::new(0, ListAlignment::Top, px(240.)),
@@ -1365,71 +1360,162 @@ impl DealsSection {
         self.search.read(cx).value().trim().len() >= 2
     }
 
-    fn active_products<'a>(
+    fn with_active_products<R>(
         &self,
-        cx: &'a App,
-    ) -> Option<(&'a [CatalogProduct], Vec<&'static str>)> {
+        cx: &App,
+        f: impl FnOnce(&[CatalogProduct], &[&'static str]) -> R,
+    ) -> Option<R> {
         let c = self.cache.read(cx);
         if self.is_global_search_active(cx)
             && let SearchState::Loaded {
                 results, failed, ..
             } = &c.search_state
         {
-            return Some((results.as_slice(), failed.clone()));
+            return Some(f(results.as_slice(), failed.as_slice()));
         }
         if let DealsState::Loaded {
             products, failed, ..
         } = &c.state
         {
-            return Some((products.as_slice(), failed.clone()));
+            return Some(f(products.as_slice(), failed.as_slice()));
         }
         None
     }
 
+    fn compute_available_stores(&self, products: &[CatalogProduct]) -> Vec<(String, String)> {
+        let mut present_stores: HashMap<String, String> = HashMap::new();
+        for p in products {
+            let key = deal_store_key(p.store, p.store_name.as_deref());
+            present_stores
+                .entry(key)
+                .or_insert_with(|| store_short_label(p.store, p.store_name.as_deref()));
+        }
+        let mut available_stores: Vec<(String, String)> = Vec::new();
+        for &(k, lbl) in CANONICAL_DEAL_STORES {
+            if present_stores.remove(k).is_some()
+                || self.selected_stores.contains(k)
+                || store_key_hidden(&self.hidden_stores, k)
+            {
+                available_stores.push((k.to_string(), lbl.to_string()));
+            }
+        }
+        let mut extras: Vec<(String, String)> = present_stores.into_iter().collect();
+        extras.sort_by(|a, b| a.1.cmp(&b.1));
+        available_stores.extend(extras);
+        for sel in &self.selected_stores {
+            if !available_stores.iter().any(|(k, _)| k == sel) {
+                available_stores.push((sel.clone(), store_display_for_key(sel)));
+            }
+        }
+        available_stores
+    }
+
+    fn collect_visible_products(
+        visible: &[usize],
+        shown: usize,
+        alt_offers: &HashMap<String, Vec<CatalogProduct>>,
+        products: &[CatalogProduct],
+    ) -> Vec<CatalogProduct> {
+        visible
+            .iter()
+            .take(shown)
+            .filter_map(|&i| products.get(i))
+            .map(|raw| {
+                alt_offers
+                    .get(&raw.id)
+                    .and_then(|v| v.first())
+                    .cloned()
+                    .unwrap_or_else(|| raw.clone())
+            })
+            .collect()
+    }
+
+    fn rebuild_visible_products(&mut self, cx: &App) {
+        if let Some(vis) = self.with_active_products(cx, |products, _| {
+            Self::collect_visible_products(&self.visible, self.shown, &self.alt_offers, products)
+        }) {
+            self.cached_visible_products = vis;
+            self.cached_shown = self.shown;
+        }
+    }
+
     fn refilter(&mut self, cx: &mut Context<Self>) {
-        let Some((products, _)) = self.active_products(cx) else {
-            self.visible.clear();
-            self.alt_offers.clear();
-            return;
-        };
         let query = self.search.read(cx).value();
         let global_search_active = self.is_global_search_active(cx);
         let region = active_region(cx);
         let max_price_major = price_step_to_major(self.max_price_step, region);
-        let c = self.cache.read(cx);
-        let raw = filter_and_sort_deals(
-            products,
-            &DealQuery {
-                scope_tab: self.scope_tab,
-                selected_stores: &self.selected_stores,
-                hidden_stores: &self.hidden_stores,
-                sort: self.sort,
-                query: &query,
-                global_search_active,
-                hide_owned: self.hide_owned,
-                base_only: self.base_only,
-                historical_lows_only: self.historical_lows_only,
-                proton_only: self.proton_only,
-                max_price_major,
-                region,
-                owned: &self.owned,
-                watches: self.watch.entries(),
-                resolved_steam_ids: &c.resolved_steam_ids,
-                protondb: &c.protondb,
-            },
-        );
-        let (deduped, alt_offers) =
-            dedupe_cross_store(products, &raw, &c.resolved_steam_ids, region);
+        let computed = self.with_active_products(cx, |products, failed| {
+            let c = self.cache.read(cx);
+            let raw = filter_and_sort_deals(
+                products,
+                &DealQuery {
+                    scope_tab: self.scope_tab,
+                    selected_stores: &self.selected_stores,
+                    hidden_stores: &self.hidden_stores,
+                    sort: self.sort,
+                    query: &query,
+                    global_search_active,
+                    hide_owned: self.hide_owned,
+                    base_only: self.base_only,
+                    historical_lows_only: self.historical_lows_only,
+                    proton_only: self.proton_only,
+                    max_price_major,
+                    region,
+                    owned: &self.owned,
+                    watches: self.watch.entries(),
+                    resolved_steam_ids: &c.resolved_steam_ids,
+                    protondb: &c.protondb,
+                },
+            );
+            let (deduped, alt_offers) =
+                dedupe_cross_store(products, &raw, &c.resolved_steam_ids, region);
+            let available_stores = self.compute_available_stores(products);
+            let visible_products =
+                Self::collect_visible_products(&deduped, self.shown, &alt_offers, products);
+            let next_selected = if self.selected_deal_id.as_deref().is_some_and(|sel| {
+                deduped
+                    .iter()
+                    .any(|&i| products.get(i).is_some_and(|p| p.id == sel))
+            }) {
+                self.selected_deal_id.clone()
+            } else {
+                deduped
+                    .first()
+                    .and_then(|&i| products.get(i))
+                    .map(|p| p.id.clone())
+            };
+            (
+                deduped,
+                alt_offers,
+                available_stores,
+                visible_products,
+                products.is_empty(),
+                failed.to_vec(),
+                next_selected,
+            )
+        });
+        let Some((deduped, alt_offers, stores, visible_products, empty, failed, next_sel)) =
+            computed
+        else {
+            self.visible.clear();
+            self.alt_offers.clear();
+            self.cached_active_loaded = false;
+            self.cached_empty_products = true;
+            self.cached_failed.clear();
+            self.cached_available_stores.clear();
+            self.cached_visible_products.clear();
+            self.cached_shown = self.shown;
+            return;
+        };
         self.visible = deduped;
         self.alt_offers = alt_offers;
-        // Keep a valid selected deal for the right-hand comparison panel.
-        let still_visible = self
-            .selected_deal_id
-            .as_deref()
-            .is_some_and(|sel| self.visible.iter().any(|&i| products[i].id == sel));
-        if !still_visible {
-            self.selected_deal_id = self.visible.first().map(|&i| products[i].id.clone());
-        }
+        self.cached_active_loaded = true;
+        self.cached_empty_products = empty;
+        self.cached_failed = failed;
+        self.cached_available_stores = stores;
+        self.cached_visible_products = visible_products;
+        self.cached_shown = self.shown;
+        self.selected_deal_id = next_sel;
     }
 
     /// Trailing actions rendered in Row 1 of the Stores hub bar when Deals is active.
@@ -1467,7 +1553,7 @@ impl DealsSection {
         let lookups = {
             let c = self.cache.read(cx);
             let mut lookups = Vec::new();
-            if let Some((products, _)) = self.active_products(cx) {
+            self.with_active_products(cx, |products, _| {
                 for &ix in self.visible.iter().take(self.shown) {
                     if let Some(p) = products.get(ix)
                         && !c.enrichment_requested.contains(&p.id)
@@ -1484,7 +1570,7 @@ impl DealsSection {
                         });
                     }
                 }
-            }
+            });
             lookups
         };
         if !lookups.is_empty() {
@@ -1650,6 +1736,9 @@ impl Render for DealsSection {
         let search_loading = matches!(search_state, SearchState::Loading(_));
         let is_loading = matches!(state, DealsState::Loading);
 
+        if self.cached_active_loaded && self.cached_shown != self.shown {
+            self.rebuild_visible_products(cx);
+        }
         struct ActiveDealsSnapshot {
             visible_products: Vec<CatalogProduct>,
             selected_product: Option<CatalogProduct>,
@@ -1657,56 +1746,23 @@ impl Render for DealsSection {
             empty_products: bool,
             available_stores: Vec<(String, String)>,
         }
-        let active_snapshot = self.active_products(cx).map(|(products, failed)| {
-            let empty_products = products.is_empty();
-            let mut present_stores: HashMap<String, String> = HashMap::new();
-            for p in products {
-                let key = deal_store_key(p.store, p.store_name.as_deref());
-                present_stores
-                    .entry(key)
-                    .or_insert_with(|| store_short_label(p.store, p.store_name.as_deref()));
-            }
-            let mut available_stores: Vec<(String, String)> = Vec::new();
-            for &(k, lbl) in CANONICAL_DEAL_STORES {
-                if present_stores.remove(k).is_some()
-                    || self.selected_stores.contains(k)
-                    || store_key_hidden(&self.hidden_stores, k)
-                {
-                    available_stores.push((k.to_string(), lbl.to_string()));
-                }
-            }
-            let mut extras: Vec<(String, String)> = present_stores.into_iter().collect();
-            extras.sort_by(|a, b| a.1.cmp(&b.1));
-            available_stores.extend(extras);
-            for sel in &self.selected_stores {
-                if !available_stores.iter().any(|(k, _)| k == sel) {
-                    available_stores.push((sel.clone(), store_display_for_key(sel)));
-                }
-            }
-            let visible_products: Vec<CatalogProduct> = self
-                .visible
-                .iter()
-                .take(self.shown)
-                .filter_map(|&i| products.get(i))
-                .map(|raw| {
-                    self.alt_offers
-                        .get(&raw.id)
-                        .and_then(|v| v.first())
-                        .cloned()
-                        .unwrap_or_else(|| raw.clone())
-                })
-                .collect();
+        let active_snapshot = self.cached_active_loaded.then(|| {
             let selected_product = self
                 .selected_deal_id
                 .as_deref()
-                .and_then(|sel| visible_products.iter().find(|p| p.id == sel).cloned())
-                .or_else(|| visible_products.first().cloned());
+                .and_then(|sel| {
+                    self.cached_visible_products
+                        .iter()
+                        .find(|p| p.id == sel)
+                        .cloned()
+                })
+                .or_else(|| self.cached_visible_products.first().cloned());
             ActiveDealsSnapshot {
-                visible_products,
+                visible_products: self.cached_visible_products.clone(),
                 selected_product,
-                failed,
-                empty_products,
-                available_stores,
+                failed: self.cached_failed.clone(),
+                empty_products: self.cached_empty_products,
+                available_stores: self.cached_available_stores.clone(),
             }
         });
 

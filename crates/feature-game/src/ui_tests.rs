@@ -453,7 +453,7 @@ fn open_page_with_compat(
         // Keep the compatibility panel off the network.
         crate::install_hooks(
             crate::GameHooks::new().with_compatibility(Arc::new(move |_, _| {
-                gpui_kit::Task::ready(Ok(compat.clone()))
+                irori_ui::BackendTask::ready(Ok(compat.clone()))
             })),
             cx,
         );
@@ -1414,7 +1414,7 @@ fn more_actions_dropdown_stays_within_visible_bounds_below_trigger(cx: &mut Test
         crate::init(cx);
         crate::install_hooks(
             crate::GameHooks::new().with_compatibility(Arc::new(move |_, _| {
-                gpui_kit::Task::ready(Ok(crate::CompatibilityInfo::default()))
+                irori_ui::BackendTask::ready(Ok(crate::CompatibilityInfo::default()))
             })),
             cx,
         );
@@ -1653,7 +1653,7 @@ fn copy_switcher_remembers_the_selected_default_copy(cx: &mut TestAppContext) {
         crate::init(cx);
         crate::install_hooks(
             crate::GameHooks::new().with_compatibility(Arc::new(|_, _| {
-                gpui_kit::Task::ready(Ok(crate::CompatibilityInfo::default()))
+                irori_ui::BackendTask::ready(Ok(crate::CompatibilityInfo::default()))
             })),
             cx,
         );
@@ -1717,7 +1717,7 @@ fn viewer_mode_hides_hero_primary_and_keeps_rating(cx: &mut TestAppContext) {
         crate::init(cx);
         crate::install_hooks(
             crate::GameHooks::new().with_compatibility(Arc::new(|_, _| {
-                gpui_kit::Task::ready(Ok(crate::CompatibilityInfo::default()))
+                irori_ui::BackendTask::ready(Ok(crate::CompatibilityInfo::default()))
             })),
             cx,
         );
@@ -1861,7 +1861,7 @@ fn focus_install_setup_updates_after_sideload_executable_directory_change(cx: &m
         crate::init(cx);
         crate::install_hooks(
             crate::GameHooks::new().with_compatibility(Arc::new(move |_, _| {
-                gpui_kit::Task::ready(Ok(crate::CompatibilityInfo::default()))
+                irori_ui::BackendTask::ready(Ok(crate::CompatibilityInfo::default()))
             })),
             cx,
         );

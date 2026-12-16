@@ -7,6 +7,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use gpui_kit::{App, Global, Task};
 
+use crate::BackendTask;
 use crate::hooks::SteamCollectionsImportSummary;
 
 /// Selection of Steam favourites and manual collections to import or remove.
@@ -35,12 +36,18 @@ pub struct SteamCollectionsRemoveSummary {
 }
 
 pub type ImportSteamSelectedFn = Arc<
-    dyn Fn(SteamCollectionsSelection, &mut App) -> Task<Result<SteamCollectionsImportSummary>>
+    dyn Fn(
+            SteamCollectionsSelection,
+            &mut App,
+        ) -> BackendTask<Result<SteamCollectionsImportSummary>>
         + Send
         + Sync,
 >;
 pub type RemoveSteamImportedFn = Arc<
-    dyn Fn(SteamCollectionsSelection, &mut App) -> Task<Result<SteamCollectionsRemoveSummary>>
+    dyn Fn(
+            SteamCollectionsSelection,
+            &mut App,
+        ) -> BackendTask<Result<SteamCollectionsRemoveSummary>>
         + Send
         + Sync,
 >;
@@ -64,13 +71,13 @@ pub fn install(hooks: SteamCollectionsHooks, cx: &mut App) {
 pub fn import_steam_collections_selected(
     selection: SteamCollectionsSelection,
     cx: &mut App,
-) -> Task<Result<SteamCollectionsImportSummary>> {
+) -> BackendTask<Result<SteamCollectionsImportSummary>> {
     let f = cx
         .try_global::<SteamCollectionsHooks>()
         .and_then(|h| h.import_steam_selected.clone());
     match f {
         Some(f) => f(selection, cx),
-        None => Task::ready(Err(anyhow::anyhow!("Steam import is not available"))),
+        None => BackendTask::ready(Err(anyhow::anyhow!("Steam import is not available"))),
     }
 }
 
@@ -79,13 +86,13 @@ pub fn import_steam_collections_selected(
 pub fn remove_steam_collections(
     selection: SteamCollectionsSelection,
     cx: &mut App,
-) -> Task<Result<SteamCollectionsRemoveSummary>> {
+) -> BackendTask<Result<SteamCollectionsRemoveSummary>> {
     let f = cx
         .try_global::<SteamCollectionsHooks>()
         .and_then(|h| h.remove_steam_imported.clone());
     match f {
         Some(f) => f(selection, cx),
-        None => Task::ready(Err(anyhow::anyhow!("Steam removal is not available"))),
+        None => BackendTask::ready(Err(anyhow::anyhow!("Steam removal is not available"))),
     }
 }
 

@@ -57,22 +57,18 @@ pub fn has_cloud_gaming(membership: &Value) -> Option<bool> {
 /// The products the account can play in the cloud. Without a cloud-capable
 /// membership (`Some(false)`) there are none; with one, the fetched list
 /// wins. When the membership is unknown (`None`) or the fetch failed (`None`
-/// list), the previous library's set stays.
-pub fn cloud_playable(
+/// list), the `previous` library's set stays.
+pub fn cloud_playable<'a>(
     has_cloud: Option<bool>,
     fetched: Option<&[String]>,
-    previous: &BTreeMap<String, Entry>,
+    previous: impl IntoIterator<Item = &'a String>,
 ) -> HashSet<String> {
     if has_cloud == Some(false) {
         return HashSet::new();
     }
     match fetched.filter(|_| has_cloud == Some(true)) {
         Some(ids) => ids.iter().cloned().collect(),
-        None => previous
-            .iter()
-            .filter(|(_, entry)| entry.cloud)
-            .map(|(id, _)| id.clone())
-            .collect(),
+        None => previous.into_iter().cloned().collect(),
     }
 }
 
@@ -369,7 +365,8 @@ mod tests {
         fetched: Option<&[String]>,
         previous: &BTreeMap<String, Entry>,
     ) -> BTreeMap<String, Vec<String>> {
-        let cloud = cloud_playable(has_cloud_gaming(&membership), fetched, previous);
+        let kept = previous.iter().filter(|(_, e)| e.cloud).map(|(id, _)| id);
+        let cloud = cloud_playable(has_cloud_gaming(&membership), fetched, kept);
         ["9INCLOUD0000", "9PCONLY00000"]
             .into_iter()
             .map(|id| {

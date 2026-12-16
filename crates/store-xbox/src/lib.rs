@@ -55,7 +55,6 @@ use irori_core::{
     SettingsFn, SourceReason, SourceState, Store, StoreAccount, UpdateRequest, UserInfo,
     XboxProblem, XboxUnavailable,
 };
-use irori_msstore_api::catalog::Product;
 use irori_msstore_api::http::StoreApi;
 use irori_msstore_api::models::live::{DAProperty, ExchangeUserTokenOutcome};
 use irori_msstore_api::models::secrets::{LegacyToken, Token, User};
@@ -115,7 +114,12 @@ struct PendingLogin {
 
 #[derive(Default)]
 struct State {
-    library: LibraryCache,
+    /// Catalog `XboxTitleId` per product ID, avoiding keeping full `Product` trees in RAM.
+    title_ids: HashMap<String, u32>,
+    /// The page that streams each cloud-playable game, per product ID.
+    cloud_urls: HashMap<String, String>,
+    /// The library has games that come with Game Pass.
+    has_game_pass: bool,
     installed: BTreeMap<String, InstalledRecord>,
     games: Vec<Arc<GameInfo>>,
     by_app: HashMap<String, Arc<GameInfo>>,
@@ -128,25 +132,48 @@ struct State {
 }
 
 impl State {
-    fn recompose(&mut self) {
-        let mut games: Vec<Arc<GameInfo>> = Vec::new();
-        for (app, entry) in &self.library.entries {
-            let mut info = library::game_info(entry);
-            if let Some(record) = self.installed.get(app) {
-                info.is_installed = true;
-                info.install = Some(record.to_installed_info());
+    fn recompose_from(&mut self, cache: &LibraryCache) -> bool {
+        let mut title_ids = HashMap::with_capacity(cache.entries.len());
+        let mut cloud_urls = HashMap::new();
+        let mut games = Vec::with_capacity(cache.entries.len() + self.installed.len());
+        let reuse = |info: GameInfo| {
+            let eq = |p: &Arc<GameInfo>| {
+                serde_json::to_vec(p.as_ref()).ok() == serde_json::to_vec(&info).ok()
+            };
+            self.by_app
+                .get(&info.app_name)
+                .filter(|p| eq(p))
+                .cloned()
+                .unwrap_or_else(|| Arc::new(info))
+        };
+        for (app, entry) in &cache.entries {
+            if let Some(tid) = entry
+                .product
+                .xbox_title_id
+                .as_deref()
+                .and_then(|s| s.parse().ok())
+            {
+                title_ids.insert(app.clone(), tid);
             }
-            games.push(Arc::new(info));
+            if entry.cloud {
+                let url = library::cloud_play_url(&entry.product.product_id, &entry.product.title);
+                cloud_urls.insert(app.clone(), url);
+            }
+            let mut info = library::game_info(entry);
+            if let Some(rec) = self.installed.get(app) {
+                (info.is_installed, info.install) = (true, Some(rec.to_installed_info()));
+            }
+            games.push(reuse(info));
         }
-        for (app, record) in &self.installed {
-            if !self.library.entries.contains_key(app) {
-                games.push(Arc::new(
+        for (app, rec) in &self.installed {
+            if !cache.entries.contains_key(app) {
+                games.push(reuse(
                     GameInfo {
                         runner: Some(Runner::Xbox),
                         app_name: app.clone(),
-                        title: record.title.clone(),
+                        title: rec.title.clone(),
                         is_installed: true,
-                        install: Some(record.to_installed_info()),
+                        install: Some(rec.to_installed_info()),
                         installable: true,
                         platforms: vec![InstallPlatform::Windows],
                         ..Default::default()
@@ -155,11 +182,23 @@ impl State {
                 ));
             }
         }
-        self.by_app = games
-            .iter()
-            .map(|g| (g.app_name.clone(), g.clone()))
-            .collect();
-        self.games = games;
+        let changed = self.games.len() != games.len()
+            || self
+                .games
+                .iter()
+                .zip(&games)
+                .any(|(a, b)| !Arc::ptr_eq(a, b));
+        self.title_ids = title_ids;
+        self.cloud_urls = cloud_urls;
+        self.has_game_pass = cache.entries.values().any(|e| e.access == Access::GamePass);
+        if changed {
+            self.by_app = games
+                .iter()
+                .map(|g| (g.app_name.clone(), g.clone()))
+                .collect();
+            self.games = games;
+        }
+        changed
     }
 }
 
@@ -298,11 +337,15 @@ impl XboxStore {
         let mut installed = self.state.read().installed.clone();
         change(&mut installed);
         let (layout, snapshot) = (self.layout.clone(), installed.clone());
-        Self::blocking(move || records::save_installed(&layout, &snapshot)).await??;
+        let library = Self::blocking(move || -> Result<LibraryCache> {
+            records::save_installed(&layout, &snapshot)?;
+            Ok(records::load_library(&layout))
+        })
+        .await??;
         {
             let mut state = self.state.write();
             state.installed = installed;
-            state.recompose();
+            state.recompose_from(&library);
         }
         self.bus.emit(Event::LibraryChanged(Runner::Xbox));
         Ok(())
@@ -478,7 +521,7 @@ impl XboxStore {
         let cloud = library::cloud_playable(
             has_cloud,
             cloud_fetched.as_deref(),
-            &self.state.read().library.entries,
+            self.state.read().cloud_urls.keys(),
         );
         Ok(products
             .into_iter()
@@ -503,12 +546,7 @@ impl XboxStore {
     fn membership_gap(&self, membership: &serde_json::Value) -> Option<SourceReason> {
         let state = self.state.read();
         // Still missing since an earlier fetch dropped them from the library.
-        let expected = state.game_pass_missing.is_some()
-            || state
-                .library
-                .entries
-                .values()
-                .any(|e| e.access == Access::GamePass);
+        let expected = state.game_pass_missing.is_some() || state.has_game_pass;
         (membership["status"] == "unknown" && expected).then_some(SourceReason::GamePassMembership)
     }
 
@@ -534,15 +572,6 @@ impl XboxStore {
     /// The Xbox title of a game: its package's, else the catalog's.
     fn title_id(&self, app: &str) -> Option<u32> {
         title_id_in(&self.state.read(), app)
-    }
-
-    fn product(&self, app: &str) -> Option<Product> {
-        self.state
-            .read()
-            .library
-            .entries
-            .get(app)
-            .map(|e| e.product.clone())
     }
 
     /// The content ID to install for a product: the PC base game when the
@@ -807,9 +836,8 @@ impl Store for XboxStore {
         .await?;
         {
             let mut state = self.state.write();
-            state.library = library;
             state.installed = installed;
-            state.recompose();
+            state.recompose_from(&library);
         }
         // Reading the credentials may wait for the keyring: off the start.
         let tokens = self.tokens.clone();
@@ -865,8 +893,7 @@ impl Store for XboxStore {
             let mut state = self.state.write();
             state.store_user = None;
             state.player_user = None;
-            state.library = LibraryCache::default();
-            state.recompose();
+            state.recompose_from(&LibraryCache::default());
         }
         let layout = self.layout.clone();
         let _ = Self::blocking(move || std::fs::remove_file(layout.library_file())).await;
@@ -960,15 +987,20 @@ impl Store for XboxStore {
             }
         };
         let cache = LibraryCache { market, entries };
-        let (layout, saved) = (self.layout.clone(), cache.clone());
-        Self::blocking(move || records::save_library(&layout, &saved)).await??;
-        {
+        let layout = self.layout.clone();
+        let cache = Self::blocking(move || -> Result<LibraryCache> {
+            records::save_library(&layout, &cache)?;
+            Ok(cache)
+        })
+        .await??;
+        let changed = {
             let mut state = self.state.write();
-            state.library = cache;
             state.expired = false;
-            state.recompose();
+            state.recompose_from(&cache)
+        };
+        if changed {
+            self.bus.emit(Event::LibraryChanged(Runner::Xbox));
         }
-        self.bus.emit(Event::LibraryChanged(Runner::Xbox));
         Ok(())
     }
 
@@ -1004,13 +1036,9 @@ impl Store for XboxStore {
         }
         let state = self.state.read();
         Ok(state
-            .library
-            .entries
+            .cloud_urls
             .get(app_name)
-            .filter(|entry| entry.cloud)
-            .map(|entry| LaunchOption::Cloud {
-                url: library::cloud_play_url(&entry.product.product_id, &entry.product.title),
-            })
+            .map(|url| LaunchOption::Cloud { url: url.clone() })
             .into_iter()
             .collect())
     }
@@ -1018,9 +1046,15 @@ impl Store for XboxStore {
     async fn extra_info(&self, app_name: &str) -> Result<ExtraInfo> {
         let product = match self.api().product(app_name, &self.market()).await {
             Ok(Some(product)) => product,
-            _ => self
-                .product(app_name)
-                .with_context(|| format!("{app_name} is not in your Xbox library"))?,
+            _ => {
+                let (layout, app) = (self.layout.clone(), app_name.to_owned());
+                Self::blocking(move || records::load_library(&layout).entries.remove(&app))
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|e| e.product)
+                    .with_context(|| format!("{app_name} is not in your Xbox library"))?
+            }
         };
         let game = library::game_info(&Entry {
             product,
@@ -1566,17 +1600,7 @@ fn title_id_in(state: &State, app: &str) -> Option<u32> {
         .installed
         .get(app)
         .and_then(|r| r.title_id)
-        .or_else(|| {
-            state
-                .library
-                .entries
-                .get(app)?
-                .product
-                .xbox_title_id
-                .as_ref()?
-                .parse()
-                .ok()
-        })
+        .or_else(|| state.title_ids.get(app).copied())
 }
 
 /// An opaque key naming the account for the runtime's offline identity cache

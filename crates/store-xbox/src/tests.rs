@@ -65,7 +65,8 @@ fn an_unchecked_membership_leaves_a_game_pass_library_partial() {
     let unknown = serde_json::json!({"status": "unknown"});
     assert_eq!(store.membership_gap(&unknown), None);
 
-    store.state.write().library.entries.insert(
+    let mut library = LibraryCache::default();
+    library.entries.insert(
         "9AAAAAAAAAAA".into(),
         Entry {
             product: serde_json::from_value(serde_json::json!({"productId": "9AAAAAAAAAAA"}))
@@ -74,6 +75,7 @@ fn an_unchecked_membership_leaves_a_game_pass_library_partial() {
             cloud: false,
         },
     );
+    store.state.write().recompose_from(&library);
     let gap = store.membership_gap(&unknown);
     store.state.write().game_pass_missing = gap;
     assert_eq!(
@@ -84,7 +86,7 @@ fn an_unchecked_membership_leaves_a_game_pass_library_partial() {
         }
     );
     // The fetch that reported it also dropped those games.
-    store.state.write().library.entries.clear();
+    store.state.write().recompose_from(&LibraryCache::default());
     assert_eq!(store.membership_gap(&unknown), gap);
     assert_eq!(
         store.membership_gap(&serde_json::json!({"status": "expired"})),
