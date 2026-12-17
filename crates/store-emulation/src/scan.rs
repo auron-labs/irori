@@ -11,23 +11,26 @@
 //! modification time, so a rescan of a 10,000-file library only lists
 //! folders. Nothing here touches the network.
 
+mod disc;
 mod report;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wave3_tests;
 
+use disc::{cue_tracks, gdi_tracks, playlist_entries, write_playlist};
 pub use report::{FolderScanSummary, UnrecognizedReason};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use crate::report::FolderReport;
-use irori_engines::rom_names::{self as names, RomName};
 use irori_engines::systems::{self, System, dos_program, is_dos_program};
 use serde::{Deserialize, Serialize};
 use sha1::{Digest as _, Sha1};
+
+use crate::names::{self, RomName};
+use crate::report::FolderReport;
 
 /// Folder levels searched below a ROM folder.
 const MAX_DEPTH: usize = 8;
@@ -703,87 +706,4 @@ fn folder_game(system: &System, folder: &Path, top: &Path, root: &Path) -> Optio
         root: root.to_path_buf(),
         exo: None,
     })
-}
-
-/// Join a relative track/playlist reference onto `dir`, normalising `/` and
-/// `\` separators and dropping redundant `.` segments so lookups match paths
-/// produced by `read_dir` across platforms.
-fn join_owned_rel(dir: &Path, entry: &str) -> PathBuf {
-    let mut path = dir.to_path_buf();
-    for part in entry.split(['/', '\\']) {
-        if part.is_empty() || part == "." {
-            continue;
-        }
-        path.push(part);
-    }
-    path
-}
-
-/// Track files a cue sheet lists.
-fn cue_tracks(cue: &Path) -> Vec<PathBuf> {
-    let Ok(text) = std::fs::read_to_string(cue) else {
-        return Vec::new();
-    };
-    let dir = cue.parent().unwrap_or(Path::new("."));
-    text.lines()
-        .filter_map(|l| {
-            let l = l.trim();
-            let rest = l.strip_prefix("FILE ")?;
-            let name = match rest.strip_prefix('"') {
-                Some(r) => r.split('"').next()?,
-                None => rest.split_whitespace().next()?,
-            };
-            Some(join_owned_rel(dir, name))
-        })
-        .collect()
-}
-
-/// Track files a Dreamcast `.gdi` lists: after the track count, one line per
-/// track of `number start type sector-size file offset`, the file quoted when
-/// its name holds spaces.
-fn gdi_tracks(gdi: &Path) -> Vec<PathBuf> {
-    let Ok(text) = std::fs::read_to_string(gdi) else {
-        return Vec::new();
-    };
-    let dir = gdi.parent().unwrap_or(Path::new("."));
-    text.lines()
-        .skip(1)
-        .filter_map(|line| {
-            let mut rest = line.trim();
-            // Number, start sector, type and sector size come first.
-            for _ in 0..4 {
-                rest = rest.split_once(char::is_whitespace)?.1.trim_start();
-            }
-            let name = match rest.strip_prefix('"') {
-                Some(r) => r.split('"').next()?,
-                None => rest.split_whitespace().next()?,
-            };
-            (!name.is_empty()).then(|| join_owned_rel(dir, name))
-        })
-        .collect()
-}
-
-/// Files an `.m3u` playlist lists (stripping optional RetroArch `|label` suffixes).
-fn playlist_entries(m3u: &Path) -> Vec<PathBuf> {
-    let Ok(text) = std::fs::read_to_string(m3u) else {
-        return Vec::new();
-    };
-    let dir = m3u.parent().unwrap_or(Path::new("."));
-    text.lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| l.split('|').next().unwrap_or(l).trim())
-        .filter(|l| !l.is_empty())
-        .map(|l| join_owned_rel(dir, l))
-        .collect()
-}
-
-fn write_playlist(dir: &Path, app_name: &str, discs: &[PathBuf]) -> Option<PathBuf> {
-    std::fs::create_dir_all(dir).ok()?;
-    let path = dir.join(format!("{app_name}.m3u"));
-    let text: String = discs.iter().map(|d| format!("{}\n", d.display())).collect();
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-        irori_core::json_store::write_bytes(&path, text.as_bytes()).ok()?;
-    }
-    Some(path)
 }

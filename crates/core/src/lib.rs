@@ -77,7 +77,7 @@ pub use prefix_profiles::{
     ResolvedPrefixProfile, VerbValidationError,
 };
 pub use review_scores::ReviewScores;
-pub use runner::{GameId, InstallPlatform, Runner};
+pub use runner::{GameId, GameKey, InstallPlatform, Runner};
 pub use settings::*;
 pub use source_status::{
     ImportSource, SourceFix, SourceId, SourceReason, SourceState, SourceStatus, redact_detail,

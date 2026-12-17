@@ -5,6 +5,20 @@ use irori_core::GameInfo;
 
 use crate::{LibraryFile, RomEntry, State};
 
+/// Rebuild `cur.games` in place from `cur`'s scanned and manual entries and
+/// removals, without cloning the stored `RomEntry` lists.
+pub(crate) fn rebuild_games(cur: &mut State, build: impl FnMut(&RomEntry) -> Arc<GameInfo>) {
+    let mut seen: HashSet<&str> = HashSet::with_capacity(cur.entries.len() + cur.added.len());
+    let games = cur
+        .entries
+        .iter()
+        .chain(&cur.added)
+        .filter(|e| !cur.removed.contains(&e.path) && seen.insert(e.app_name.as_str()))
+        .map(build)
+        .collect();
+    cur.games = games;
+}
+
 /// Merge live in-memory edits into a startup disk load and update `cur`.
 pub(crate) fn apply(
     mut f: LibraryFile,
@@ -26,17 +40,8 @@ pub(crate) fn apply(
         f.removed.extend(cur.removed.iter().cloned());
         f.added.retain(|x| !f.removed.contains(&x.path));
     }
-    let mut seen = HashSet::new();
-    let keep = |e: &&RomEntry| !f.removed.contains(&e.path) && seen.insert(e.app_name.clone());
-    let games = f
-        .entries
-        .iter()
-        .chain(&f.added)
-        .filter(keep)
-        .map(build)
-        .collect();
     let folders = if merge && f.folders.is_empty() {
-        cur.folders.clone()
+        std::mem::take(&mut cur.folders)
     } else {
         f.folders
     };
@@ -45,6 +50,7 @@ pub(crate) fn apply(
         added: f.added,
         removed: f.removed,
         folders,
-        games,
+        games: Vec::new(),
     };
+    rebuild_games(cur, build);
 }
