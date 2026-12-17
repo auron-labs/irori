@@ -216,7 +216,6 @@ pub struct XboxStore {
     settings: SettingsFn,
     layout: Layout,
     tokens: TokenManager,
-    client: OnceLock<reqwest::Client>,
     api: OnceLock<StoreApi>,
     state: RwLock<State>,
     pending: Mutex<Option<PendingLogin>>,
@@ -245,7 +244,6 @@ impl XboxStore {
             bus,
             settings,
             api: OnceLock::new(),
-            client: OnceLock::new(),
             tokens,
             layout,
             state: RwLock::new(State::default()),
@@ -256,14 +254,8 @@ impl XboxStore {
         })
     }
 
-    pub(crate) fn client(&self) -> &reqwest::Client {
-        self.client.get_or_init(|| {
-            reqwest::Client::builder()
-                .connect_timeout(std::time::Duration::from_secs(10))
-                .timeout(std::time::Duration::from_secs(90))
-                .build()
-                .unwrap_or_default()
-        })
+    pub(crate) fn client(&self) -> reqwest::Client {
+        irori_core::http::client_with_timeout(std::time::Duration::from_secs(90))
     }
 
     fn enabled(&self) -> bool {
@@ -296,8 +288,7 @@ impl XboxStore {
 
     /// The display catalog and Store browsing, for the Store screen.
     pub fn api(&self) -> &StoreApi {
-        self.api
-            .get_or_init(|| StoreApi::new(self.client().clone()))
+        self.api.get_or_init(|| StoreApi::new(self.client()))
     }
 
     /// The account token store (the account service and social use it).
@@ -306,9 +297,7 @@ impl XboxStore {
     }
 
     async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T> {
-        irori_core::task::spawn_blocking(f)
-            .await
-            .context("a background task failed")
+        irori_core::store_helpers::blocking(f).await
     }
 
     fn read_users(&self) {
@@ -353,7 +342,7 @@ impl XboxStore {
 
     /// Register this device with Microsoft, or renew its sign-in.
     async fn ensure_device(&self) -> Result<()> {
-        irori_msstore_api::tokens::device::ensure_device_credentials(self.client(), &self.tokens)
+        irori_msstore_api::tokens::device::ensure_device_credentials(&self.client(), &self.tokens)
             .await
             .map_err(|e| anyhow::anyhow!("{e}"))
             .context("Could not register this device with Microsoft")
@@ -385,7 +374,7 @@ impl XboxStore {
             scopes.push(("http://Passport.NET/tb".to_string(), None));
         }
         irori_msstore_api::api::live::exchange_user_token(
-            self.client(),
+            &self.client(),
             user_token,
             prop.username.clone(),
             device,
@@ -580,7 +569,7 @@ impl XboxStore {
         &self,
         product_id: &str,
     ) -> Result<irori_msstore_api::ops::package_plan::Plan> {
-        irori_msstore_api::ops::package_plan::resolve(self.client(), product_id, &self.market())
+        irori_msstore_api::ops::package_plan::resolve(&self.client(), product_id, &self.market())
             .await
             .map_err(|e| anyhow::anyhow!("{e}"))
     }
@@ -588,7 +577,7 @@ impl XboxStore {
     /// The download address of a content ID's package.
     async fn package_url(&self, content_id: &str) -> Result<(String, String)> {
         let package = irori_msstore_api::ops::package::get_packages(
-            self.client(),
+            &self.client(),
             &self.tokens,
             content_id.to_string(),
         )
@@ -613,7 +602,7 @@ impl XboxStore {
         offline: bool,
     ) -> Result<([u8; 32], irori_msstore_api::ops::license::Grant)> {
         let grant = irori_msstore_api::ops::license::get_license(
-            self.client(),
+            &self.client(),
             &self.tokens,
             content_id.to_string(),
             self.market(),
@@ -696,12 +685,13 @@ impl XboxStore {
     }
 
     fn install_dir(&self, request: &InstallRequest, title: &str) -> PathBuf {
-        let base = if request.path.as_os_str().is_empty() {
-            irori_core::paths::expand_home(&(self.settings)().install_folder(Runner::Xbox))
-        } else {
-            irori_core::paths::expand_home(&request.path.to_string_lossy())
-        };
-        base.join(irori_core::paths::sanitize(title.trim()))
+        irori_core::store_helpers::resolve_install_dir(
+            request,
+            Runner::Xbox,
+            title,
+            title,
+            &(self.settings)(),
+        )
     }
 
     /// Read or change whether this device is the account's offline PC.
@@ -709,7 +699,7 @@ impl XboxStore {
     pub async fn offline_pc(&self, set: Option<bool>) -> Result<serde_json::Value> {
         self.ensure_device().await?;
         irori_msstore_api::ops::offline_pc::designation(
-            self.client(),
+            &self.client(),
             &self.tokens,
             set,
             Some(&self.layout.licenses_dir()),
@@ -754,7 +744,7 @@ impl XboxStore {
         let Token::Legacy(user) = snapshot.token() else {
             bail!("Sign in to Xbox first");
         };
-        let xsts = irori_msstore_api::api::xbox::run(self.client(), device, user, relying_party)
+        let xsts = irori_msstore_api::api::xbox::run(&self.client(), device, user, relying_party)
             .await
             .map_err(|e| match e {
                 irori_msstore_api::api::xbox::SessionError::Refused => {
@@ -1172,17 +1162,11 @@ impl Store for XboxStore {
     async fn uninstall(&self, app_name: &str, args: RemoveArgs) -> Result<()> {
         let record = self.require_record(app_name)?;
         if args.delete_files {
-            let dir = PathBuf::from(&record.install_path);
-            let app = (self.settings)();
-            Self::blocking(move || -> Result<()> {
-                if !dir.exists() {
-                    return Ok(());
-                }
-                irori_core::fs_guard::ensure_deletable(&dir, &app)?;
-                std::fs::remove_dir_all(&dir)
-                    .with_context(|| format!("Could not delete {}", dir.display()))
-            })
-            .await??;
+            irori_core::store_helpers::remove_dir_protected_async(
+                PathBuf::from(&record.install_path),
+                (self.settings)(),
+            )
+            .await?;
         }
         self.update_installed(|m| {
             m.remove(app_name);

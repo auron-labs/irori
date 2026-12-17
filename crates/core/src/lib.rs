@@ -45,6 +45,7 @@ pub mod settings;
 pub mod source_status;
 pub mod status;
 pub mod store;
+pub mod store_helpers;
 pub mod task;
 pub mod text;
 pub mod user_actions;

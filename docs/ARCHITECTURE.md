@@ -8,12 +8,12 @@ Directory names and Cargo package names differ; always pass the package name to 
 
 | Directory | Package | Role |
 | --- | --- | --- |
-| `crates/core` | `irori-core` | Domain types, settings schema, `Store` trait, events, paths, process/HTTP/JSON utilities, `fs_guard` |
+| `crates/core` | `irori-core` | Domain types, settings schema, `Store` trait, events, paths, process/HTTP/JSON utilities, `fs_guard`, record and size helpers the stores share (`store_helpers.rs`) |
 | `crates/secrets` | `irori-secrets` | AES-256-GCM encrypted login files keyed in the system keyring |
 | `crates/runtime` | `irori-runtime` | Wine/Proton/CrossOver/GPTK discovery and downloads, prefixes, DXVK/VKD3D, umu, launch environment, Linux bubblewrap and Windows `irori-sandbox` sandboxing (`sandbox.rs`) |
 | `crates/engines` | `irori-engines` | Emulators ("engines"): manifests, discovery, managed versions, RetroArch cores, BIOS index, launch commands, ROM name parsing (`rom_names.rs`) |
 | `crates/scripts` | `irori-scripts` | Lutris install scripts: typed parser, validation, variables, consent plan, confined executor with rollback, `ScriptHost` trait, lutris.net client, Wine build matching |
-| `crates/depot` | `irori-depot` | Parallel chunked download engine with resume, verification, delta updates, and `test-server` feature |
+| `crates/depot` | `irori-depot` | Parallel chunked download engine with resume, verification, delta updates, archive extraction (`archive.rs`), and `test-server` feature |
 | `crates/epic` | `irori-epic-api` | Epic protocol (port of legendary): auth, library, manifests, cloud saves, launch parameters |
 | `crates/gog` | `irori-gog-api` | GOG protocol (port of gogdl): auth, content system, depots, Linux installers, saves |
 | `crates/amazon` | `irori-amazon-api` | Amazon Games protocol (port of nile): device sign-in, library, signed manifests |
@@ -80,15 +80,16 @@ Never add a dependency pointing upward:
 irori-secrets                     (zero internal deps; usable by protocol crates)
 irori-launchers-data              (zero internal deps)
 irori-core                        (zero internal deps)
-  |- irori-depot, irori-runtime, irori-extras
+  |- irori-depot, irori-extras
+  |- irori-runtime   (core, depot)
   |- irori-engines   (core, runtime, depot)
   |- irori-scripts   (core, runtime, depot; no store or UI knowledge)
   |- irori-mods      (core, depot; no store or UI knowledge)
-  |- irori-reshade   (core, runtime; no store or UI knowledge)
-  |- irori-app-update (core, runtime; update checker, package-manager handoff, self-updater)
-  |- irori-ludusavi  (core, runtime; Ludusavi CLI client, mapping, restore, undo)
+  |- irori-reshade   (core, runtime, depot; no store or UI knowledge)
+  |- irori-app-update (core, runtime, depot; update checker, package-manager handoff, self-updater)
+  |- irori-ludusavi  (core, runtime, depot; Ludusavi CLI client, mapping, restore, undo)
   |- irori-sunshine  (core, runtime; Sunshine/Apollo host detection, TOFU TLS client, sync plan)
-  |- irori-web-downloads (core, runtime; HTTP probing, torrent/magnet parsing, aria2c RPC/discovery)
+  |- irori-web-downloads (core, runtime, depot; HTTP probing, torrent/magnet parsing, aria2c RPC/discovery)
   |- irori-file-achievements (core, irori-steam-api; Steam API emulator unlock discovery and parsing)
   |- irori-sync (core; folder/WebDAV/rclone sync transports and generic LWW register CRDTs)
   |- irori-troubleshoot (extras; safe PE import reader, log analysis, and launch fix recommendations)

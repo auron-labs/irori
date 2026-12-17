@@ -5182,6 +5182,7 @@ name = "irori-depot"
 version = "1.6.7"
 dependencies = [
  "anyhow",
+ "bzip2",
  "flate2",
  "fs4",
  "futures",
@@ -5192,14 +5193,19 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sevenz-rust2",
  "sha1 0.10.7",
  "sha2 0.10.9",
  "sha3 0.10.9",
+ "tar",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "tracing",
+ "xz2",
+ "zip",
+ "zstd",
 ]
 
 [[package]]
@@ -5404,8 +5410,6 @@ version = "1.6.7"
 dependencies = [
  "anyhow",
  "async-trait",
- "bzip2",
- "flate2",
  "fs4",
  "futures",
  "irori-core",
@@ -5418,12 +5422,10 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "tar",
  "tempfile",
  "time",
  "tokio",
  "tracing",
- "xz2",
  "zip",
 ]
 
@@ -5515,7 +5517,6 @@ version = "1.6.7"
 dependencies = [
  "anyhow",
  "async-trait",
- "bzip2",
  "flate2",
  "fs4",
  "futures",
@@ -5533,7 +5534,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
- "xz2",
  "zip",
 ]
 
@@ -5692,7 +5692,6 @@ dependencies = [
  "roxmltree 0.21.1",
  "serde",
  "serde_json",
- "sevenz-rust2",
  "tempfile",
  "tokio",
  "tracing",
@@ -5775,7 +5774,6 @@ dependencies = [
  "irori-psn-api",
  "irori-secrets",
  "parking_lot",
- "reqwest",
  "serde",
  "tempfile",
  "time",
@@ -5805,8 +5803,6 @@ version = "1.6.7"
 dependencies = [
  "anyhow",
  "async-trait",
- "bzip2",
- "flate2",
  "fs4",
  "futures",
  "irori-core",
@@ -5820,14 +5816,11 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "tar",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
- "xz2",
  "zip",
- "zstd",
 ]
 
 [[package]]
@@ -5857,7 +5850,6 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "sevenz-rust2",
  "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
@@ -5937,12 +5929,12 @@ version = "1.6.7"
 dependencies = [
  "anyhow",
  "async-trait",
- "bzip2",
  "dirs 6.0.0",
  "flate2",
  "futures",
  "hex",
  "irori-core",
+ "irori-depot",
  "once_cell",
  "open",
  "parking_lot",
@@ -5969,7 +5961,6 @@ version = "1.6.7"
 dependencies = [
  "anyhow",
  "async-trait",
- "bzip2",
  "flate2",
  "futures",
  "hex",
@@ -5989,9 +5980,7 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
- "xz2",
  "zip",
- "zstd",
 ]
 
 [[package]]
@@ -6375,9 +6364,7 @@ dependencies = [
  "tracing",
  "url",
  "which 8.0.6",
- "xz2",
  "zip",
- "zstd",
 ]
 
 [[package]]

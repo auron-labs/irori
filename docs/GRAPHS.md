@@ -94,9 +94,14 @@ flowchart TD
     Depot --> Protocols
 
     Core --> Domain
+    Depot --> Runtime
     Depot --> Engines
     Depot --> Scripts
     Depot --> Mods
+    Depot --> Reshade
+    Depot --> AppUpdate
+    Depot --> Ludusavi
+    Depot --> WebDownloads
     Runtime --> Engines
     Runtime --> Scripts
     Runtime --> Reshade
