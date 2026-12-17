@@ -238,28 +238,35 @@ pub async fn launch_plan(
     .await
     .context("checking BIOS files stopped")??;
 
-    // RetroArch cores are small: fetch a missing one on the way. A state
-    // only loads in the core that made it.
+    // RetroArch cores are small: fetch a missing one on the way, unless the
+    // RetroArch in use already has it in its own cores folder. A state only
+    // loads in the core that made it.
     let core_choice =
         crate::launch::core_for(choice.core.as_deref(), request.state.as_ref()).map(str::to_string);
-    if let Some(core) = &core_choice
-        && crate::retroarch::installed_core(core).is_none()
-    {
-        (ctx.step)("Installing the emulator core");
-        let installed = crate::retroarch::install_core(core, ctx).await;
-        if !matches!(installed, Ok(Some(_))) {
-            let missing = EngineMissing {
-                engine: manifest.id.clone(),
-                name: manifest.name.clone(),
-                core: Some(core.clone()),
-                pinned: None,
-            };
-            return Err(match installed {
-                Err(e) => anyhow::Error::new(missing).context(format!("{e:#}")),
-                _ => missing.into(),
-            });
+    if let Some(core) = &core_choice {
+        let (name, used) = (core.clone(), installation.clone());
+        let missing_core = irori_core::task::spawn_blocking(move || {
+            crate::retroarch::core_for(&name, &used).is_none()
+        })
+        .await
+        .context("checking emulator core stopped")?;
+        if missing_core {
+            (ctx.step)("Installing the emulator core");
+            let installed = crate::retroarch::install_core(core, ctx).await;
+            if !matches!(installed, Ok(Some(_))) {
+                let missing = EngineMissing {
+                    engine: manifest.id.clone(),
+                    name: manifest.name.clone(),
+                    core: Some(core.clone()),
+                    pinned: None,
+                };
+                return Err(match installed {
+                    Err(e) => anyhow::Error::new(missing).context(format!("{e:#}")),
+                    _ => missing.into(),
+                });
+            }
+            bus.emit(Event::EnginesChanged);
         }
-        bus.emit(Event::EnginesChanged);
     }
 
     let (m, values_set) = (

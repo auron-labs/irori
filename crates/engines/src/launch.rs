@@ -332,44 +332,42 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
         EngineKind::Retroarch => {
             let core = core.context("RetroArch needs a core for this system")?;
             let core_path =
-                crate::retroarch::installed_core(core).ok_or_else(|| EngineMissing {
+                crate::retroarch::core_for(core, installation).ok_or_else(|| EngineMissing {
                     engine: manifest.id.clone(),
                     name: manifest.name.clone(),
                     core: Some(core.to_string()),
                     pinned: None,
                 })?;
-            let report = crate::bios::link_with_layout(
-                system,
-                bios,
-                &crate::dirs::system(),
-                &manifest.bios_layout,
-            )?;
-            let config = home.join("retroarch.cfg");
-            let settings = crate::retroarch::managed_settings(values);
-            if own_settings {
-                // Only what Irori must decide: where BIOS files and cores are.
-                let essentials: Vec<_> = settings
-                    .into_iter()
-                    .filter(|(k, _)| matches!(*k, "system_directory" | "libretro_directory"))
-                    .collect();
-                let append = home.join("irori-append.cfg");
-                crate::retroarch::write_config(&append, &essentials)?;
-                args.extend(["--appendconfig".into(), append.into_os_string()]);
+            let use_own_config = own_settings && crate::retroarch::is_users_own(installation);
+            let report = if use_own_config {
+                crate::bios::LinkReport::default()
             } else {
-                let mut settings = settings;
-                let look = crate::look::chosen(values).map(|look| {
-                    crate::retroarch::look::for_launch(look, installation, values, &config)
-                });
-                if let Some(look) = &look {
-                    settings.extend(look.settings.iter().cloned());
+                crate::bios::link_with_layout(
+                    system,
+                    bios,
+                    &crate::dirs::system(),
+                    &manifest.bios_layout,
+                )?
+            };
+            args.extend(crate::retroarch::config_args(
+                installation,
+                values,
+                own_settings,
+                &home,
+                report.linked == 0,
+            )?);
+            let config = home.join("retroarch.cfg");
+            if !own_settings {
+                if let Some(look) = crate::look::chosen(values) {
+                    let look =
+                        crate::retroarch::look::for_launch(look, installation, values, &config);
+                    crate::retroarch::write_config(&config, &look.settings)?;
+                    if let Some(shader) = look.shader {
+                        args.extend(["--set-shader".into(), shader.into_os_string()]);
+                    }
                 }
-                crate::retroarch::write_config(&config, &settings)?;
                 if let Some(core) = manifest.core(core) {
                     crate::retroarch::write_core_options(core)?;
-                }
-                args.extend(["--config".into(), config.clone().into_os_string()]);
-                if let Some(shader) = look.and_then(|look| look.shader) {
-                    args.extend(["--set-shader".into(), shader.into_os_string()]);
                 }
             }
             args.extend(["-L".into(), core_path.clone().into_os_string()]);
