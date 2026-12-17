@@ -18,7 +18,6 @@
   "crates/feature-bigpicture/src/view/mod.rs": 2108,
   "crates/feature-game/src/install/sections.rs": 1109,
   "crates/feature-game/src/ops.rs": 828,
-  "crates/feature-game/src/page/achievements.rs": 1611,
   "crates/feature-game/src/page/hero.rs": 1275,
   "crates/feature-game/src/page/mod.rs": 1154,
   "crates/feature-game/src/page/timeline.rs": 1216,

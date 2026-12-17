@@ -55,6 +55,7 @@ use gpui_kit::{
     App, AppContext as _, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, Hsla,
     InteractiveElement as _, IntoElement, MouseButton, ParentElement, Pixels, Render, ScrollHandle,
     SharedString, StatefulInteractiveElement as _, Styled, Subscription, Window, canvas, div, px,
+    rems,
 };
 use irori_core::{Achievement, ExtraInfo, GameId, GameInfo, LaunchOption};
 use irori_services::LaunchParams;
@@ -219,6 +220,7 @@ pub struct GamePage {
     news_show_all: bool,
     news_video: Entity<irori_ui::rich_text::NewsVideoHost>,
     achievement_filter: AchievementFilter,
+    achievement_rarity: Option<achievements::RarityTier>,
     achievement_sort: achievements::AchievementSort,
     /// The achievements list's search.
     achievement_query: Entity<InputState>,
@@ -270,8 +272,7 @@ pub struct GamePage {
     /// change.
     possible_copies: Vec<Arc<GameInfo>>,
     tab: InfoTab,
-    /// Whether the user picked `tab`. Until they do, the page shows the
-    /// leftmost tab, which changes as achievements, DLC and the rest load.
+    pending_tab: Option<InfoTab>,
     tab_chosen: bool,
     launch_pending: bool,
     /// Commands in flight, keyed by command name (for loading states).
@@ -290,7 +291,6 @@ pub struct GamePage {
     /// Where the primary action ends in the scrolled content, measured each
     /// frame; past it the sticky bar shows.
     header_height: Rc<Cell<Pixels>>,
-    tabs_top: Rc<Cell<Pixels>>,
     /// Width of the page, measured each frame; layouts that adapt to the
     /// window (header, screenshot grid) read it.
     page_width: Rc<Cell<Pixels>>,
@@ -433,6 +433,11 @@ impl GamePage {
             });
         let news_video = cx.new(irori_ui::rich_text::NewsVideoHost::new);
         subscriptions.push(cx.observe(&news_video, |_, _, cx| cx.notify()));
+        let pending_tab = if panel.is_none() {
+            info::take_pending_tab(&id, cx)
+        } else {
+            None
+        };
         let mut this = Self {
             id,
             panel,
@@ -447,6 +452,7 @@ impl GamePage {
             news_show_all: false,
             news_video,
             achievement_filter: AchievementFilter::All,
+            achievement_rarity: None,
             achievement_sort: achievements::AchievementSort::default(),
             achievement_query,
             journal_query,
@@ -473,6 +479,7 @@ impl GamePage {
             measured_size: None,
             possible_copies: Vec::new(),
             tab: InfoTab::About,
+            pending_tab,
             tab_chosen: false,
             launch_pending: false,
             pending: HashSet::new(),
@@ -485,7 +492,6 @@ impl GamePage {
             bundled_dismissed: false,
             scroll: ScrollHandle::new(),
             header_height: Rc::new(Cell::new(px(0.))),
-            tabs_top: Rc::new(Cell::new(px(0.))),
             page_width: Rc::new(Cell::new(px(0.))),
             more_anchor_bottom: Rc::new(Cell::new(None)),
             about_height: Rc::new(Cell::new(None)),
@@ -654,9 +660,13 @@ impl GamePage {
             let result = task.await;
             let _ = this.update(cx, |this, cx| {
                 this.achievements = Load::from_result(result);
-                // `render_body` falls back to the first tab there is.
-                if this.tab == InfoTab::Achievements && !this.has_achievements() {
-                    this.tab = InfoTab::About;
+                if !this.has_achievements() {
+                    if this.tab == InfoTab::Achievements {
+                        this.tab = InfoTab::About;
+                    }
+                    if this.pending_tab == Some(InfoTab::Achievements) {
+                        this.pending_tab = None;
+                    }
                 }
                 cx.notify();
             });
@@ -936,11 +946,15 @@ impl GamePage {
     }
 
     pub(super) fn select_tab(&mut self, tab: InfoTab, window: &mut Window, cx: &mut Context<Self>) {
+        self.pending_tab = None;
         self.tab_chosen = true;
         if self.tab == tab {
             return;
         }
         self.tab = tab;
+        if self.panel.is_none() {
+            window.focus(&self.focus, cx);
+        }
         self.load_tab_data(tab, window, cx);
         cx.notify();
     }
@@ -1027,7 +1041,9 @@ impl Render for GamePage {
                 ArtBackdrop::new(Some(a.to_owned()))
                     .radius(px(0.))
                     .panel_backed()
-                    .strength(0.85)
+                    .strength(0.90)
+                    .dim(0.08)
+                    .radius(rems(0.85))
                     .image_cache(&self.image_cache)
             });
             return base
@@ -1058,6 +1074,8 @@ impl Render for GamePage {
         let backdrop = (self.panel.is_none() && !reduce_t).then(|| {
             ArtBackdrop::new(art)
                 .panel_backed()
+                .strength(0.95)
+                .dim(0.08)
                 .image_cache(&self.image_cache)
         });
         let header = self.render_header(&game, window, cx);

@@ -288,7 +288,7 @@ the achievement. Unlocked achievements and hidden ones the user has not revealed
 get no link, so nothing is spoiled. The link appears on hover and keyboard
 focus; Irori never fetches the search itself.
 
-- Paths: `crates/extras/src/web_images.rs`, `crates/feature-game/src/page/achievements.rs`, `crates/feature-game/locales/`, `SECURITY.md`, `docs/FEATURES.md`.
+- Paths: `crates/extras/src/web_images.rs`, `crates/feature-game/src/page/achievements/`, `crates/feature-game/locales/`, `SECURITY.md`, `docs/FEATURES.md`.
 - Check: `cargo test --locked -p irori-extras achievement_guide_url_searches_game_and_achievement`; `xvfb-run -a cargo test --locked -p irori-game -- guide` on Linux.
 - Upstream changes: port achievements layout, filter and reveal changes. Keep the link limited to visible locked achievements, opened only in the browser, keyboard-reachable and labelled. Keep the `SECURITY.md` DuckDuckGo note when upstream edits web-search domains.
 - Local commits: `2cf5a9f1`, `53e3da5a`.
