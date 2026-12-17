@@ -20,11 +20,11 @@ use gpui_kit::{
 };
 use irori_core::{GameId, GameInfo, RemoveArgs, Runner};
 use irori_services::Backend;
-use irori_ui::i18n::{t, t_args};
+use irori_ui::i18n::t;
 use irori_ui::{backend, models};
 
 use super::LibraryView;
-use super::bulk::{LISTED, counted};
+use super::bulk::{count_title, counted, listed_games_block, notify_failed_one};
 
 /// What removing the picked games would do.
 #[derive(Debug, Clone, Default)]
@@ -114,45 +114,62 @@ pub(crate) fn set_active_library(view: WeakEntity<LibraryView>, cx: &mut App) {
 
 /// The games the library view shows now, in its order, once one exists.
 pub(crate) fn shown_games(cx: &App) -> Option<Arc<[Arc<GameInfo>]>> {
-    let view = cx.try_global::<ActiveLibrary>()?.0.upgrade()?;
-    Some(view.read(cx).visible_games())
+    Some(active_library(cx)?.read(cx).visible_games())
 }
 
 /// Whether the active library view found `id`'s installed files missing.
 pub(crate) fn is_game_unavailable(id: &GameId, cx: &App) -> bool {
-    let Some(view) = active_library(cx) else {
-        return false;
-    };
-    view.read(cx).availability.missing().contains(id)
+    active_library(cx).is_some_and(|v| v.read(cx).availability.missing().contains(id))
 }
 
 /// How many picked games "Remove from library" would take out, while the
 /// library is in selection mode with any.
 pub fn removable_picks(cx: &App) -> Option<usize> {
-    let view = cx.try_global::<ActiveLibrary>()?.0.upgrade()?;
+    let view = active_library(cx)?;
     let view = view.read(cx);
-    if !view.selection.is_active() {
-        return None;
-    }
-    let count = view.removal_plan(cx).remove.len();
+    let count = view
+        .selection
+        .is_active()
+        .then(|| view.removal_plan(cx).remove.len())?;
     (count > 0).then_some(count)
 }
 
 /// Ask to remove the picked games from the library (the palette's command).
 pub fn remove_picked_from_library(window: &mut Window, cx: &mut App) {
-    let Some(view) = cx.try_global::<ActiveLibrary>().and_then(|a| a.0.upgrade()) else {
-        return;
-    };
-    view.update(cx, |this, cx| this.remove_picked(window, cx));
+    if let Some(view) = active_library(cx) {
+        view.update(cx, |this, cx| this.remove_picked(window, cx));
+    }
 }
 
 impl LibraryView {
-    /// What removing the picked games would do.
-    pub(super) fn removal_plan(&self, cx: &App) -> RemovalPlan {
+    fn plan_for(&self, games: &[Arc<GameInfo>], cx: &App) -> RemovalPlan {
         let statuses = models(cx).statuses.read(cx);
-        plan_removal(&self.selection.games(&self.frame.games), |id| {
+        plan_removal(games, |id| {
             self.launching.contains(id) || statuses.kind(id).is_some_and(|k| k.is_busy())
         })
+    }
+
+    /// What removing the picked games would do.
+    pub(super) fn removal_plan(&self, cx: &App) -> RemovalPlan {
+        self.plan_for(&self.selection.games(&self.frame.games), cx)
+    }
+
+    fn run_plan_or_report(
+        &mut self,
+        plan: RemovalPlan,
+        propagate_if_empty: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if plan.remove.is_empty() {
+            if plan.stores + plan.busy > 0 {
+                report_left(&plan, window, cx);
+            } else if propagate_if_empty {
+                cx.propagate();
+            }
+            return;
+        }
+        self.confirm_remove(plan, window, cx);
     }
 
     /// Delete, the context menu and the palette: the picked games, or the
@@ -162,21 +179,15 @@ impl LibraryView {
         let plan = if self.selection.is_active() {
             self.removal_plan(cx)
         } else {
-            let focused = self.focused.as_ref().and_then(|id| self.game(id, cx));
-            let statuses = models(cx).statuses.read(cx);
-            plan_removal(&focused.into_iter().collect::<Vec<_>>(), |id| {
-                self.launching.contains(id) || statuses.kind(id).is_some_and(|k| k.is_busy())
-            })
+            let focused: Vec<_> = self
+                .focused
+                .as_ref()
+                .and_then(|id| self.game(id, cx))
+                .into_iter()
+                .collect();
+            self.plan_for(&focused, cx)
         };
-        if plan.remove.is_empty() {
-            if plan.stores + plan.busy > 0 {
-                report_left(&plan, window, cx);
-            } else {
-                cx.propagate();
-            }
-            return;
-        }
-        self.confirm_remove(plan, window, cx);
+        self.run_plan_or_report(plan, true, window, cx);
     }
 
     /// Ask once, naming the count, then remove.
@@ -186,18 +197,11 @@ impl LibraryView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let count = plan.remove.len();
-        let heading = if count == 1 {
-            t_args(
-                "library.bulk.remove_title_one",
-                &[("title", &plan.remove[0].title)],
-            )
-        } else {
-            t_args(
-                "library.bulk.remove_title_other",
-                &[("count", &count.to_string())],
-            )
-        };
+        let heading = count_title(
+            "library.bulk.remove_title_one",
+            "library.bulk.remove_title_other",
+            &plan.remove,
+        );
         let options = cx.new(|_| RemoveOptions {
             plan: plan.clone(),
             delete_files: false,
@@ -237,29 +241,11 @@ struct RemoveOptions {
 impl Render for RemoveOptions {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
-        let count = self.plan.remove.len();
-        let more = (count > LISTED).then(|| {
-            t_args(
-                "library.bulk.and_more",
-                &[("count", &(count - LISTED).to_string())],
-            )
-            .to_string()
-        });
         let left = left_lines(&self.plan);
         v_flex()
             .gap_3()
             .child(div().text_sm().child(t("library.bulk.remove_description")))
-            .child(
-                v_flex().gap_1().text_sm().text_color(muted).children(
-                    self.plan
-                        .remove
-                        .iter()
-                        .take(LISTED)
-                        .map(|g| g.title.clone())
-                        .chain(more)
-                        .map(|l| div().truncate().child(l)),
-                ),
-            )
+            .child(listed_games_block(&self.plan.remove, cx))
             .children(
                 left.into_iter()
                     .map(|l| div().text_xs().text_color(muted).child(l)),
@@ -345,11 +331,7 @@ fn run_removal(plan: RemovalPlan, delete_files: bool, window: &mut Window, cx: &
                 }
                 report_left(&plan, window, cx);
                 for (title, error) in outcome.failed {
-                    window.push_notification(
-                        Notification::error(error)
-                            .title(t_args("library.bulk.remove_failed", &[("title", &title)])),
-                        cx,
-                    );
+                    notify_failed_one(&title, error, "library.bulk.remove_failed", window, cx);
                 }
             });
         })
