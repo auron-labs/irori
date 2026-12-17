@@ -1,7 +1,7 @@
 //! GG.deals API key setup and connection dialog for `Stores -> Deals`.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::link::Link;
@@ -20,7 +20,23 @@ use irori_ui::surface::{icon_halo, surface_inset};
 
 use crate::common::{capsule_input, notify_error, notify_success};
 
-use super::{DealsCache, open_external_url, tonal_button_variant};
+use super::{DealsCache, open_external_url};
+
+fn tonal_button_variant(tone: Hsla, cx: &App) -> ButtonCustomVariant {
+    let theme = cx.theme();
+    let fg = legible(
+        tone,
+        &[theme.background, theme.secondary, theme.popover],
+        TEXT_CONTRAST,
+        cx,
+    );
+    ButtonCustomVariant::new(cx)
+        .color(tone.opacity(0.16))
+        .foreground(fg)
+        .hover(tone.opacity(0.24))
+        .active(tone.opacity(0.30))
+        .shadow(false)
+}
 
 fn step_number_badge(step: &'static str, cx: &App) -> AnyElement {
     let theme = cx.theme();

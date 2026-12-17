@@ -61,7 +61,7 @@ Task: Split a 1,900-line GPUI panel `crates/feature-settings/src/hud/panel.rs` i
    mod tests;
    ```
 2. Keep `pub enum HudPanelScope` and `pub struct HudPanel` exported from `panel.rs`; mark fields accessed by `sections*.rs` as `pub(super)`.
-3. Move pure preset/config helpers into `panel/helpers.rs`, cached `SharedString` label builders into `panel/labels.rs`, section renderers into `panel/sections*.rs`, and existing unit tests into `panel/tests.rs`.
+3. Move pure preset/config helpers into `panel/helpers.rs`, section renderers into `panel/sections*.rs`, and existing unit tests into `panel/tests.rs`.
 4. Verify with:
    - `cargo clippy --locked -p irori-settings --all-targets --profile ci -- -D warnings`
    - `xvfb-run -a cargo test --locked -p irori-settings --profile ci`

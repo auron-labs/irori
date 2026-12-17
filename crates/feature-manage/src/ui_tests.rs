@@ -144,7 +144,7 @@ pub(crate) fn setup(cx: &mut TestAppContext) {
     setup_with(cx, Vec::new);
 }
 
-fn setup_with(cx: &mut TestAppContext, stores: impl FnOnce() -> Vec<DynStore>) {
+pub(crate) fn setup_with(cx: &mut TestAppContext, stores: impl FnOnce() -> Vec<DynStore>) {
     setup_with_bus(cx, |_, _| stores());
 }
 

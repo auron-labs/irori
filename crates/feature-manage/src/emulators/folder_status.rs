@@ -17,7 +17,7 @@ use irori_ui::source_problems::{choose_folder, fix_label, folder_message};
 use irori_ui::{backend, models};
 
 use super::EmulatorsView;
-use super::ui::muted_xs;
+use crate::common::muted_xs;
 use crate::common::{card, notify_error};
 
 impl EmulatorsView {
