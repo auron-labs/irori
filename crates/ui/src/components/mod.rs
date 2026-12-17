@@ -1,14 +1,17 @@
 //! Domain-aware components shared by feature crates.
 
+pub mod action_button;
 mod backdrop;
 mod brand;
 mod capsule_tabs;
 mod clip;
 pub mod color_wheel;
 mod cover;
+pub mod dialog_helpers;
 mod drag;
 mod empty;
 pub mod fomod;
+pub mod form_controls;
 pub mod match_dialog;
 pub mod modal_shell;
 mod page;
@@ -17,10 +20,12 @@ pub mod section_card;
 pub mod setting_row;
 mod source_warning;
 mod status;
+pub mod status_card;
 mod store_badge;
 mod store_logo;
 mod system_logo;
 
+pub use action_button::{CapsuleBtn, CapsuleBtnVariant};
 pub use backdrop::{
     ArtBackdrop, BackdropInk, library_backdrop, library_backdrop_url, strongest_legible_weight,
 };
@@ -36,10 +41,17 @@ pub use cover::{
     art_img_path, art_is_fresh, art_is_fresh_cover, art_loading, art_missing, cover_art_for,
     cover_radius, missing_art_fill, physical_width, program_icon_cover, program_icon_img,
 };
+pub use dialog_helpers::{
+    ModalBodyFn, ModalFooterFn, ModalShellSpec, clamped_modal_height, close_modal_button,
+    modal_footer, open_modal_shell,
+};
 pub use drag::DraggedItem;
 pub use empty::EmptyState;
 pub use fomod::{
     FomodCallbacks, FomodDoneFn, FomodErrFn, FomodLabels, FomodStepLabelFn, open_fomod_dialog,
+};
+pub use form_controls::{
+    SegmentSelectFn, SegmentSpec, ToggleFn, input_row, segmented_rail, select_row, switch_row,
 };
 pub use match_dialog::{
     MatchAfterSaveFn, MatchCandidate, MatchDialogLabels, MatchDialogSpec, MatchSaveFn,
@@ -58,6 +70,7 @@ pub use setting_row::{
 };
 pub use source_warning::source_warning;
 pub use status::{ProgressSummary, progress_text};
+pub use status_card::{HeroStatusCard, inline_empty_state, key_value_row};
 pub use store_badge::{BadgeMark, BadgeRow, MAX_BADGES, StoreBadge, badge_row};
 pub use store_logo::{StoreLogo, runner_icon};
 pub use system_logo::{SystemLogo, clear_system_logo_cache};
