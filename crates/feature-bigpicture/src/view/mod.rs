@@ -56,6 +56,7 @@ mod spotlight;
 mod system;
 mod system_battery;
 mod systems;
+pub(crate) mod tab_rail;
 mod tile;
 mod uninstall_sheet;
 mod wall;
