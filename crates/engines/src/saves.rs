@@ -549,9 +549,8 @@ fn romm_emulator(name: &str) -> String {
 }
 
 /// Fixed time for every zip entry, so the same saves give the same bytes.
-#[expect(clippy::expect_used, reason = "a valid constant date")]
 fn zip_time() -> zip::DateTime {
-    zip::DateTime::from_date_and_time(2000, 1, 1, 0, 0, 0).expect("a valid date")
+    zip::DateTime::from_date_and_time(2000, 1, 1, 0, 0, 0).unwrap_or_default()
 }
 
 /// Whether `name` matches `pattern`, where `*` stands for any run of

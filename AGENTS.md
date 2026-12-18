@@ -48,6 +48,7 @@ Run all commands from the repository root:
 | Nix flake | `nix build .#irori-unwrapped` when changing `flake.nix`, `nix/`, Cargo manifests, system libraries, or files the build reads |
 | PR & doc rule tests | `python3 -m unittest discover -s .github/scripts -p "test_*.py"` |
 | Agent docs & graph sync | `python3 .github/scripts/check_agent_docs.py` |
+| Architecture rules | `python3 .github/scripts/check_architecture.py` |
 | PR naming, body & size check | `python3 .github/scripts/pr_rules.py --title "<type>(<scope>): <summary>" --head <type>/<kebab-name> --base-sha origin/main --head-sha HEAD --body-file <file>` |
 
 ## Core architectural invariants
@@ -89,7 +90,7 @@ Load only the document or skill that matches your task:
 | Document | Read when changing |
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Crates, layering, core, services, stores, shell, sign-in, engines, launchers, Steam, mods, ReShade, Xbox, submodule splits, Rust/test/PR rules, platform pitfalls |
-| [docs/GRAPHS.md](docs/GRAPHS.md) | Canonical Mermaid diagrams for workspace crate layering, reactive UI/Backend/EventBus flow, game launch pipeline, download/install/delete pipeline, and Rust 2018+ submodule splits |
+| [docs/GRAPHS.md](docs/GRAPHS.md) | Mermaid diagrams: crate layering, UI/Backend/EventBus flow, launch and download/install/delete pipelines, submodule splits |
 | [docs/UI_CONVENTIONS.md](docs/UI_CONVENTIONS.md) | GPUI views, models, layout, themes, accessibility, tooltips, i18n, Big Picture, controllers, in-game overlay, UI tests |
 | [DESIGN.md](DESIGN.md) | Brand and visual tokens (Irori Night/Day, website palette, typography, shape hierarchy) for HTML mockups, `website/`, and contrast audits |
 | [docs/TRANSLATING.md](docs/TRANSLATING.md) | `en.json`-first localization workflow, crate catalog namespaces, `{placeholder}` rules, and Hosted Weblate setup |
