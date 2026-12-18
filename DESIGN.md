@@ -85,7 +85,7 @@ Machine-readable visual token reference for HTML mockups (`/tmp/irori-mockup-<sl
 
 ## Token usage boundary
 
-- In Rust GPUI code (`crates/ui`, `crates/feature-*`, `crates/irori`), never hardcode hex colors or raw `px(...)` dimensions (except `1px` hairlines, `px(999.)` pill radius, and explicit artwork sizes). Use semantic tokens from `cx.theme().*`, `crates/ui/src/surface.rs`, and `rem` helpers.
+- In Rust GPUI code (`crates/ui`, `crates/feature-*`, `crates/irori`), never hardcode hex colors or raw `px(...)` dimensions (except `1px` hairlines, `px(999.)` pill radius, and explicit artwork sizes). Use semantic tokens from `cx.theme().*`, `crates/ui-kit/src/surface.rs`, and `rem` helpers.
 - Use the verified hex colors, font stacks, and radii in the YAML frontmatter above when building HTML mockups, styling `website/src/`, updating brand SVGs, or checking theme contrast.
 - Whenever core colors or radii change, update `assets/themes/irori.json`, `website/src/styles/global.css`, `assets/brand/README.md`, and this file in the same pull request.
 

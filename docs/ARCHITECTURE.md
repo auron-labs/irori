@@ -54,7 +54,8 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/troubleshoot` | `irori-troubleshoot` | Launch diagnostics, safe PE import reader, Wine/Proton log hints, and fix recommendations (`#![forbid(unsafe_code)]`) |
 | `crates/extras` | `irori-extras` | Shortcuts, PCGamingWiki/HLTB/ProtonDB/anticheat metadata, known fixes, SteamGridDB, IGDB, VNDB, LaunchBox, deals, Heroic/Lutris/Bottles/Faugus/Playnite import planners |
 | `crates/services` | `irori-services` | `Backend` facade: library, settings, user data, download queue, launching, playtime, sync, backups, Sunshine, storage, audio, capture, Steam launch composer, PC Mod Store, Lutris script hosting |
-| `crates/ui` | `irori-ui` | Shared UI bridge, reactive models, navigation, art cache, themes, translucency, shared components, Easy/Raw log viewer, i18n |
+| `crates/ui-kit` | `irori-ui-kit` | Backend-free GPUI primitives (`gpui-kit` only, zero workspace dependencies): controls, focus zones, motion, style, surface, tooltips; re-exported by `irori-ui` |
+| `crates/ui` | `irori-ui` | Shared UI bridge, reactive models, navigation, art cache, themes, translucency, domain components, Easy/Raw log viewer, i18n |
 | `crates/feature-library` | `irori-library` | Library grid/list/Focus, search, filters, categories, stats, Year in review, sideload dialogs, Lutris script installer |
 | `crates/feature-game` | `irori-game` | Game page and sheets (install, uninstall, logs, cloud saves, import, modify, mods, troubleshoot) |
 | `crates/feature-manage` | `irori-manage` | Downloads, Wine manager, Emulators, accounts and login, stores (Accounts, Deals, News, Recomp, PC Mod Store), onboarding, friends |

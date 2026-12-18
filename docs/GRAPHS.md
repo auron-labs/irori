@@ -75,6 +75,7 @@ flowchart TD
     end
 
     subgraph UiLayer["Shared UI bridge (irori_ui::hooks) and feature crates"]
+        UiKit["irori-ui-kit (crates/ui-kit)"]
         Ui["irori-ui + irori_ui::hooks (crates/ui)"]
         FeatLib["irori-library (crates/feature-library)"]
         FeatGame["irori-game (crates/feature-game)"]
@@ -123,6 +124,7 @@ flowchart TD
     SteamApi --> Services
     Stores -. "DynStore trait object" .-> Services
 
+    UiKit --> Ui
     Services --> Ui
     Core --> Ui
     Runtime --> Ui

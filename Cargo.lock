@@ -6234,6 +6234,7 @@ dependencies = [
  "irori-extras",
  "irori-runtime",
  "irori-services",
+ "irori-ui-kit",
  "notify",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -6256,6 +6257,14 @@ dependencies = [
  "windows 0.62.2",
  "x11rb",
  "zstd",
+]
+
+[[package]]
+name = "irori-ui-kit"
+version = "1.6.7"
+dependencies = [
+ "gpui-kit",
+ "gpui-pre",
 ]
 
 [[package]]
