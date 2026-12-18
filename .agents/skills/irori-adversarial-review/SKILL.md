@@ -30,7 +30,7 @@ Split authoring and review into two isolated contexts so unstated assumptions su
 Review the full diff from a clean context against five Irori axes, reading surrounding file lines whenever a hunk hides invariants:
 
 ### 1. Correctness, panics, and bounds
-- `[workspace.lints.clippy]` enforces `unwrap_used = "deny"` across all 48 crates; also reject `.expect()`, unchecked slice indexing (`[i]`), and raw UTF-8 byte slicing (`&s[a..b]`, `split_at`; require `.get(a..b)` or `.char_indices()`) outside `#[cfg(test)]`.
+- `[workspace.lints.clippy]` enforces `unwrap_used = "deny"` in every crate; also reject `.expect()`, unchecked slice indexing (`[i]`), and raw UTF-8 byte slicing (`&s[a..b]`, `split_at`; require `.get(a..b)` or `.char_indices()`) outside `#[cfg(test)]`.
 - Actionable `Result`/`Option` errors using `.context(...)` or `.with_context(...)` formatted with `{e:#}`, and `tracing::warn!` on unexpected failures instead of silent `let _ = ...`.
 - Explicit timeouts and `MAX_*_BYTES` caps on every HTTP, TCP, or WebSocket read; explicit size caps or TTLs on caches; `Task` and child-process cleanup on `Drop`.
 - Callers of `store.games()` filter `!game.is_dlc` when counting, listing, or summing playtime; Epic release logic inspects every `releaseInfo` entry.
@@ -42,7 +42,7 @@ Review the full diff from a clean context against five Irori axes, reading surro
 - Event-driven OS primitives (`pidfd_open`, `notify`, async channels) instead of polling loops, preserving 0% idle CPU.
 
 ### 3. Security, data safety, and compatibility
-- Keep `[lints] workspace = true` intact so `[workspace.lints.rust] unsafe_code = "forbid"` stays enforced across 42 of 48 crates (`SECURITY.md`); only the 6 OS FFI crates (`core`, `feature-bigpicture`, `irori`, `services`, `sign-in`, `ui`) may hold audited `unsafe` with `// SAFETY:` comments.
+- Keep `[lints] workspace = true` intact so `[workspace.lints.rust] unsafe_code = "deny"` stays enforced (`SECURITY.md`); only the 6 OS FFI crates (`core`, `feature-bigpicture`, `irori`, `services`, `sign-in`, `ui`) may hold audited `unsafe` with `// SAFETY:` comments.
 - Every recursive delete calls `fs_guard::ensure_deletable` (`crates/core/src/fs_guard.rs`), credentials stay strictly inside `crates/secrets/src/lib.rs` with zero tokens or cookies logged, and untrusted parsers in `fuzz/README.md` remain panic-free and bounded.
 - Heroic-compatible settings keys in `crates/core/src/settings.rs` (including `enviromentOptions`) are never renamed.
 - Any new external domain, helper binary, or path outside `Paths` updates `SECURITY.md` in the same PR.

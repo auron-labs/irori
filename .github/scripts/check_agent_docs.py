@@ -169,6 +169,7 @@ def load_workspace_info(root: Path, problems: list[str]) -> WorkspaceInfo:
         return WorkspaceInfo([], {}, {}, set())
 
     workspace = manifest.get("workspace", {})
+    has_workspace_lints = isinstance(workspace.get("lints"), dict)
     member_patterns = workspace.get("members", [])
     excluded = {Path(p).as_posix().rstrip("/") for p in workspace.get("exclude", [])}
 
@@ -213,6 +214,13 @@ def load_workspace_info(root: Path, problems: list[str]) -> WorkspaceInfo:
         all_crate_pkgs[rel] = pkg_name
         if crate_dir in member_dirs and rel not in excluded:
             active_members.append((rel, pkg_name))
+            crate_lints = crate_toml.get("lints")
+            if has_workspace_lints and (
+                not isinstance(crate_lints, dict) or crate_lints.get("workspace") is not True
+            ):
+                problems.append(
+                    f"{rel}/Cargo.toml: active workspace crate must inherit `[lints] workspace = true`"
+                )
 
     if not active_members:
         problems.append("Cargo.toml: no active workspace crates discovered")

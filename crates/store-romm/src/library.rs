@@ -476,14 +476,11 @@ impl RommStore {
             return Ok(());
         }
         let current = || self.folder_generation.load(Ordering::SeqCst) == generation;
-        let checked: Vec<_> = found
-            .iter()
-            .flat_map(|(_, s)| s.checked.iter().cloned())
-            .collect();
-        if !checked.is_empty() {
+        if found.iter().any(|(_, s)| !s.checked.is_empty()) {
             self.update_folder(|f| {
                 if current() {
-                    f.checked.extend(checked);
+                    f.checked
+                        .extend(found.iter().flat_map(|(_, s)| s.checked.iter().cloned()));
                 }
             })
             .await?;

@@ -126,7 +126,7 @@ async fn a_failed_game_pass_catalog_leaves_the_library_partial() {
         },
     );
     let _ = store.api.set(StoreApi::with_endpoints(
-        reqwest::Client::new(),
+        irori_core::http::client(),
         Endpoints::local(&server.base()),
     ));
 

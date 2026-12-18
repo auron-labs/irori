@@ -34,3 +34,6 @@ tempfile = "3"
 sha1.workspace = true
 hex.workspace = true
 zip.workspace = true
+
+[lints]
+workspace = true

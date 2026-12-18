@@ -424,7 +424,10 @@ impl GamePage {
 
     /// A pill in the theme's primary colour with an icon and a label, or the
     /// left half of the split capsule when `has_menu` is true.
-    #[allow(clippy::too_many_arguments)] // every argument is one visual choice of the same pill
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "every argument is one visual choice of the same pill"
+    )]
     fn render_pill(
         &self,
         stacked: bool,

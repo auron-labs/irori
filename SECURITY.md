@@ -9,7 +9,7 @@
 <p align="center">
   <img alt="Zero telemetry" src="https://img.shields.io/badge/telemetry-none-ff6b2c">
   <img alt="Encrypted credentials" src="https://img.shields.io/badge/secrets-AES--256--GCM-ff6b2c">
-  <img alt="Memory safe by default" src="https://img.shields.io/badge/rust-forbid(unsafe__code)-ff6b2c">
+  <img alt="Memory safe by default" src="https://img.shields.io/badge/rust-deny(unsafe__code)-ff6b2c">
   <img alt="SLSA build provenance" src="https://img.shields.io/badge/releases-SLSA%20%2B%20SBOM-ff6b2c">
   <a href="https://github.com/irori-app/irori/security/advisories/new"><img alt="Report a vulnerability privately" src="https://img.shields.io/badge/report-private%20advisory-ff6b2c"></a>
 </p>
@@ -108,17 +108,17 @@ Key handling and boundaries:
 
 ## Memory Safety Guarantees
 
-Every first-party crate that does not call OS FFI directly prohibits `unsafe` Rust at compile time via `[workspace.lints.rust] unsafe_code = "forbid"` in `Cargo.toml`. Across all active workspace crates, only the six audited OS FFI crates (`core`, `feature-bigpicture`, `irori`, `services`, `sign-in`, and `ui`) opt out for OS calls (vendored `crates/comet`, `crates/gpui-pre*`, and `crates/gilrs*` sit in `[workspace].exclude`).
+Every active first-party crate inherits `[workspace.lints.rust] unsafe_code = "deny"` (plus `undocumented_unsafe_blocks = "deny"` and `allow_attributes_without_reason = "deny"`) via `[lints] workspace = true` in `Cargo.toml`. Across all 55 active workspace crates, only the six audited OS FFI crates (`core`, `feature-bigpicture`, `irori`, `services`, `sign-in`, and `ui`) carry scoped `unsafe_code` overrides with `// SAFETY:` comments (vendored `crates/comet`, `crates/gpui-pre*`, and `crates/gilrs*` sit in `[workspace].exclude`).
 
 | Scope | Compile-time guarantees |
 | --- | --- |
-| Non-FFI first-party crates (`[lints] workspace = true`) | `unsafe_code = "forbid"`, `unwrap_used = "deny"`, `dbg_macro = "deny"`, `todo = "deny"`, `unimplemented = "deny"`. |
-| Audited OS FFI crates (`core`, `feature-bigpicture`, `irori`, `services`, `sign-in`, `ui`) | Mirror `[lints.clippy]` (`unwrap_used`, `dbg_macro`, `todo`, `unimplemented` denied); every `unsafe` block requires a `// SAFETY:` justification. |
+| Non-FFI first-party crates (`[lints] workspace = true`) | `unsafe_code = "deny"` (zero overrides allowed), `unwrap_used = "deny"`, `undocumented_unsafe_blocks = "deny"`, `allow_attributes_without_reason = "deny"`, `dbg_macro = "deny"`, `todo = "deny"`, `unimplemented = "deny"`. |
+| Audited OS FFI crates (`core`, `feature-bigpicture`, `irori`, `services`, `sign-in`, `ui`) | Inherit `[lints] workspace = true`; `unsafe` is permitted only inside explicitly annotated blocks/modules (`#[expect(unsafe_code, reason = "...")]`) and every `unsafe` block requires a `// SAFETY:` justification. |
 
 The list below is verified continuously against `Cargo.toml` by [`.github/scripts/check_agent_docs.py`](.github/scripts/check_agent_docs.py):
 
 <details>
-<summary><b>View workspace crates enforcing forbid(unsafe_code)</b></summary>
+<summary><b>View workspace crates enforcing unsafe_code = "deny" with zero unsafe overrides</b></summary>
 
 - `crates/amazon` (`crates/amazon/src/lib.rs`)
 - `crates/app-update` (`crates/app-update/src/lib.rs`)
@@ -132,8 +132,8 @@ The list below is verified continuously against `Cargo.toml` by [`.github/script
 - `crates/feature-settings` (`crates/feature-settings/src/lib.rs`)
 - `crates/file-achievements` (`crates/file-achievements/src/lib.rs`)
 - `crates/gamejolt` (`crates/gamejolt/src/lib.rs`)
-- `crates/gog` (`crates/gog/src/lib.rs`)
 - `crates/gog-galaxy` (`crates/gog-galaxy/src/lib.rs`)
+- `crates/gog` (`crates/gog/src/lib.rs`)
 - `crates/itch` (`crates/itch/src/lib.rs`)
 - `crates/launchers` (`crates/launchers/src/lib.rs`)
 - `crates/ludusavi` (`crates/ludusavi/src/lib.rs`)
@@ -144,6 +144,7 @@ The list below is verified continuously against `Cargo.toml` by [`.github/script
 - `crates/recomp` (`crates/recomp/src/lib.rs`)
 - `crates/reshade` (`crates/reshade/src/lib.rs`)
 - `crates/retroachievements` (`crates/retroachievements/src/lib.rs`)
+- `crates/romm` (`crates/romm/src/lib.rs`)
 - `crates/runtime` (`crates/runtime/src/lib.rs`)
 - `crates/scripts` (`crates/scripts/src/lib.rs`)
 - `crates/secrets` (`crates/secrets/src/lib.rs`)
@@ -158,6 +159,7 @@ The list below is verified continuously against `Cargo.toml` by [`.github/script
 - `crates/store-launchers` (`crates/store-launchers/src/lib.rs`)
 - `crates/store-psn` (`crates/store-psn/src/lib.rs`)
 - `crates/store-recomp` (`crates/store-recomp/src/lib.rs`)
+- `crates/store-romm` (`crates/store-romm/src/lib.rs`)
 - `crates/store-sideload` (`crates/store-sideload/src/lib.rs`)
 - `crates/store-steam` (`crates/store-steam/src/lib.rs`)
 - `crates/store-xbox` (`crates/store-xbox/src/lib.rs`)
