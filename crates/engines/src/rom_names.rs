@@ -45,17 +45,21 @@ impl RomName {
 
 /// A round or square bracket; the other kind may sit inside it
 /// (`[T+Eng (Author)]`).
+#[expect(clippy::expect_used, reason = "valid regex")]
 static BRACKETS: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\s*(?:\(([^\)]*)\)|\[([^\]]*)\])").expect("valid regex"));
+#[expect(clippy::expect_used, reason = "valid regex")]
 static DISC: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)^(?:disc|disk|cd)\s*([0-9]+|[a-d])(?:\s+of\s+[0-9]+)?$").expect("valid regex")
 });
+#[expect(clippy::expect_used, reason = "valid regex")]
 static REVISION: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)^(?:rev\s*[0-9a-z.]+|v[0-9]+(?:\.[0-9a-z]+)*)$").expect("valid regex")
 });
 
 /// A Switch title id. Other consoles' ids start differently and number their
 /// updates and DLC differently.
+#[expect(clippy::expect_used, reason = "valid regex")]
 static SWITCH_ID: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"^01[0-9A-Fa-f]{14}$").expect("valid regex"));
 
@@ -149,7 +153,9 @@ pub fn parse(stem: &str) -> RomName {
     let mut group = String::with_capacity(stem.len());
     let mut last = 0;
     for m in BRACKETS.captures_iter(stem) {
-        let whole = m.get(0).expect("match");
+        let Some(whole) = m.get(0) else {
+            continue;
+        };
         let square = m.get(2);
         let inner = square
             .or_else(|| m.get(1))

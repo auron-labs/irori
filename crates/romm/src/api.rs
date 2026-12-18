@@ -246,6 +246,7 @@ impl Client {
 
     /// Where one file of a ROM downloads from. Naming the file keeps RomM
     /// from zipping the ROM's other files with it.
+    #[expect(clippy::expect_used, reason = "the base is already a parsed http URL")]
     pub fn download_url(&self, rom_id: u64, file: &crate::RomFile) -> String {
         let mut url = Url::parse(&crate::join(&self.base, "/api/roms")).expect("valid base");
         url.path_segments_mut()
@@ -259,6 +260,7 @@ impl Client {
     }
 
     /// Where a firmware file downloads from.
+    #[expect(clippy::expect_used, reason = "the base is already a parsed http URL")]
     pub fn firmware_url(&self, firmware: &Firmware) -> String {
         let mut url = Url::parse(&crate::join(&self.base, "/api/firmware")).expect("valid base");
         url.path_segments_mut()

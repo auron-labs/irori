@@ -85,6 +85,9 @@ fn starting_fixture(owned: &[(&str, &str)]) -> Fixture {
     let steam_price = Arc::new(Mutex::new(None));
     let steam_served = steam_price.clone();
     let server = TestServer::start(move |req| {
+        if req.path.starts_with("/steam/suggest/") {
+            return Resp::status(404);
+        }
         if req.path.starts_with("/steam/") {
             let items: Vec<_> = steam_served
                 .lock()

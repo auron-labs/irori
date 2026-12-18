@@ -194,7 +194,9 @@ impl BigPictureView {
         for row in range {
             let mut tiles = Vec::with_capacity(geo.cols);
             for i in row * geo.cols..((row + 1) * geo.cols).min(len) {
-                let game = self.systems.tab.open.as_ref().expect("open").games[i].clone();
+                let Some(game) = self.systems.tab.open_game(i) else {
+                    continue;
+                };
                 let key = game.id().key();
                 let cover = Cover {
                     game,

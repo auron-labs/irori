@@ -77,6 +77,7 @@ impl SignIn {
     }
 
     /// The login input for the token RomM issued.
+    #[expect(clippy::expect_used, reason = "plain strings always serialize")]
     pub fn login_input(&self, token: &DeviceToken) -> String {
         serde_json::to_string(&SignedIn {
             server: self.server.to_string(),

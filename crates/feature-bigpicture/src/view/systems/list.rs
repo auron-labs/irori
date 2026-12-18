@@ -294,9 +294,9 @@ impl BigPictureView {
         let range = strip_range(start, len, geo.rows_shown, 1);
         let first = range.start;
         let rows: Vec<AnyElement> = range
-            .map(|i| {
-                let game = self.systems.tab.open.as_ref().expect("open").games[i].clone();
-                self.system_row(i, &game, i == ix, geo.row, c, cx)
+            .filter_map(|i| {
+                let game = self.systems.tab.open_game(i)?;
+                Some(self.system_row(i, &game, i == ix, geo.row, c, cx))
             })
             .collect();
         let row_h = geo.row;

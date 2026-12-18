@@ -24,6 +24,7 @@ pub enum SourceId {
 const MAX_DETAIL_CHARS: usize = 8192;
 
 /// What can carry a credential in an error's text, and what stays of it.
+#[expect(clippy::expect_used, reason = "valid regexes")]
 static SECRETS: Lazy<[(Regex, &str); 4]> = Lazy::new(|| {
     let rule = |pattern, kept| (Regex::new(pattern).expect("valid regex"), kept);
     [

@@ -421,6 +421,11 @@ impl SystemsTab {
         self.entries.iter().find(|e| e.source == open.source)
     }
 
+    /// The `ix`-th game of the open list.
+    pub fn open_game(&self, ix: usize) -> Option<Arc<GameInfo>> {
+        self.open.as_ref()?.games.get(ix).cloned()
+    }
+
     /// Take new tiles, keeping the focus on the same one.
     pub fn set_entries(&mut self, entries: Vec<Entry>) {
         let previous = self.entry().map(|e| e.source.clone());

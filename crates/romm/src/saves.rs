@@ -123,6 +123,7 @@ pub fn strip_time_tag(name: &str) -> String {
 }
 
 impl Client {
+    #[expect(clippy::expect_used, reason = "the base is already a parsed http URL")]
     fn saves_url(&self, path: &str, query: &[(&str, String)]) -> Url {
         let mut url = Url::parse(&crate::join(self.base(), path)).expect("valid base");
         if !query.is_empty() {

@@ -91,7 +91,9 @@ impl BigPictureView {
         };
         let now = Utc::now();
         let chips = systems::chip_counts(&entry, library, user, index, now);
-        let open = state.tab.open.as_mut().expect("checked above");
+        let Some(open) = state.tab.open.as_mut() else {
+            return;
+        };
         if !chips.iter().any(|(c, _)| *c == open.chip) {
             open.chip = SystemChip::All;
         }
