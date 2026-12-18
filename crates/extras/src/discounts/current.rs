@@ -93,6 +93,7 @@ mod tests {
                 .unwrap_or_else(|| Resp::status(500))
         });
         let endpoints = Endpoints {
+            steam_suggest: server.url("/steam/suggest/"),
             steam_search: server.url("/steam/storesearch/"),
             gog_catalog: server.url("/gog/catalog"),
             ..Endpoints::default()
@@ -127,6 +128,7 @@ mod tests {
     #[tokio::test]
     async fn no_store_to_ask_is_an_error() {
         let endpoints = Endpoints {
+            steam_suggest: "http://127.0.0.1:1/steam/".into(),
             steam_search: "http://127.0.0.1:1/steam/".into(),
             gog_catalog: "http://127.0.0.1:1/gog/".into(),
             ..Endpoints::default()

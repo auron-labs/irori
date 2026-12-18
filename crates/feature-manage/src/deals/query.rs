@@ -172,7 +172,10 @@ impl DealQuery<'_> {
             || (!self.selected_stores.is_empty() && !self.selected_stores.contains(&store_key))
             || (self.historical_lows_only && !p.is_historical_low)
             || (self.hide_owned && is_owned_base_game(&p.title, self.owned))
-            || (self.base_only && (p.is_dlc || p.product_type.eq_ignore_ascii_case("dlc")))
+            || (self.base_only
+                && (p.is_dlc
+                    || p.product_type.eq_ignore_ascii_case("dlc")
+                    || p.product_type.eq_ignore_ascii_case("pack")))
         {
             return false;
         }

@@ -123,6 +123,7 @@ fn starting_fixture(owned: &[(&str, &str)]) -> Fixture {
     });
     b.set_price_endpoints(Endpoints {
         prices: server.url("/v1/prices/by-steam-app-id/"),
+        steam_suggest: server.url("/steam/suggest/"),
         steam_search: server.url("/steam/storesearch/"),
         gog_catalog: server.url("/gog/catalog"),
     });
