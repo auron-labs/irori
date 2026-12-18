@@ -902,7 +902,7 @@ fn delete(kind: CleanupKind, item: &CleanupItem, app: &AppSettings) -> Result<Di
             if matches!(item.note, ItemNote::ArtThumbnails | ItemNote::ArtOriginals) =>
         {
             let res = if path.is_dir() {
-                std::fs::remove_dir_all(path)
+                irori_core::fs_guard::remove_dir_all(path)
             } else {
                 Ok(())
             };
@@ -916,7 +916,7 @@ fn delete(kind: CleanupKind, item: &CleanupItem, app: &AppSettings) -> Result<Di
             }
             res
         }
-        _ if path.is_dir() => std::fs::remove_dir_all(path),
+        _ if path.is_dir() => irori_core::fs_guard::remove_dir_all(path),
         _ => std::fs::remove_file(path),
     };
     removed
@@ -932,7 +932,7 @@ fn remove_dir_except(dir: &Path, keep: &Path) -> std::io::Result<()> {
         return Ok(());
     }
     if !keep.exists() || !keep.starts_with(dir) {
-        return std::fs::remove_dir_all(dir);
+        return irori_core::fs_guard::remove_dir_all(dir);
     }
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
@@ -943,7 +943,7 @@ fn remove_dir_except(dir: &Path, keep: &Path) -> std::io::Result<()> {
         if keep.starts_with(&p) {
             remove_dir_except(&p, keep)?;
         } else if p.is_dir() {
-            std::fs::remove_dir_all(&p)?;
+            irori_core::fs_guard::remove_dir_all(&p)?;
         } else {
             std::fs::remove_file(&p)?;
         }
@@ -1692,7 +1692,7 @@ mod tests {
         assert!(installers.join("setup.exe").is_file());
 
         // When the spared folder no longer exists, the whole directory goes.
-        std::fs::remove_dir_all(&installers).unwrap();
+        irori_core::fs_guard::remove_dir_all(&installers).unwrap();
         remove_dir_except(&stores, &installers).unwrap();
         assert!(!stores.exists());
     }

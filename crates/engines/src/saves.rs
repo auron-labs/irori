@@ -1531,7 +1531,7 @@ mod tests {
         std::fs::write(saves.root.join("monkey.s01"), b"slot 1").unwrap();
         std::fs::write(saves.root.join("sub/extra"), b"x").unwrap();
         let local = saves.read().unwrap().unwrap();
-        std::fs::remove_dir_all(&saves.root).unwrap();
+        irori_core::fs_guard::remove_dir_all(&saves.root).unwrap();
         assert!(saves.write(&local.bytes).unwrap().is_empty());
         assert_eq!(
             std::fs::read(saves.root.join("monkey.s01")).unwrap(),

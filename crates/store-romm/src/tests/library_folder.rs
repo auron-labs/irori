@@ -286,7 +286,7 @@ async fn an_unmounted_share_keeps_the_games_found_on_it() {
     use_folder(&s, &library).await;
 
     // The mount point stays, empty.
-    std::fs::remove_dir_all(library.join("roms")).unwrap();
+    irori_core::fs_guard::remove_dir_all(library.join("roms")).unwrap();
     s.check_library_folder().await.unwrap();
 
     assert!(installed(&s, "7"));

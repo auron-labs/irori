@@ -323,8 +323,7 @@ impl Store for RommStore {
                 if !dir.exists() {
                     return Ok(());
                 }
-                irori_core::fs_guard::ensure_deletable(&dir, &app)?;
-                std::fs::remove_dir_all(&dir)
+                irori_core::fs_guard::remove_guarded_dir_all(&dir, &app)
                     .with_context(|| format!("Could not delete {}", dir.display()))
             })
             .await??;

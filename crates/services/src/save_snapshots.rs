@@ -277,7 +277,7 @@ pub fn discard_cloud_staging(id: &GameId) {
 
 /// Remove a half-made snapshot or cloud copy; a leftover is only wasted disk.
 fn remove_leftover(dir: &Path) {
-    match std::fs::remove_dir_all(dir) {
+    match irori_core::fs_guard::remove_dir_all(dir) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
             tracing::warn!("cannot remove {}: {e}", dir.display());
         }
@@ -368,7 +368,7 @@ fn keep_cloud_copy_in(
 fn prune(dir: &Path, keep: u32) {
     for old in list_in(dir).into_iter().skip(keep as usize) {
         let path = dir.join(&old.id);
-        if let Err(e) = std::fs::remove_dir_all(&path) {
+        if let Err(e) = irori_core::fs_guard::remove_dir_all(&path) {
             tracing::warn!("removing save snapshot {}: {e}", path.display());
         }
     }

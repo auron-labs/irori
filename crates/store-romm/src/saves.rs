@@ -654,7 +654,8 @@ fn keep_replaced(
     let surplus = generations.len().saturating_sub(KEEP_REPLACED);
     for old in &generations[..surplus] {
         irori_core::fs_guard::ensure_deletable(old, app)?;
-        std::fs::remove_dir_all(old).with_context(|| format!("removing {}", old.display()))?;
+        irori_core::fs_guard::remove_dir_all(old)
+            .with_context(|| format!("removing {}", old.display()))?;
     }
     Ok(())
 }

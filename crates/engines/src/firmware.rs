@@ -138,17 +138,17 @@ pub fn install(spec: &FirmwareSpec, root: &Path, data_dir: &Path) -> Result<bool
         .into_owned();
     let stage = target.with_file_name(format!("{name}.irori-new"));
     let old = target.with_file_name(format!("{name}.irori-old"));
-    let _ = std::fs::remove_dir_all(&stage);
+    let _ = irori_core::fs_guard::remove_dir_all(&stage);
     if !target.exists() && old.exists() {
         // An earlier swap stopped half way: its old firmware is still good.
         std::fs::rename(&old, &target).context("restoring the previous firmware")?;
     }
     std::fs::create_dir_all(&stage).with_context(|| format!("creating {}", stage.display()))?;
     if let Err(e) = unpack(&archive, &stage) {
-        let _ = std::fs::remove_dir_all(&stage);
+        let _ = irori_core::fs_guard::remove_dir_all(&stage);
         return Err(e.context(format!("unpacking {}", archive.display())));
     }
-    let _ = std::fs::remove_dir_all(&old);
+    let _ = irori_core::fs_guard::remove_dir_all(&old);
     if target.exists() {
         std::fs::rename(&target, &old).context("replacing the previous firmware")?;
     }
@@ -158,7 +158,7 @@ pub fn install(spec: &FirmwareSpec, root: &Path, data_dir: &Path) -> Result<bool
         }
         return Err(e).with_context(|| format!("moving firmware to {}", target.display()));
     }
-    let _ = std::fs::remove_dir_all(&old);
+    let _ = irori_core::fs_guard::remove_dir_all(&old);
     std::fs::write(&stamp, signature).context("recording the installed firmware")?;
     Ok(true)
 }

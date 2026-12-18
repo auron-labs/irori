@@ -21,7 +21,7 @@ Use this skill whenever modifying protocol crates (`crates/epic`, `crates/gog`, 
 - `store.games()` returns `Vec<Arc<GameInfo>>` including DLC entries marked `is_dlc: true`. Filter `!game.is_dlc` everywhere full games are counted, listed, or summed for playtime (Epic also mirrors base-game playtime onto DLC records).
 - Inspect every `releaseInfo` entry on Epic titles rather than assuming index `0` is the only platform release.
 - Return `SessionExpired` only on authoritative `400`/`401` token-service rejections, never on transient timeouts, DNS failures, or `5xx` responses, so temporary outages never sign users out or wipe cached libraries.
-- Call `fs_guard::ensure_deletable` (`crates/core/src/fs_guard.rs`) before every recursive directory removal, and sanitize remote path segments (`paths::sanitize`) and archive entries (`archive_guard`).
+- Delete folders recursively only through `fs_guard::{remove_guarded_dir_all,remove_temp_dir_all,remove_dir_all}` (and their `_async` variants) or `store_helpers::remove_dir_protected` (`crates/core/src/fs_guard.rs`; `clippy.toml` rejects the raw `std::fs` and `tokio::fs` calls), and sanitize remote path segments (`paths::sanitize`) and archive entries (`archive_guard`).
 - Update `SECURITY.md` in the same pull request whenever introducing a new external network domain, local listener, or helper executable.
 
 ## Offline HTTP and depot testing

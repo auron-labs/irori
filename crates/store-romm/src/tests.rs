@@ -1147,7 +1147,7 @@ async fn keeps_the_saves_a_download_replaced() {
     install_retroarch();
     let srm = metroid_srm();
     let kept = Paths::get().game_replaced_saves_dir(&irori_core::GameId::new(Runner::Romm, "7"));
-    let _ = std::fs::remove_dir_all(&kept);
+    let _ = irori_core::fs_guard::remove_dir_all(&kept);
     let _ = std::fs::remove_file(&srm);
     let on_server = |bytes: &[u8]| {
         state.saves.lock().upload_elsewhere(
@@ -1188,7 +1188,7 @@ async fn keeps_the_saves_a_download_replaced() {
     assert_eq!(kept_bytes.first().unwrap(), b"local 3");
 
     // A copy that can't be made leaves the saves as they were.
-    std::fs::remove_dir_all(&kept).unwrap();
+    irori_core::fs_guard::remove_dir_all(&kept).unwrap();
     std::fs::write(&kept, b"not a folder").unwrap();
     std::fs::write(&srm, b"precious").unwrap();
     on_server(b"server 8");
@@ -1400,7 +1400,7 @@ async fn ppsspp_learns_a_games_save_folders_and_restores_them_elsewhere() {
 
     // A fresh computer restores the folders before the game first runs,
     // and knows them as the game's from then on.
-    std::fs::remove_dir_all(stick.join("UCUS98711DATA")).unwrap();
+    irori_core::fs_guard::remove_dir_all(stick.join("UCUS98711DATA")).unwrap();
     std::fs::remove_file(s.layout.saves_file()).unwrap();
     state.saves.lock().synced = None;
     let said = sync_psp(&s, "14").await.unwrap();
@@ -1447,7 +1447,7 @@ async fn scummvm_syncs_the_games_own_save_folder() {
     assert!(state.saves.lock().uploads[0].contains("slot=irori-scummvm"));
 
     // A fresh computer gets the folder back before the game first starts.
-    std::fs::remove_dir_all(&folder).unwrap();
+    irori_core::fs_guard::remove_dir_all(&folder).unwrap();
     state.saves.lock().synced = None;
     s.sync_saves("16", irori_core::SyncDirection::Download, "", ctx())
         .await

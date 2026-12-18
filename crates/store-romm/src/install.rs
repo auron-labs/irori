@@ -268,7 +268,7 @@ impl RommStore {
             m.insert(app.to_string(), record);
         })
         .await?;
-        let _ = tokio::fs::remove_dir_all(&staging).await;
+        let _ = irori_core::fs_guard::remove_dir_all_async(&staging).await;
         log_line(
             ctx,
             &format!("downloaded {} to {}", rom.title(), install_dir.display()),

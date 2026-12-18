@@ -1,5 +1,7 @@
 //! Microphones as WASAPI lists them, by endpoint ID.
 
+#![expect(unsafe_code, reason = "WASAPI COM calls")]
+
 use anyhow::{Context as _, Result};
 use windows::Win32::Devices::FunctionDiscovery::{
     PKEY_Device_FriendlyName, PKEY_DeviceInterface_FriendlyName,

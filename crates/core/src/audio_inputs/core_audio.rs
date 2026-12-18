@@ -1,5 +1,7 @@
 //! Microphones as Core Audio lists them, by device UID.
 
+#![expect(unsafe_code, reason = "Core Audio calls")]
+
 use std::mem::size_of;
 use std::ptr::{NonNull, null};
 
