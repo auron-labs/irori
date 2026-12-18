@@ -202,18 +202,17 @@ impl SaveSpec {
         ];
         for template in self.templates() {
             let mut rest = template;
-            while let Some(start) = rest.find('{') {
-                let Some(len) = rest[start..].find('}') else {
+            while let Some((_, after)) = rest.split_once('{') {
+                let Some((name, tail)) = after.split_once('}') else {
                     bail!("{template:?} has an unclosed placeholder");
                 };
-                let name = &rest[start + 1..start + len];
                 if !KNOWN.contains(&name) {
                     bail!("{template:?} uses the unknown placeholder {{{name}}}");
                 }
                 if name == "data_dir" && manifest.data_dir.get(os).is_none() {
                     bail!("{template:?} needs dataDir on {os:?}");
                 }
-                rest = &rest[start + len..];
+                rest = tail;
             }
         }
         Ok(())
@@ -1408,7 +1407,7 @@ mod tests {
         let save = format!("{title}/data/00000001/main");
         let update = format!("{title}/content/00000000.app");
         let (learned, saves) = session("azahar", None, &[&other], &[&save, &update]);
-        let below = |path: &str| format!("0/{}", &path["sdmc/Nintendo 3DS/".len()..]);
+        let below = |path: &str| path.replacen("sdmc/Nintendo 3DS", "0", 1);
         assert_eq!(learned, [below(&title)]);
         assert_eq!(uploaded(&saves), [below(&save)]);
     }

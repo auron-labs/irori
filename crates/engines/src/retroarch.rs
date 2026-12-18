@@ -108,12 +108,12 @@ pub fn user_states_dir(config: Option<&Path>) -> (PathBuf, bool) {
     let dir = match setting(config, "savestate_directory").as_deref() {
         None | Some("" | "default") => default,
         // `:` stands for RetroArch's own folder, `~` for the home folder.
-        Some(v) if v.starts_with(':') => config_dir.join(v[1..].trim_start_matches(['/', '\\'])),
-        Some(v) => match v.strip_prefix('~') {
-            Some(rest) => dirs::home_dir()
+        Some(v) => match (v.strip_prefix(':'), v.strip_prefix('~')) {
+            (Some(rest), _) => config_dir.join(rest.trim_start_matches(['/', '\\'])),
+            (_, Some(rest)) => dirs::home_dir()
                 .unwrap_or_default()
                 .join(rest.trim_start_matches(['/', '\\'])),
-            None => PathBuf::from(v),
+            _ => PathBuf::from(v),
         },
     };
     (dir, sorted)

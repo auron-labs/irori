@@ -15,8 +15,9 @@ pub fn relates_to_library(title: &str, owned: &HashSet<String>) -> bool {
     }
     owned.iter().any(|o| {
         o.chars().count() >= 4
-            && key.starts_with(o.as_str())
-            && key[o.len()..].starts_with([' ', ':', '-', '—', '–'])
+            && key
+                .strip_prefix(o.as_str())
+                .is_some_and(|rest| rest.starts_with([' ', ':', '-', '—', '–']))
     })
 }
 

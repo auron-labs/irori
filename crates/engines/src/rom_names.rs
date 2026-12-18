@@ -167,7 +167,7 @@ pub fn parse(stem: &str) -> RomName {
                     .next()
                     .map(|c| (c.to_ascii_lowercase() as u32) - 96)
             });
-            group.push_str(&stem[last..whole.start()]);
+            group.push_str(stem.get(last..whole.start()).unwrap_or_default());
             last = whole.end();
             continue;
         }
@@ -188,7 +188,7 @@ pub fn parse(stem: &str) -> RomName {
             tags.push(kind.to_string());
         }
     }
-    group.push_str(&stem[last..]);
+    group.push_str(stem.get(last..).unwrap_or_default());
     let base = BRACKETS.replace_all(stem, "");
     RomName {
         title: tidy_title(&base),

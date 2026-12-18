@@ -50,19 +50,21 @@ fn source(system: &str) -> Option<&'static str> {
 
 /// The value of attribute `name` in the tag `tag`.
 fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
-    let key = format!(" {name}=\"");
-    let start = tag.find(&key)? + key.len();
-    let end = start + tag[start..].find('"')?;
-    Some(&tag[start..end])
+    let (_, value) = tag.split_once(&format!(" {name}=\""))?;
+    value.split_once('"').map(|(value, _)| value)
+}
+
+/// The root `<svg` tag without its `>`, one space between attributes so each
+/// can be found by ` name="`, and everything from that `>` on.
+fn root_tag(svg: &str) -> Option<(String, &str)> {
+    let root = svg.get(svg.find("<svg")?..)?;
+    let (tag, rest) = root.split_at_checked(root.find('>')?)?;
+    Some((tag.split_whitespace().collect::<Vec<_>>().join(" "), rest))
 }
 
 /// A mark's width over its height, from its `viewBox` (else its size).
 fn aspect_of(svg: &str) -> Option<f32> {
-    let tag = &svg[svg.find("<svg")?..];
-    let tag = tag[..tag.find('>')?]
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let (tag, _) = root_tag(svg)?;
     let tag = tag.as_str();
     let number = |s: &str| s.trim().trim_end_matches("px").parse::<f32>().ok();
     let (w, h) = match attribute(tag, "viewBox") {
@@ -86,13 +88,7 @@ fn aspect_of(svg: &str) -> Option<f32> {
 /// in place of any size it had (and a `viewBox` if it had none).
 fn prepared(svg: &str, hex: &str) -> Option<String> {
     let aspect = aspect_of(svg)?;
-    let open = svg.find("<svg")?;
-    let close = open + svg[open..].find('>')?;
-    // One space between attributes, so each can be found by ` name="`.
-    let mut tag = svg[open..close]
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let (mut tag, rest) = root_tag(svg)?;
     let (w, h) = (attribute(&tag, "width"), attribute(&tag, "height"));
     let fallback_box = match (attribute(&tag, "viewBox"), w, h) {
         (None, Some(w), Some(h)) => Some(format!(" viewBox=\"0 0 {w} {h}\"")),
@@ -103,7 +99,6 @@ fn prepared(svg: &str, hex: &str) -> Option<String> {
             tag = tag.replacen(&format!(" {name}=\"{value}\""), "", 1);
         }
     }
-    let rest = &svg[close..];
     Some(
         format!(
             "{tag} width=\"{:.0}\" height=\"{:.0}\"{}{rest}",

@@ -116,10 +116,16 @@ pub fn strip_time_tag(name: &str) -> String {
                 }
             })
     };
-    match (0..bytes.len()).find(|&i| tagged_at(i)) {
-        Some(i) => format!("{}{}", &name[..i], &name[i + SHAPE.len()..]),
-        None => name.to_string(),
-    }
+    (0..bytes.len())
+        .find(|&i| tagged_at(i))
+        .and_then(|i| {
+            Some(format!(
+                "{}{}",
+                name.get(..i)?,
+                name.get(i + SHAPE.len()..)?
+            ))
+        })
+        .unwrap_or_else(|| name.to_string())
 }
 
 impl Client {
