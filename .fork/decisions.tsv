@@ -4,3 +4,5 @@ e85955e38af5d5e207f93ca25efbfd1c394c8ff4	skipped	Fork's RomM store has save sync
 path:crates/store-emulation/src/romm/	skipped	Upstream's own RomM source; the fork ships crates/store-romm instead
 5630fafeabedcb054168d15107838cd3d622479c	skipped	Only changes upstream's RomM detail pane (accounts/romm_detail), which the fork replaced with accounts/detail.rs; the fork's own RomM UI is recorded in LOCAL.md
 path:.github/workflows/deals-feed.yml	skipped	publishes upstream's deals feed by force-pushing a deals-feed branch on a schedule; the app reads the feed upstream publishes
+4115f16c8fd5a7a3b6c3e1bcd5fd9bafdeeb00e1	skipped	Upstream's RomM client and source only; the fork's client lists the whole library once and never filters /api/roms by platform
+18efe5604f0a1984c127e0416eec6858190fedcb	skipped	Removes never-downloaded entries of upstream's RomM source from the emulation store; the fork's emulation store only lists ROMs on disk and RomM is its own store
