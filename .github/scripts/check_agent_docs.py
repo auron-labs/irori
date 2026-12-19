@@ -30,6 +30,8 @@ Checks performed:
 7. Manifest parity between root ``Cargo.toml`` and isolated ``fuzz/Cargo.toml``
    (edition, exact ``gpui-kit = "=<ver>"`` pin, ``[patch.crates-io]`` ``gpui-*``
    paths, and ``[[bin]]`` coverage of ``fuzz/fuzz_targets/*.rs``).
+8. Bidirectional ``Route`` enum parity between ``crates/ui/src/nav.rs`` and
+   ``docs/FEATURE_MAP.md``.
 """
 
 from __future__ import annotations
@@ -58,6 +60,7 @@ REQUIRED_DOCS = (
     "SECURITY.md",
     ".github/copilot-instructions.md",
     "docs/ARCHITECTURE.md",
+    "docs/FEATURE_MAP.md",
     "docs/GRAPHS.md",
     "docs/UI_CONVENTIONS.md",
     "docs/PERFORMANCE.md",
@@ -70,6 +73,7 @@ NORMATIVE_PATH_DOCS = (
     "DESIGN.md",
     ".github/copilot-instructions.md",
     "docs/ARCHITECTURE.md",
+    "docs/FEATURE_MAP.md",
     "docs/GRAPHS.md",
     "docs/UI_CONVENTIONS.md",
     "docs/PERFORMANCE.md",
@@ -1495,6 +1499,76 @@ def check_fuzz_manifest_parity(root: Path, problems: list[str]) -> None:
                 problems.append(
                     f"fuzz/Cargo.toml: fuzz target 'fuzz/{rel_target}' is not registered as a [[bin]] entry"
                 )
+ROUTE_VARIANT_RE = re.compile(r"^\s*([A-Z][A-Za-z0-9_]*)\s*(?:\(|{|,)")
+ROUTE_REF_RE = re.compile(r"\bRoute::([A-Z][A-Za-z0-9_]*)\b")
+
+
+def _parse_route_variants(nav_text: str) -> set[str]:
+    """Extract variant names from ``pub enum Route { ... }`` in ``nav.rs``."""
+    match = re.search(r"\bpub\s+enum\s+Route\s*\{", nav_text)
+    if not match:
+        return set()
+    body_start = match.end()
+    depth = 1
+    pos = body_start
+    while pos < len(nav_text) and depth > 0:
+        ch = nav_text[pos]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        pos += 1
+    body = nav_text[body_start : pos - 1]
+    variants: set[str] = set()
+    in_block_comment = False
+    for raw_line in body.splitlines():
+        line = raw_line
+        if in_block_comment:
+            end_idx = line.find("*/")
+            if end_idx == -1:
+                continue
+            line = line[end_idx + 2 :]
+            in_block_comment = False
+        while "/*" in line:
+            start_idx = line.find("/*")
+            end_idx = line.find("*/", start_idx + 2)
+            if end_idx == -1:
+                line = line[:start_idx]
+                in_block_comment = True
+                break
+            line = line[:start_idx] + line[end_idx + 2 :]
+        slash_idx = line.find("//")
+        if slash_idx != -1:
+            line = line[:slash_idx]
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#["):
+            continue
+        vm = ROUTE_VARIANT_RE.match(stripped)
+        if vm:
+            variants.add(vm.group(1))
+    return variants
+
+
+def check_feature_map_routes(root: Path, problems: list[str]) -> None:
+    """Verify bidirectional ``Route`` parity between ``crates/ui/src/nav.rs`` and ``docs/FEATURE_MAP.md``."""
+    nav_path = root / "crates" / "ui" / "src" / "nav.rs"
+    map_path = root / "docs" / "FEATURE_MAP.md"
+    if not nav_path.is_file() or not map_path.is_file() or map_path.is_symlink():
+        return
+    declared = _parse_route_variants(nav_path.read_text(encoding="utf-8"))
+    if not declared:
+        return
+    documented = set(ROUTE_REF_RE.findall(map_path.read_text(encoding="utf-8")))
+    for missing in sorted(declared - documented):
+        problems.append(
+            f"docs/FEATURE_MAP.md: missing Route::{missing} declared in crates/ui/src/nav.rs"
+        )
+    for stale in sorted(documented - declared):
+        problems.append(
+            f"docs/FEATURE_MAP.md: documents unknown Route::{stale} not found in crates/ui/src/nav.rs"
+        )
+
+
 def check_repo(root: Path) -> list[str]:
     """Validate ``root`` and return every problem found (empty when clean)."""
     problems: list[str] = []
@@ -1534,6 +1608,7 @@ def check_repo(root: Path) -> list[str]:
     check_large_rs_ratchet(root, workspace, problems)
     check_crate_entrypoint_docs(root, workspace, problems)
     check_fuzz_manifest_parity(root, problems)
+    check_feature_map_routes(root, problems)
 
     # Collect AGENTS.md links first so skill routing coverage can verify them.
     if agents_path.is_file():

@@ -93,6 +93,7 @@ def _build_minimal_valid_repo(root: Path) -> None:
         )
         + "\n",
     )
+    _write(root / "docs/FEATURE_MAP.md", "# Feature Map\n")
     _write(
         root / "docs/ARCHITECTURE.md",
         "\n".join(
@@ -596,6 +597,30 @@ class CheckAgentDocsTests(unittest.TestCase):
             self.assertIn("fuzz/Cargo.toml: [patch.crates-io].gpui-extra is not present in root Cargo.toml", joined)
             self.assertIn("fuzz/Cargo.toml: [[bin]] 'ghost' references missing file 'fuzz/fuzz_targets/ghost.rs'", joined)
             self.assertIn("fuzz/Cargo.toml: fuzz target 'fuzz/fuzz_targets/unlisted.rs' is not registered as a [[bin]] entry", joined)
+
+    def test_enforces_feature_map_route_parity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _build_minimal_valid_repo(root)
+            _write(
+                root / "crates/ui/src/nav.rs",
+                "pub enum Route {\n    /// Home\n    Library,\n    Game(u32),\n    Settings { id: u8 },\n}\n",
+            )
+            _write(
+                root / "docs/FEATURE_MAP.md",
+                "# Feature Map\n\n- `Route::Library`\n- `Route::Game`\n- `Route::Settings`\n",
+            )
+            self.assertEqual(check_repo(root), [])
+
+            _write(
+                root / "docs/FEATURE_MAP.md",
+                "# Feature Map\n\n- `Route::Library`\n- `Route::Ghost`\n",
+            )
+            problems = check_repo(root)
+            joined = "\n".join(problems)
+            self.assertIn("missing Route::Game", joined)
+            self.assertIn("missing Route::Settings", joined)
+            self.assertIn("documents unknown Route::Ghost", joined)
 
 
 if __name__ == "__main__":

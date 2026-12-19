@@ -53,7 +53,7 @@ Run all commands from the repository root:
 ## Core architectural invariants
 
 1. Never link WebKitGTK or GTK3 into `irori` on Linux, and never embed a web engine inside Irori's main window. Keep `irori-sign-in` as a separate process with a stable command line.
-2. Keep `[lints] workspace = true` intact so `[workspace.lints.rust] unsafe_code = "forbid"` stays enforced across 42 of 48 crates (`SECURITY.md` lists every crate). Only the 6 OS FFI crates (`core`, `feature-bigpicture`, `irori`, `services`, `sign-in`, `ui`) opt out for audited OS API calls with a `// SAFETY:` comment.
+2. Keep `[lints] workspace = true` intact so `[workspace.lints.rust] unsafe_code = "forbid"` stays enforced. Only the OS FFI crates (`core`, `feature-bigpicture`, `irori`, `services`, `sign-in`, `ui`) opt out for audited OS API calls with a `// SAFETY:` comment.
 3. Preserve strict crate layering: protocol crates never depend directly on `irori-core`, `irori-services` talks to stores only through `DynStore`, and feature crates never depend on each other (except `irori-settings` reading `irori-bigpicture` gamepad and overlay support tables; cross-feature UI flows use `irori_ui::hooks` and shell routing).
 4. Use theme tokens (`cx.theme().*`) and `rem` helpers only. Never use raw colors, and never use `px(...)` except for hairlines and art. Never invent `gpui-kit` APIs; verify against `~/.cargo/registry/src/index.crates.io-*/{gpui-kit-0.8.0,gpui-component-0.8.0,gpui-base-0.8.0,gpui-pre-0.3.9}`.
 5. Put every new or changed user-facing UI string in `crates/<crate>/locales/en.json` using intent-based keys with `t()`/`t_args()` and matching `{placeholder}` names. English is the source catalog and runtime fallback; updating the other 18 locales is optional in code PRs and flows through Weblate or `i18n` PRs (`docs/TRANSLATING.md`). Each crate's i18n tests reject missing English keys, orphan non-English keys, blank strings, and placeholder mismatches.
@@ -65,7 +65,7 @@ Run all commands from the repository root:
 
 Mandatory for all new code:
 
-1. Zero panics in production. `[workspace.lints.clippy]` enforces `unwrap_used = "deny"` across all 48 crates; also forbid `.expect()`, unchecked slice indexing (`[i]`), and raw UTF-8 byte slicing (`&s[a..b]`, `split_at`; use `.get(a..b)` or `.char_indices()`) outside `#[cfg(test)]`. Return `Result`/`Option` with actionable user-facing errors (`.context(...)` / `.with_context(...)`, formatted with `{e:#}`) and log unexpected failures with `tracing::warn!` instead of silent `let _ = ...`.
+1. Zero panics in production. `[workspace.lints.clippy]` enforces `unwrap_used = "deny"` in every crate; also forbid `.expect()`, unchecked slice indexing (`[i]`), and raw UTF-8 byte slicing (`&s[a..b]`, `split_at`; use `.get(a..b)` or `.char_indices()`) outside `#[cfg(test)]`. Return `Result`/`Option` with actionable user-facing errors (`.context(...)` / `.with_context(...)`, formatted with `{e:#}`) and log unexpected failures with `tracing::warn!` instead of silent `let _ = ...`.
 2. Event-driven OS primitives over polling. Prefer `pidfd_open`/poll, async channels, `notify`, and wakeups. Keep idle CPU at zero and never run blocking filesystem, network, keyring, or subprocess calls on the GPUI UI thread (use `irori_ui::run` or `backend.spawn_blocking`).
 3. GPUI render discipline. Never run I/O, `Regex::new`, or full-library re-sorting or cloning inside `Render::render`. Pre-compute derived state on model or revision change (`cx.observe`) and virtualize lists past ~50 items.
 4. Bounded resources and clean cancellation. Every in-memory or GPU cache has a size cap or TTL (LRU), every async `Task` and child process cancels or cleans up on `Drop`, and every HTTP, TCP, or WebSocket call has a timeout and `MAX_*_BYTES` cap.
@@ -98,7 +98,8 @@ Load only the document or skill that matches your task:
 | [docs/DESKTOP_THEMING.md](docs/DESKTOP_THEMING.md) | Translucency, Omarchy/COSMIC/KDE, wallpaper palettes, `appearance.json`, accents, font scaling |
 | [docs/OVERLAY_AND_CAPTURE.md](docs/OVERLAY_AND_CAPTURE.md) | Screenshots, trailers, replay buffer, capture hotkeys, in-game overlay, achievement popups, MangoHud |
 | [docs/RUNTIME_AND_STORES.md](docs/RUNTIME_AND_STORES.md) | Wine/Proton/umu paths, GPU preferences and hiding, Steam/itch/Xbox/Playnite, troubleshoot, mods, ReShade/RenoDX, storage, backups/sync, Sunshine |
-| [docs/FEATURES.md](docs/FEATURES.md) | User-facing feature catalog (update when adding, changing, or removing visible capabilities) |
+| [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) | Routes, `irori://` links, shell surfaces, shortcuts, locale prefixes |
+| [docs/FEATURES.md](docs/FEATURES.md) | User-facing feature catalog (update when visible capabilities change) |
 | [docs/RELEASING.md](docs/RELEASING.md) | Release workflow, `SHA256SUMS`, SLSA attestations, package channels |
 | [docs/RELEASE_QA.md](docs/RELEASE_QA.md) | Pre-release hardware QA checklist attached to release notes |
 | [docs/PROMPTING_PLAYBOOK.md](docs/PROMPTING_PLAYBOOK.md) | Context management, model routing, prompt templates, screenshot verification, diff audit |
