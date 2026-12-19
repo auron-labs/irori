@@ -45,23 +45,16 @@ impl RomName {
 
 /// A round or square bracket; the other kind may sit inside it
 /// (`[T+Eng (Author)]`).
-#[expect(clippy::expect_used, reason = "valid regex")]
 static BRACKETS: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"\s*(?:\(([^\)]*)\)|\[([^\]]*)\])").expect("valid regex"));
-#[expect(clippy::expect_used, reason = "valid regex")]
-static DISC: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)^(?:disc|disk|cd)\s*([0-9]+|[a-d])(?:\s+of\s+[0-9]+)?$").expect("valid regex")
-});
-#[expect(clippy::expect_used, reason = "valid regex")]
-static REVISION: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)^(?:rev\s*[0-9a-z.]+|v[0-9]+(?:\.[0-9a-z]+)*)$").expect("valid regex")
-});
+    lazy_regex::lazy_regex!(r"\s*(?:\(([^\)]*)\)|\[([^\]]*)\])");
+static DISC: Lazy<Regex> =
+    lazy_regex::lazy_regex!(r"(?i)^(?:disc|disk|cd)\s*([0-9]+|[a-d])(?:\s+of\s+[0-9]+)?$");
+static REVISION: Lazy<Regex> =
+    lazy_regex::lazy_regex!(r"(?i)^(?:rev\s*[0-9a-z.]+|v[0-9]+(?:\.[0-9a-z]+)*)$");
 
 /// A Switch title id. Other consoles' ids start differently and number their
 /// updates and DLC differently.
-#[expect(clippy::expect_used, reason = "valid regex")]
-static SWITCH_ID: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"^01[0-9A-Fa-f]{14}$").expect("valid regex"));
+static SWITCH_ID: Lazy<Regex> = lazy_regex::lazy_regex!(r"^01[0-9A-Fa-f]{14}$");
 
 /// Regions and languages No-Intro and Redump use in names.
 const REGIONS: &[&str] = &[
