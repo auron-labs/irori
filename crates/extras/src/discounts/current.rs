@@ -80,6 +80,9 @@ mod tests {
     fn stores(gog: Resp) -> (TestServer, Endpoints) {
         let gog = std::sync::Mutex::new(Some(gog));
         let server = TestServer::start(move |req| {
+            if req.path.starts_with("/steam/suggest/") {
+                return Resp::status(404);
+            }
             if req.path.starts_with("/steam/") {
                 return Resp::json(serde_json::json!({ "items": [{
                     "id": 1145360,

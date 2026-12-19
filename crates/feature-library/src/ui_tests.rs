@@ -171,6 +171,16 @@ fn isolate_paths() -> std::path::PathBuf {
     root
 }
 
+/// Drop what an earlier test in this process saved. `fs_guard` refuses to
+/// delete Irori's own folders, and these are them.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test's own temporary Irori root, which fs_guard protects"
+)]
+fn clear_saved_state(root: &std::path::Path) {
+    let _ = std::fs::remove_dir_all(root);
+}
+
 /// Start a backend over the in-memory store, install the UI layer and wait
 /// until the library model holds the store's games.
 pub(crate) fn start(cx: &mut TestAppContext) -> TestBackend {
@@ -191,8 +201,7 @@ fn start_with_games(cx: &mut TestAppContext, games: Vec<Arc<GameInfo>>) -> TestB
 
 fn start_over(cx: &mut TestAppContext, store: Arc<MemoryStore>) -> TestBackend {
     let guard = UI_TEST_LOCK.lock();
-    let root = isolate_paths();
-    let _ = irori_core::fs_guard::remove_dir_all(&root);
+    clear_saved_state(&isolate_paths());
     cx.executor().allow_parking();
     let expected = store.games.len();
     let store: DynStore = store;
@@ -874,8 +883,7 @@ fn focus_divider_sits_between_grid_and_details_and_resizes_columns(cx: &mut Test
 fn removing_several_games_reports_the_ones_that_failed() {
     use crate::view::remove::{plan_removal, remove_games};
     let _guard = UI_TEST_LOCK.lock();
-    let root = isolate_paths();
-    let _ = irori_core::fs_guard::remove_dir_all(&root);
+    clear_saved_state(&isolate_paths());
     let added = RemovableStore::new(Runner::Sideload, &["notes", "tool"], "");
     let roms = RemovableStore::new(Runner::Emulation, &["zelda", "mario"], "mario");
     let stores: Vec<DynStore> = vec![MemoryStore::new(), added.clone(), roms.clone()];
