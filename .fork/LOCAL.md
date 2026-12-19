@@ -26,7 +26,7 @@ comparable and no feature recorded here would be lost.
 
 - Paths: `crates/store-romm/`, `crates/romm/`, `crates/store-emulation/src/romm/` (upstream only).
 - Check: `test ! -e crates/store-emulation/src/romm` and `cargo test --locked -p irori-romm -p irori-romm-api`.
-- Upstream changes: skip upstream's RomM source, its settings, UI and locale keys, including changes to them inside shared files; both use `crates/romm`, so never take upstream's files there. Port the parts of a mixed commit that are not about RomM. When upstream's source gains save sync or other features recorded below, compare again and ask. Upstream's RomM mark belongs to the fork's store: `StoreLogo::Romm` stands for `Runner::Romm`.
+- Upstream changes: skip upstream's RomM source, its settings, UI and locale keys, including changes to them inside shared files; both use `crates/romm`, so never take upstream's files there. Port the parts of a mixed commit that are not about RomM. Upstream's per-platform RomM download folders and zip extraction are part of that source. When upstream's source gains save sync or other features recorded below, compare again and ask. Upstream's RomM mark belongs to the fork's store: `StoreLogo::Romm` stands for `Runner::Romm`.
 
 ## RomM sign-in and offline library
 
@@ -206,7 +206,7 @@ and the `irori-*` agent skills that upstream folded into `AGENTS.md`,
 
 - Paths: `AGENTS.md`, `DESIGN.md`, `docs/`, `.agents/skills/irori-*`, `.github/scripts/check_agent_docs.py`.
 - Check: `python3 .github/scripts/check_agent_docs.py`.
-- Upstream changes: port changes upstream makes to its consolidated documents into the fork's matching topic document. Skip deletions of documents or skills that something still uses, and checks that forbid them.
+- Upstream changes: port changes upstream makes to its consolidated documents into the fork's matching topic document, and crate-layer changes into both `docs/ARCHITECTURE.md` and `docs/GRAPHS.md`. Skip deletions of documents or skills that something still uses, and checks that forbid them.
 
 ## Blueline design sources
 
@@ -306,7 +306,7 @@ save. RomM games are unaffected.
 
 - Paths: `crates/core/src/store.rs`, `crates/core/src/install.rs`, `crates/services/src/games.rs`, `crates/services/src/save_snapshots.rs`, `crates/services/src/accounts.rs`, `crates/gog/src/saves.rs`, `crates/store-gog/src/`, `crates/epic/src/`, `crates/store-epic/src/`, `crates/depot/src/lib.rs`, `crates/ui/src/save_conflict.rs`, `crates/feature-game/src/`, `crates/feature-settings/src/saves.rs`, the `ui`, `feature-game` and `feature-settings` locales, `SECURITY.md`, `docs/FEATURES.md`.
 - Check: `cargo test --locked -p irori-services -- cloud_backup_tests a_cloud_copy_records`; `cargo test --locked -p irori-gog -p irori-epic cloud_copy`; `cargo test --locked -p irori-gog-api downloads_every_file_within_the_cap`; `cargo test --locked -p irori-epic-api a_download_over_the_cap_is_refused`; `xvfb-run -a cargo test --locked -p irori-game a_forced_upload_without_a_cloud_copy_asks_what_to_do` on Linux.
-- Upstream changes: port GOG and Epic sync, save-location and dialog fixes, keeping the copy before every forced upload, the cap, the stop when the copy fails and the explicit skip. Forward `Store::download_cloud_saves` through any upstream store wrapper. Keep `SnapshotOrigin` defaulting to device so existing snapshots read. Do not bring back wording that a forced upload's loss can't be undone.
+- Upstream changes: port GOG and Epic sync, save-location and dialog fixes, keeping the copy before every forced upload, the cap, the stop when the copy fails and the explicit skip. Forward `Store::download_cloud_saves` through any upstream store wrapper (the account store's forwarding is `crates/services/src/accounts/forward.rs`). Keep `SnapshotOrigin` defaulting to device so existing snapshots read. Do not bring back wording that a forced upload's loss can't be undone.
 - Local commits: `926e0a0c`, `ffcd56ea`, `9749529d`, `742a70c6`, `9b5fa1dd`.
 
 ## Continue from a save state
@@ -370,7 +370,7 @@ Play never streams. Cloud play is disabled offline, and a metered connection
 gets a one-time data notice first. The cloud catalog is read only during the
 Ultimate member's Xbox refresh, and a failed lookup keeps the last known set.
 
-- Paths: `crates/msstore/src/catalog/browse.rs`, `crates/store-xbox/src/{lib,library}.rs`, `crates/core/src/game.rs`, `crates/core/src/settings/app.rs`, `crates/ui/src/cloud.rs`, `crates/services/src/lib.rs`, `crates/feature-game/src/`, `crates/feature-bigpicture/src/{model.rs,view/}`, `crates/feature-library/src/launch.rs`, the affected locales, `docs/FEATURES.md`.
+- Paths: `crates/msstore/src/catalog/browse.rs`, `crates/store-xbox/src/{lib,library,game_pass,store_impl}.rs`, `crates/core/src/game.rs`, `crates/core/src/settings/app.rs`, `crates/ui/src/cloud.rs`, `crates/services/src/lib.rs`, `crates/feature-game/src/`, `crates/feature-bigpicture/src/{model.rs,view/}`, `crates/feature-library/src/launch.rs`, the affected locales, `docs/FEATURES.md`.
 - Check: `cargo test --locked -p irori-xbox library::tests`; on Linux `xvfb-run -a cargo test --locked -p irori-game cloud`, `xvfb-run -a cargo test --locked -p irori-bigpicture play_in_the_cloud` and `xvfb-run -a cargo test --locked -p irori-library a_cloud_option_never_makes_a_card_ask_or_replace_the_local_game`.
 - Upstream changes: port Xbox store, membership, catalog and launch-option fixes. Keep cloud play out of remembered and card launches, the browser hand-off with no embedded web engine, offline and metered handling, and the catalog fetch inside the refresh. An upstream cloud-play feature may replace this one if it preserves that behaviour.
 - Local commits: `809539c6`, `97d17b8e`.
