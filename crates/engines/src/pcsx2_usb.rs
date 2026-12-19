@@ -1,14 +1,16 @@
-//! Setting up the USB accessories PS2 games use in PCSX2: Buzz! buzzers and
-//! USB microphones. At launch Irori looks for their USB adapters and, for one
-//! the game uses that PCSX2 doesn't have yet, puts it in a free
-//! `[USB1]`/`[USB2]` port of `inis/PCSX2.ini` with its buttons or microphones
-//! bound. Ports the user already filled are kept.
+//! Setting up the accessories PS2 games use in PCSX2: Buzz! buzzers, USB
+//! microphones and the Riffmaster guitar. At launch Irori looks for their USB
+//! adapters and, for one the game uses that PCSX2 doesn't have yet, puts it in
+//! a free `[USB1]`/`[USB2]` port of `inis/PCSX2.ini` with its buttons or
+//! microphones bound. Ports the user already filled are kept. The guitar goes
+//! in controller port 1 instead; see [`guitar`].
 
 use std::path::Path;
 
 use anyhow::{Context as _, Result};
 use nusb::MaybeFuture as _;
 
+mod guitar;
 #[cfg(target_os = "linux")]
 mod pulse;
 
@@ -100,10 +102,7 @@ struct Found {
 
 impl Accessory {
     fn plays(&self, title: &str) -> bool {
-        let title = normalise(title);
-        self.games
-            .iter()
-            .any(|game| title.contains(&normalise(game)))
+        title_uses(title, self.games)
     }
 
     fn with_mic(&'static self, mic: &str) -> Found {
@@ -161,10 +160,18 @@ impl Found {
     }
 }
 
+/// Whether the game `title` has one of the `games` in its name.
+fn title_uses(title: &str, games: &[&str]) -> bool {
+    let title = normalise(title);
+    games.iter().any(|game| title.contains(&normalise(game)))
+}
+
 /// Put the accessories plugged into this computer that the game `title`
 /// uses into free USB ports of the PCSX2 settings file `ini`, and clear the
 /// ports Irori set up for ones unplugged since or not used by this game.
-/// Blocking: lists USB and audio devices and writes the file.
+/// The guitar takes controller port 1 the same way, the user's own port kept
+/// beside `ini` meanwhile.
+/// Blocking: lists USB and audio devices and writes the files.
 pub(crate) fn configure(ini: &Path, title: &str) -> Result<()> {
     let devices: Vec<(u16, u16, Option<String>)> = nusb::list_devices()
         .wait()
@@ -202,20 +209,47 @@ pub(crate) fn configure(ini: &Path, title: &str) -> Result<()> {
             }
         }
     }
+    let guitar = title_uses(title, guitar::GAMES)
+        && devices
+            .iter()
+            .any(|(v, p, _)| guitar::USB.contains(&(*v, *p)));
     // A file that exists but can't be read must not be replaced by a new one.
-    let text = match std::fs::read_to_string(ini) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(e).with_context(|| format!("reading {}", ini.display())),
-    };
-    let Some(text) = assign(&text, &keep, &found) else {
-        return Ok(());
-    };
-    if let Some(dir) = ini.parent() {
-        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    let text = read_or_empty(ini)?;
+    let backup_file = ini.with_file_name("irori-pad1-backup.ini");
+    let backup = read_or_empty(&backup_file)?;
+    let mut new_text = assign(&text, &keep, &found);
+    let swap = guitar::assign(
+        new_text.as_deref().unwrap_or(&text),
+        (!backup.is_empty()).then_some(backup.as_str()),
+        guitar,
+    );
+    new_text = swap.text.or(new_text);
+    // The user's port is saved before it is replaced, and the copy dropped
+    // only once it is back.
+    if let guitar::Backup::Save(saved) = &swap.backup {
+        irori_core::json_store::write_bytes(&backup_file, saved.as_bytes())
+            .with_context(|| format!("writing {}", backup_file.display()))?;
     }
-    irori_core::json_store::write_bytes(ini, text.as_bytes())
-        .with_context(|| format!("writing {}", ini.display()))
+    if let Some(new_text) = new_text {
+        if let Some(dir) = ini.parent() {
+            std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+        }
+        irori_core::json_store::write_bytes(ini, new_text.as_bytes())
+            .with_context(|| format!("writing {}", ini.display()))?;
+    }
+    if swap.backup == guitar::Backup::Remove {
+        std::fs::remove_file(&backup_file)
+            .with_context(|| format!("removing {}", backup_file.display()))?;
+    }
+    Ok(())
+}
+
+fn read_or_empty(path: &Path) -> Result<String> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => Ok(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
+    }
 }
 
 /// The capture device of the USB adapter `usb` named `product`: the one the
