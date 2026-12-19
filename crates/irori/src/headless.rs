@@ -375,7 +375,7 @@ async fn import_heroic(backend: &Backend) -> Result<i32> {
     println!("Importing from {}", dir.display());
     let imports = crate::stores::HEROIC_IMPORTS;
     let mut failed = Vec::new();
-    for (name, import) in imports {
+    for &(name, import) in imports {
         let d = dir.clone();
         match irori_core::task::spawn_blocking(move || import(&d)).await? {
             Ok(()) => println!("✓ {name}"),
