@@ -141,9 +141,9 @@ impl Store for MemoryStore {
     }
 }
 
-/// Serialises UI tests that share the process-wide `Paths` root so concurrent
-/// `persist_ui` / `SettingsService` writes cannot race on `settings.json`.
-static UI_TEST_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+/// Serialises UI tests that share the process-wide `Paths` root (and global
+/// `sessions::stats()` revision) so concurrent writes cannot race.
+pub(crate) static UI_TEST_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
 /// Holds the [`Backend`] together with [`UI_TEST_LOCK`] for the lifetime of a
 /// UI test so the shared temp directory stays isolated until the test exits.
@@ -161,7 +161,7 @@ impl std::ops::Deref for TestBackend {
 }
 
 /// Keep every file the backend writes in a private temporary directory.
-fn isolate_paths() -> std::path::PathBuf {
+pub(crate) fn isolate_paths() -> std::path::PathBuf {
     let root = std::env::temp_dir().join(format!("irori-library-ui-{}", std::process::id()));
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {

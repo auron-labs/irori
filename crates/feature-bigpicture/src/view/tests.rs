@@ -223,7 +223,27 @@ static WELCOME_MARKER_LOCK: parking_lot::RwLock<()> = parking_lot::RwLock::new((
 
 /// Serializes tests that mutate shared on-disk `userdata.json` (favourites or
 /// user collections) against parallel tests loading `UserDataService`.
-static USERDATA_LOCK: parking_lot::RwLock<()> = parking_lot::RwLock::new(());
+/// Lock order when taking both locks: `USERDATA_LOCK` before `SETTINGS_LOCK`.
+pub(super) static USERDATA_LOCK: parking_lot::RwLock<()> = parking_lot::RwLock::new(());
+
+/// Serializes tests that mutate shared on-disk `settings.json` against
+/// parallel tests loading `SettingsService`.
+pub(super) static SETTINGS_LOCK: parking_lot::RwLock<()> = parking_lot::RwLock::new(());
+
+struct ExclusiveSettingsGuard {
+    backend: Backend,
+    saved_app: irori_core::AppSettings,
+    _lock: parking_lot::RwLockWriteGuard<'static, ()>,
+}
+
+impl Drop for ExclusiveSettingsGuard {
+    fn drop(&mut self) {
+        let saved_app = self.saved_app.clone();
+        self.backend
+            .settings
+            .update_app(move |app| *app = saved_app);
+    }
+}
 
 struct ExclusiveUserdataGuard {
     backend: Backend,
@@ -303,6 +323,7 @@ fn start_backend_refusing_unlocked(refusing: Arc<AtomicBool>) -> Backend {
 
 pub(crate) fn start_backend() -> Backend {
     let _userdata = USERDATA_LOCK.read();
+    let _settings = SETTINGS_LOCK.read();
     start_backend_unlocked()
 }
 
@@ -384,9 +405,35 @@ fn open_exclusive_userdata(
     Entity<BigPictureView>,
 ) {
     let lock = USERDATA_LOCK.write();
-    let backend = start_backend_unlocked();
+    let backend = {
+        let _settings = SETTINGS_LOCK.read();
+        start_backend_unlocked()
+    };
     let guard = ExclusiveUserdataGuard {
         backend: backend.clone(),
+        _lock: lock,
+    };
+    let (handle, view) = open_with_backend(cx, backend);
+    (guard, handle, view)
+}
+
+fn open_exclusive_settings(
+    cx: &mut TestAppContext,
+) -> (
+    ExclusiveSettingsGuard,
+    AnyWindowHandle,
+    Entity<BigPictureView>,
+) {
+    let (backend, lock) = {
+        let _userdata = USERDATA_LOCK.read();
+        let lock = SETTINGS_LOCK.write();
+        let backend = start_backend_unlocked();
+        (backend, lock)
+    };
+    let saved_app = (*backend.settings.app()).clone();
+    let guard = ExclusiveSettingsGuard {
+        backend: backend.clone(),
+        saved_app,
         _lock: lock,
     };
     let (handle, view) = open_with_backend(cx, backend);
@@ -2457,7 +2504,7 @@ fn performance_studio_opens_from_sidebar_and_cycles_all_tabs(cx: &mut TestAppCon
 fn performance_studio_syncs_desktop_custom_preset_gpu_junction_and_upscalers(
     cx: &mut TestAppContext,
 ) {
-    let (handle, view) = open(cx);
+    let (_settings, handle, view) = open_exclusive_settings(cx);
 
     // Seed a Desktop global custom vertical preset with edge GPU temp + VRAM
     // (the exact case that previously made the GPU toggle falsely report Off).
@@ -2582,7 +2629,7 @@ fn performance_studio_collapses_off_sections_and_syncs_steam_launch_options(
     use super::perf_studio::{PerfRow, PerfScope, PerfTab};
     use irori_ui::hooks::{Hooks, SteamLaunchState};
 
-    let (handle, view) = open(cx);
+    let (_settings, handle, view) = open_exclusive_settings(cx);
     let draw = |cx: &mut TestAppContext| {
         cx.update_window(handle, |_, w, cx| {
             w.refresh();
@@ -2623,6 +2670,13 @@ fn performance_studio_collapses_off_sections_and_syncs_steam_launch_options(
             },
             cx,
         );
+    });
+
+    wait_for(cx, |cx| {
+        let app = &models(cx).settings.read(cx).app;
+        app.hud.mode == irori_core::GlobalHudMode::Off
+            && !app.game.vkbasalt.enabled
+            && app.game.gamescope.enabled == Some(false)
     });
 
     // Open Performance Studio on HUD tab: with HUD Off, only HudEnabled + FpsLimit appear.
@@ -3240,7 +3294,7 @@ fn media_activity_hub_navigates_all_tabs_filters_lightbox_and_note_reader(cx: &m
 fn ingame_switch_opens_menu_without_splash_and_guide_does_not_open_from_desktop(
     cx: &mut TestAppContext,
 ) {
-    let (handle, view) = open(cx);
+    let (_settings, handle, view) = open_exclusive_settings(cx);
     let alpha = GameId::new(Runner::Gog, "a");
     let draw = |cx: &mut TestAppContext| {
         cx.update_window(handle, |_, w, cx| {
@@ -4191,7 +4245,7 @@ fn running_game_returns_home_focuses_tile_and_hero_shows_resume_and_stop(cx: &mu
 fn optiscaler_channel_before_install_manual_overwrite_and_hud_customizer_stage(
     cx: &mut TestAppContext,
 ) {
-    let (handle, view) = open(cx);
+    let (_settings, handle, view) = open_exclusive_settings(cx);
     let draw = |cx: &mut TestAppContext| {
         cx.update_window(handle, |_, w, cx| {
             w.refresh();
