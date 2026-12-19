@@ -240,7 +240,7 @@ Run `brew upgrade --cask irori` to install new versions.
 ## 67 consoles and 2,200+ native PC recompilations
 
 - Organize 67 consoles and retro computers across 34 emulators (PCSX2, RPCS3, DuckStation, Dolphin, Cemu, Xenia, Lichii, Ymir, BigPEmu, RetroArch, ScummVM, DOSBox, MAME, and more) with 1-click installs and updates from GitHub, GitLab, Codeberg, and Flathub plus automatic rollback if an update fails.
-- Handle `.chd` and `.rvz` discs, ES-DE folder layouts, BIOS checks, RomM per-platform downloads, full eXo preservation packs, RetroAchievements, and local RPCS3 and shadPS4 trophies.
+- Handle `.chd` and `.rvz` discs, ES-DE folder layouts, BIOS checks, self-hosted RomM libraries, full eXo preservation packs, RetroAchievements, and local RPCS3 and shadPS4 trophies.
 - Browse 2,200+ verified native PC ports and recompilations in `Recomp`, with automatic detection of compatible games you already own in a `Ready in your library` showcase.
 
 <p align="center">
@@ -322,7 +322,7 @@ See [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for methodology, tray VRAM numbers,
 | --- | --- | --- |
 | Epic Games, GOG, Steam, Sideload | Stable | Native Rust Epic/GOG protocols, multi-account switching, Steam silent tray launch, Steam Favorites and collections auto-sync, macOS Windows Steam bottles, opt-in Workshop, global store priority |
 | Importers, Wine/Proton/macOS runtimes, Game Settings, MangoHud, Controller Studio | Stable | Heroic auto-sync, Lutris/Bottles/Faugus/Playnite import, Winetricks presets, Hex Editor, Frame Gen (`MAKO`, `LSFG-VK`, `AFMF`), live HUD preview, interactive Controller Studio, portable folder auto-relocation |
-| Amazon Games, itch.io, ZOOM, PSN (read-only), Game Jolt, RomM (opt-in), Emulators (67 platforms), eXo, PC Mod Store | Beta | Native multi-account installs (Amazon, itch.io, ZOOM), read-only PS4/PS5 library, opt-in Game Jolt, self-hosted RomM per-platform downloads, 34 emulators with multi-forge updates and RPCS3/shadPS4 trophies, full eXo suite, Thunderstore/GameBanana/Nexus/Workshop with drag-and-drop load order |
+| Amazon Games, itch.io, ZOOM, PSN (read-only), Game Jolt, RomM (opt-in), Emulators (67 platforms), eXo, PC Mod Store | Beta | Native multi-account installs (Amazon, itch.io, ZOOM), read-only PS4/PS5 library, opt-in Game Jolt, self-hosted RomM with save sync, 34 emulators with multi-forge updates and RPCS3/shadPS4 trophies, full eXo suite, Thunderstore/GameBanana/Nexus/Workshop with drag-and-drop load order |
 | PC Recompilations, Deals, News & RSS, Direct/BitTorrent/Debrid downloads, Windows Sandbox | Beta | 2,200+ verified PC ports with copy detection, official IsThereAnyDeal hub across 12 regions, redesigned Updates/Press/Releases News, opt-in `aria2c` and Cloud Debrid downloads, Windows Sandbox isolation |
 | Xbox / PC Game Pass on Linux, Lutris scripts, OptiScaler, RenoDX | Experimental | Opt-in Linux Xbox runtime, script preview/approval, dedicated OptiScaler tab, built-in `ReShade.ini` editor, and 1-click RenoDX HDR |
 | Translations (19 languages) | Active | Live switching with automatic OS language detection and English fallback |

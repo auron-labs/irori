@@ -22,7 +22,6 @@ mod focus_body;
 mod focus_screenshots;
 mod game_modes;
 mod hero;
-mod hint_bar;
 mod info;
 mod journal;
 mod kpi;
