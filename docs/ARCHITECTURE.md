@@ -103,7 +103,8 @@ irori-core                        (zero internal deps)
   |                   irori-launchers, irori-recomp, irori-psn
   `- irori-services   (core, secrets, depot, runtime, extras, engines, scripts, mods, reshade,
                        irori-steam-api for public achievement schemas; drives stores via DynStore)
-irori-ui          (services, core, runtime, engines)
+irori-ui-kit      (zero internal deps; gpui-kit only)
+irori-ui          (ui-kit, services, core, runtime, engines)
 feature crates    (ui, services, core; concrete stores only where a screen needs store-specific API)
 irori (binary)    (everything; the only crate naming all stores)
 irori-sign-in     (standalone; linked by irori on macOS/Windows only)
