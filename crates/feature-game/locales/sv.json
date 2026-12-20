@@ -382,6 +382,8 @@
   "game.menu.redmod": "REDmod-moddar…",
   "game.menu.mods": "Moddar…",
   "game.menu.remove_from_recent": "Ta bort från Senaste",
+  "game.menu.pin_sidebar": "Fäst i sidofältet",
+  "game.menu.unpin_sidebar": "Lossa från sidofältet",
   "game.menu.remove_shortcuts": "Ta bort genvägar",
   "game.menu.run_exe": "Kör program i prefixet…",
   "game.menu.show_in_library": "Visa i biblioteket",

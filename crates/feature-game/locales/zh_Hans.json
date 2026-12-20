@@ -382,6 +382,8 @@
   "game.menu.redmod": "REDmod 模组…",
   "game.menu.mods": "模组…",
   "game.menu.remove_from_recent": "从“最近游玩”中移除",
+  "game.menu.pin_sidebar": "固定到侧边栏",
+  "game.menu.unpin_sidebar": "从侧边栏取消固定",
   "game.menu.remove_shortcuts": "移除快捷方式",
   "game.menu.run_exe": "在前缀中运行程序…",
   "game.menu.show_in_library": "在游戏库中显示",

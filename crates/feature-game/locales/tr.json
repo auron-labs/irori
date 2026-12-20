@@ -382,6 +382,8 @@
   "game.menu.redmod": "REDmod modları…",
   "game.menu.mods": "Modlar…",
   "game.menu.remove_from_recent": "Son oynananlardan kaldır",
+  "game.menu.pin_sidebar": "Kenar çubuğuna sabitle",
+  "game.menu.unpin_sidebar": "Kenar çubuğundan kaldır",
   "game.menu.remove_shortcuts": "Kısayolları kaldır",
   "game.menu.run_exe": "Prefix içinde program çalıştır…",
   "game.menu.show_in_library": "Kitaplıkta göster",

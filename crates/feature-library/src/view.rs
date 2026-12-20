@@ -1,7 +1,7 @@
 //! The library screen view.
 
 mod actions;
-mod bulk;
+pub(crate) mod bulk;
 mod continue_card;
 pub(crate) mod details;
 mod empty;
@@ -20,7 +20,7 @@ mod score_fetch;
 mod search_help;
 pub(crate) mod sort;
 mod sources;
-mod tabs_manager;
+pub(crate) mod tabs_manager;
 mod tile_overlays;
 mod toolbar;
 mod toolbar_actions;

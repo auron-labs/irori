@@ -382,6 +382,8 @@
   "game.menu.redmod": "Mody REDmod…",
   "game.menu.mods": "Mody…",
   "game.menu.remove_from_recent": "Usuń z Ostatnich",
+  "game.menu.pin_sidebar": "Przypnij do paska bocznego",
+  "game.menu.unpin_sidebar": "Odepnij od paska bocznego",
   "game.menu.remove_shortcuts": "Usuń skróty",
   "game.menu.run_exe": "Uruchom program w prefiksie…",
   "game.menu.show_in_library": "Pokaż w bibliotece",

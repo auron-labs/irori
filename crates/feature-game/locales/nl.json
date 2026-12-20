@@ -382,6 +382,8 @@
   "game.menu.redmod": "REDmod-mods…",
   "game.menu.mods": "Mods…",
   "game.menu.remove_from_recent": "Verwijderen uit Recent",
+  "game.menu.pin_sidebar": "Vastmaken aan de zijbalk",
+  "game.menu.unpin_sidebar": "Losmaken van de zijbalk",
   "game.menu.remove_shortcuts": "Snelkoppelingen verwijderen",
   "game.menu.run_exe": "Programma uitvoeren in prefix…",
   "game.menu.show_in_library": "Tonen in bibliotheek",

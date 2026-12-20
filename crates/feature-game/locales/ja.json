@@ -382,6 +382,8 @@
   "game.menu.redmod": "REDmod の Mod…",
   "game.menu.mods": "Mod…",
   "game.menu.remove_from_recent": "「最近」から削除",
+  "game.menu.pin_sidebar": "サイドバーにピン留め",
+  "game.menu.unpin_sidebar": "サイドバーのピン留めを外す",
   "game.menu.remove_shortcuts": "ショートカットを削除",
   "game.menu.run_exe": "プレフィックスでプログラムを実行…",
   "game.menu.show_in_library": "ライブラリに表示",

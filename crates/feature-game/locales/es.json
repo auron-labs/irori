@@ -382,6 +382,8 @@
   "game.menu.redmod": "Mods de REDmod…",
   "game.menu.mods": "Mods…",
   "game.menu.remove_from_recent": "Quitar de Recientes",
+  "game.menu.pin_sidebar": "Fijar en la barra lateral",
+  "game.menu.unpin_sidebar": "Quitar de la barra lateral",
   "game.menu.remove_shortcuts": "Quitar accesos directos",
   "game.menu.run_exe": "Ejecutar programa en el prefijo…",
   "game.menu.show_in_library": "Mostrar en la biblioteca",

@@ -382,6 +382,8 @@
   "game.menu.redmod": "Moduri REDmod…",
   "game.menu.mods": "Moduri…",
   "game.menu.remove_from_recent": "Elimină din Recente",
+  "game.menu.pin_sidebar": "Fixează în bara laterală",
+  "game.menu.unpin_sidebar": "Anulează fixarea în bara laterală",
   "game.menu.remove_shortcuts": "Elimină scurtăturile",
   "game.menu.run_exe": "Rulează un program în prefix…",
   "game.menu.show_in_library": "Arată în bibliotecă",

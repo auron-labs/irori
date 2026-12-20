@@ -382,6 +382,8 @@
   "game.menu.redmod": "Моды REDmod…",
   "game.menu.mods": "Моды…",
   "game.menu.remove_from_recent": "Убрать из недавних",
+  "game.menu.pin_sidebar": "Закрепить на боковой панели",
+  "game.menu.unpin_sidebar": "Открепить от боковой панели",
   "game.menu.remove_shortcuts": "Удалить ярлыки",
   "game.menu.run_exe": "Запустить программу в префиксе…",
   "game.menu.show_in_library": "Показать в библиотеке",
