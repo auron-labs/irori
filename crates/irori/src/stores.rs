@@ -165,6 +165,7 @@ pub fn hooks() -> Hooks {
     Hooks {
         import_from_heroic: Some(Arc::new(import_from_heroic)),
         open_emulation_setup: Some(Arc::new(irori_manage::open_emulation_setup)),
+        download_launchbox: Some(Arc::new(irori_library::download_launchbox)),
         open_library_look: Some(Arc::new(|_, cx| irori_library::open_look(cx))),
         open_getting_started: Some(Arc::new(irori_manage::open_getting_started)),
         import_from_lutris: Some(Arc::new(|cx| {
@@ -447,6 +448,14 @@ pub fn install_sideload_bridge(backend: &irori_services::Backend) {
         backend.set_sideload_bridge(Arc::new(SideloadBridgeImpl {
             store,
             settings: SETTINGS.get().cloned(),
+        }));
+    }
+    if let Some(emu) = EMULATION.get() {
+        let pin_settings = backend.settings.clone();
+        emu.set_launchbox_pin_lookup(Arc::new(move |app_name| {
+            let id = irori_core::GameId::new(irori_core::Runner::Emulation, app_name);
+            let pin = pin_settings.game(&id).launchbox_id;
+            (!pin.trim().is_empty()).then_some(pin)
         }));
     }
 }

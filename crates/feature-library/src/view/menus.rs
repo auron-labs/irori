@@ -43,7 +43,7 @@ pub(crate) fn layout_commands(state: &GameState) -> MenuLayout {
                 out.primary.push(cmd);
             }
             ToggleFavourite => out.favourite = Some(cmd),
-            Edit | PlayAsPcGame | RemoveFromRecent | ToggleHidden => {
+            Edit | DownloadMetadata | PlayAsPcGame | RemoveFromRecent | ToggleHidden => {
                 out.manage_edit.push(cmd);
             }
             AddShortcut | RemoveShortcut | AddToSteam | RemoveFromSteam => {

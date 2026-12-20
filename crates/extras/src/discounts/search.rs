@@ -585,7 +585,7 @@ async fn fetch_steam_search_suggestions(
         .send()
         .await?
         .error_for_status()?;
-    let bytes = util::read_bounded(resp, MAX_STEAM_SEARCH_BYTES).await?;
+    let bytes = util::read_bounded_bytes(resp, MAX_STEAM_SEARCH_BYTES, "HTTP").await?;
     parse_steam_search_suggestions(&bytes, region.currency_code)
 }
 
@@ -624,7 +624,7 @@ pub async fn steam_search_at(
         .send()
         .await?
         .error_for_status()?;
-    let bytes = util::read_bounded(resp, MAX_STEAM_SEARCH_BYTES).await?;
+    let bytes = util::read_bounded_bytes(resp, MAX_STEAM_SEARCH_BYTES, "HTTP").await?;
     parse_steam_search(&bytes, region.currency_code)
 }
 

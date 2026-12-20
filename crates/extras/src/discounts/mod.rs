@@ -283,7 +283,7 @@ pub(crate) async fn fetch_page(url: &str, token: Option<&str>) -> Result<Catalog
         req = req.bearer_auth(t);
     }
     let resp = req.send().await?.error_for_status()?;
-    let bytes = util::read_bounded(resp, MAX_CATALOG_BYTES).await?;
+    let bytes = util::read_bounded_bytes(resp, MAX_CATALOG_BYTES, "HTTP").await?;
     serde_json::from_slice(&bytes).context("parsing the GOG catalog")
 }
 

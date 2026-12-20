@@ -56,6 +56,7 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
     let mut news = false;
     let mut now_playing = resync;
     let mut statuses: Vec<Event> = Vec::new();
+    let mut changed_games: Vec<GameId> = Vec::new();
     let mut changed_game = None;
 
     for event in batch {
@@ -65,7 +66,11 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
                 // Each account's game counts.
                 accounts = true;
             }
-            Event::GameChanged(_) => library = true,
+            Event::GameChanged(id) => {
+                library = true;
+                changed_games.push(id);
+            }
+            Event::LibraryChanged(Runner::Emulation) => library = true,
             Event::LibraryChanged(_) => {}
             Event::Status(_) | Event::StatusCleared(_) => statuses.push(event),
             Event::AccountChanged(_) => {
@@ -163,17 +168,7 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
         });
     }
     if library {
-        let (snapshot, user, updates) = (b.library(), b.userdata.snapshot(), b.updates());
-        let inputs = b.category_inputs();
-        m.library.update(cx, |l, cx| {
-            l.categories =
-                crate::categories::index_for(Some(&l.categories), &snapshot, &user, &inputs);
-            l.categories_stale = false;
-            l.snapshot = snapshot;
-            l.user = user;
-            l.updates = updates;
-            cx.notify();
-        });
+        apply_library_update(&b, &m, changed_games, cx);
     }
     if components {
         let report = b.component_updates();
@@ -282,4 +277,26 @@ pub(super) fn refresh_engine_icons(cx: &mut App) {
         });
     })
     .detach();
+}
+
+fn apply_library_update(
+    b: &irori_services::Backend,
+    m: &Models,
+    changed_games: Vec<GameId>,
+    cx: &mut App,
+) {
+    let (snapshot, user, updates) = (b.library(), b.userdata.snapshot(), b.updates());
+    let inputs = b.category_inputs();
+    m.library.update(cx, |l, cx| {
+        l.categories = crate::categories::index_for(Some(&l.categories), &snapshot, &user, &inputs);
+        l.categories_stale = false;
+        l.snapshot = snapshot;
+        l.user = user;
+        l.updates = updates;
+        for id in changed_games {
+            let rev = l.extra_revisions.entry(id).or_insert(0);
+            *rev = rev.wrapping_add(1);
+        }
+        cx.notify();
+    });
 }

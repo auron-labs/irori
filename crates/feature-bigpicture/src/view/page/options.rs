@@ -37,6 +37,7 @@ pub(crate) enum OptionItem {
     VerifyRepair,
     MoveInstall,
     ImportExisting,
+    RefreshDetails,
     ExportSettings,
     ImportSettings,
     CopySettingsFrom,
@@ -386,6 +387,7 @@ impl BigPictureView {
                     out.push(OptionItem::ImportExisting);
                 }
                 out.extend([
+                    OptionItem::RefreshDetails,
                     OptionItem::ExportSettings,
                     OptionItem::ImportSettings,
                     OptionItem::CopySettingsFrom,

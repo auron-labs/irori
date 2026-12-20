@@ -374,6 +374,8 @@ pub(crate) struct GamePage {
     was_playing: bool,
     /// The re-read of the save states, cancelled with the page.
     _states_task: Option<Task<()>>,
+    /// Guard preventing overlapping `Refresh details` requests on this page.
+    pub(crate) refreshing_details: bool,
 }
 
 impl GamePage {

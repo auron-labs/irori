@@ -98,6 +98,7 @@ impl BigPictureView {
             _states_task: None,
             ludusavi_busy: false,
             _ludusavi_task: None,
+            refreshing_details: false,
         });
         if let Some(game) = game
             && self.hero.as_ref().map(|h| h.id()) != Some(game.id())
