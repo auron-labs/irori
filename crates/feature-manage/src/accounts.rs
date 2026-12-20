@@ -14,7 +14,7 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, Styled as _, Subscription, Window, div, rems,
+    ParentElement as _, Render, SharedString, Styled as _, Subscription, Task, Window, div, rems,
 };
 use irori_core::Runner;
 use irori_ui::components::{CapsuleBtn, PillTone, StoreLogo, status_banner};
@@ -93,6 +93,8 @@ pub struct AccountsView {
     aurelia_ops: Entity<detail::aurelia::AureliaOps>,
     eos_overlay: Option<Entity<epic_tools::EosOverlayPanel>>,
     egl_sync: Option<Entity<epic_tools::EglSyncPanel>>,
+    steam_client_args: Entity<InputState>,
+    steam_client_args_debounce: Option<Task<()>>,
     xbox_market: Entity<InputState>,
     /// The library folder options on RomM's card.
     romm_folder: Option<Entity<RommFolder>>,
@@ -112,6 +114,11 @@ impl AccountsView {
     #[cfg(test)]
     pub(crate) fn select_heroic_for_test(&mut self, cx: &mut Context<Self>) {
         self.select_source(SourceSelection::Importer(ExternalLauncher::Heroic), cx);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn steam_client_args_input(&self) -> &Entity<InputState> {
+        &self.steam_client_args
     }
 
     pub(crate) fn new_embedded(
@@ -142,6 +149,12 @@ impl AccountsView {
             ),
             None => (None, None),
         };
+        let initial_steam_args = m.settings.read(cx).app.steam_client_args.clone();
+        let steam_client_args = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t("manage.steam.client_args.placeholder"))
+                .default_value(initial_steam_args)
+        });
         let initial_market = m.settings.read(cx).app.xbox_market.clone();
         let xbox_market = cx.new(|cx| {
             InputState::new(window, cx)
@@ -152,6 +165,7 @@ impl AccountsView {
             cx.observe(&m.accounts, |this, _, cx| this.rebuild(cx)),
             cx.observe(&m.library, |this, _, cx| this.rebuild(cx)),
             cx.observe_in(&m.settings, window, |this, settings, window, cx| {
+                this.sync_steam_client_args(window, cx);
                 this.sync_xbox_market(window, cx);
                 let next_paths = settings.read(cx).app.launcher_paths.clone();
                 if next_paths != this.launcher_paths {
@@ -163,6 +177,19 @@ impl AccountsView {
             }),
             cx.observe(&steam_ops, |_, _, cx| cx.notify()),
             cx.observe(&aurelia_ops, |_, _, cx| cx.notify()),
+            cx.subscribe_in(
+                &steam_client_args,
+                window,
+                |this, _, event: &InputEvent, window, cx| match event {
+                    InputEvent::Blur | InputEvent::PressEnter { .. } => {
+                        this.commit_steam_client_args(window, cx);
+                    }
+                    InputEvent::Change => {
+                        this.on_steam_client_args_changed(window, cx);
+                    }
+                    InputEvent::Focus => {}
+                },
+            ),
             cx.subscribe_in(
                 &xbox_market,
                 window,
@@ -201,6 +228,8 @@ impl AccountsView {
             aurelia_ops,
             eos_overlay,
             egl_sync,
+            steam_client_args,
+            steam_client_args_debounce: None,
             xbox_market,
             romm_folder: RommFolder::create(cx),
             #[cfg(target_os = "linux")]

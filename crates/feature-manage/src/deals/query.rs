@@ -443,7 +443,7 @@ fn open_routed_url(
             .and_then(|s| s.user())
             .is_some()
     {
-        cx.open_url(&format!("steam://store/{sid}"));
+        irori_ui::steam_collections_hooks::open_steam_url(&format!("steam://store/{sid}"), cx);
     } else if let Some((runner, host)) = target
         && is_store_window_url(&valid, host)
     {

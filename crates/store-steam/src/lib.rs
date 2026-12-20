@@ -1658,6 +1658,7 @@ impl Store for SteamStore {
         );
         let install_path = game.install.as_ref().map(|i| i.install_path.clone());
         let silent = (self.settings)().steam_silent_launch;
+        let client_args = self.steam_client_args();
         let commands = if in_bottle {
             self.prepare_bottle_launch_commands(&game.app_name, &args)
                 .await?
@@ -1666,7 +1667,14 @@ impl Store for SteamStore {
             // Steam is handed the game here, detached, rather than started as the
             // session's program: a Steam this starts must not end with the
             // session or depend on Irori.
-            client::launch_commands(&self.steam_dir(), &game.app_name, &args, silent).await
+            client::launch_commands(
+                &self.steam_dir(),
+                &game.app_name,
+                &args,
+                silent,
+                &client_args,
+            )
+            .await
         };
         let command = self
             .opener
@@ -1714,7 +1722,7 @@ impl Store for SteamStore {
         }
         self.prepare_native_for_action(app_name, action).await?;
         self.opener
-            .open_link(&self.steam_dir(), &url)
+            .open_link(&self.steam_dir(), &url, &self.steam_client_args())
             .await
             .context("Steam didn't open")
     }

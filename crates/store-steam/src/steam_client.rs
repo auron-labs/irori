@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 
-use crate::{CompatToolState, LaunchOptionsState, SteamStore, client, compat};
+use crate::{CompatToolState, LaunchOptionsState, SteamStore, compat};
 
 impl SteamStore {
     /// The Steam Play compatibility tools installed and the one Steam runs
@@ -40,14 +40,5 @@ impl SteamStore {
     /// runs close with it, so ask the user first.
     pub async fn close_steam(&self) -> Result<()> {
         compat::close_steam(&self.steam_dir()).await
-    }
-
-    /// Start the Steam client silently in the background (`-silent`) so it
-    /// returns to the system tray without opening a window or stealing focus.
-    pub async fn relaunch_steam_silent(&self) -> Result<()> {
-        let Some(steam) = client::steam_program(&self.steam_dir()).await else {
-            return Ok(());
-        };
-        self.opener.open_direct(&steam.arg("-silent")).await
     }
 }

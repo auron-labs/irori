@@ -304,6 +304,20 @@ pub fn hooks() -> Hooks {
 pub(crate) fn steam_collections_hooks() -> irori_ui::steam_collections_hooks::SteamCollectionsHooks
 {
     irori_ui::steam_collections_hooks::SteamCollectionsHooks {
+        open_steam_url: Some(Arc::new(|url, cx| {
+            let url = url.to_string();
+            irori_ui::state::run_infallible(cx, async move {
+                match steam_store() {
+                    Ok(steam) => {
+                        if let Err(e) = steam.open_client_url(&url).await {
+                            tracing::warn!("opening Steam URL {url}: {e:#}");
+                        }
+                    }
+                    Err(e) => tracing::warn!("Steam store unavailable for {url}: {e:#}"),
+                }
+            })
+            .detach();
+        })),
         import_steam_selected: Some(Arc::new(|selection, cx| {
             let backend = irori_ui::backend(cx);
             let steam = STEAM.get().cloned();

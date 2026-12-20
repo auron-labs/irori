@@ -49,6 +49,7 @@ pub struct SteamCollectionsRemoveSummary {
     pub collections_trimmed: usize,
 }
 
+pub type OpenSteamUrlFn = Arc<dyn Fn(&str, &mut App) + Send + Sync>;
 pub type ImportSteamSelectedFn = Arc<
     dyn Fn(
             SteamCollectionsSelection,
@@ -70,6 +71,7 @@ pub type SteamSyncSnapshotFn =
 
 #[derive(Clone, Default)]
 pub struct SteamCollectionsHooks {
+    pub open_steam_url: Option<OpenSteamUrlFn>,
     pub import_steam_selected: Option<ImportSteamSelectedFn>,
     pub remove_steam_imported: Option<RemoveSteamImportedFn>,
     pub steam_sync_snapshot: Option<SteamSyncSnapshotFn>,
@@ -79,6 +81,20 @@ impl Global for SteamCollectionsHooks {}
 
 pub fn install(hooks: SteamCollectionsHooks, cx: &mut App) {
     cx.set_global(hooks);
+}
+
+/// Open a `steam://` URL through the Steam store adapter when installed so
+/// configured Steam client launch flags (such as `-steamchina`) are preserved,
+/// falling back to `cx.open_url` otherwise.
+pub fn open_steam_url(url: &str, cx: &mut App) {
+    let f = cx
+        .try_global::<SteamCollectionsHooks>()
+        .and_then(|h| h.open_steam_url.clone());
+    if let Some(f) = f {
+        f(url, cx);
+    } else {
+        cx.open_url(url);
+    }
 }
 
 /// Import a user-selected subset of Steam favourites and manual collections.
