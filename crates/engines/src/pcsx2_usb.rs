@@ -2,8 +2,8 @@
 //! microphones and the Riffmaster guitar. At launch Irori looks for their USB
 //! adapters and, for one the game uses that PCSX2 doesn't have yet, puts it in
 //! a free `[USB1]`/`[USB2]` port of `inis/PCSX2.ini` with its buttons or
-//! microphones bound. Ports the user already filled are kept. The guitar goes
-//! in controller port 1 instead; see [`guitar`].
+//! microphones bound. Ports the user already filled are kept. Guitars go
+//! in controller ports 1 and 2 instead; see [`guitar`].
 
 use std::path::Path;
 
@@ -169,8 +169,8 @@ fn title_uses(title: &str, games: &[&str]) -> bool {
 /// Put the accessories plugged into this computer that the game `title`
 /// uses into free USB ports of the PCSX2 settings file `ini`, and clear the
 /// ports Irori set up for ones unplugged since or not used by this game.
-/// The guitar takes controller port 1 the same way, the user's own port kept
-/// beside `ini` meanwhile.
+/// Guitars take controller ports 1 and 2 the same way, the user's own ports
+/// kept beside `ini` meanwhile.
 /// Blocking: lists USB and audio devices and writes the files.
 pub(crate) fn configure(ini: &Path, title: &str) -> Result<()> {
     let devices: Vec<(u16, u16, Option<String>)> = nusb::list_devices()
@@ -209,23 +209,23 @@ pub(crate) fn configure(ini: &Path, title: &str) -> Result<()> {
             }
         }
     }
-    let guitar = title_uses(title, guitar::GAMES)
-        && devices
+    let guitars = if title_uses(title, guitar::GAMES) {
+        devices
             .iter()
-            .any(|(v, p, _)| guitar::USB.contains(&(*v, *p)));
+            .filter(|(v, p, _)| guitar::USB.contains(&(*v, *p)))
+            .count()
+    } else {
+        0
+    };
     // A file that exists but can't be read must not be replaced by a new one.
     let text = read_or_empty(ini)?;
-    let backup_file = ini.with_file_name("irori-pad1-backup.ini");
+    let backup_file = ini.with_file_name("irori-pads-backup.ini");
     let backup = read_or_empty(&backup_file)?;
     let mut new_text = assign(&text, &keep, &found);
-    let swap = guitar::assign(
-        new_text.as_deref().unwrap_or(&text),
-        (!backup.is_empty()).then_some(backup.as_str()),
-        guitar,
-    );
+    let swap = guitar::assign(new_text.as_deref().unwrap_or(&text), &backup, guitars);
     new_text = swap.text.or(new_text);
-    // The user's port is saved before it is replaced, and the copy dropped
-    // only once it is back.
+    // The user's ports are saved before they are replaced, and the copy
+    // dropped only once they are back.
     if let guitar::Backup::Save(saved) = &swap.backup {
         irori_core::json_store::write_bytes(&backup_file, saved.as_bytes())
             .with_context(|| format!("writing {}", backup_file.display()))?;
