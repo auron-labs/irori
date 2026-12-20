@@ -89,6 +89,7 @@ pub(crate) fn game_info(e: &RomEntry, cover: Option<String>) -> GameInfo {
             install_size: String::new(),
             install_size_bytes: e.size,
             platform: native,
+            scummvm_target: e.scummvm.as_ref().map(|m| m.target.clone()),
             ..Default::default()
         }),
         installable,
@@ -425,12 +426,14 @@ impl Store for EmulationStore {
         let Some(entry) = self.entry(app_name).filter(|e| e.exo.is_none()) else {
             return Ok(Vec::new());
         };
+        let scummvm = crate::scummvm::launch_meta(&entry);
         let game = GameFile {
             path: entry.path,
             system: entry.system,
             title: entry.title,
             content_dir: None,
             saves_key: None,
+            scummvm,
         };
         let (app, settings) = ((self.settings)(), settings.clone());
         irori_core::task::spawn_blocking(move || {
@@ -456,6 +459,7 @@ impl Store for EmulationStore {
             .as_ref()
             .and_then(|x| x.preferred_engine.clone())
             .filter(|_| request.settings.engine.trim().is_empty());
+        let scummvm = crate::scummvm::launch_meta(&entry);
         let prepare = match entry.exo {
             Some(exo) => {
                 if !exo.installed {
@@ -494,6 +498,7 @@ impl Store for EmulationStore {
             title: entry.title,
             content_dir: None,
             saves_key: None,
+            scummvm,
         };
         let mut request = request.clone();
         if let Some(engine) = preferred_engine {

@@ -330,6 +330,7 @@ mod tests {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         };
         let installation = Installation {
             engine: "custom-my-emu".into(),

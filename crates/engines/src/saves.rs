@@ -939,6 +939,7 @@ mod tests {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         };
         for_game(manifest, core, installation, &game, own_settings)
     }
@@ -1517,6 +1518,7 @@ mod tests {
             title: String::new(),
             content_dir: None,
             saves_key: key.map(str::to_string),
+            scummvm: None,
         };
         let inst = installation("scummvm", &root);
         assert!(matches!(

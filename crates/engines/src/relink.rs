@@ -382,6 +382,7 @@ mod tests {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         };
         std::fs::write(&game.path, b"SCE\0encrypted").unwrap();
         let e = check(&manifest(&[]), &game).unwrap_err();
@@ -445,6 +446,7 @@ mod tests {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         };
         let m = manifest(&[]);
 

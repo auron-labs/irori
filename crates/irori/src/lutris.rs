@@ -520,7 +520,7 @@ async fn apply_game(
             system,
             engine,
             rom,
-            ..
+            game_id,
         } => {
             let Some(store) = emulation else {
                 skip(summary, "unavailable", None);
@@ -530,8 +530,7 @@ async fn apply_game(
                 skip(summary, "systemNotSupported", Some(system.clone()));
                 return;
             }
-            match store
-                .add_game(rom, Some(system), Some(game.name.clone()))
+            match emulated::add_emulated_game(store, rom, system, &game.name, game_id.as_deref())
                 .await
             {
                 Ok(id) => {
@@ -861,5 +860,6 @@ pub(crate) fn apply_imported_user_data(
     });
 }
 
+mod emulated;
 #[cfg(test)]
 mod tests;

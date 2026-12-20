@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::Arc;
 
 use irori_core::GameInfo;
@@ -7,14 +8,25 @@ use crate::{LibraryFile, RomEntry, State};
 
 /// Rebuild `cur.games` in place from `cur`'s scanned and manual entries and
 /// removals, without cloning the stored `RomEntry` lists.
-pub(crate) fn rebuild_games(cur: &mut State, build: impl FnMut(&RomEntry) -> Arc<GameInfo>) {
+pub(crate) fn rebuild_games(cur: &mut State, mut build: impl FnMut(&RomEntry) -> Arc<GameInfo>) {
+    let scummvm_owned: HashSet<&Path> = cur
+        .added
+        .iter()
+        .filter(|e| e.scummvm.is_some() && !e.path.as_os_str().is_empty())
+        .map(|e| e.path.as_path())
+        .collect();
     let mut seen: HashSet<&str> = HashSet::with_capacity(cur.entries.len() + cur.added.len());
     let games = cur
         .entries
         .iter()
-        .chain(&cur.added)
-        .filter(|e| !cur.removed.contains(&e.path) && seen.insert(e.app_name.as_str()))
-        .map(build)
+        .map(|e| (true, e))
+        .chain(cur.added.iter().map(|e| (false, e)))
+        .filter(|(is_scanned, e)| {
+            !cur.removed.contains(&e.path)
+                && (!*is_scanned || !scummvm_owned.contains(e.path.as_path()))
+                && seen.insert(e.app_name.as_str())
+        })
+        .map(|(_, e)| build(e))
         .collect();
     cur.games = games;
 }

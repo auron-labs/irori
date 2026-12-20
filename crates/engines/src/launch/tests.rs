@@ -102,6 +102,7 @@ fn eden_gets_keys_and_firmware_from_the_bios_folder() {
             title: String::new(),
             content_dir: Some(zelda.clone()),
             saves_key: None,
+            scummvm: None,
         },
         core: None,
         values: &values,
@@ -173,6 +174,7 @@ fn standalone_command_follows_the_template() {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         },
         core: None,
         values: &values,
@@ -201,6 +203,7 @@ fn standalone_command_follows_the_template() {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         },
         core: None,
         values: &off,
@@ -254,6 +257,7 @@ fn a_standalone_engine_gets_only_the_keys_of_the_looks_preset() {
                     title: String::new(),
                     content_dir: None,
                     saves_key: None,
+                    scummvm: None,
                 },
                 core: None,
                 values: &values,
@@ -306,6 +310,7 @@ fn a_standalone_engine_gets_only_the_keys_of_the_looks_preset() {
                 title: String::new(),
                 content_dir: None,
                 saves_key: None,
+                scummvm: None,
             },
             core: None,
             values: &values,
@@ -351,6 +356,7 @@ fn a_duckstation_look_lands_in_the_file_retroachievements_sign_in_uses() {
                     title: String::new(),
                     content_dir: None,
                     saves_key: None,
+                    scummvm: None,
                 },
                 core: None,
                 values: &values,
@@ -389,6 +395,7 @@ fn retroarch_needs_its_core_and_flatpaks_see_the_rom_folder() {
         title: String::new(),
         content_dir: None,
         saves_key: None,
+        scummvm: None,
     };
     let input = LaunchInput {
         manifest: &m,
@@ -469,6 +476,7 @@ fn retroarch_plays_with_the_systems_look_unless_the_user_keeps_their_own_setting
                 title: String::new(),
                 content_dir: None,
                 saves_key: None,
+                scummvm: None,
             },
             core: Some("nestopia"),
             values: &values,
@@ -567,6 +575,7 @@ fn retroarch_continues_from_a_state_in_the_core_that_made_it() {
         title: String::new(),
         content_dir: None,
         saves_key: None,
+        scummvm: None,
     };
     let build = |state: Option<&SaveState>| {
         command(&LaunchInput {
@@ -635,6 +644,7 @@ fn duckstation_and_pcsx2_load_the_chosen_state() {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         };
         let build = |state: Option<&SaveState>| {
             command_in(
@@ -712,6 +722,7 @@ fn a_chosen_retroarch_launches_with_its_own_core_and_settings() {
         title: String::new(),
         content_dir: None,
         saves_key: None,
+        scummvm: None,
     };
     let args_with = |inst: &Installation, own_settings: bool| -> Vec<String> {
         let spec = command(&LaunchInput {
@@ -790,6 +801,7 @@ fn dosbox_runs_the_program_and_scummvm_detects_the_folder() {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         },
         core: None,
         values: &values,
@@ -817,6 +829,7 @@ fn dosbox_runs_the_program_and_scummvm_detects_the_folder() {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         },
         core: None,
         values: &values,
@@ -884,6 +897,7 @@ fn args_with_saves(
                 title: String::new(),
                 content_dir: None,
                 saves_key: saves_key.map(str::to_string),
+                scummvm: None,
             },
             core: None,
             values: &values,
@@ -1197,6 +1211,7 @@ fn flatpak_launch_links_bios_with_layout_and_grants_only_used_source_dir_ro() {
             title: "mvc2".into(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         },
         core: None,
         values: &BTreeMap::new(),
@@ -1255,6 +1270,7 @@ fn managed_dolphin_passes_isolated_user_dir_arg() {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         },
         core: None,
         values: &values,
@@ -1281,6 +1297,7 @@ fn managed_dolphin_passes_isolated_user_dir_arg() {
             title: String::new(),
             content_dir: None,
             saves_key: None,
+            scummvm: None,
         },
         core: None,
         values: &values,
@@ -1367,4 +1384,256 @@ fn should_check_bios_gates_only_managed_engines_with_managed_bios() {
         false,
         Os::Windows
     ));
+}
+
+#[test]
+fn scummvm_config_target_omits_path_and_auto_detect_and_preserves_options() {
+    let root = crate::test_root("launch-scummvm-target");
+    let data = root.join("scummvm/Blade Runner");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("STARTUP.MIX"), b"data").unwrap();
+
+    let m = crate::engine("scummvm").unwrap();
+    let inst = installation("scummvm", Origin::System, Path::new("/usr/bin/scummvm"));
+    let values = m.option_values(&BTreeMap::new());
+    let spec = command(&LaunchInput {
+        manifest: &m,
+        installation: &inst,
+        game: &GameFile {
+            path: data.clone(),
+            system: "scummvm".into(),
+            scummvm: Some(ScummvmLaunch {
+                target: "bladerunner-final-win".into(),
+                use_config_target: true,
+                config_path: None,
+            }),
+            title: String::new(),
+            content_dir: None,
+            saves_key: None,
+        },
+        core: None,
+        values: &values,
+        bios: &BiosIndex::default(),
+        own_settings: false,
+        state: None,
+    })
+    .unwrap();
+    let args: Vec<String> = spec
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        args,
+        ["--fullscreen", "--aspect-ratio", "bladerunner-final-win"]
+    );
+    assert!(
+        !args
+            .iter()
+            .any(|a| a.starts_with("--path=") || a == "--auto-detect")
+    );
+}
+
+#[test]
+fn scummvm_flatpak_forwards_mismatched_config_and_grants_filesystem() {
+    let root = crate::test_root("launch-scummvm-flatpak-config");
+    let data = root.join("games/iceman");
+    let cfg_dir = root.join("native-scummvm-cfg");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::create_dir_all(&cfg_dir).unwrap();
+    let cfg = cfg_dir.join("scummvm.ini");
+    std::fs::write(&cfg, "[iceman]\npath=/tmp\n").unwrap();
+
+    let m = crate::engine("scummvm").unwrap();
+    let inst = Installation {
+        engine: "scummvm".into(),
+        origin: Origin::Flatpak,
+        version: None,
+        program: PathBuf::from("flatpak"),
+        flatpak: Some("org.scummvm.ScummVM".into()),
+        dir: None,
+        size: 0,
+    };
+    let values = m.option_values(&BTreeMap::new());
+    let spec = command(&LaunchInput {
+        manifest: &m,
+        installation: &inst,
+        game: &GameFile {
+            path: data.clone(),
+            system: "scummvm".into(),
+            scummvm: Some(ScummvmLaunch {
+                target: "iceman".into(),
+                use_config_target: true,
+                config_path: Some(cfg.clone()),
+            }),
+            title: String::new(),
+            content_dir: None,
+            saves_key: None,
+        },
+        core: None,
+        values: &values,
+        bios: &BiosIndex::default(),
+        own_settings: false,
+        state: None,
+    })
+    .unwrap();
+    let args: Vec<String> = spec
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert!(args.contains(&format!("--filesystem={}", data.display())));
+    assert!(args.contains(&format!("--filesystem={}", cfg_dir.display())));
+    assert!(args.contains(&format!("--config={}", cfg.display())));
+    assert_eq!(args.last().map(String::as_str), Some("iceman"));
+}
+
+#[test]
+fn scummvm_lutris_game_id_passes_path_and_target() {
+    let root = crate::test_root("launch-scummvm-lutris");
+    let data = root.join("scummvm/atlantis");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("ATLANTIS.000"), b"data").unwrap();
+
+    let m = crate::engine("scummvm").unwrap();
+    let inst = installation("scummvm", Origin::System, Path::new("/usr/bin/scummvm"));
+    let values = m.option_values(&BTreeMap::new());
+    let spec = command(&LaunchInput {
+        manifest: &m,
+        installation: &inst,
+        game: &GameFile {
+            path: data.clone(),
+            system: "scummvm".into(),
+            scummvm: Some(ScummvmLaunch {
+                target: "atlantis".into(),
+                use_config_target: false,
+                config_path: None,
+            }),
+            title: String::new(),
+            content_dir: None,
+            saves_key: None,
+        },
+        core: None,
+        values: &values,
+        bios: &BiosIndex::default(),
+        own_settings: false,
+        state: None,
+    })
+    .unwrap();
+    let args: Vec<String> = spec
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        args,
+        [
+            "--fullscreen",
+            "--aspect-ratio",
+            &format!("--path={}", data.display()),
+            "atlantis"
+        ]
+    );
+
+    // When a Lutris entry carries a game_id with no path, omit --path=.
+    let no_path = command(&LaunchInput {
+        manifest: &m,
+        installation: &inst,
+        game: &GameFile {
+            path: PathBuf::new(),
+            system: "scummvm".into(),
+            scummvm: Some(ScummvmLaunch {
+                target: "atlantis".into(),
+                use_config_target: false,
+                config_path: None,
+            }),
+            title: String::new(),
+            content_dir: None,
+            saves_key: None,
+        },
+        core: None,
+        values: &values,
+        bios: &BiosIndex::default(),
+        own_settings: false,
+        state: None,
+    })
+    .unwrap();
+    let no_path_args: Vec<String> = no_path
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(no_path_args, ["--fullscreen", "--aspect-ratio", "atlantis"]);
+}
+
+#[test]
+fn scummvm_single_subfolder_fallback_resolves_legacy_folder() {
+    let root = crate::test_root("launch-scummvm-fallback");
+    let parent = root.join("scummvm/Indiana Jones (Multi-Platform)");
+    let nested = parent.join("Indiana Jones (DOS CD)");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::write(parent.join(".DS_Store"), b"ignored").unwrap();
+    std::fs::write(nested.join("ATLANTIS.000"), b"data").unwrap();
+
+    let m = crate::engine("scummvm").unwrap();
+    let inst = installation("scummvm", Origin::System, Path::new("/usr/bin/scummvm"));
+    let values = m.option_values(&BTreeMap::new());
+    let spec = command(&LaunchInput {
+        manifest: &m,
+        installation: &inst,
+        game: &GameFile {
+            path: parent.clone(),
+            system: "scummvm".into(),
+            scummvm: None,
+            title: String::new(),
+            content_dir: None,
+            saves_key: None,
+        },
+        core: None,
+        values: &values,
+        bios: &BiosIndex::default(),
+        own_settings: false,
+        state: None,
+    })
+    .unwrap();
+    let args: Vec<String> = spec
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(args[args.len() - 2], format!("--path={}", nested.display()));
+    assert_eq!(args.last().map(String::as_str), Some("--auto-detect"));
+    assert_eq!(spec.cwd.as_deref(), Some(nested.as_path()));
+
+    // Adding a second sibling subfolder makes the parent ambiguous: keep parent as-is.
+    let sibling = parent.join("Indiana Jones (Amiga)");
+    std::fs::create_dir_all(&sibling).unwrap();
+    std::fs::write(sibling.join("ATLANTIS.000"), b"amiga").unwrap();
+    let ambiguous = command(&LaunchInput {
+        manifest: &m,
+        installation: &inst,
+        game: &GameFile {
+            path: parent.clone(),
+            system: "scummvm".into(),
+            scummvm: None,
+            title: String::new(),
+            content_dir: None,
+            saves_key: None,
+        },
+        core: None,
+        values: &values,
+        bios: &BiosIndex::default(),
+        own_settings: false,
+        state: None,
+    })
+    .unwrap();
+    let amb_args: Vec<String> = ambiguous
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        amb_args[amb_args.len() - 2],
+        format!("--path={}", parent.display())
+    );
 }

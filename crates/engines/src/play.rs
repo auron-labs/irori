@@ -635,6 +635,7 @@ mod look_tests {
                     title: String::new(),
                     content_dir: None,
                     saves_key: None,
+                    scummvm: None,
                 },
                 core: Some("nestopia"),
                 values: &values,

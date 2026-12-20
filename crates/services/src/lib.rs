@@ -130,9 +130,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use irori_core::{
-    DynStore, Event, EventBus, Notice, NoticeLevel, Runner, SessionExpired, SourceState,
-};
+use irori_core::{DynStore, Event, EventBus, Notice, NoticeLevel, Runner, SourceState};
 use parking_lot::{Mutex, RwLock};
 use tokio::runtime::Runtime;
 use tokio::sync::{Notify, broadcast};

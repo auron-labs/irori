@@ -45,8 +45,7 @@ impl RomName {
 
 /// A round or square bracket; the other kind may sit inside it
 /// (`[T+Eng (Author)]`).
-static BRACKETS: Lazy<Regex> =
-    lazy_regex::lazy_regex!(r"\s*(?:\(([^\)]*)\)|\[([^\]]*)\])");
+static BRACKETS: Lazy<Regex> = lazy_regex::lazy_regex!(r"\s*(?:\(([^\)]*)\)|\[([^\]]*)\])");
 static DISC: Lazy<Regex> =
     lazy_regex::lazy_regex!(r"(?i)^(?:disc|disk|cd)\s*([0-9]+|[a-d])(?:\s+of\s+[0-9]+)?$");
 static REVISION: Lazy<Regex> =

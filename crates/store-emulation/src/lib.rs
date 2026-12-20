@@ -24,6 +24,7 @@ mod library_file;
 mod report;
 pub mod retro;
 mod scan;
+pub mod scummvm;
 mod store_impl;
 
 pub use cover::{CoverSlot, cover_slot_for_dimensions};
@@ -45,6 +46,7 @@ pub use irori_engines::rom_names::{RomName, parse as parse_name};
 pub use irori_engines::systems::dos_program;
 pub use launchbox::LaunchBoxStatus;
 pub use scan::{FolderScanSummary, RomEntry, UnrecognizedReason};
+pub use scummvm::{ScummvmMeta, ScummvmUpsertItem, ScummvmUpsertReport};
 
 /// How long the watcher waits for a burst of changes to settle.
 const SETTLE: Duration = Duration::from_secs(2);
@@ -286,6 +288,7 @@ impl EmulationStore {
             stem,
             root: path.parent().map(Path::to_path_buf).unwrap_or_default(),
             exo: None,
+            scummvm: None,
         };
         let id = irori_core::GameId::new(Runner::Emulation, entry.app_name.as_str());
         self.mutate_state(|s| {
@@ -303,6 +306,69 @@ impl EmulationStore {
         self.update_covers().await;
         self.launchbox_when_due();
         Ok(id)
+    }
+
+    /// Add or update a single ScummVM game with an explicit target or game id
+    /// (for example from Lutris import).
+    pub async fn add_scummvm_game(
+        &self,
+        path: &Path,
+        title: Option<String>,
+        meta: ScummvmMeta,
+    ) -> Result<irori_core::GameId> {
+        let stem = path
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let parsed = scummvm::parse_name(&stem);
+        let item = ScummvmUpsertItem {
+            title: title
+                .filter(|t| !t.trim().is_empty())
+                .unwrap_or(parsed.title),
+            tags: parsed.tags,
+            stem,
+            path: path.to_path_buf(),
+            meta,
+        };
+        let report = self.upsert_scummvm_entries(vec![item]).await?;
+        report
+            .ids
+            .into_iter()
+            .next()
+            .context("ScummVM target cannot be empty")
+    }
+
+    /// Add new ScummVM target entries and update existing targets' paths and
+    /// metadata in place without duplicating games.
+    pub async fn upsert_scummvm_entries(
+        &self,
+        items: Vec<ScummvmUpsertItem>,
+    ) -> Result<ScummvmUpsertReport> {
+        let mut report = ScummvmUpsertReport::default();
+        self.mutate_state(|s| {
+            report = scummvm::apply_upserts(&mut s.added, &mut s.removed, items);
+        });
+        if report.imported > 0 || report.updated > 0 {
+            self.save().await?;
+            self.update_covers().await;
+            self.launchbox_when_due();
+        }
+        Ok(report)
+    }
+
+    /// Currently stored ScummVM target names mapped to their configured data
+    /// folders (in-memory read, never blocks).
+    pub fn scummvm_targets(&self) -> HashMap<String, PathBuf> {
+        self.state
+            .read()
+            .added
+            .iter()
+            .filter_map(|e| {
+                e.scummvm
+                    .as_ref()
+                    .map(|m| (m.target.clone(), e.path.clone()))
+            })
+            .collect()
     }
 
     /// The ROM folders, as the settings name them and where they are.

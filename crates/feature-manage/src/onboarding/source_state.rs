@@ -127,6 +127,7 @@ mod tests {
             disabled,
             steam_local: runner == Runner::Steam,
             expired: None,
+            source: None,
             local: false,
             accounts: if signed_in {
                 vec![StoreAccount {

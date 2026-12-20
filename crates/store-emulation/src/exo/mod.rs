@@ -553,6 +553,7 @@ pub fn scan_root(exo_root: &Path, rom_root: &Path, unread: &mut usize) -> Vec<Ro
                     local_background: local_media.background,
                     local_screenshots: local_media.screenshots,
                 }),
+                scummvm: None,
             });
         }
     }

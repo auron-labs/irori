@@ -7,6 +7,9 @@
 //! failed-start sheet all apply.
 
 mod flatpak;
+mod scummvm;
+
+pub use scummvm::ScummvmLaunch;
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -242,6 +245,8 @@ pub struct GameFile {
     /// their command line ([`crate::saves::SaveSpec::LaunchArg`]). Only
     /// stores that sync saves set it; other games keep the engine's default.
     pub saves_key: Option<String>,
+    /// Optional ScummVM target metadata for launching directly by target.
+    pub scummvm: Option<ScummvmLaunch>,
 }
 
 /// Everything [`command`] needs.
@@ -303,14 +308,7 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
     } = *input;
     let core = core_for(core, state);
     let os = Os::current();
-    let rom_dir = if game.path.is_dir() {
-        game.path.clone()
-    } else {
-        game.path
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_default()
-    };
+    let rom_dir = scummvm::rom_dir_for(manifest.kind, game);
     let home = crate::dirs::home(&manifest.id);
     let engine_dir = crate::folders::engine_dir(installation);
     let Folders {
@@ -565,8 +563,15 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
             }
         }
         EngineKind::Scummvm => {
-            args.push(format!("--path={}", rom_dir.display()).into());
-            args.push("--auto-detect".into());
+            scummvm::append_args(
+                game,
+                &rom_dir,
+                installation,
+                os,
+                &vars,
+                &mut args,
+                &mut shared_rw,
+            );
         }
         EngineKind::Mame => {
             let machine = game
@@ -622,11 +627,7 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
         spec = spec.env(k.clone(), vars.expand(v));
     }
     std::fs::create_dir_all(&home).with_context(|| format!("creating {}", home.display()))?;
-    spec.cwd = Some(if game.path.is_dir() {
-        game.path.clone()
-    } else {
-        rom_dir
-    });
+    spec.cwd = Some(scummvm::launch_cwd(manifest.kind, game, rom_dir));
     Ok(spec)
 }
 

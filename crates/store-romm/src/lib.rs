@@ -556,6 +556,7 @@ pub(crate) fn game_file(app: &str, record: &InstalledRecord) -> GameFile {
         // Engines that take a save folder on their command line keep this
         // game's saves apart, so they sync.
         saves_key: Some(format!("romm-{app}")),
+        scummvm: None,
     }
 }
 

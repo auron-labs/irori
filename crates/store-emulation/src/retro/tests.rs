@@ -218,6 +218,7 @@ async fn resolves_manual_ra_id_without_a_local_file_and_populates_metadata() {
         stem: "Chrono Trigger".into(),
         root: PathBuf::new(),
         exo: None,
+        scummvm: None,
     };
 
     // A manually linked game resolves without a local file and populates kind/true_points/source.
@@ -321,6 +322,7 @@ async fn achievement_summaries_uses_batch_completion_progress_without_per_game_c
         stem: app_name.into(),
         root: PathBuf::new(),
         exo: None,
+        scummvm: None,
     };
     let played = mk_local("gb:played", "gb", rom_played);
     let unplayed = mk_local("gb:unplayed", "gb", rom_unplayed);
@@ -336,6 +338,7 @@ async fn achievement_summaries_uses_batch_completion_progress_without_per_game_c
         stem: "Chrono Trigger".into(),
         root: PathBuf::new(),
         exo: None,
+        scummvm: None,
     };
 
     let summaries = retro
