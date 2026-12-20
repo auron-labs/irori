@@ -7,8 +7,8 @@ use irori_ui::models;
 
 use super::media::{MediaCmd, spawn_media_cmd};
 use super::{
-    QuickRow, QuickTab, step_confirm_button, step_glyph_style, step_remap_profile,
-    step_startup_intro,
+    QuickRow, QuickTab, step_confirm_button, step_glyph_style, step_launch_splash,
+    step_remap_profile, step_startup_intro,
 };
 use crate::gamepad;
 use crate::model::{GameAction, MenuItem, step_scale, step_sounds};
@@ -53,21 +53,20 @@ impl BigPictureView {
                 }
                 rows.push(QuickRow::NavMediaActivity);
                 if running.is_empty() {
-                    rows.extend(
-                        menu.iter()
-                            .copied()
-                            .filter(|i| {
-                                matches!(
-                                    i,
-                                    MenuItem::Themes
-                                        | MenuItem::InterfaceSize(_)
-                                        | MenuItem::Layout(_)
-                                        | MenuItem::SystemLayout(_)
-                                        | MenuItem::ScreenshotsPng(_)
-                                )
-                            })
-                            .map(QuickRow::Menu),
-                    );
+                    for item in menu.iter().copied() {
+                        match item {
+                            // The splash goes with the other rows on how
+                            // Big Picture looks.
+                            MenuItem::InterfaceSize(_) => {
+                                rows.extend([QuickRow::Menu(item), QuickRow::LaunchSplash]);
+                            }
+                            MenuItem::Themes
+                            | MenuItem::Layout(_)
+                            | MenuItem::SystemLayout(_)
+                            | MenuItem::ScreenshotsPng(_) => rows.push(QuickRow::Menu(item)),
+                            _ => {}
+                        }
+                    }
                 }
                 // Missing games are worth knowing about while a game runs too.
                 if menu.contains(&MenuItem::Sources) {
@@ -190,6 +189,7 @@ impl BigPictureView {
             ),
             QuickRow::AudioNavSounds
             | QuickRow::AudioStartupIntro
+            | QuickRow::LaunchSplash
             | QuickRow::GlyphStyle
             | QuickRow::ConfirmButton
             | QuickRow::GameRemapProfile => self.open_picker(
@@ -197,6 +197,7 @@ impl BigPictureView {
                     row: match row {
                         QuickRow::AudioNavSounds => QuickChoiceRow::NavSounds,
                         QuickRow::AudioStartupIntro => QuickChoiceRow::StartupIntro,
+                        QuickRow::LaunchSplash => QuickChoiceRow::LaunchSplash,
                         QuickRow::GlyphStyle => QuickChoiceRow::GlyphStyle,
                         QuickRow::ConfirmButton => QuickChoiceRow::ConfirmButton,
                         _ => QuickChoiceRow::GameRemapProfile,
@@ -309,6 +310,7 @@ impl BigPictureView {
             QuickRow::Menu(MenuItem::Sounds(_))
             | QuickRow::AudioNavSounds
             | QuickRow::AudioStartupIntro
+            | QuickRow::LaunchSplash
             | QuickRow::GlyphStyle
             | QuickRow::ConfirmButton
             | QuickRow::HidePointer
@@ -324,6 +326,10 @@ impl BigPictureView {
                     QuickRow::AudioStartupIntro => {
                         app.big_picture.startup_intro =
                             step_startup_intro(app.big_picture.startup_intro, step);
+                    }
+                    QuickRow::LaunchSplash => {
+                        app.big_picture.launch_splash =
+                            step_launch_splash(app.big_picture.launch_splash, step);
                     }
                     QuickRow::GlyphStyle => {
                         app.controller.glyphs = step_glyph_style(app.controller.glyphs, step);

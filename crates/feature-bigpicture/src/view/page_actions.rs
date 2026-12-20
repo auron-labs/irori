@@ -62,6 +62,7 @@ impl BigPictureView {
         let was_playing = models(cx).statuses.read(cx).is_playing(&id);
         self.page = Some(GamePage {
             id,
+            logo_spot: Default::default(),
             view: PageView::Hero,
             zone: HeroZone::ActionBar,
             bar_ix: 0,
