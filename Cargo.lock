@@ -4695,7 +4695,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.57.0",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -4980,7 +4980,7 @@ checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
 
 [[package]]
 name = "irori"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
@@ -5043,7 +5043,7 @@ dependencies = [
 
 [[package]]
 name = "irori-amazon"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "aes 0.9.4",
  "anyhow",
@@ -5068,7 +5068,7 @@ dependencies = [
 
 [[package]]
 name = "irori-amazon-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5091,7 +5091,7 @@ dependencies = [
 
 [[package]]
 name = "irori-app-update"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5116,7 +5116,7 @@ dependencies = [
 
 [[package]]
 name = "irori-bigpicture"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5147,7 +5147,7 @@ dependencies = [
 
 [[package]]
 name = "irori-core"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5182,7 +5182,7 @@ dependencies = [
 
 [[package]]
 name = "irori-depot"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "bzip2",
@@ -5213,7 +5213,7 @@ dependencies = [
 
 [[package]]
 name = "irori-emulation"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5241,7 +5241,7 @@ dependencies = [
 
 [[package]]
 name = "irori-engines"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "crc32fast",
@@ -5278,7 +5278,7 @@ dependencies = [
 
 [[package]]
 name = "irori-epic"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5304,7 +5304,7 @@ dependencies = [
 
 [[package]]
 name = "irori-epic-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -5333,7 +5333,7 @@ dependencies = [
 
 [[package]]
 name = "irori-extras"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
@@ -5367,7 +5367,7 @@ dependencies = [
 
 [[package]]
 name = "irori-file-achievements"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
@@ -5381,7 +5381,7 @@ dependencies = [
 
 [[package]]
 name = "irori-game"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5414,7 +5414,7 @@ dependencies = [
 
 [[package]]
 name = "irori-gamejolt"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5439,7 +5439,7 @@ dependencies = [
 
 [[package]]
 name = "irori-gamejolt-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "futures",
@@ -5456,7 +5456,7 @@ dependencies = [
 
 [[package]]
 name = "irori-gog"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5488,7 +5488,7 @@ dependencies = [
 
 [[package]]
 name = "irori-gog-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "flate2",
@@ -5512,7 +5512,7 @@ dependencies = [
 
 [[package]]
 name = "irori-gog-galaxy"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "comet",
@@ -5524,7 +5524,7 @@ dependencies = [
 
 [[package]]
 name = "irori-itch"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5550,7 +5550,7 @@ dependencies = [
 
 [[package]]
 name = "irori-itch-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "irori-depot",
@@ -5566,7 +5566,7 @@ dependencies = [
 
 [[package]]
 name = "irori-launchers"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5589,7 +5589,7 @@ dependencies = [
 
 [[package]]
 name = "irori-launchers-data"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "prost",
@@ -5603,7 +5603,7 @@ dependencies = [
 
 [[package]]
 name = "irori-library"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5631,7 +5631,7 @@ dependencies = [
 
 [[package]]
 name = "irori-ludusavi"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
@@ -5654,7 +5654,7 @@ dependencies = [
 
 [[package]]
 name = "irori-manage"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5692,7 +5692,7 @@ dependencies = [
 
 [[package]]
 name = "irori-mods"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "futures",
@@ -5713,7 +5713,7 @@ dependencies = [
 
 [[package]]
 name = "irori-msixvc"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "aes 0.9.4",
  "bitflags 2.13.2",
@@ -5737,7 +5737,7 @@ dependencies = [
 
 [[package]]
 name = "irori-msstore-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "aes 0.9.4",
  "aes-keywrap",
@@ -5775,7 +5775,7 @@ dependencies = [
 
 [[package]]
 name = "irori-psn"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5793,7 +5793,7 @@ dependencies = [
 
 [[package]]
 name = "irori-psn-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "base64 0.22.1",
  "once_cell",
@@ -5809,7 +5809,7 @@ dependencies = [
 
 [[package]]
 name = "irori-recomp"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5835,7 +5835,7 @@ dependencies = [
 
 [[package]]
 name = "irori-recomp-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "irori-depot",
@@ -5848,7 +5848,7 @@ dependencies = [
 
 [[package]]
 name = "irori-reshade"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "hex",
@@ -5871,7 +5871,7 @@ dependencies = [
 
 [[package]]
 name = "irori-retroachievements-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "flate2",
@@ -5891,7 +5891,7 @@ dependencies = [
 
 [[package]]
 name = "irori-romm"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5919,7 +5919,7 @@ dependencies = [
 
 [[package]]
 name = "irori-romm-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "hex",
@@ -5936,7 +5936,7 @@ dependencies = [
 
 [[package]]
 name = "irori-runtime"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5971,7 +5971,7 @@ dependencies = [
 
 [[package]]
 name = "irori-scripts"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5999,7 +5999,7 @@ dependencies = [
 
 [[package]]
 name = "irori-secrets"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -6017,7 +6017,7 @@ dependencies = [
 
 [[package]]
 name = "irori-services"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "ashpd",
@@ -6075,11 +6075,11 @@ dependencies = [
 
 [[package]]
 name = "irori-session"
-version = "1.6.7"
+version = "1.6.8"
 
 [[package]]
 name = "irori-settings"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "gpui-kit",
@@ -6107,7 +6107,7 @@ dependencies = [
 
 [[package]]
 name = "irori-sideload"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6127,7 +6127,7 @@ dependencies = [
 
 [[package]]
 name = "irori-sign-in"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "gtk",
@@ -6143,7 +6143,7 @@ dependencies = [
 
 [[package]]
 name = "irori-steam"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6170,7 +6170,7 @@ dependencies = [
 
 [[package]]
 name = "irori-steam-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -6186,7 +6186,7 @@ dependencies = [
 
 [[package]]
 name = "irori-sunshine"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -6206,7 +6206,7 @@ dependencies = [
 
 [[package]]
 name = "irori-sync"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
@@ -6220,7 +6220,7 @@ dependencies = [
 
 [[package]]
 name = "irori-troubleshoot"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "irori-core",
  "irori-extras",
@@ -6231,7 +6231,7 @@ dependencies = [
 
 [[package]]
 name = "irori-ui"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "ashpd",
@@ -6276,7 +6276,7 @@ dependencies = [
 
 [[package]]
 name = "irori-ui-kit"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "gpui-kit",
  "gpui-pre",
@@ -6284,7 +6284,7 @@ dependencies = [
 
 [[package]]
 name = "irori-web-downloads"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -6312,7 +6312,7 @@ dependencies = [
 
 [[package]]
 name = "irori-xbox"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6342,7 +6342,7 @@ dependencies = [
 
 [[package]]
 name = "irori-xbox-api"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -6362,7 +6362,7 @@ dependencies = [
 
 [[package]]
 name = "irori-zoom"
-version = "1.6.7"
+version = "1.6.8"
 dependencies = [
  "anyhow",
  "bzip2",
@@ -7805,7 +7805,7 @@ version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
 dependencies = [
- "proc-macro-crate 1.3.1",
+ "proc-macro-crate 3.5.0",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -7813,9 +7813,9 @@ dependencies = [
 
 [[package]]
 name = "nusb"
-version = "0.2.9"
+version = "0.2.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1de8b6d15f559f50760dad6c1b56fde4041f99dc96a08e55c2b41f44c7417ad9"
+checksum = "31ec5c8ca04dd57425f76c853f89f207805eb549e1ea9bff3c544de469590d20"
 dependencies = [
  "core-foundation 0.10.1",
  "core-foundation-sys",
@@ -7830,7 +7830,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -8999,7 +8999,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ad9c5423459fa2f729b8d9235fab810aa29628b171467744fc86d21460ad70d"
 dependencies = [
  "anyhow",
- "itertools 0.11.0",
+ "itertools 0.14.0",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -11387,7 +11387,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.5",
  "windows-sys 0.61.2",
@@ -12884,7 +12884,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -14196,7 +14196,7 @@ dependencies = [
  "memchr",
  "nix 0.32.0",
  "typed-path",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
  "zeroize",
  "zopfli",
 ]
