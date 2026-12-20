@@ -16,6 +16,7 @@ pub mod controller_hint;
 pub mod copies;
 mod cosmic;
 pub mod dates;
+pub mod default_prefix_switch;
 mod desktop_accent;
 mod desktop_theme;
 mod engine_problem;

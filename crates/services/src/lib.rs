@@ -200,6 +200,7 @@ pub use play_status::{EffectiveStatus, PlayStatus, PlayStatusRecord, StatusChang
 pub use power::{Permission, PowerAction, PowerSystem};
 pub use power_profiles::{PowerMode, PowerModes, PowerProfiles};
 pub use prefix_backup::*;
+pub use prefixes::AffectedDefaultPrefixGame;
 pub use renodx::{RenodxChoice, RenodxDetectedEngine, RenodxMatchKind, RenodxStatus};
 pub use replay::{QuickLaunchShortcut, Recorder, RecorderInfo, ReplayInfo, ShortcutState};
 pub use reshade::{ReshadeStatus, reshade_needs_steam_overrides, supports_reshade};
