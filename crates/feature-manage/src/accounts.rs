@@ -95,6 +95,7 @@ pub struct AccountsView {
     egl_sync: Option<Entity<epic_tools::EglSyncPanel>>,
     steam_client_args: Entity<InputState>,
     steam_client_args_debounce: Option<Task<()>>,
+    steam_flags_open: bool,
     xbox_market: Entity<InputState>,
     /// The library folder options on RomM's card.
     romm_folder: Option<Entity<RommFolder>>,
@@ -230,6 +231,7 @@ impl AccountsView {
             egl_sync,
             steam_client_args,
             steam_client_args_debounce: None,
+            steam_flags_open: false,
             xbox_market,
             romm_folder: RommFolder::create(cx),
             #[cfg(target_os = "linux")]
