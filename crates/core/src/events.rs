@@ -154,6 +154,8 @@ pub enum Event {
     /// An import from another launcher ran and its status changed.
     ImportsChanged,
     DownloadQueueChanged,
+    /// Long-running local tasks (prefix backup, restore, snapshot) changed.
+    LocalTasksChanged,
     WineVersionsChanged,
     /// An emulator, core or BIOS folder was installed, removed or rescanned.
     EnginesChanged,

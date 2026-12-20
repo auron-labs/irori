@@ -8,7 +8,7 @@ use std::sync::Arc;
 use anyhow::{Context as _, Result, bail};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::Notification;
-use gpui_kit::{Context, SharedString, Window};
+use gpui_kit::{App, Context, SharedString, Window};
 use irori_core::{GameId, GameInfo, InstallInfoQuery, InstallPlatform, UpdateRequest};
 use irori_services::LaunchParams;
 use irori_ui::i18n::{t, t_args};
@@ -19,6 +19,32 @@ use crate::model::{GameAction, default_install_request, default_platform};
 use crate::text::store_name;
 
 impl BigPictureView {
+    pub(super) fn cleanup_on_release(
+        &mut self,
+        window_handle: gpui_kit::AnyWindowHandle,
+        cx: &mut App,
+    ) {
+        crate::session::save(
+            crate::session::BigPictureSession {
+                tab: self.tab,
+                grid: self.grid.clone(),
+                home_focus: self.home_focus,
+                library_filter: self.library.filter.clone(),
+                library_ix: self.library.ix,
+                page_id: self.page.as_ref().map(|p| p.id.clone()),
+                show_log: self.show_log,
+            },
+            cx,
+        );
+        if let Some(img) = self.active_picture.take() {
+            irori_ui::art::drop_image_asset_in(img, window_handle, cx);
+        }
+        if let Some(intro) = self.intro.take() {
+            intro.cleanup(cx);
+        }
+        super::restore_minimized_on_blur(cx);
+    }
+
     /// Play `game` from the page's n-th save state.
     pub(super) fn continue_from(
         &mut self,

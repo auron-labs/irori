@@ -361,5 +361,15 @@
   "shell.notice.steam_collections_message": "{favourites} favori eklendi ve {collections} koleksiyon güncellendi.",
   "shell.notice.steam_collections_title": "Steam’den içe aktarıldı",
   "shell.palette.import_steam_collections": "Steam favorilerini ve koleksiyonlarını içe aktar",
-  "shell.palette.import_steam_collections_keywords": "steam favoriler favorites koleksiyonlar kategoriler içe aktar eşitle"
+  "shell.palette.import_steam_collections_keywords": "steam favoriler favorites koleksiyonlar kategoriler içe aktar eşitle",
+  "shell.notice.prefix_backup_done": "{name} öneki yedeklendi",
+  "shell.notice.prefix_backup_failed": "{name} öneki yedeklenemedi",
+  "shell.notice.prefix_restore_done": "{name} öneki geri yüklendi",
+  "shell.notice.prefix_restore_failed": "{name} öneki geri yüklenemedi",
+  "shell.notice.library_backup_done": "Kütüphane yedeği kaydedildi: {name}",
+  "shell.notice.library_backup_partial": "Kütüphane yedeği kaydedildi ({count} etkin önek atlandı): {name}",
+  "shell.notice.library_backup_failed": "Kütüphane yedeği başarısız oldu: {name}",
+  "shell.notice.library_restore_done": "{name} dosyasından {count} Wine öneki geri yüklendi",
+  "shell.notice.library_restore_partial": "{count} Wine öneki geri yüklendi (Wine çalıştığı için {skipped} önek atlandı)",
+  "shell.notice.library_restore_failed": "Kütüphane geri yüklemesi başarısız oldu: {name}"
 }

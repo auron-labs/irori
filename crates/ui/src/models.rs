@@ -15,7 +15,7 @@ use irori_core::{
 };
 use irori_services::{
     AppUpdateStatus, CategoryIndex, ComponentReport, DownloadQueueSnapshot, EngineIcons,
-    LibrarySnapshot, UserData, WebDownloadSnapshot,
+    LibrarySnapshot, LocalTaskSnapshot, UserData, WebDownloadSnapshot,
 };
 
 use crate::state::backend;
@@ -123,6 +123,8 @@ pub struct DownloadsModel {
     pub files: Vec<irori_services::FileDownload>,
     /// Direct-link and opt-in BitTorrent downloads.
     pub web: WebDownloadSnapshot,
+    /// Local long-running tasks (prefix backup, restore, snapshot).
+    pub local_tasks: LocalTaskSnapshot,
 }
 
 /// What the update manager knows about components.
@@ -432,6 +434,7 @@ pub(crate) fn install(cx: &mut App) {
         queue: b.downloads(),
         files: b.file_downloads(),
         web: b.web_downloads(),
+        local_tasks: b.local_tasks(),
     });
     let (users, accounts) = accounts_now(cx);
     let accounts = cx.new(|_| AccountsModel {

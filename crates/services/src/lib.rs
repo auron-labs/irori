@@ -39,6 +39,7 @@ pub mod file_achievements;
 mod files;
 mod follow;
 pub mod frame_gen;
+pub mod game_settings_io;
 pub mod game_window;
 mod games;
 mod ggdeals;
@@ -56,6 +57,7 @@ mod itad;
 pub mod journal;
 mod keyring_unlock;
 mod library;
+pub mod local_tasks;
 pub mod ludusavi;
 mod ludusavi_actions;
 pub mod mangohud;
@@ -76,6 +78,8 @@ mod playtime_sync;
 pub use playtime_sync::PlaytimeSyncReport;
 pub mod power;
 pub mod power_profiles;
+pub mod prefix_backup;
+pub mod prefix_snapshots;
 pub mod prefixes;
 pub mod price_watch;
 mod program_icons;
@@ -157,6 +161,7 @@ pub use drives::{
 pub use engine_icons::EngineIcons;
 pub use engines::{EngineStatus, GameLooks};
 pub use files::{FileDownload, FileState, key_of as file_download_key};
+pub use game_settings_io::*;
 pub use games::{
     ExeStartDirInput, FirstLaunchOffer, GameExecutableCandidate, LaunchCancelled, LaunchParams,
     MoveReport, PrefixChoice, RunningGame, SAVE_SYNC_TIMEOUT, resolve_exe_start_dir,
@@ -178,16 +183,13 @@ pub use irori_steam_api::{
 };
 pub use journal::{Journal, JournalEntry, LeftOff};
 pub use keyring_unlock::LOGINS_LOCKED_NOTICE;
-pub use library::{LibraryFilter, LibrarySnapshot, LibrarySort, ScoreProvider, StoreFilter};
-pub use library::{parse_date_time, recent_activity};
-pub use ludusavi::{BackupItem, GameBackups, LudusaviInfo, RestorePlan, SavesDone, SavesKeeper};
-pub use mod_store::{
-    GameModsSummary, ModConfigDocument, ModConfigFileSummary, ModConfigValue, ModDependencyRef,
-    ModDeployMethod, ModRichBodyFormat, ModStoreAction, ModStoreCard, ModStoreDetail,
-    ModStoreSearchPage, ModVersionEntry, RemovedModUndo, StoreInstallOutcome, StoreModEntry,
-    StoreModProviderKind, StoreModSort, StoreModSource, StoreModUpdateInfo, StoreNexusUser,
-    format_compact_count,
+pub use library::{
+    LibraryFilter, LibrarySnapshot, LibrarySort, ScoreProvider, StoreFilter, parse_date_time,
+    recent_activity,
 };
+pub use local_tasks::*;
+pub use ludusavi::{BackupItem, GameBackups, LudusaviInfo, RestorePlan, SavesDone, SavesKeeper};
+pub use mod_store::*;
 pub use mods::{FomodPrompt, InstallOutcome, ModProgress, ModsView, ScriptExtender, supports_mods};
 pub use news::{GameNewsEntry, GameNewsResult, NewsFeedSnapshot, NewsScope};
 pub use news_feeds::ReleasesSnapshot;
@@ -196,6 +198,7 @@ pub use optiscaler::{OptiscalerInstallParams, OptiscalerStatus, optiscaler_dll_t
 pub use play_status::{EffectiveStatus, PlayStatus, PlayStatusRecord, StatusChange, StatusHistory};
 pub use power::{Permission, PowerAction, PowerSystem};
 pub use power_profiles::{PowerMode, PowerModes, PowerProfiles};
+pub use prefix_backup::*;
 pub use renodx::{RenodxChoice, RenodxDetectedEngine, RenodxMatchKind, RenodxStatus};
 pub use replay::{QuickLaunchShortcut, Recorder, RecorderInfo, ReplayInfo, ShortcutState};
 pub use reshade::{ReshadeStatus, reshade_needs_steam_overrides, supports_reshade};
@@ -219,10 +222,7 @@ pub use sunshine::{
 };
 pub use sync::{RcloneInfo, SyncConflict, SyncDevice, SyncReport, SyncStatus, WebDavLogin};
 pub use system_battery::{BatterySource, BatteryState, SystemBattery};
-pub use updates::{
-    AutoUpdateHold, COMPONENT_ROLLBACK_ARG, ComponentKind, ComponentReport, ComponentUpdate,
-    PreviousBuild,
-};
+pub use updates::*;
 pub use userdata::{BulkSnapshot, UserData, UserDataService};
 pub use userdata_collections::CollectionMergeSummary;
 pub use web_downloads::{
@@ -295,6 +295,7 @@ pub struct Inner {
     library: RwLock<Arc<LibrarySnapshot>>,
     downloads: Mutex<downloads::QueueState>,
     downloads_wake: Notify,
+    local_tasks: Mutex<local_tasks::LocalTasksState>,
     files: Mutex<files::FilesState>,
     files_wake: Notify,
     rate_limiter: irori_depot::SharedRateLimiter,
@@ -509,6 +510,7 @@ impl Backend {
             library: RwLock::new(Arc::new(LibrarySnapshot::default())),
             downloads: Mutex::new(downloads::QueueState::load()),
             downloads_wake: Notify::new(),
+            local_tasks: Mutex::new(local_tasks::LocalTasksState::default()),
             files: Mutex::new(files::FilesState::default()),
             files_wake: Notify::new(),
             rate_limiter: irori_depot::SharedRateLimiter::new(initial_speed_bps),
@@ -583,6 +585,7 @@ impl Backend {
                     b.reconcile_sandbox_firewall_async(action);
                 }));
         }
+        backend.wire_prefix_snapshot_hooks();
         backend.spawn_background_tasks(interactive);
         if interactive && !isolated {
             backend.start_now_playing_watcher();

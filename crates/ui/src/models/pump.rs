@@ -71,7 +71,7 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
             Event::AccountChanged(_) => {
                 accounts = true;
             }
-            Event::DownloadQueueChanged => downloads = true,
+            Event::DownloadQueueChanged | Event::LocalTasksChanged => downloads = true,
             Event::SettingsChanged => {
                 settings = true;
                 library = true;
@@ -208,11 +208,17 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
         });
     }
     if downloads {
-        let (queue, files, web) = (b.downloads(), b.file_downloads(), b.web_downloads());
+        let (queue, files, web, local_tasks) = (
+            b.downloads(),
+            b.file_downloads(),
+            b.web_downloads(),
+            b.local_tasks(),
+        );
         m.downloads.update(cx, |d, cx| {
             d.queue = queue;
             d.files = files;
             d.web = web;
+            d.local_tasks = local_tasks;
             cx.notify();
         });
     }

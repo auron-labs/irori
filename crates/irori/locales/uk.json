@@ -361,5 +361,15 @@
   "shell.notice.steam_collections_message": "Додано до обраного: {favourites}, оновлено колекцій: {collections}.",
   "shell.notice.steam_collections_title": "Імпортовано зі Steam",
   "shell.palette.import_steam_collections": "Імпортувати обране та колекції Steam",
-  "shell.palette.import_steam_collections_keywords": "steam обране favorites колекції категорії імпорт синхронізація"
+  "shell.palette.import_steam_collections_keywords": "steam обране favorites колекції категорії імпорт синхронізація",
+  "shell.notice.prefix_backup_done": "Резервну копію префікса {name} створено",
+  "shell.notice.prefix_backup_failed": "Не вдалося створити резервну копію префікса {name}",
+  "shell.notice.prefix_restore_done": "Префікс {name} відновлено",
+  "shell.notice.prefix_restore_failed": "Не вдалося відновити префікс {name}",
+  "shell.notice.library_backup_done": "Резервну копію бібліотеки збережено: {name}",
+  "shell.notice.library_backup_partial": "Резервну копію бібліотеки збережено (пропущено активних префіксів: {count}): {name}",
+  "shell.notice.library_backup_failed": "Не вдалося створити резервну копію бібліотеки: {name}",
+  "shell.notice.library_restore_done": "Відновлено префіксів Wine ({count}) з {name}",
+  "shell.notice.library_restore_partial": "Відновлено префіксів Wine: {count} (пропущено {skipped}, бо запущено Wine)",
+  "shell.notice.library_restore_failed": "Не вдалося відновити бібліотеку: {name}"
 }

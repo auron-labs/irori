@@ -361,5 +361,15 @@
   "shell.notice.steam_collections_message": "お気に入り {favourites} 件を追加し、コレクション {collections} 件を更新しました。",
   "shell.notice.steam_collections_title": "Steam からインポートしました",
   "shell.palette.import_steam_collections": "Steam のお気に入りとコレクションをインポート",
-  "shell.palette.import_steam_collections_keywords": "steam お気に入り favorites コレクション カテゴリ インポート 同期"
+  "shell.palette.import_steam_collections_keywords": "steam お気に入り favorites コレクション カテゴリ インポート 同期",
+  "shell.notice.prefix_backup_done": "プレフィックス {name} をバックアップしました",
+  "shell.notice.prefix_backup_failed": "プレフィックス {name} をバックアップできませんでした",
+  "shell.notice.prefix_restore_done": "プレフィックス {name} を復元しました",
+  "shell.notice.prefix_restore_failed": "プレフィックス {name} を復元できませんでした",
+  "shell.notice.library_backup_done": "ライブラリバックアップを保存しました: {name}",
+  "shell.notice.library_backup_partial": "ライブラリバックアップを保存しました（実行中のプレフィックス {count} 件をスキップ）: {name}",
+  "shell.notice.library_backup_failed": "ライブラリバックアップに失敗しました: {name}",
+  "shell.notice.library_restore_done": "{name} から {count} 件の Wine プレフィックスを復元しました",
+  "shell.notice.library_restore_partial": "{count} 件の Wine プレフィックスを復元しました（Wine 実行中のため {skipped} 件をスキップ）",
+  "shell.notice.library_restore_failed": "ライブラリの復元に失敗しました: {name}"
 }
