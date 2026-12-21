@@ -11,16 +11,10 @@ publish.workspace = true
 irori-core.workspace = true
 irori-services.workspace = true
 irori-engines.workspace = true
-irori-emulation.workspace = true
 irori-romm.workspace = true
-irori-launchers.workspace = true
-irori-epic.workspace = true
-irori-steam.workspace = true
 irori-ui.workspace = true
 irori-runtime.workspace = true
 irori-extras.workspace = true
-irori-recomp.workspace = true
-irori-recomp-api.workspace = true
 gpui-kit.workspace = true
 anyhow.workspace = true
 image.workspace = true
@@ -35,6 +29,7 @@ tracing.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [dev-dependencies]
+irori-emulation.workspace = true
 # gpui-kit/test-support pulls the GPUI Fast crates, which conflict with gpui-pre in the
 # lockfile; GPUI's own test support exposes the test harness through `gpui_kit::*`.
 gpui = { package = "gpui-pre", version = "=0.3.9", features = ["test-support"] }
@@ -47,6 +42,9 @@ irori-gog-api.workspace = true
 irori-steam-api.workspace = true
 # A stand-in RomM server for its sign-in.
 irori-depot = { workspace = true, features = ["test-server"] }
+irori-steam.workspace = true
+irori-launchers.workspace = true
+irori-recomp.workspace = true
 
 [lints]
 workspace = true

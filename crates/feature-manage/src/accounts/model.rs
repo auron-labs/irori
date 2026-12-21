@@ -28,7 +28,7 @@ use super::importers::ExternalLauncher;
 pub(crate) enum SourceSelection {
     Store(Runner),
     Importer(ExternalLauncher),
-    WineLauncher(irori_launchers::LauncherKind),
+    WineLauncher(irori_ui::store_ports::launchers::LauncherKind),
 }
 
 /// Priority rank of `runner` inside `priority` (runners not listed fall back
@@ -322,7 +322,7 @@ pub(crate) struct StoreCard {
     pub can_add: bool,
     /// Steam without a signed-in account: reading its library from the
     /// Steam client ([`crate::steam_library`]).
-    pub steam_client: Option<irori_steam::ClientLibraryState>,
+    pub steam_client: Option<irori_ui::store_ports::steam::ClientLibraryState>,
     /// Steam: full explanation of games hidden in Steam (shown in tooltip).
     pub steam_hidden: Option<SharedString>,
     /// Steam: compact header chip label for games hidden in Steam.

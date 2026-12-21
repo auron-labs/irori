@@ -59,13 +59,13 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/extras` | `irori-extras` | Shortcuts, PCGamingWiki/HLTB/ProtonDB/anticheat metadata, known fixes, SteamGridDB, IGDB, VNDB, LaunchBox, deals, Heroic/Lutris/Bottles/Faugus/Playnite import planners |
 | `crates/services` | `irori-services` | `#![forbid(unsafe_code)]` `Backend` facade: library, settings, user data, download queue, launching, playtime, sync, backups, Sunshine, storage, PC Mod Store, Lutris script hosting; OS FFI lives in `irori-platform`, `irori-rtss` and `irori-windows-sandbox` |
 | `crates/ui-kit` | `irori-ui-kit` | Backend-free GPUI primitives (`gpui-kit` only, zero workspace dependencies): controls, focus zones, motion, style, surface, tooltips; re-exported by `irori-ui` |
-| `crates/ui` | `irori-ui` | Shared UI bridge, reactive models, navigation, art cache, themes, translucency, domain components, Easy/Raw log viewer, i18n |
+| `crates/ui` | `irori-ui` | GPUI bridge (`state.rs`: `irori_ui::run`), reactive `models`, `gamepad` state/actions/capture bridge, `nav`, `hooks`, `store_ports`, `theme`, desktop/wallpaper palettes, `art` (`ArtStore`, `LruImageCache`), `i18n`, and domain components (re-exports `irori-ui-kit`) |
 | `crates/feature-library` | `irori-library` | Library grid/list/Focus, search, filters, categories, stats, Year in review, sideload dialogs, Lutris script installer |
 | `crates/feature-game` | `irori-game` | Game page and sheets (install, uninstall, logs, cloud saves, import, modify, mods, troubleshoot) |
 | `crates/feature-manage` | `irori-manage` | Downloads, Wine manager, Emulators, accounts and login, stores (Accounts, Deals, News, Recomp, PC Mod Store), onboarding, friends |
 | `crates/feature-settings` | `irori-settings` | App settings, game defaults, per-game overrides, ReShade/RenoDX/OptiScaler/Mods quick panels, logs, system info |
 | `crates/feature-bigpicture` | `irori-bigpicture` | 10-foot Big Picture interface (`view/`, `layout/`), window-level controller input routing (`gamepad/`), and in-game layer-shell/popup overlay (`overlay/`) |
-| `crates/irori` | `irori` | Application shell and binary: window, sidebar, routing, command palette, quick launch, tray, single instance, CLI, `--sandbox-helper` |
+| `crates/irori` | `irori` | Main desktop binary and shell: startup pipeline (`main.rs`, `--sandbox-helper`), `stores::build` (`stores.rs`), `store_ports/` wiring, optional `store-*` Cargo features (`store-sideload` always on), single-instance IPC, sidebar (`sidebar.rs`), command palette, tray (`tray_hide.rs`), CLI (`cli.rs`) |
 | `crates/sign-in` | `irori-sign-in` | Standalone store sign-in and store browser window (Wry/Tao) |
 | `crates/session` | `irori-session` | Zero-dependency standalone Linux Wayland gaming session launcher (`kwin_wayland`, `sway`, `gamescope`), packaged as an optional Linux subpackage |
 | `crates/gpui-pre-windows` | `gpui-pre-windows` | Patched GPUI Windows backend via `[patch.crates-io]`, excluded from workspace (Apache-2.0, see `PATCHES.md`) |

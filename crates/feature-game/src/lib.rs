@@ -57,7 +57,8 @@ use gpui_kit::{App, KeyBinding};
 pub use detail_rows::open_detail_rows_dialog;
 pub use hooks::{
     AnticheatReport, AnticheatStatus, BranchPasswordFn, CompatibilityFn, CompatibilityInfo,
-    GameHooks, HowLongToBeat, ReviewScore, SteamDeckStatus, install_hooks, install_store_handles,
+    GameHooks, HowLongToBeat, ReviewScore, SteamDeckStatus, install_hooks, install_romm_store,
+    install_store_handles,
 };
 pub use i18n::CATALOGS;
 pub use import_installers::open_import_installers_dialog;

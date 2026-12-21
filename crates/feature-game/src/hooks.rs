@@ -12,14 +12,13 @@ use std::sync::Arc;
 use anyhow::Result;
 use gpui_kit::{App, Global, SharedString};
 use irori_core::{AppSettings, GameId, GameInfo};
-use irori_epic::EpicStore;
 use irori_extras::anticheat::{self, AntiCheatInfo, AntiCheatStatus, InstallGate};
 pub use irori_extras::wiki::pcgamingwiki::Support;
-use irori_gog::GogStore;
 use irori_romm::RommStore;
-use irori_services::MultiAccountStore;
 use irori_ui::BackendTask;
 use irori_ui::i18n::{t, t_args};
+use irori_ui::store_ports::epic::EpicToolsPort;
+use irori_ui::store_ports::gog::GogToolsPort;
 
 /// Steam Deck verification category.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -296,50 +295,40 @@ pub fn install_hooks(hooks: GameHooks, cx: &mut App) {
     cx.set_global(hooks);
 }
 
-/// Concrete store handles for store-specific sections of the game page.
+/// The RomM store, for the save sync state on the game page.
 #[derive(Clone, Default)]
-struct StoreHandles {
-    epic: Option<Arc<EpicStore>>,
-    gog: Option<Arc<MultiAccountStore<GogStore>>>,
-    romm: Option<Arc<RommStore>>,
-}
+struct RommHandle(Option<Arc<RommStore>>);
 
-impl Global for StoreHandles {}
+impl Global for RommHandle {}
 
-/// Give the game page the concrete Epic, GOG and RomM stores (the same
-/// instances the backend drives; Epic's main account, every GOG account).
-/// Enables the EOS overlay section on Epic games, REDmod management for
-/// Cyberpunk 2077 on GOG and the save sync state of RomM games. Call once
-/// at startup; later calls replace the handles.
-pub fn install_store_handles(
-    epic: Option<Arc<EpicStore>>,
-    gog: Option<Arc<MultiAccountStore<GogStore>>>,
-    romm: Option<Arc<RommStore>>,
-    cx: &mut App,
-) {
-    cx.set_global(StoreHandles { epic, gog, romm });
+/// Give the game page the RomM store the backend drives. Call once at
+/// startup; later calls replace the handle.
+pub fn install_romm_store(romm: Option<Arc<RommStore>>, cx: &mut App) {
+    cx.set_global(RommHandle(romm));
 }
 
 pub(crate) fn romm_store(cx: &App) -> Option<Arc<RommStore>> {
-    cx.try_global::<StoreHandles>().and_then(|h| h.romm.clone())
+    cx.try_global::<RommHandle>().and_then(|h| h.0.clone())
 }
 
-pub(crate) fn epic_store(cx: &App) -> Option<Arc<EpicStore>> {
-    cx.try_global::<StoreHandles>().and_then(|h| h.epic.clone())
+/// Give the game page the Epic and GOG capability ports. Enables the EOS
+/// overlay section on Epic games and REDmod management for Cyberpunk 2077 on
+/// GOG. Call once at startup; later calls replace the handles.
+pub fn install_store_handles(
+    epic: Option<Arc<dyn EpicToolsPort>>,
+    gog: Option<Arc<dyn GogToolsPort>>,
+    cx: &mut App,
+) {
+    irori_ui::store_ports::install_epic_port(epic, cx);
+    irori_ui::store_ports::install_gog_port(gog, cx);
 }
 
-/// GOG's main account, for work not tied to a game.
-pub(crate) fn gog_store(cx: &App) -> Option<Arc<GogStore>> {
-    cx.try_global::<StoreHandles>()
-        .and_then(|h| h.gog.as_ref())
-        .map(|gog| gog.main())
+pub(crate) fn epic_store(cx: &App) -> Option<Arc<dyn EpicToolsPort>> {
+    irori_ui::store_ports::epic_port(cx)
 }
 
-/// The GOG account `app_name` belongs to.
-pub(crate) fn gog_store_for(app_name: &str, cx: &App) -> Option<Arc<GogStore>> {
-    cx.try_global::<StoreHandles>()
-        .and_then(|h| h.gog.as_ref())
-        .map(|gog| gog.store_for(app_name))
+pub(crate) fn gog_store(cx: &App) -> Option<Arc<dyn GogToolsPort>> {
+    irori_ui::store_ports::gog_port(cx)
 }
 
 /// Whether a custom compatibility hook is installed (used by offline tests to

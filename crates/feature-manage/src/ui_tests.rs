@@ -1813,7 +1813,9 @@ fn steam_card_reads_the_library_from_the_client(cx: &mut TestAppContext) {
     );
     let registered: DynStore = store.clone();
     setup_with(cx, move || vec![registered]);
-    cx.update(|cx| crate::install_steam_library_store(store.clone(), cx));
+    cx.update(|cx| {
+        crate::install_steam_library_store(crate::test_ports::steam_port(store.clone()), cx)
+    });
     // The store finds Steam in `init`, on the backend's own runtime, which a
     // busy runner may not have reached yet.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -1911,7 +1913,9 @@ fn steam_sync_playtime_button_imports_local_playtime(cx: &mut TestAppContext) {
     );
     let registered: DynStore = store.clone();
     setup_with(cx, move || vec![registered]);
-    cx.update(|cx| crate::install_steam_library_store(store.clone(), cx));
+    cx.update(|cx| {
+        crate::install_steam_library_store(crate::test_ports::steam_port(store.clone()), cx)
+    });
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while !store.client_library_state().steam_found && std::time::Instant::now() < deadline {
         cx.run_until_parked();
@@ -2005,7 +2009,7 @@ fn ea_card_recognizes_versioned_install_layout(cx: &mut TestAppContext) {
     .expect("task runs")
     .expect("adopts versioned EA app");
 
-    cx.update(|cx| crate::install_launchers_store(store, cx));
+    cx.update(|cx| crate::install_launchers_store(crate::test_ports::launchers_port(store), cx));
     let (handle, _view) = cx.update(|cx| {
         gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| crate::launchers::LaunchersSection::new(window, cx))
@@ -2078,7 +2082,7 @@ fn rockstar_card_after_adopting_a_prefix(cx: &mut TestAppContext) {
     .expect("task runs")
     .expect("adopts the prefix");
 
-    cx.update(|cx| crate::install_launchers_store(store, cx));
+    cx.update(|cx| crate::install_launchers_store(crate::test_ports::launchers_port(store), cx));
     let (handle, _view) = cx.update(|cx| {
         gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| crate::launchers::LaunchersSection::new(window, cx))
@@ -2160,7 +2164,7 @@ fn rockstar_card_after_adopting_a_prefix(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn launcher_detail_shows_editable_prefix_with_browse_and_reset(cx: &mut TestAppContext) {
     use irori_core::{AppSettings, EventBus};
-    use irori_launchers::{LauncherKind, LaunchersStore};
+    use irori_launchers::LaunchersStore;
 
     setup(cx);
     let dir = tempfile::tempdir().expect("temp dir").keep();
@@ -2178,12 +2182,15 @@ fn launcher_detail_shows_editable_prefix_with_browse_and_reset(cx: &mut TestAppC
         dir.join("config"),
         dir.join("cache"),
     );
-    cx.update(|cx| crate::install_launchers_store(store, cx));
+    cx.update(|cx| crate::install_launchers_store(crate::test_ports::launchers_port(store), cx));
     let (handle, view) = cx.update(|cx| {
         gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| {
                 let mut section = crate::launchers::LaunchersSection::new(window, cx);
-                section.set_focused(Some(LauncherKind::BattleNet), cx);
+                section.set_focused(
+                    Some(irori_ui::store_ports::launchers::LauncherKind::BattleNet),
+                    cx,
+                );
                 section
             })
         })
@@ -2210,7 +2217,7 @@ fn launcher_detail_shows_editable_prefix_with_browse_and_reset(cx: &mut TestAppC
     );
     let initial_value = vcx.update(|_, cx| {
         view.read(cx)
-            .prefix_input(LauncherKind::BattleNet)
+            .prefix_input(irori_ui::store_ports::launchers::LauncherKind::BattleNet)
             .expect("prefix input")
             .read(cx)
             .value()
@@ -2223,7 +2230,7 @@ fn launcher_detail_shows_editable_prefix_with_browse_and_reset(cx: &mut TestAppC
     vcx.update(|window, cx| {
         let input = view
             .read(cx)
-            .prefix_input(LauncherKind::BattleNet)
+            .prefix_input(irori_ui::store_ports::launchers::LauncherKind::BattleNet)
             .expect("prefix input")
             .clone();
         input.update(cx, |state, cx| {
@@ -2262,7 +2269,7 @@ fn launcher_detail_shows_editable_prefix_with_browse_and_reset(cx: &mut TestAppC
     );
     let restored_value = vcx.update(|_, cx| {
         view.read(cx)
-            .prefix_input(LauncherKind::BattleNet)
+            .prefix_input(irori_ui::store_ports::launchers::LauncherKind::BattleNet)
             .expect("prefix input")
             .read(cx)
             .value()
@@ -2274,7 +2281,8 @@ fn launcher_detail_shows_editable_prefix_with_browse_and_reset(cx: &mut TestAppC
 #[gpui_kit::test]
 fn steam_friends_window_lists_friends_and_offers_only_real_joins(cx: &mut TestAppContext) {
     use irori_core::{AppSettings, EventBus};
-    use irori_steam::{FriendLink, FriendState, Friends, SteamFriend, SteamStore};
+    use irori_steam::SteamStore;
+    use irori_ui::store_ports::steam::{FriendLink, FriendState, Friends, SteamFriend};
 
     setup(cx);
     let dir = tempfile::tempdir().expect("temp dir").keep();
@@ -2291,7 +2299,8 @@ fn steam_friends_window_lists_friends_and_offers_only_real_joins(cx: &mut TestAp
             assets: "http://127.0.0.1:9".into(),
         },
     );
-    cx.update(|cx| crate::install_steam_store(store.clone(), cx));
+    let port = crate::test_ports::steam_port(store);
+    cx.update(|cx| crate::install_steam_store(port.clone(), cx));
     assert!(
         !cx.update(|cx| crate::steam_friends_available(cx)),
         "no account, no friends window"
@@ -2300,7 +2309,7 @@ fn steam_friends_window_lists_friends_and_offers_only_real_joins(cx: &mut TestAp
         gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| {
                 crate::friends::FriendsDialog::new(
-                    Some(store),
+                    Some(port),
                     None,
                     crate::FriendsSource::Steam,
                     window,
@@ -2384,7 +2393,8 @@ fn steam_friends_window_lists_friends_and_offers_only_real_joins(cx: &mut TestAp
 #[gpui_kit::test]
 fn xbox_friends_have_a_tab_of_their_own(cx: &mut TestAppContext) {
     use irori_core::{AppSettings, EventBus};
-    use irori_launchers::{LaunchersStore, XboxFriend, XboxFriends, XboxOnlineState};
+    use irori_launchers::LaunchersStore;
+    use irori_ui::store_ports::launchers::{XboxFriend, XboxFriends, XboxOnlineState};
 
     setup(cx);
     if std::env::var_os(irori_launchers::XBOX_CLIENT_ID_VAR).is_some() {
@@ -2399,12 +2409,13 @@ fn xbox_friends_have_a_tab_of_their_own(cx: &mut TestAppContext) {
         dir.join("config"),
         dir.join("cache"),
     );
+    let port = crate::test_ports::launchers_port(store);
     let (handle, view) = cx.update(|cx| {
         gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| {
                 crate::friends::FriendsDialog::new(
                     None,
-                    Some(store),
+                    Some(port),
                     crate::FriendsSource::Xbox,
                     window,
                     cx,
@@ -2457,8 +2468,25 @@ fn xbox_friends_have_a_tab_of_their_own(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn steam_sign_in_view_renders_both_tabs_and_validates_api_key(cx: &mut TestAppContext) {
     use crate::login::steam::{Mode, SteamSignInView, SteamSignedIn};
+    use irori_core::{AppSettings, EventBus};
+    use irori_steam::SteamStore;
 
     setup(cx);
+    let dir = tempfile::tempdir().expect("temp dir").keep();
+    let app = Arc::new(AppSettings::default());
+    let store = SteamStore::with_layout(
+        EventBus::new(),
+        Arc::new(move || app.clone()),
+        dir.join("Steam"),
+        &dir.join("data"),
+        irori_steam_api::Endpoints {
+            api: "http://127.0.0.1:9".into(),
+            store: "http://127.0.0.1:9".into(),
+            login: "http://127.0.0.1:9".into(),
+            assets: "http://127.0.0.1:9".into(),
+        },
+    );
+    cx.update(|cx| crate::install_steam_library_store(crate::test_ports::steam_port(store), cx));
     let emitted = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
     let sink = emitted.clone();
     let (handle, view) = cx.update(|cx| {
@@ -2562,7 +2590,9 @@ fn steam_library_dialog_keeps_cancel_button_inside_footer(cx: &mut TestAppContex
     );
     let registered: DynStore = store.clone();
     setup_with(cx, move || vec![registered]);
-    cx.update(|cx| crate::install_steam_library_store(store.clone(), cx));
+    cx.update(|cx| {
+        crate::install_steam_library_store(crate::test_ports::steam_port(store.clone()), cx)
+    });
     let (handle, _view) = cx.update(|cx| {
         gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| AccountsView::new(window, cx))
@@ -3731,7 +3761,7 @@ fn steam_library_dialog_offers_installed_only_when_steam_local_is_off(cx: &mut T
         // Skip the 250ms dialog SlideDown entrance animation so simulating a
         // click on a slow runner never misses the card mid-slide.
         cx.set_reduce_motion(true);
-        crate::install_steam_library_store(store.clone(), cx);
+        crate::install_steam_library_store(crate::test_ports::steam_port(store.clone()), cx);
         irori_ui::backend(cx)
             .settings
             .update_app(|s| s.steam_local = false);
@@ -4000,7 +4030,7 @@ fn a_launcher_card_says_what_could_not_be_read(cx: &mut TestAppContext) {
     assert_eq!(told.len(), 1, "{told:?}");
     assert_eq!(told[0].source, Some(Runner::Launchers), "opens the cards");
 
-    cx.update(|cx| crate::install_launchers_store(store, cx));
+    cx.update(|cx| crate::install_launchers_store(crate::test_ports::launchers_port(store), cx));
     let (handle, _view) = cx.update(|cx| {
         gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
             cx.new(|cx| crate::launchers::LaunchersSection::new(window, cx))

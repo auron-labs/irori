@@ -25,12 +25,13 @@ use irori_extras::discounts::{
     CatalogPrice, CatalogProduct, DealBundle, DealStore, FreeGame, FreeStore, Money,
 };
 use irori_recomp::{Layout, RecompStore};
+use irori_runtime::aurelia::{AureliaSource, LocatedAurelia};
 use irori_services::{
     ArticleContent, FeedArticle, GameNewsEntry, ModStoreAction, ModStoreCard, ModStoreSearchPage,
     ModsView, NewsKind, ReleasesSnapshot, SteamNewsItem, StoreModEntry, StoreModProviderKind,
     StoreModSource, StoreNexusUser, StoreReleaseItem,
 };
-use irori_steam::aurelia::{AureliaSessionState, AureliaSource, LocatedAurelia};
+use irori_ui::store_ports::steam::AureliaSessionState;
 use irori_ui::{backend, models};
 
 use crate::accounts::aurelia_ops;
@@ -1024,7 +1025,7 @@ fn pass2_recomps_filters_cards_detail_and_folders_modals(cx: &mut TestAppContext
     crate::ui_tests::setup(cx);
     let _settings_guard = crate::ui_tests::write_settings_lock();
     let (_tmp, store) = seed_recomp_store();
-    cx.update(|cx| install_recomp_store(Arc::clone(&store), cx));
+    cx.update(|cx| install_recomp_store(crate::test_ports::recomp_port(Arc::clone(&store)), cx));
 
     let (mut vcx, _stores) = open_root_window(cx, 1280., 860., StoresView::new);
 
@@ -1059,8 +1060,8 @@ fn pass2_recomps_filters_cards_detail_and_folders_modals(cx: &mut TestAppContext
         .expect("oot-recomp entry");
     let group = DisplayGroup {
         title: "Ocarina of Time".into(),
-        primary: shipwright,
-        alternatives: vec![oot_alt],
+        primary: crate::test_ports::recomp_entry(&shipwright),
+        alternatives: vec![crate::test_ports::recomp_entry(&oot_alt)],
         why: Some("Full feature set and mod support".into()),
     };
 

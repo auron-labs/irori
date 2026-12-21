@@ -16,7 +16,9 @@ use irori_core::sort_key;
 use irori_core::util::parse_rfc3339;
 use irori_extras::discounts::{self, CatalogProduct, DealBundle, DealsRegion, FreeGame, FreeStore};
 use irori_extras::wiki::ProtonDbTier;
-use irori_ui::components::{CapsuleBtnVariant, Pill, StoreLogo, art_img, physical_width, protondb_icon, protondb_tier_fg};
+use irori_ui::components::{
+    CapsuleBtnVariant, Pill, StoreLogo, art_img, physical_width, protondb_icon, protondb_tier_fg,
+};
 use irori_ui::i18n::{t, t_args};
 use irori_ui::models;
 use irori_ui::style::{TEXT_CONTRAST, legible};
@@ -26,8 +28,8 @@ use irori_ui::theme::UiColors;
 use crate::common::{cap_btn, card, muted_xs, row_between, title_sm, wrapped_tooltip};
 
 use super::{
-    DealsSection, discount_percent, display_money, has_divergent_currency,
-    open_external_url, open_free_url, product_cover_url, store_short_label,
+    DealsSection, discount_percent, display_money, has_divergent_currency, open_external_url,
+    open_free_url, product_cover_url, store_short_label,
 };
 
 const PREVIEW_GAMES: usize = 4;

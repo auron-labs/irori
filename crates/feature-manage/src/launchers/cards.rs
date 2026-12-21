@@ -154,7 +154,12 @@ impl LaunchersSection {
         status: XboxStatus,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let skipped = self.render_skipped("xbox", irori_launchers::XBOX_APP, status.skipped, cx);
+        let skipped = self.render_skipped(
+            "xbox",
+            irori_ui::store_ports::launchers::XBOX_APP,
+            status.skipped,
+            cx,
+        );
         let state = match (status.supported, status.app_installed, status.games) {
             (false, _, _) => Pill::neutral(t("manage.launchers.state.windows_only")),
             (true, _, n) if n > 0 => games_count_pill(n),
@@ -222,7 +227,7 @@ impl LaunchersSection {
                             .text_base()
                             .font_semibold()
                             .truncate()
-                            .child(irori_launchers::XBOX_APP),
+                            .child(irori_ui::store_ports::launchers::XBOX_APP),
                     )
                     .child(state),
             )

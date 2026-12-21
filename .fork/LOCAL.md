@@ -21,7 +21,9 @@ RomM runs as its own store (`crates/store-romm`, protocol client `crates/romm`).
 Upstream ships a different RomM source inside its emulation store, with API
 token sign-in, manual sync and downloads; it has none of the save sync,
 firmware, updates, playtime, queued installs or library-folder play below, so
-the fork does not take it. Upstream's replaces the fork's only once it is
+the fork does not take it. `irori-game` and `irori-manage` use `irori-romm`
+directly (`DIRECT_STORE_DEPS` in `check_architecture.py`), and upstream's RomM
+methods are stripped from `store_ports`. Upstream's replaces the fork's only once it is
 comparable and no feature recorded here would be lost.
 
 - Paths: `crates/store-romm/`, `crates/romm/`, `crates/store-emulation/src/romm/` (upstream only).
