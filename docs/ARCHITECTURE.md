@@ -31,6 +31,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/rtss` | `irori-rtss` | Windows RTSS Performance HUD and FPS limiter service (shared memory, hooks, hardware telemetry, hotkeys, managed installer) |
 | `crates/windows-sandbox` | `irori-windows-sandbox` | Windows restricted-account game sandbox (`irori-sandbox`, scoped DACLs, SID-scoped WFP firewall filters, Win32 Job Objects) |
 | `crates/platform` | `irori-platform` | OS and hardware FFI bridges (audio, displays, screenshots, GPU controls, power, game windows, portals, global shortcuts, process tracking) |
+| `crates/gamepad` | `irori-gamepad` | Headless `gilrs` controller reader (`reader.rs`), Linux `evdev` grab/lazy hotplug (`grab.rs`, `lazy_linux.rs`), Windows XInput background chords (`xinput.rs`), bindings, diagrams, and 60 Hz telemetry |
 | `crates/store-epic` | `irori-epic` | Epic `Store` (`Runner::Legendary`) |
 | `crates/store-gog` | `irori-gog` | GOG `Store` (`Runner::Gog`) |
 | `crates/store-amazon` | `irori-amazon` | Amazon `Store` (`Runner::Nile`) |
@@ -63,7 +64,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/feature-game` | `irori-game` | Game page and sheets (install, uninstall, logs, cloud saves, import, modify, mods, troubleshoot) |
 | `crates/feature-manage` | `irori-manage` | Downloads, Wine manager, Emulators, accounts and login, stores (Accounts, Deals, News, Recomp, PC Mod Store), onboarding, friends |
 | `crates/feature-settings` | `irori-settings` | App settings, game defaults, per-game overrides, ReShade/RenoDX/OptiScaler/Mods quick panels, logs, system info |
-| `crates/feature-bigpicture` | `irori-bigpicture` | Big Picture mode, controller input, and in-game overlay |
+| `crates/feature-bigpicture` | `irori-bigpicture` | 10-foot Big Picture interface (`view/`, `layout/`), window-level controller input routing (`gamepad/`), and in-game layer-shell/popup overlay (`overlay/`) |
 | `crates/irori` | `irori` | Application shell and binary: window, sidebar, routing, command palette, quick launch, tray, single instance, CLI, `--sandbox-helper` |
 | `crates/sign-in` | `irori-sign-in` | Standalone store sign-in and store browser window (Wry/Tao) |
 | `crates/session` | `irori-session` | Zero-dependency standalone Linux Wayland gaming session launcher (`kwin_wayland`, `sway`, `gamescope`), packaged as an optional Linux subpackage |
@@ -96,6 +97,7 @@ irori-core                        (zero internal deps)
   |- irori-web-downloads (core, runtime, depot; HTTP probing, torrent/magnet parsing, aria2c RPC/discovery)
   |- irori-file-achievements (core, irori-steam-api; Steam API emulator unlock discovery and parsing)
   |- irori-sync (core; folder/WebDAV/rclone sync transports and generic LWW register CRDTs)
+  |- irori-gamepad   (core; gilrs controller thread, bindings, grabs)
   |- irori-troubleshoot (extras; safe PE import reader, log analysis, and launch fix recommendations)
   |- irori-rtss      (core, runtime, depot; Windows RTSS HUD and frame limiter)
   |- irori-windows-sandbox (core, secrets; Windows restricted-account sandbox)

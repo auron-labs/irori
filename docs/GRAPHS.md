@@ -6,7 +6,7 @@ Every active workspace crate in root `Cargo.toml` must appear in Graph 1, and ev
 
 ## 1. Strict workspace crate hierarchy
 
-Dependencies flow strictly downward. Protocol crates never depend directly on `irori-core`, `irori-services` drives stores through `DynStore`, and `feature-*` crates stay decoupled from each other (except `irori-settings` reading `irori-bigpicture` gamepad and overlay support tables; cross-feature UI flows route through `irori_ui::hooks` and shell events).
+Dependencies flow strictly downward. Protocol crates never depend directly on `irori-core`, `irori-services` drives stores through `DynStore`, and `feature-*` crates stay decoupled from each other (cross-feature UI flows route through `irori_ui::{gamepad,hooks}` and shell events).
 
 ```mermaid
 flowchart TD
@@ -51,6 +51,7 @@ flowchart TD
         Sync["irori-sync (crates/sync)"]
         Troubleshoot["irori-troubleshoot (crates/troubleshoot)"]
         Extras["irori-extras (crates/extras)"]
+        Gamepad["irori-gamepad (crates/gamepad)"]
         Rtss["irori-rtss (crates/rtss)"]
         WinSandbox["irori-windows-sandbox (crates/windows-sandbox)"]
         Platform["irori-platform (crates/platform)"]
@@ -143,7 +144,6 @@ flowchart TD
     Ui -- "models + irori_ui::hooks" --> FeatManage
     Ui -- "models + irori_ui::hooks" --> FeatBp
     Ui -- "models + irori_ui::hooks" --> FeatSettings
-    FeatBp -. "gamepad / overlay::support" .-> FeatSettings
     Services --> UiLayer
 
     FeatLib --> AppBin
