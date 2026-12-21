@@ -55,6 +55,7 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
     let mut components = resync;
     let mut news = false;
     let mut now_playing = resync;
+    let mut artwork_fill = resync;
     let mut statuses: Vec<Event> = Vec::new();
     let mut changed_games: Vec<GameId> = Vec::new();
     let mut changed_game = None;
@@ -89,6 +90,7 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
             Event::ComponentUpdatesChanged => components = true,
             Event::NewsChanged => news = true,
             Event::NowPlayingChanged => now_playing = true,
+            Event::ArtworkFillChanged => artwork_fill = true,
             Event::GameSettingsChanged(id) => changed_game = Some(id),
             Event::Connectivity(online) => {
                 m.accounts.update(cx, |a, cx| {
@@ -192,6 +194,15 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
             }
         });
         sync_now_playing_local_art(&b, &m.now_playing, cx);
+    }
+    if artwork_fill {
+        let state = b.artwork_fill_state();
+        m.artwork_fill.update(cx, |af, cx| {
+            if af.state != state {
+                af.state = state;
+                cx.notify();
+            }
+        });
     }
     if app_update {
         let status = b.app_update();

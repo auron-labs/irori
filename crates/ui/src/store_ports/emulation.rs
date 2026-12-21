@@ -112,6 +112,7 @@ pub trait EmulationPort: Send + Sync {
         system: Option<&str>,
         title: Option<String>,
     ) -> Result<GameId>;
+    async fn add_games_batch(&self, entries: Vec<RomEntry>) -> Result<Vec<GameId>>;
 
     fn scummvm_targets(&self) -> HashMap<String, PathBuf>;
     async fn upsert_scummvm_entries(
