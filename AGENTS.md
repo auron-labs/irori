@@ -95,15 +95,16 @@ Load only the document or skill that matches your task:
 | [DESIGN.md](DESIGN.md) | Brand and visual tokens (Irori Night/Day, website palette, typography, shape hierarchy) for HTML mockups, `website/`, and contrast audits |
 | [docs/TRANSLATING.md](docs/TRANSLATING.md) | `en.json`-first localization workflow, crate catalog namespaces, `{placeholder}` rules, and Hosted Weblate setup |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Virtualization, art caches, startup budget, concurrency, build profiles, profiling, benchmarks |
-| [docs/PLATFORMS.md](docs/PLATFORMS.md) | OS paths, macOS layers, packaging, updates, Linux sandboxing, displays, power, machine verification |
-| [docs/DESKTOP_THEMING.md](docs/DESKTOP_THEMING.md) | Translucency, Omarchy/COSMIC/KDE, wallpaper palettes, `appearance.json`, accents, font scaling |
-| [docs/OVERLAY_AND_CAPTURE.md](docs/OVERLAY_AND_CAPTURE.md) | Screenshots, trailers, replay buffer, capture hotkeys, in-game overlay, achievement popups, MangoHud |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | OS paths, macOS, packaging, updates, Linux sandboxing, displays, power, verification |
+| [docs/DESKTOP_THEMING.md](docs/DESKTOP_THEMING.md) | Translucency, Omarchy/COSMIC/KDE, palettes, `appearance.json`, accents, font scaling |
+| [docs/OVERLAY_AND_CAPTURE.md](docs/OVERLAY_AND_CAPTURE.md) | Screenshots, trailers, replay, capture hotkeys, overlay, achievement popups, MangoHud |
 | [docs/RUNTIME_AND_STORES.md](docs/RUNTIME_AND_STORES.md) | Wine/Proton/umu paths, GPU preferences and hiding, Steam/itch/Xbox/Playnite, troubleshoot, mods, ReShade/RenoDX, storage, backups/sync, Sunshine |
+| [docs/EXTENSIONS.md](docs/EXTENSIONS.md) | Theme/layout packs, `--safe-mode`, `irori-ext-host` contracts |
 | [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) | Routes, `irori://` links, shell surfaces, shortcuts, locale prefixes |
 | [docs/FEATURES.md](docs/FEATURES.md) | User-facing feature catalog (update when visible capabilities change) |
-| [docs/RELEASING.md](docs/RELEASING.md) | Release workflow, `SHA256SUMS`, SLSA attestations, package channels |
+| [docs/RELEASING.md](docs/RELEASING.md) | Releases, `SHA256SUMS`, attestations, channels |
 | [docs/RELEASE_QA.md](docs/RELEASE_QA.md) | Pre-release hardware QA checklist attached to release notes |
-| [docs/PROMPTING_PLAYBOOK.md](docs/PROMPTING_PLAYBOOK.md) | Context management, model routing, prompt templates, diff audit |
+| [docs/PROMPTING_PLAYBOOK.md](docs/PROMPTING_PLAYBOOK.md) | Context, model routing, prompts, diff audit |
 | [SECURITY.md](SECURITY.md) | Threat model, credential storage, `unsafe_code` crates, `fs_guard`, script consent, and external network domains |
 | [fuzz/README.md](fuzz/README.md) | Untrusted-input parser fuzz targets (`pe_parse`, `torrent_meta`, `scripts_parse`, `rich_text_html`, `archive_guard`, `playnite_litedb`) |
 
