@@ -146,3 +146,10 @@ async fn a_failed_game_pass_catalog_leaves_the_library_partial() {
     assert_eq!(access.len(), 1);
     assert_eq!(store.refresh_status(&Ok(())), SourceState::Complete);
 }
+
+#[test]
+fn login_url_localizes_market_safely() {
+    assert!(login_url().contains("mkt=en-US"));
+    assert!(login_url_for_locale("pt_BR").contains("mkt=pt-BR"));
+    assert!(login_url_for_locale("bad\r\nvalue").contains("mkt=en-US"));
+}
