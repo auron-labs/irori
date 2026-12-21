@@ -270,7 +270,7 @@ fn main() -> Result<()> {
         irori_ui::steam_collections_hooks::install(stores::steam_collections_hooks(), cx);
         irori_ui::art_picker::install(irori_library::open_art_picker_dialog, cx);
         irori_ui::art::set_burst_drain_hook(|cx| {
-            cx.defer(|cx| crate::tray_hide::sweep_executors(cx, "art_burst_done"));
+            cx.defer(crate::tray_hide::schedule_art_burst_reclaim);
         });
         irori_bigpicture::init(cx);
         irori_library::init(cx);

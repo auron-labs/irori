@@ -1210,6 +1210,12 @@ async fn rom_extra_info_uses_launchbox_layer2_and_libretro_direct_probe() {
   </GameImage>
   <GameImage>
     <DatabaseID>501</DatabaseID>
+    <FileName>sm-cart-us.png</FileName>
+    <Type>Cart - Front</Type>
+    <Region>North America</Region>
+  </GameImage>
+  <GameImage>
+    <DatabaseID>501</DatabaseID>
     <FileName>sm-fanart.jpg</FileName>
     <Type>Fanart - Background</Type>
   </GameImage>
@@ -1283,12 +1289,17 @@ async fn rom_extra_info_uses_launchbox_layer2_and_libretro_direct_probe() {
     s.init().await.unwrap();
     s.refresh(true).await.unwrap();
     s.download_launchbox().await.unwrap();
+    assert!(s.launchbox_has_physical_media().await);
 
     let games = s.games();
     let sm = games.iter().find(|g| g.title == "Super Metroid").unwrap();
     assert_eq!(
         sm.art_logo.as_deref(),
         Some("https://images.launchbox-app.com/sm-logo.png")
+    );
+    assert_eq!(
+        sm.art_media,
+        ["https://images.launchbox-app.com/sm-cart-us.png"]
     );
     assert_eq!(
         sm.art_background.as_deref(),
