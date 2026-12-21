@@ -223,10 +223,11 @@ impl SettingsForm {
             .highlighted_field
             .is_some_and(|p| GROUP_PATHS.contains(&p));
         let any_changed_default = self.highlight_changed
-            && matches!(self.target, FormTarget::App | FormTarget::Defaults)
-            && GROUP_PATHS
-                .iter()
-                .any(|p| self.changed_app_fields.contains(p));
+            && (any_overridden
+                || (matches!(self.target, FormTarget::App | FormTarget::Defaults)
+                    && GROUP_PATHS
+                        .iter()
+                        .any(|p| self.changed_app_fields.contains(p))));
 
         let vrr_fps = self
             .displays
@@ -307,6 +308,8 @@ impl SettingsForm {
             )
         });
 
+        let overridden_pill = (any_overridden && !self.highlight_changed)
+            .then(|| Pill::tonal(t("settings.field.overridden"), PillTone::Info));
         let mut rows: Vec<AnyElement> = vec![
             v_flex()
                 .w_full()
@@ -321,6 +324,7 @@ impl SettingsForm {
                         .gap_2()
                         .child(
                             h_flex()
+                                .flex_wrap()
                                 .items_center()
                                 .gap_2()
                                 .child(label_with_tooltip(
@@ -331,6 +335,7 @@ impl SettingsForm {
                                     )),
                                     cx,
                                 ))
+                                .children(overridden_pill)
                                 .children(active_badge),
                         )
                         .children(reset_btn),
