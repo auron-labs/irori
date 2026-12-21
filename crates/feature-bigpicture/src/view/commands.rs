@@ -43,6 +43,12 @@ impl BigPictureView {
             intro.cleanup(cx);
         }
         super::restore_minimized_on_blur(cx);
+        if self.system_hub.bt_scanning {
+            self.system_hub.bt_scanning = false;
+            let b = irori_ui::backend(cx);
+            irori_ui::run(cx, async move { b.bluetooth_set_discovery(false).await }).detach();
+        }
+        self.system_hub.clear_wifi_prompt();
     }
 
     /// Play `game` from the page's n-th save state.

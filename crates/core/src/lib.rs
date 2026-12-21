@@ -42,6 +42,7 @@ pub mod relocation;
 pub mod review_scores;
 pub mod rom_regions;
 pub mod runner;
+pub mod session_config;
 pub mod settings;
 pub mod source_status;
 pub mod status;

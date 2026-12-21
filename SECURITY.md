@@ -253,6 +253,13 @@ A signed-in RomM user who allows it on RomM's approval page (`roms.user.write`) 
 ### Installs queued in RomM
 
 On RomM 5.4 or later, a sign-in that allows device changes declares this computer to the user's own RomM server as accepting installs. A library refresh in the app then takes the installs queued there for this device and downloads those games into the usual install folder without further confirmation, so whoever controls that RomM account or server can start such downloads. They wait for the hours and metered-connection rule of automatic updates. Irori sends back only each request's outcome (done, already installed or failed).
+### Linux System Bus and Backlight Access
+
+Big Picture's `System` tab ([`crates/platform/src/wifi/`](crates/platform/src/wifi/), [`crates/platform/src/bluetooth/`](crates/platform/src/bluetooth/), [`crates/platform/src/brightness.rs`](crates/platform/src/brightness.rs)) queries host hardware only on demand while the drawer or sheet is open (no background polling):
+
+- `org.freedesktop.NetworkManager` (declared as `--system-talk-name=org.freedesktop.NetworkManager` in [`packaging/flatpak/app.irori.Irori.yml`](packaging/flatpak/app.irori.Irori.yml)): lists, scans, toggles, connects, disconnects, and forgets Wi-Fi networks in Big Picture. Passphrases are never logged and are cleared when closing the prompt.
+- `org.bluez` (declared as `--system-talk-name=org.bluez` in [`packaging/flatpak/app.irori.Irori.yml`](packaging/flatpak/app.irori.Irori.yml)): lists devices and battery levels, runs on-demand discovery (stopped automatically when closing the sheet), toggles adapter power, pairs, connects, disconnects, and removes Bluetooth devices.
+- `/sys/class/backlight/*/{type,brightness,max_brightness}` (read-only) and `org.freedesktop.login1.Session.SetBrightness` on `/org/freedesktop/login1/session/auto`: reads and adjusts built-in panel brightness (clamped to a 5% floor) without root privileges. Reuses the existing `org.freedesktop.login1` Flatpak permission.
 
 ## Network and Privacy Policy
 

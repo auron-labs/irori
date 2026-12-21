@@ -121,7 +121,6 @@
   "crates/feature-settings/src/mods_quick/render_hero.rs::render_hero_card": 248,
   "crates/feature-settings/src/mods_quick/render_list.rs::render_mod_row": 278,
   "crates/feature-settings/src/optiscaler/render_status.rs::render_hero_card": 298,
-  "crates/feature-settings/src/overlay.rs::render_shortcuts_sections": 207,
   "crates/feature-settings/src/overlay/preview.rs::render_controller_preview_card": 224,
   "crates/feature-settings/src/prefix_profiles/editor.rs::render_custom_editor": 384,
   "crates/feature-settings/src/renodx.rs::new": 254,
