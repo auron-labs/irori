@@ -320,12 +320,10 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
         Vars::new(manifest, installation, data_dir.as_deref()).with_game(&game.path, &rom_dir);
 
     // Folders the Flatpak sandbox must see (read-write and read-only).
-    let mut shared_rw: Vec<PathBuf> = vec![rom_dir.clone()];
-    let mut shared_ro: Vec<PathBuf> = Vec::new();
+    let (mut shared_rw, mut shared_ro) = (vec![rom_dir.clone()], Vec::new());
     let system = crate::systems::get(&game.system)
         .with_context(|| format!("Irori does not know the system {}", game.system))?;
-
-    let mut args: Vec<OsString> = Vec::new();
+    let (mut args, mut portable_env) = (Vec::<OsString>::new(), BTreeMap::<String, String>::new());
     match manifest.kind {
         EngineKind::Retroarch => {
             let core = core.context("RetroArch needs a core for this system")?;
@@ -336,8 +334,7 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                     core: Some(core.to_string()),
                     pinned: None,
                 })?;
-            let use_own_config = own_settings && crate::retroarch::is_users_own(installation);
-            let report = if use_own_config {
+            let report = if own_settings && crate::retroarch::is_users_own(installation) {
                 crate::bios::LinkReport::default()
             } else {
                 crate::bios::link_with_layout(
@@ -392,7 +389,7 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
             shared_ro.extend(report.source_dirs);
         }
         _ => {
-            let portable_args = crate::portable::prepare(
+            let prepared = crate::portable::prepare(
                 manifest,
                 installation,
                 &engine_dir,
@@ -400,7 +397,8 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
                 own_settings,
                 os,
             )?;
-            args.extend(portable_args);
+            args.extend(prepared.args);
+            portable_env = prepared.env;
             if let Some(dir) = resolve_bios_dir(manifest, installation, os, &vars) {
                 let report =
                     crate::bios::link_with_layout(system, bios, &dir, &manifest.bios_layout)?;
@@ -623,6 +621,9 @@ fn command_in(input: &LaunchInput, roots: &crate::settings_files::Roots) -> Resu
         }
         _ => CommandSpec::new(program_of(&installation.program)?).args(args),
     };
+    for (k, v) in portable_env {
+        spec = spec.env(k, v);
+    }
     for (k, v) in &manifest.launch.env {
         spec = spec.env(k.clone(), vars.expand(v));
     }

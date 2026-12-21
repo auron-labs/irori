@@ -262,6 +262,11 @@ serde_flat::define_app_settings! {
     /// checked first for that system.
     #[serde(rename = "iroriSystemBiosFolders", default)]
     pub system_bios_folders: BTreeMap<String, String>,
+    /// Optional root folder of portable emulators (e.g. `D:\Emulators`),
+    /// scanned on demand when the Emulators page opens or on manual rescan
+    /// (zero background polling).
+    #[serde(rename = "iroriEmulatorsFolder", default)]
+    pub emulators_folder: String,
     /// List games of Battle.net, EA app, Ubisoft Connect and Rockstar
     /// (off until turned on). Irori-only.
     #[serde(
@@ -519,6 +524,7 @@ impl Default for AppSettings {
             preferred_regions: Vec::new(),
             rom_folder_systems: BTreeMap::new(),
             bios_folder: String::new(),
+            emulators_folder: String::new(),
             system_bios_folders: BTreeMap::new(),
             third_party_launchers: false,
             launchers_rescan: 5,

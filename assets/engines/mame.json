@@ -62,5 +62,6 @@
     "layout": "launchArg",
     "args": ["-nvram_directory", "{save_dir}/nvram", "-diff_directory", "{save_dir}/diff"]
   },
-  "exitHotkey": "Esc"
+  "exitHotkey": "Esc",
+  "preservePaths": ["cfg", "diff", "nvram", "sta", "mame.ini", "ui.ini"]
 }

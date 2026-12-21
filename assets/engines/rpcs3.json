@@ -3,7 +3,6 @@
   "name": "RPCS3",
   "license": "GPL-2.0-only",
   "homepage": "https://rpcs3.net",
-  "icon": "https://raw.githubusercontent.com/RPCS3/rpcs3/master/rpcs3/rpcs3.png",
   "kind": "standalone",
   "systems": [
     "ps3"
@@ -77,6 +76,25 @@
       "default": true
     }
   ],
+  "portableLayout": {
+    "kind": "inPlaceData",
+    "linkDirs": [
+      "config",
+      "dev_hdd0",
+      "dev_flash",
+      "dev_flash2",
+      "dev_flash3",
+      "dev_usb000",
+      "savestates",
+      "patches"
+    ],
+    "preserveFiles": [
+      "GuiConfigs/CurrentSettings.ini"
+    ]
+  },
+  "exitHotkey": "Esc",
+  "experimental": true,
+  "icon": "https://raw.githubusercontent.com/RPCS3/rpcs3/master/rpcs3/rpcs3.png",
   "dataDir": {
     "linux": "{xdg_config}/rpcs3",
     "macos": "{home}/Library/Application Support/rpcs3",
@@ -85,9 +103,9 @@
   "flatpakDataIn": "config",
   "saves": {
     "layout": "learned",
-    "roots": ["{data_dir}/dev_hdd0/home/*/savedata"],
+    "roots": [
+      "{data_dir}/dev_hdd0/home/*/savedata"
+    ],
     "depth": 1
-  },
-  "exitHotkey": "Esc",
-  "experimental": true
+  }
 }

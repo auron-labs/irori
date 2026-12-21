@@ -3,7 +3,6 @@
   "name": "DOSBox Staging",
   "license": "GPL-2.0-or-later",
   "homepage": "https://www.dosbox-staging.org",
-  "icon": "https://raw.githubusercontent.com/dosbox-staging/dosbox-staging/main/extras/icons/png/icon_256.png",
   "kind": "dosbox",
   "systems": [
     "dos",
@@ -75,6 +74,21 @@
       "default": true
     }
   ],
-  "saves": { "layout": "gameFolder" },
-  "exitHotkey": "Ctrl+F9"
+  "portableLayout": {
+    "kind": "inPlaceData",
+    "linkDirs": [
+      "captures",
+      "glshaders",
+      "mt32-roms",
+      "soundfonts"
+    ],
+    "preserveFiles": [
+      "dosbox-staging.conf"
+    ]
+  },
+  "exitHotkey": "Ctrl+F9",
+  "icon": "https://raw.githubusercontent.com/dosbox-staging/dosbox-staging/main/extras/icons/png/icon_256.png",
+  "saves": {
+    "layout": "gameFolder"
+  }
 }

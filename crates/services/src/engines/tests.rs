@@ -1,5 +1,12 @@
-use super::*;
-use irori_engines::Origin;
+//! Unit tests for emulator status resolution and portable RetroArch core merging.
+
+use std::path::PathBuf;
+
+use irori_engines::{
+    CatalogOrigin, Origin, ReleaseChannel, discovery::Installation, retroarch, state::CoreInstall,
+};
+
+use super::{EngineStatus, catalog_ops::with_own_cores};
 
 #[test]
 fn with_own_cores_prefers_portable_cores_and_marks_only_irori_cores_removable() {
@@ -51,6 +58,13 @@ fn with_own_cores_prefers_portable_cores_and_marks_only_irori_cores_removable() 
         default: Some("custom".into()),
         cores: merged,
         managed_flatpak: None,
+        origin: CatalogOrigin::Official,
+        effective_channel: ReleaseChannel::Stable,
+        channel_overridden: false,
+        effective_track_only: false,
+        external_portable: None,
+        rollback_version: None,
+        data_home: PathBuf::new(),
     };
     assert!(status.has_core("swanstation"));
     assert!(status.has_core("mgba"));

@@ -120,6 +120,9 @@ fn isolated_home(
 /// Whether a managed Windows install runs in portable mode (its settings
 /// beside the program), as Irori sets them up.
 fn portable_dir(install: &Installation, roots: &Roots) -> Option<PathBuf> {
+    if install.origin == Origin::ExternalPortable {
+        return install.dir.clone();
+    }
     (roots.os == Os::Windows && install.origin == Origin::Managed)
         .then(|| install.dir.clone())
         .flatten()
@@ -200,10 +203,8 @@ pub(crate) fn dolphin_config(install: &Installation, roots: &Roots) -> PathBuf {
 
 /// DuckStation's folder holding `settings.ini`.
 pub(crate) fn duckstation_root(install: &Installation, roots: &Roots) -> PathBuf {
-    // `MarkerAndLink` links subfolders only: `settings.ini` stays beside the
-    // program. A `UserDirArg` layout moves the whole user folder.
-    if let Some((dir, crate::portable::PortableLayout::UserDirArg { .. })) =
-        isolated_home("duckstation", install, roots)
+    if let Some((dir, layout)) = isolated_home("duckstation", install, roots)
+        && layout.preserves_file("settings.ini")
     {
         return dir;
     }
@@ -363,9 +364,12 @@ mod tests {
         for folder in ["DuckStation", "Dolphin Emulator", "PCSX2"] {
             std::fs::create_dir_all(roots.documents.join(folder)).unwrap();
         }
-        // `settings.ini` stays beside the program; the manifests of PCSX2 and
-        // Dolphin move their user folders into the engine's home.
-        assert_eq!(duckstation_root(&managed, &roots), dir);
+        // The manifests keep these settings in the engine's home, so upgrades
+        // keep them.
+        assert_eq!(
+            duckstation_root(&managed, &roots),
+            roots.engine_home("duckstation")
+        );
         assert_eq!(pcsx2_root(&managed, &roots), roots.engine_home("pcsx2"));
         assert_eq!(
             dolphin_config(&managed, &roots),
@@ -373,7 +377,7 @@ mod tests {
         );
         assert_eq!(
             ppsspp_system(&managed, &roots),
-            dir.join("memstick/PSP/SYSTEM")
+            roots.engine_home("ppsspp").join("memstick/PSP/SYSTEM")
         );
     }
 

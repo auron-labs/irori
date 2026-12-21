@@ -3,7 +3,6 @@
   "name": "shadPS4",
   "license": "GPL-2.0-or-later",
   "homepage": "https://shadps4.net",
-  "icon": "https://raw.githubusercontent.com/shadps4-emu/shadPS4/main/.github/shadps4.png",
   "kind": "standalone",
   "systems": [
     "ps4"
@@ -57,6 +56,15 @@
       "default": true
     }
   ],
+  "portableLayout": {
+    "kind": "inPlaceData",
+    "linkDirs": [
+      "user"
+    ]
+  },
+  "exitHotkey": "Esc",
+  "experimental": true,
+  "icon": "https://raw.githubusercontent.com/shadps4-emu/shadPS4/main/.github/shadps4.png",
   "dataDir": {
     "linux": "{xdg_data}/shadPS4",
     "macos": "{home}/Library/Application Support/shadPS4",
@@ -64,9 +72,9 @@
   },
   "saves": {
     "layout": "learned",
-    "roots": ["{data_dir}/home/*/savedata"],
+    "roots": [
+      "{data_dir}/home/*/savedata"
+    ],
     "depth": 1
-  },
-  "exitHotkey": "Esc",
-  "experimental": true
+  }
 }

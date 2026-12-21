@@ -3,7 +3,6 @@
   "name": "mGBA",
   "license": "MPL-2.0",
   "homepage": "https://mgba.io",
-  "icon": "https://raw.githubusercontent.com/mgba-emu/mgba/master/res/mgba-256.png",
   "kind": "standalone",
   "systems": [
     "gb",
@@ -73,6 +72,32 @@
       "default": true
     }
   ],
-  "saves": { "layout": "files", "root": "{rom_dir}", "files": ["{stem}.sav"], "autosave": true },
-  "exitHotkey": "Ctrl+Q"
+  "portableMarker": {
+    "windows": "portable.ini"
+  },
+  "portableLayout": {
+    "kind": "markerAndLink",
+    "marker": "portable.ini",
+    "linkDirs": [
+      "saves",
+      "states",
+      "bios",
+      "cheats",
+      "screenshots"
+    ],
+    "preserveFiles": [
+      "config.ini",
+      "qt.ini"
+    ]
+  },
+  "exitHotkey": "Ctrl+Q",
+  "icon": "https://raw.githubusercontent.com/mgba-emu/mgba/master/res/mgba-256.png",
+  "saves": {
+    "layout": "files",
+    "root": "{rom_dir}",
+    "files": [
+      "{stem}.sav"
+    ],
+    "autosave": true
+  }
 }

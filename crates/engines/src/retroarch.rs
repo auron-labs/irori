@@ -209,7 +209,7 @@ pub fn core_file(core: &str) -> Option<String> {
     Some(format!("{core}_libretro.{ext}"))
 }
 
-/// The installed library of `core`, if any.
+/// The installed library of `core` inside Irori's managed cores folder, if any.
 pub fn installed_core(core: &str) -> Option<PathBuf> {
     let s = state::load();
     s.cores
@@ -268,7 +268,10 @@ pub fn own_system_dir(installation: &Installation) -> Option<PathBuf> {
 /// they chose, or one in a known Windows location), so its own folders and
 /// settings are theirs.
 pub fn is_users_own(installation: &Installation) -> bool {
-    matches!(installation.origin, Origin::Custom | Origin::Windows)
+    matches!(
+        installation.origin,
+        Origin::Custom | Origin::Windows | Origin::ExternalPortable
+    )
 }
 
 /// The value of `key` in a RetroArch config (`key = "value"`).

@@ -3,7 +3,6 @@
   "name": "Cemu",
   "license": "MPL-2.0",
   "homepage": "https://cemu.info",
-  "icon": "https://raw.githubusercontent.com/cemu-project/Cemu/main/dist/linux/info.cemu.Cemu.png",
   "kind": "standalone",
   "systems": [
     "wiiu"
@@ -65,15 +64,31 @@
       "default": true
     }
   ],
+  "portableLayout": {
+    "kind": "inPlaceData",
+    "linkDirs": [
+      "mlc01",
+      "shaderCache",
+      "controllerProfiles",
+      "graphicPacks"
+    ],
+    "preserveFiles": [
+      "settings.xml",
+      "keys.txt"
+    ]
+  },
+  "exitHotkey": "Esc",
+  "experimental": true,
+  "icon": "https://raw.githubusercontent.com/cemu-project/Cemu/main/dist/linux/info.cemu.Cemu.png",
   "dataDir": {
     "linux": "{xdg_data}/Cemu",
     "windows": "{app_data}/Cemu"
   },
   "saves": {
     "layout": "learned",
-    "roots": ["{data_dir}/mlc01/usr/save"],
+    "roots": [
+      "{data_dir}/mlc01/usr/save"
+    ],
     "depth": 2
-  },
-  "exitHotkey": "Esc",
-  "experimental": true
+  }
 }

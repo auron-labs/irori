@@ -3,7 +3,6 @@
   "name": "Azahar",
   "license": "GPL-2.0-or-later",
   "homepage": "https://azahar-emu.org",
-  "icon": "https://raw.githubusercontent.com/azahar-emu/azahar/master/dist/azahar.png",
   "kind": "standalone",
   "systems": [
     "3ds"
@@ -69,6 +68,14 @@
       "default": true
     }
   ],
+  "portableLayout": {
+    "kind": "inPlaceData",
+    "linkDirs": [
+      "user"
+    ]
+  },
+  "exitHotkey": "Ctrl+Q",
+  "icon": "https://raw.githubusercontent.com/azahar-emu/azahar/master/dist/azahar.png",
   "dataDir": {
     "linux": "{xdg_data}/azahar-emu",
     "macos": "{home}/Library/Application Support/Azahar",
@@ -76,9 +83,10 @@
   },
   "saves": {
     "layout": "learned",
-    "roots": ["{data_dir}/sdmc/Nintendo 3DS/*/*/title/00040000"],
+    "roots": [
+      "{data_dir}/sdmc/Nintendo 3DS/*/*/title/00040000"
+    ],
     "depth": 1,
     "subPath": "data"
-  },
-  "exitHotkey": "Ctrl+Q"
+  }
 }

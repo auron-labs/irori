@@ -8,7 +8,7 @@
 //! pins it), a converting engine's preparation, then the command.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context as _, Result, bail};
@@ -147,6 +147,45 @@ fn standalone_states(
     crate::states::list(spec, Path::new(&vars.expand(&spec.dir)), &serial)
 }
 
+/// The BIOS files found in `roots`, scanned again when the folders changed or
+/// the last scan is old. With `check`, fails with [`BiosMissing`] when
+/// `manifest` lacks a file it needs for the system. Blocking.
+fn bios_index(
+    system: &str,
+    manifest: &EngineManifest,
+    roots: &[PathBuf],
+    preferred_root: Option<&Path>,
+    check: bool,
+) -> Result<bios::BiosIndex> {
+    let mut index = bios::cached_index();
+    // Prefer files inside the system's own BIOS folder when both a
+    // per-system folder and the shared folder contain matching files.
+    let prefer_own_folder = |index: &mut bios::BiosIndex| {
+        if let Some(pref) = preferred_root {
+            irori_core::util::sort_by_key(&mut index.files, |f| !f.path.starts_with(pref));
+        }
+    };
+    let rescan = index.all_roots() != roots || index.is_stale();
+    if rescan {
+        index = bios::scan_roots(roots, &index)?;
+    }
+    prefer_own_folder(&mut index);
+    if !check {
+        return Ok(index);
+    }
+    let system = crate::systems::get(system).context("unknown system")?;
+    if let Err(missing) = BiosMissing::check_for_engine(system, manifest, &index) {
+        if rescan {
+            return Err(missing.into());
+        }
+        // The file may have been added since the last scan.
+        index = bios::scan_roots(roots, &index)?;
+        prefer_own_folder(&mut index);
+        BiosMissing::check_for_engine(system, manifest, &index)?;
+    }
+    Ok(index)
+}
+
 /// Builds the emulator's command for a game: the default passes `game` to
 /// `build` unchanged. A store whose games need their own preparation (eXo
 /// collections) may change the file the emulator opens and adjust the
@@ -185,55 +224,59 @@ pub async fn launch_plan(
     let manifest = crate::engine(&choice.engine)
         .with_context(|| format!("Irori does not know the emulator {}", choice.engine))?;
 
-    let (m, pin) = (manifest.clone(), settings.engine_version.clone());
-    let installation = irori_core::task::spawn_blocking(move || installation_for(&m, &pin))
-        .await
-        .context("finding the emulator stopped")??;
-
-    // Only gate on BIOS when Irori manages the emulator's BIOS folder:
-    // external emulators and `own_settings` handle their own.
     let own_settings = settings.engine_own_settings;
-    let check_bios = crate::launch::should_check_bios(
-        &manifest,
-        &installation,
-        own_settings,
-        crate::Os::current(),
-    );
     let bios_roots = bios::roots(&app);
     let preferred_root = app
         .system_bios_folders
         .get(&game.system)
         .filter(|s| !s.trim().is_empty())
         .map(|s| irori_core::paths::expand_home(s));
+    let (m, pin) = (manifest.clone(), settings.engine_version.clone());
+    let (sys_id, roots, preferred) = (
+        game.system.clone(),
+        bios_roots.clone(),
+        preferred_root.clone(),
+    );
+    let installation = irori_core::task::spawn_blocking(move || -> Result<_> {
+        installation_for(&m, &pin).map_err(|missing| {
+            // Report missing BIOS files first when the emulator can simply be
+            // installed, so the files are asked for once, before the install.
+            let installable = missing
+                .downcast_ref::<EngineMissing>()
+                .is_some_and(|e| e.pinned.is_none());
+            let needs_bios = !own_settings
+                && !m.custom
+                && (m.kind == EngineKind::Retroarch
+                    || m.bios_dir.get(crate::Os::current()).is_some());
+            if installable && needs_bios {
+                match bios_index(&sys_id, &m, &roots, preferred.as_deref(), true) {
+                    Err(e) if e.is::<BiosMissing>() => return e,
+                    _ => {}
+                }
+            }
+            missing
+        })
+    })
+    .await
+    .context("finding the emulator stopped")??;
+
+    // Only gate on BIOS when Irori manages the emulator's BIOS folder:
+    // external emulators and `own_settings` handle their own.
+    let check_bios = crate::launch::should_check_bios(
+        &manifest,
+        &installation,
+        own_settings,
+        crate::Os::current(),
+    );
     let (sys_id, manifest_for_bios) = (game.system.clone(), manifest.clone());
-    let index = irori_core::task::spawn_blocking(move || -> Result<bios::BiosIndex> {
-        let mut index = bios::cached_index();
-        // Prefer files inside the system's own BIOS folder when both a
-        // per-system folder and the shared folder contain matching files.
-        let prefer_own_folder = |index: &mut bios::BiosIndex| {
-            if let Some(pref) = &preferred_root {
-                irori_core::util::sort_by_key(&mut index.files, |f| !f.path.starts_with(pref));
-            }
-        };
-        let rescan = index.all_roots() != bios_roots || index.is_stale();
-        if rescan {
-            index = bios::scan_roots(&bios_roots, &index)?;
-        }
-        prefer_own_folder(&mut index);
-        if !check_bios {
-            return Ok(index);
-        }
-        let system = crate::systems::get(&sys_id).context("unknown system")?;
-        if let Err(missing) = BiosMissing::check_for_engine(system, &manifest_for_bios, &index) {
-            if rescan {
-                return Err(missing.into());
-            }
-            // The file may have been added since the last scan.
-            index = bios::scan_roots(&bios_roots, &index)?;
-            prefer_own_folder(&mut index);
-            BiosMissing::check_for_engine(system, &manifest_for_bios, &index)?;
-        }
-        Ok(index)
+    let index = irori_core::task::spawn_blocking(move || {
+        bios_index(
+            &sys_id,
+            &manifest_for_bios,
+            &bios_roots,
+            preferred_root.as_deref(),
+            check_bios,
+        )
     })
     .await
     .context("checking BIOS files stopped")??;

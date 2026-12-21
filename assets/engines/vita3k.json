@@ -3,7 +3,6 @@
   "name": "Vita3K",
   "license": "GPL-2.0-or-later",
   "homepage": "https://vita3k.org",
-  "icon": "https://raw.githubusercontent.com/Vita3K/Vita3K/master/android/app/src/main/res/mipmap/ic_launcher.png",
   "kind": "standalone",
   "systems": [
     "psvita"
@@ -64,15 +63,29 @@
       "default": true
     }
   ],
+  "portableLayout": {
+    "kind": "inPlaceData",
+    "linkDirs": [
+      "data",
+      "ux0",
+      "pref"
+    ],
+    "preserveFiles": [
+      "config.yml"
+    ]
+  },
+  "exitHotkey": "Alt+F4",
+  "experimental": true,
+  "icon": "https://raw.githubusercontent.com/Vita3K/Vita3K/master/android/app/src/main/res/mipmap/ic_launcher.png",
   "dataDir": {
     "linux": "{xdg_data}/Vita3K/Vita3K",
     "macos": "{home}/Library/Application Support/Vita3K/Vita3K/fs"
   },
   "saves": {
     "layout": "learned",
-    "roots": ["{data_dir}/ux0/user/*/savedata"],
+    "roots": [
+      "{data_dir}/ux0/user/*/savedata"
+    ],
     "depth": 1
-  },
-  "exitHotkey": "Alt+F4",
-  "experimental": true
+  }
 }

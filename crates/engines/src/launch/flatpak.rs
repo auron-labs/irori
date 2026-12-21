@@ -61,7 +61,11 @@ pub(super) fn resolve_bios_dir(
         }
     } else {
         let template = manifest.bios_dir.get(os).as_deref()?;
-        if installation.origin != Origin::Managed && template.contains("{engine_dir}") {
+        if !matches!(
+            installation.origin,
+            Origin::Managed | Origin::ExternalPortable
+        ) && template.contains("{engine_dir}")
+        {
             return None;
         }
         vars.expand(template)

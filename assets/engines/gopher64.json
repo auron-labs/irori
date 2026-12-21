@@ -75,5 +75,16 @@
       "default": false
     }
   ],
+  "portableLayout": {
+    "kind": "inPlaceData",
+    "linkDirs": [
+      "saves",
+      "states",
+      "config"
+    ],
+    "preserveFiles": [
+      "config.json"
+    ]
+  },
   "exitHotkey": "Esc"
 }

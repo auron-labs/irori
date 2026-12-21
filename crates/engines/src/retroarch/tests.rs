@@ -309,3 +309,28 @@ fn own_settings_states_come_from_the_folder_the_user_configured() {
     let states = list_user_states(&m, "snes", game, Some(&cfg));
     assert_eq!(states[0].core.as_deref(), Some("snes9x"));
 }
+
+#[test]
+fn finds_cores_inside_portable_retroarch_folder() {
+    let Some(name) = core_file("swanstation") else {
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let cores = tmp.path().join("cores");
+    std::fs::create_dir_all(&cores).unwrap();
+    let core_path = cores.join(&name);
+    std::fs::write(&core_path, b"lib").unwrap();
+
+    let inst = Installation {
+        engine: "retroarch".into(),
+        origin: Origin::ExternalPortable,
+        version: Some("1.20.0".into()),
+        program: tmp.path().join("retroarch.exe"),
+        flatpak: None,
+        dir: Some(tmp.path().to_path_buf()),
+        size: 0,
+    };
+    assert_eq!(core_for("swanstation", &inst), Some(core_path.clone()));
+    let scanned = own_cores(&inst);
+    assert_eq!(scanned, vec![("swanstation".into(), core_path)]);
+}

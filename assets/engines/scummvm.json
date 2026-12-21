@@ -3,7 +3,6 @@
   "name": "ScummVM",
   "license": "GPL-3.0-or-later",
   "homepage": "https://www.scummvm.org",
-  "icon": "https://raw.githubusercontent.com/scummvm/scummvm/master/dists/android/store/scummvm_icon_512.png",
   "kind": "scummvm",
   "systems": [
     "scummvm"
@@ -79,9 +78,23 @@
       "advanced": true
     }
   ],
+  "portableLayout": {
+    "kind": "inPlaceData",
+    "linkDirs": [
+      "saves",
+      "themes",
+      "extras"
+    ],
+    "preserveFiles": [
+      "scummvm.ini"
+    ]
+  },
+  "exitHotkey": "Ctrl+Q",
+  "icon": "https://raw.githubusercontent.com/scummvm/scummvm/master/dists/android/store/scummvm_icon_512.png",
   "saves": {
     "layout": "launchArg",
-    "args": ["--savepath={save_dir}"]
-  },
-  "exitHotkey": "Ctrl+Q"
+    "args": [
+      "--savepath={save_dir}"
+    ]
+  }
 }

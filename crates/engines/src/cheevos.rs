@@ -529,13 +529,13 @@ mod tests {
         };
         assert_eq!(pcsx2_ini, r.engine_home("pcsx2").join("inis/PCSX2.ini"));
 
-        // DuckStation uses MarkerAndLink for subdirectories while keeping
-        // `settings.ini` beside the portable executable.
+        // DuckStation preserves `settings.ini` inside `engine_home` alongside
+        // its linked portable directories so settings survive upgrades.
         let Outcome::Enabled(ds_ini) = sign_in("duckstation", &managed, &login(), &r).unwrap()
         else {
             panic!()
         };
-        assert_eq!(ds_ini, dir.join("settings.ini"));
+        assert_eq!(ds_ini, r.engine_home("duckstation").join("settings.ini"));
 
         let other = install(tmp.path(), Origin::Windows, None);
         let Outcome::SignedIn(ini) = sign_in("pcsx2", &other, &login(), &r).unwrap() else {

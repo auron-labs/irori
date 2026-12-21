@@ -4,6 +4,8 @@
 //! game, and the usual ROM folders found on this computer. Every change
 //! emits [`Event::EnginesChanged`].
 
+mod catalog_ops;
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -14,9 +16,10 @@ use irori_engines::bios::{self, BiosIndex, SystemBios};
 use irori_engines::custom::CustomEngine;
 use irori_engines::releases::{self, Release};
 use irori_engines::rom_sources::{self, Plan as RomPlan, RomSource};
-use irori_engines::state::{CoreInstall, ManagedInstall};
+use irori_engines::state::{CoreInstall, ExternalPortableInstall, ManagedInstall};
 use irori_engines::{
-    EngineManifest, EngineRef, Host, Installation, Look, discovery, flatpak, install, retroarch,
+    CatalogOrigin, EngineManifest, EngineRef, Host, Installation, Look, ReleaseChannel, discovery,
+    flatpak, install, retroarch,
 };
 
 use crate::Backend;
@@ -46,6 +49,20 @@ pub struct EngineStatus {
     pub cores: Vec<(String, CoreInstall)>,
     /// User-scope Flathub app ID installed by Irori for this engine, if any.
     pub managed_flatpak: Option<String>,
+    /// Where this engine's manifest came from (`Official`, `Subscribed`, `Custom`, `LocalOverride`).
+    pub origin: CatalogOrigin,
+    /// Effective release channel (manifest default or user override).
+    pub effective_channel: ReleaseChannel,
+    /// Whether the user explicitly overrode the release channel.
+    pub channel_overridden: bool,
+    /// Effective track-only state (manifest default or user override).
+    pub effective_track_only: bool,
+    /// Adopted external portable folder for in-place updates, when configured.
+    pub external_portable: Option<ExternalPortableInstall>,
+    /// Previous managed version on disk eligible for 1-click rollback.
+    pub rollback_version: Option<String>,
+    /// Persistent user-data folder (`<data>/engines/home/<id>/` or adopted portable dir).
+    pub data_home: PathBuf,
 }
 
 impl EngineStatus {
@@ -65,8 +82,19 @@ impl EngineStatus {
     pub fn newest_managed(&self) -> Option<&str> {
         self.installations
             .iter()
+            .filter(|i| i.origin == irori_engines::Origin::Managed)
             .filter_map(|i| i.version.as_deref())
             .max_by(|a, b| releases::compare_versions(a, b))
+    }
+
+    /// Version currently tracked for updates: newest managed version, or the
+    /// adopted external portable version when no managed install is active.
+    pub fn tracked_version(&self) -> Option<&str> {
+        self.newest_managed().or_else(|| {
+            self.external_portable
+                .as_ref()
+                .and_then(|e| e.version.as_deref())
+        })
     }
 
     pub fn has_core(&self, core: &str) -> bool {
@@ -88,36 +116,6 @@ impl EngineStatus {
     }
 }
 
-/// Irori's cores plus the ones in the default RetroArch's own cores folder
-/// (see [`retroarch::own_cores`]), which win when both have
-/// a core, as they are the ones that RetroArch plays with.
-fn with_own_cores(
-    irori_cores: &[(String, CoreInstall)],
-    installations: &[Installation],
-    default: Option<&str>,
-) -> Vec<(String, CoreInstall)> {
-    let in_use = default
-        .and_then(|d| installations.iter().find(|i| i.id() == d))
-        .or_else(|| installations.first());
-    let own = in_use.map(retroarch::own_cores).unwrap_or_default();
-    let mut cores: Vec<(String, CoreInstall)> = irori_cores
-        .iter()
-        .filter(|(id, _)| !own.iter().any(|(own_id, _)| own_id == id))
-        .cloned()
-        .collect();
-    cores.extend(own.into_iter().map(|(id, path)| {
-        (
-            id,
-            CoreInstall {
-                path,
-                date: String::new(),
-                size: 0,
-            },
-        )
-    }));
-    cores
-}
-
 impl Backend {
     /// Every engine with its installations (discovery reads the disk).
     pub async fn engine_statuses(&self) -> Vec<EngineStatus> {
@@ -132,6 +130,7 @@ impl Backend {
             irori_engines::engines()
                 .iter()
                 .map(|m| {
+                    let host = Host::current();
                     let installations = discovery::find(m, &state);
                     let default = state.preferred.get(&m.id).cloned();
                     let managed_flatpak = installations.iter().find_map(|i| {
@@ -141,8 +140,19 @@ impl Backend {
                             .contains(app_id)
                             .then(|| app_id.to_string())
                     });
+                    let manifest_channel =
+                        releases::default_channel_for(m, host).unwrap_or_default();
+                    let channel_overridden = state.channel_overrides.contains_key(&m.id);
+                    let effective_channel = state.effective_channel(&m.id, manifest_channel);
+                    let effective_track_only = state.effective_track_only(&m.id, m.track_only);
+                    let external_portable = state.external_portables.get(&m.id).cloned();
+                    let rollback_version = install::rollback_candidate(&m.id, &state);
+                    let data_home = external_portable
+                        .as_ref()
+                        .map(|e| e.dir.clone())
+                        .unwrap_or_else(|| irori_engines::dirs::home(&m.id));
                     let cores = if m.kind == irori_engines::EngineKind::Retroarch {
-                        with_own_cores(&cores, &installations, default.as_deref())
+                        catalog_ops::with_own_cores(&cores, &installations, default.as_deref())
                     } else {
                         Vec::new()
                     };
@@ -151,6 +161,13 @@ impl Backend {
                         default,
                         cores,
                         managed_flatpak,
+                        origin: irori_engines::engine_origin(&m.id),
+                        effective_channel,
+                        channel_overridden,
+                        effective_track_only,
+                        external_portable,
+                        rollback_version,
+                        data_home,
                         manifest: m.clone(),
                     }
                 })
@@ -179,16 +196,30 @@ impl Backend {
         check: irori_core::github_releases::CheckKind,
     ) -> Result<Vec<Release>> {
         let manifest = irori_engines::engine(engine).context("unknown emulator")?;
-        releases::list_with_kind(&manifest, refresh, check).await
+        let id = engine.to_string();
+        let channel_override = self
+            .spawn_blocking(move || {
+                irori_engines::state::load()
+                    .channel_overrides
+                    .get(&id)
+                    .copied()
+            })
+            .await
+            .unwrap_or(None);
+        releases::list_for_channel(&manifest, channel_override, refresh, check).await
     }
 
     /// Load pre-resolved downloadable releases for every engine supported on
     /// this host using a single conditional fetch of `releases-index.v2.json`.
-    /// Falls back to direct per-engine forge fetches only on manual `refresh`
-    /// or when the user placed a local manifest override (`<config>/engines/<id>.json`).
+    /// Falls back to direct per-engine forge fetches on manual `refresh`,
+    /// user channel overrides, subscribed/custom manifests, or local overrides.
     pub async fn all_engine_releases(&self, refresh: bool) -> HashMap<String, Vec<Release>> {
         let host = Host::current();
         let allow_network = !self.isolated && self.is_online();
+        let state = self
+            .spawn_blocking(irori_engines::state::load)
+            .await
+            .unwrap_or_default();
         let index = if allow_network {
             match irori_engines::catalog::fetch_releases_index(refresh).await {
                 Ok(index) => Some(index),
@@ -205,17 +236,24 @@ impl Backend {
             .iter()
             .filter(|m| m.downloadable_on(host))
         {
-            let overridden = irori_engines::catalog::has_user_override(&m.id);
+            let channel_override = state.channel_overrides.get(&m.id).copied();
+            let origin = irori_engines::engine_origin(&m.id);
+            let needs_direct = refresh
+                || channel_override.is_some()
+                || irori_engines::catalog::has_user_override(&m.id)
+                || origin != CatalogOrigin::Official;
             if allow_network
-                && (refresh || overridden)
+                && needs_direct
                 && let Ok(list) = self.engine_releases(&m.id, refresh).await
             {
                 out.insert(m.id.clone(), list);
                 continue;
             }
-            if let Some(list) = index.as_ref().and_then(|idx| idx.releases_for(&m.id, host)) {
+            if channel_override.is_none()
+                && let Some(list) = index.as_ref().and_then(|idx| idx.releases_for(&m.id, host))
+            {
                 out.insert(m.id.clone(), list.to_vec());
-            } else if let Some(list) = releases::cached(&m.id) {
+            } else if let Some(list) = releases::cached_for_channel(&m.id, channel_override) {
                 out.insert(m.id.clone(), list);
             }
         }
@@ -258,7 +296,12 @@ impl Backend {
         }
         let release = match release {
             Some(r) => r,
-            None => releases::list(&manifest, false)
+            None => self
+                .engine_releases_with_kind(
+                    engine,
+                    false,
+                    irori_core::github_releases::CheckKind::Manual,
+                )
                 .await?
                 .into_iter()
                 .next()
@@ -272,6 +315,18 @@ impl Backend {
             self.spawn_blocking(move || install::set_preferred(&id, &version))
                 .await
                 .context("saving the default")??;
+            // Automatically prune excess older versions while preserving the
+            // active build, the configured rollback build(s), and any game pins.
+            let keep = self
+                .spawn_blocking(|| irori_engines::state::load().keep_previous())
+                .await
+                .unwrap_or(irori_engines::state::DEFAULT_KEEP_PREVIOUS);
+            let pinned = self.pinned_engine_versions(engine).await;
+            if let Err(e) =
+                install::prune_old_versions(engine, keep, &pinned, &self.settings.app()).await
+            {
+                tracing::warn!("pruning old versions of {engine}: {e:#}");
+            }
         }
         self.bus.emit(Event::EnginesChanged);
         installed
@@ -324,8 +379,11 @@ impl Backend {
     ) -> Result<String> {
         let id = self
             .spawn_blocking(move || {
+                let has_program = !def.program.as_os_str().is_empty();
                 let id = irori_engines::custom::save(id.as_deref(), &def)?;
-                install::set_preferred(&id, "custom")?;
+                if has_program {
+                    install::set_preferred(&id, "custom")?;
+                }
                 anyhow::Ok(id)
             })
             .await
