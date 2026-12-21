@@ -22,8 +22,7 @@
 pub mod bindings;
 pub mod install;
 mod shortcut;
-#[cfg(target_os = "linux")]
-mod x11;
+pub(crate) use irori_platform::capture::free_path;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -345,20 +344,6 @@ pub fn game_folder(root: &Path, title: &str) -> PathBuf {
 pub fn clip_name(title: &str, at: NaiveDateTime, ext: &str) -> String {
     let title = irori_core::paths::sanitize(title.trim());
     format!("{title} {}.{ext}", at.format("%Y-%m-%d %H-%M-%S"))
-}
-
-/// `name` in `dir`, numbered when a file of that name is already there.
-#[expect(clippy::expect_used, reason = "some number is free")]
-pub(crate) fn free_path(dir: &Path, name: &str) -> PathBuf {
-    let first = dir.join(name);
-    if !first.exists() {
-        return first;
-    }
-    let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
-    (2..)
-        .map(|n| dir.join(format!("{stem} ({n}).{ext}")))
-        .find(|p| !p.exists())
-        .expect("some number is free")
 }
 
 /// What the recorder printed on its standard output.

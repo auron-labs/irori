@@ -28,6 +28,9 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/recomp` | `irori-recomp-api` | PC recompilations catalog protocol: tolerant `pc-catalog.json` schema, competing-port title grouping, declarative `recomplauncher.json` manifest parser, and release asset matcher (`#![forbid(unsafe_code)]`, zero `irori-core` dep) |
 | `crates/psn` | `irori-psn-api` | PlayStation Network unofficial API client (NPSSO OAuth exchange, token refresh, played titles, playtime, play counts) |
 | `crates/gog-galaxy` | `irori-gog-galaxy` | Hosts comet (Galaxy achievements, stats, leaderboards) on `127.0.0.1:9977` for games Irori started |
+| `crates/rtss` | `irori-rtss` | Windows RTSS Performance HUD and FPS limiter service (shared memory, hooks, hardware telemetry, hotkeys, managed installer) |
+| `crates/windows-sandbox` | `irori-windows-sandbox` | Windows restricted-account game sandbox (`irori-sandbox`, scoped DACLs, SID-scoped WFP firewall filters, Win32 Job Objects) |
+| `crates/platform` | `irori-platform` | OS and hardware FFI bridges (audio, displays, screenshots, GPU controls, power, game windows, portals, global shortcuts, process tracking) |
 | `crates/store-epic` | `irori-epic` | Epic `Store` (`Runner::Legendary`) |
 | `crates/store-gog` | `irori-gog` | GOG `Store` (`Runner::Gog`) |
 | `crates/store-amazon` | `irori-amazon` | Amazon `Store` (`Runner::Nile`) |
@@ -53,7 +56,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/sync` | `irori-sync` | Multi-device sync transports (folder, WebDAV, rclone) and generic LWW hybrid-clock register primitives (`#![forbid(unsafe_code)]`) |
 | `crates/troubleshoot` | `irori-troubleshoot` | Launch diagnostics, safe PE import reader, Wine/Proton log hints, and fix recommendations (`#![forbid(unsafe_code)]`) |
 | `crates/extras` | `irori-extras` | Shortcuts, PCGamingWiki/HLTB/ProtonDB/anticheat metadata, known fixes, SteamGridDB, IGDB, VNDB, LaunchBox, deals, Heroic/Lutris/Bottles/Faugus/Playnite import planners |
-| `crates/services` | `irori-services` | `Backend` facade: library, settings, user data, download queue, launching, playtime, sync, backups, Sunshine, storage, audio, capture, Steam launch composer, PC Mod Store, Lutris script hosting |
+| `crates/services` | `irori-services` | `#![forbid(unsafe_code)]` `Backend` facade: library, settings, user data, download queue, launching, playtime, sync, backups, Sunshine, storage, PC Mod Store, Lutris script hosting; OS FFI lives in `irori-platform`, `irori-rtss` and `irori-windows-sandbox` |
 | `crates/ui-kit` | `irori-ui-kit` | Backend-free GPUI primitives (`gpui-kit` only, zero workspace dependencies): controls, focus zones, motion, style, surface, tooltips; re-exported by `irori-ui` |
 | `crates/ui` | `irori-ui` | Shared UI bridge, reactive models, navigation, art cache, themes, translucency, domain components, Easy/Raw log viewer, i18n |
 | `crates/feature-library` | `irori-library` | Library grid/list/Focus, search, filters, categories, stats, Year in review, sideload dialogs, Lutris script installer |
@@ -94,6 +97,9 @@ irori-core                        (zero internal deps)
   |- irori-file-achievements (core, irori-steam-api; Steam API emulator unlock discovery and parsing)
   |- irori-sync (core; folder/WebDAV/rclone sync transports and generic LWW register CRDTs)
   |- irori-troubleshoot (extras; safe PE import reader, log analysis, and launch fix recommendations)
+  |- irori-rtss      (core, runtime, depot; Windows RTSS HUD and frame limiter)
+  |- irori-windows-sandbox (core, secrets; Windows restricted-account sandbox)
+  |- irori-platform  (core, runtime; audio, displays, capture, power, portals, process tracking)
   |- protocol crates: irori-epic-api, irori-gog-api, irori-amazon-api, irori-itch-api, irori-gamejolt-api,
   |                   irori-steam-api, irori-retroachievements-api, irori-xbox-api,
   |                   irori-msstore-api, irori-msixvc, irori-recomp-api, irori-psn-api

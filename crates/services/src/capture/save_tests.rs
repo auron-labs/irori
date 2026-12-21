@@ -212,7 +212,7 @@ fn the_png_setting_saves_png() {
 fn a_picture_too_large_to_encode_is_saved_as_png() {
     // One row past the limit; a flat picture, so the PNG stays small.
     let side = 6325;
-    assert!(u64::from(side) * u64::from(side) > save::MAX_WEBP_PIXELS);
+    assert!(u64::from(side) * u64::from(side) > MAX_WEBP_PIXELS);
     let flat = image::GrayImage::new(side, side);
     let dir = tempfile::tempdir().unwrap();
 
@@ -259,7 +259,7 @@ fn a_failed_write_keeps_the_png_and_leaves_no_part_file() {
     let webp = dir.path().join("shot.webp");
     std::os::unix::fs::symlink("/dev/full", webp.with_extension("webp.irori-part")).unwrap();
 
-    let path = save::save(Picture::File(png.clone()), &png, Some(&webp)).unwrap();
+    let path = save(Picture::File(png.clone()), &png, Some(&webp)).unwrap();
 
     assert_eq!(path, png);
     assert_eq!(names(dir.path()), ["shot.png"]);

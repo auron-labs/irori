@@ -54,7 +54,7 @@ Run all commands from the repository root:
 ## Core architectural invariants
 
 1. Never link WebKitGTK or GTK3 into `irori` on Linux, and never embed a web engine inside Irori's main window. Keep `irori-sign-in` as a separate process with a stable command line.
-2. Keep `[lints] workspace = true` on every first-party crate. Only the OS FFI crates (`core`, `feature-bigpicture`, `irori`, `services`, `sign-in`, `ui`) may hold `unsafe`, each block with `#[expect(unsafe_code, reason = "...")]` and a `// SAFETY:` comment.
+2. Keep `[lints] workspace = true` on every first-party crate. Only the OS FFI crates (`core`, `feature-bigpicture`, `irori`, `platform`, `rtss`, `sign-in`, `ui`, `windows-sandbox`) may hold `unsafe`, each block with `#[expect(unsafe_code, reason = "...")]` and a `// SAFETY:` comment.
 3. Preserve strict crate layering: protocol crates never depend directly on `irori-core`, `irori-services` talks to stores only through `DynStore`, and feature crates never depend on each other (except `irori-settings` reading `irori-bigpicture` gamepad and overlay support tables; cross-feature UI flows use `irori_ui::hooks` and shell routing).
 4. Use theme tokens (`cx.theme().*`) and `rem` helpers only. Never use raw colors, and never use `px(...)` except for hairlines and art. Never invent `gpui-kit` APIs; verify against `~/.cargo/registry/src/index.crates.io-*/{gpui-kit-0.8.0,gpui-component-0.8.0,gpui-base-0.8.0,gpui-pre-0.3.9}`.
 5. Put every new or changed user-facing UI string in `crates/<crate>/locales/en.json` using intent-based keys with `t()`/`t_args()` and matching `{placeholder}` names. English is the source catalog and runtime fallback; updating the other 18 locales is optional in code PRs and flows through Weblate or `i18n` PRs (`docs/TRANSLATING.md`). Each crate's i18n tests reject missing English keys, orphan non-English keys, blank strings, and placeholder mismatches.
@@ -102,10 +102,10 @@ Load only the document or skill that matches your task:
 | [docs/EXTENSIONS.md](docs/EXTENSIONS.md) | Theme/layout packs, `--safe-mode`, `irori-ext-host` contracts |
 | [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) | Routes, `irori://` links, shell surfaces, shortcuts, locale prefixes |
 | [docs/FEATURES.md](docs/FEATURES.md) | User-facing feature catalog (update when visible capabilities change) |
-| [docs/RELEASING.md](docs/RELEASING.md) | Releases, `SHA256SUMS`, attestations, channels |
+| [docs/RELEASING.md](docs/RELEASING.md) | Releases, checksums, attestations |
 | [docs/RELEASE_QA.md](docs/RELEASE_QA.md) | Pre-release hardware QA checklist attached to release notes |
-| [docs/PROMPTING_PLAYBOOK.md](docs/PROMPTING_PLAYBOOK.md) | Context, model routing, prompts, diff audit |
-| [SECURITY.md](SECURITY.md) | Threat model, credential storage, `unsafe_code` crates, `fs_guard`, script consent, and external network domains |
+| [docs/PROMPTING_PLAYBOOK.md](docs/PROMPTING_PLAYBOOK.md) | Context, models, prompts, diff audit |
+| [SECURITY.md](SECURITY.md) | Threat model, credentials, `unsafe_code`, `fs_guard`, script consent, network domains |
 | [fuzz/README.md](fuzz/README.md) | Untrusted-input parser fuzz targets (`pe_parse`, `torrent_meta`, `scripts_parse`, `rich_text_html`, `archive_guard`, `playnite_litedb`) |
 
 | Skill | Load when executing |

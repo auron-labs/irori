@@ -41,7 +41,6 @@
   "crates/reshade/src/optiscaler_keys.rs": 843,
   "crates/scripts/src/exec.rs": 1074,
   "crates/services/src/copies.rs": 886,
-  "crates/services/src/gpu_preference.rs": 824,
   "crates/services/src/journal.rs": 902,
   "crates/services/src/lib.rs": 1556,
   "crates/services/src/ludusavi.rs": 994,

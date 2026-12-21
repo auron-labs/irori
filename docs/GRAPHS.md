@@ -51,6 +51,9 @@ flowchart TD
         Sync["irori-sync (crates/sync)"]
         Troubleshoot["irori-troubleshoot (crates/troubleshoot)"]
         Extras["irori-extras (crates/extras)"]
+        Rtss["irori-rtss (crates/rtss)"]
+        WinSandbox["irori-windows-sandbox (crates/windows-sandbox)"]
+        Platform["irori-platform (crates/platform)"]
     end
 
     subgraph Stores["Store adapters (implement irori_core::Store)"]
@@ -110,6 +113,10 @@ flowchart TD
     Runtime --> Ludusavi
     Runtime --> Sunshine
     Runtime --> WebDownloads
+    Depot --> Rtss
+    Secrets --> WinSandbox
+    Runtime --> Rtss
+    Runtime --> Platform
 
     Core --> Stores
     Secrets --> Stores
