@@ -204,6 +204,8 @@ pub struct SettingsForm {
     gamescope_version: Option<Option<String>>,
     /// Probed `gamemoderun` availability on Linux: `None` before probe.
     gamemode_available: Option<bool>,
+    /// Probed Linux SC Controller daemon availability and profiles (game target only).
+    sc_controller: irori_services::sc_controller::ScControllerStatus,
     /// Game target: the prefixes it could use instead of its own, once
     /// looked for.
     prefix_choices: Option<Arc<Vec<irori_services::PrefixChoice>>>,
@@ -324,6 +326,7 @@ impl SettingsForm {
             displays: None,
             gamescope_version: None,
             gamemode_available: None,
+            sc_controller: irori_services::sc_controller::ScControllerStatus::default(),
             prefix_choices: None,
             exe_candidates: None,
             exe_scan_install_path: None,
@@ -378,6 +381,14 @@ impl SettingsForm {
         }
         if this.fields.iter().any(|f| f.path == "iroriLook") {
             this.load_game_looks(window, cx);
+        }
+        if cfg!(target_os = "linux")
+            && this
+                .fields
+                .iter()
+                .any(|f| f.path == "iroriScControllerProfile")
+        {
+            this.load_sc_controller(window, cx);
         }
         let settings_model = models(cx).settings.clone();
         this._subscriptions.push(

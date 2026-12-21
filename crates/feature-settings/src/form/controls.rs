@@ -599,7 +599,8 @@ impl SettingsForm {
             CustomKind::NetworkMode
             | CustomKind::PreferredRegions
             | CustomKind::TrayIcon
-            | CustomKind::ControllerProfile => {}
+            | CustomKind::ControllerProfile
+            | CustomKind::ScControllerProfile => {}
         }
     }
 
