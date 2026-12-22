@@ -591,6 +591,8 @@
   "game.mods.loot_align_tip": "Verplaatst de mods naar de volgorde van de plugins. Dit verandert welke mod wint bij hetzelfde bestand.",
   "game.uninstall.flatpak_kept": "Verwijdert dit item alleen uit Irori. De Flatpak-app en bijbehorende gegevens blijven behouden.",
   "game.trailer.local_preview": "Voorbeeldvideo",
+  "game.hero.program_unset": "Nog niet gekoppeld aan een lokaal programma.",
+  "game.hero.synced_program_hint": "Hier nog niet gekoppeld. Pad op andere computer: {path}",
   "game.windows_file.uri_body": "“{link}” opent in de Wine-prefix die je kiest, in het Windows-programma dat zulke links daar verwerkt.",
   "game.windows_file.uri_no_games": "Geen Wine-prefixes gevonden. Installeer een Windows-game, of voeg er een toe met Game toevoegen, om links in de prefix ervan te openen.",
   "game.windows_file.uri_started": "“{link}” geopend in {prefix}",

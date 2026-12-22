@@ -591,6 +591,8 @@
   "game.mods.loot_align_tip": "Modları eklenti sırasına göre taşır. Aynı dosyada hangi modun kazandığını değiştirir.",
   "game.uninstall.flatpak_kept": "Bu kaydı yalnızca Irori'den kaldırır. Flatpak uygulaması ve verileri korunur.",
   "game.trailer.local_preview": "Önizleme videosu",
+  "game.hero.program_unset": "Henüz yerel bir programa bağlanmadı.",
+  "game.hero.synced_program_hint": "Burada henüz bağlanmadı. Diğer bilgisayardaki yol: {path}",
   "game.windows_file.uri_body": "“{link}”, seçtiğiniz Wine prefix’inde, oradaki bu tür bağlantıları açan Windows programıyla açılır.",
   "game.windows_file.uri_no_games": "Wine prefix’i bulunamadı. Bağlantıları bir prefix’te açmak için bir Windows oyunu yükleyin veya Oyun ekle ile ekleyin.",
   "game.windows_file.uri_started": "“{link}”, {prefix} içinde açıldı",
