@@ -564,6 +564,23 @@ pub(super) const UPDATES_AND_INTEGRATIONS: &[FieldSpec] = &[
         "streaming",
         "remote play",
     ]),
+    general(
+        "panel.sunshine",
+        "settings.field.panel_sunshine.label",
+        G_SUN,
+        Panel(PanelKind::Sunshine),
+    )
+    .tooltip("settings.field.panel_sunshine.tip")
+    .keywords(&[
+        "sunshine",
+        "apollo",
+        "moonlight",
+        "stream",
+        "password",
+        "login",
+        "certificate",
+        "flatpak",
+    ]),
     sun(
         "iroriSunshine.games",
         "settings.field.sunshine_games.label",
@@ -610,21 +627,5 @@ pub(super) const UPDATES_AND_INTEGRATIONS: &[FieldSpec] = &[
         "fps",
         "hdr",
         "gamescope",
-    ]),
-    general(
-        "panel.sunshine",
-        "settings.field.panel_sunshine.label",
-        G_SUN,
-        Panel(PanelKind::Sunshine),
-    )
-    .tooltip("settings.field.panel_sunshine.tip")
-    .keywords(&[
-        "sunshine",
-        "apollo",
-        "moonlight",
-        "stream",
-        "password",
-        "login",
-        "certificate",
     ]),
 ];
