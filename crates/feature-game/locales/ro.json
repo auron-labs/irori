@@ -589,6 +589,7 @@
   "game.mods.plugin_range": "Pluginuri nr. {first}-{last}",
   "game.mods.loot_align": "Potrivește lista cu LOOT",
   "game.mods.loot_align_tip": "Mută modurile după ordinea pluginurilor. Se schimbă ce mod câștigă pentru același fișier.",
+  "game.uninstall.flatpak_kept": "Elimină această intrare doar din Irori. Aplicația Flatpak și datele ei sunt păstrate.",
   "game.windows_file.uri_body": "„{link}” se deschide în prefixul Wine ales, în programul Windows care gestionează acolo astfel de linkuri.",
   "game.windows_file.uri_no_games": "Nu a fost găsit niciun prefix Wine. Instalează un joc Windows sau adaugă unul cu Adaugă joc pentru a deschide linkuri în prefixul lui.",
   "game.windows_file.uri_started": "„{link}” deschis în {prefix}",

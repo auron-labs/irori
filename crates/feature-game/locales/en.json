@@ -654,6 +654,7 @@
   "game.mods.plugin_range": "Plugins #{first}-{last}",
   "game.mods.loot_align": "Match list to LOOT",
   "game.mods.loot_align_tip": "Move the mods so they follow the plugin order. This changes which mod wins when two provide the same file.",
+  "game.uninstall.flatpak_kept": "Removes this entry from Irori only. The Flatpak app and its data are kept.",
   "game.windows_file.uri_body": "“{link}” opens in the Wine prefix you choose, in the Windows program that handles such links there.",
   "game.windows_file.uri_no_games": "No Wine prefixes found. Install a Windows game, or add one with Add game, to open links in its prefix.",
   "game.windows_file.uri_started": "Opened “{link}” in {prefix}",

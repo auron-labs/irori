@@ -589,6 +589,7 @@
   "game.mods.plugin_range": "プラグイン #{first}-{last}",
   "game.mods.loot_align": "リストを LOOT に合わせる",
   "game.mods.loot_align_tip": "プラグインの順序に合わせて MOD を並べ替えます。同じファイルを持つ MOD の優先が変わります。",
+  "game.uninstall.flatpak_kept": "この項目を Irori からのみ削除します。Flatpak アプリとそのデータは保持されます。",
   "game.windows_file.uri_body": "「{link}」は選択した Wine プレフィックス内で、そのリンクを処理する Windows プログラムで開きます。",
   "game.windows_file.uri_no_games": "Wine プレフィックスが見つかりません。Windows ゲームをインストールするか「ゲームを追加」で追加すると、そのプレフィックスでリンクを開けます。",
   "game.windows_file.uri_started": "{prefix} で「{link}」を開きました",
