@@ -97,6 +97,8 @@ pub struct XboxStatus {
     pub supported: bool,
     pub app_installed: bool,
     pub games: usize,
+    /// Records the last scan couldn't read.
+    pub skipped: usize,
 }
 
 /// Status of the optional Xbox Live account.

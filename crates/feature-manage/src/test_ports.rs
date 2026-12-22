@@ -319,6 +319,7 @@ impl LaunchersPort for TestLaunchers {
             supported: s.supported,
             app_installed: s.app_installed,
             games: s.games,
+            skipped: s.skipped,
         }
     }
     fn xbox_account_status(&self) -> XboxAccountStatus {

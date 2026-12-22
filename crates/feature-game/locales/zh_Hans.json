@@ -648,6 +648,7 @@
   "game.trailer.local_preview": "预览视频",
   "game.hero.program_unset": "尚未关联本地程序。",
   "game.hero.synced_program_hint": "尚未在此关联。其他电脑上的路径：{path}",
+  "game.uninstall.ms_store_kept": "仅从 Irori 中移除此条目。Microsoft Store 应用及其文件会被保留。",
   "game.windows_file.uri_body": "“{link}”将在你选择的 Wine 前缀中，由其中处理此类链接的 Windows 程序打开。",
   "game.windows_file.uri_no_games": "未找到 Wine 前缀。安装一款 Windows 游戏，或通过“添加游戏”添加一款，即可在其前缀中打开链接。",
   "game.windows_file.uri_started": "已在 {prefix} 中打开“{link}”",

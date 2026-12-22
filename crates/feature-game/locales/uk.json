@@ -648,6 +648,7 @@
   "game.trailer.local_preview": "Відеопрев'ю",
   "game.hero.program_unset": "Ще не прив’язано до локальної програми.",
   "game.hero.synced_program_hint": "Тут ще не прив’язано. Шлях на іншому комп’ютері: {path}",
+  "game.uninstall.ms_store_kept": "Видаляє цей запис лише з Irori. Застосунок Microsoft Store та його файли зберігаються.",
   "game.windows_file.uri_body": "«{link}» відкриється у вибраному префіксі Wine, у програмі для Windows, яка обробляє там такі посилання.",
   "game.windows_file.uri_no_games": "Префіксів Wine не знайдено. Установіть гру для Windows або додайте її кнопкою «Додати гру», щоб відкривати посилання в її префіксі.",
   "game.windows_file.uri_started": "«{link}» відкрито в {prefix}",

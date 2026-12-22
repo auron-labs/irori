@@ -29,6 +29,7 @@ pub(crate) enum SourceSelection {
     Store(Runner),
     Importer(ExternalLauncher),
     WineLauncher(irori_ui::store_ports::launchers::LauncherKind),
+    XboxApp,
 }
 
 /// Priority rank of `runner` inside `priority` (runners not listed fall back

@@ -118,7 +118,7 @@ impl BigPictureView {
             Tab::Home => match self.look.layout() {
                 HomeLayout::Wall | HomeLayout::Carousel => true,
                 HomeLayout::Cinema | HomeLayout::Shelves => is_widescreen_frame(frame),
-                HomeLayout::Spotlight | HomeLayout::Compact => false,
+                HomeLayout::Spotlight | HomeLayout::Compact | HomeLayout::Console => false,
             },
         }
     }

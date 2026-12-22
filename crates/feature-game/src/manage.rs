@@ -207,6 +207,7 @@ pub struct UninstallOptions {
     is_dlc: bool,
     is_recomp: bool,
     is_flatpak: bool,
+    is_ms_store: bool,
     uses_wine: bool,
     install_path: Option<String>,
     install_size: Option<String>,
@@ -226,7 +227,7 @@ impl UninstallOptions {
     pub fn args(&self) -> RemoveArgs {
         RemoveArgs {
             remove_prefix: self.remove_prefix && self.uses_wine && !self.keeps_prefix(),
-            delete_files: !self.is_flatpak && self.delete_files,
+            delete_files: !self.is_flatpak && !self.is_ms_store && self.delete_files,
             remove_settings: self.remove_settings && !self.is_dlc,
             remove_user_data: self.remove_user_data && self.is_recomp && !self.is_dlc,
         }
@@ -290,12 +291,17 @@ impl Render for UninstallOptions {
         };
 
         let mut rows: Vec<AnyElement> = Vec::new();
-        if self.is_flatpak {
+        if self.is_flatpak || self.is_ms_store {
+            let note = if self.is_ms_store {
+                t("game.uninstall.ms_store_kept")
+            } else {
+                t("game.uninstall.flatpak_kept")
+            };
             rows.push(
                 div()
                     .px_4()
                     .py_3()
-                    .child(muted_xs(t("game.uninstall.flatpak_kept"), cx))
+                    .child(muted_xs(note, cx))
                     .into_any_element(),
             );
         } else {
@@ -476,6 +482,7 @@ pub fn open_uninstall_dialog(id: GameId, window: &mut Window, cx: &mut App) {
     let sideload = id.runner == Runner::Sideload;
     let keeps_files = b.keeps_files(&id);
     let is_flatpak = game.flatpak_app_id.is_some();
+    let is_ms_store = game.ms_store_aumid.is_some();
     let options = cx.new(|_| UninstallOptions {
         id: id.clone(),
         title: title.clone(),
@@ -484,6 +491,7 @@ pub fn open_uninstall_dialog(id: GameId, window: &mut Window, cx: &mut App) {
         is_dlc,
         is_recomp: id.runner == Runner::Recomp,
         is_flatpak,
+        is_ms_store,
         uses_wine,
         install_path,
         install_size,
@@ -491,7 +499,7 @@ pub fn open_uninstall_dialog(id: GameId, window: &mut Window, cx: &mut App) {
         prefix_is_shared,
         sharing: Vec::new(),
         remove_prefix: false,
-        delete_files: !is_flatpak && !keeps_files,
+        delete_files: !is_flatpak && !is_ms_store && !keeps_files,
         remove_settings: false,
         remove_user_data: false,
     });
@@ -637,67 +645,5 @@ pub fn open_cancel_download_dialog(id: GameId, window: &mut Window, cx: &mut App
 }
 
 #[cfg(test)]
-mod tests {
-    use super::UninstallOptions;
-
-    fn recomp_opts(is_recomp: bool, remove_user_data: bool) -> UninstallOptions {
-        UninstallOptions {
-            id: irori_core::GameId::new(
-                if is_recomp {
-                    irori_core::Runner::Recomp
-                } else {
-                    irori_core::Runner::Gog
-                },
-                "shipwright",
-            ),
-            title: "Ship of Harkinian".into(),
-            sideload: false,
-            keeps_files: false,
-            is_dlc: false,
-            is_recomp,
-            is_flatpak: false,
-            uses_wine: false,
-            install_path: Some("/games/Ship of Harkinian".into()),
-            install_size: Some("30.6 MiB".into()),
-            prefix: None,
-            prefix_is_shared: false,
-            sharing: Vec::new(),
-            remove_prefix: false,
-            delete_files: true,
-            remove_settings: false,
-            remove_user_data,
-        }
-    }
-
-    #[test]
-    fn recomp_uninstall_preserves_user_data_by_default() {
-        assert!(!recomp_opts(true, false).args().remove_user_data);
-        assert!(recomp_opts(true, true).args().remove_user_data);
-        assert!(!recomp_opts(false, true).args().remove_user_data);
-    }
-
-    #[test]
-    fn flatpak_uninstall_never_deletes_files() {
-        let opts = UninstallOptions {
-            id: irori_core::GameId::new(irori_core::Runner::Sideload, "fp1"),
-            title: "Prism Launcher".into(),
-            sideload: true,
-            is_dlc: false,
-            is_recomp: false,
-            is_flatpak: true,
-            keeps_files: false,
-            uses_wine: false,
-            install_path: None,
-            install_size: None,
-            prefix: None,
-            prefix_is_shared: false,
-            sharing: Vec::new(),
-            remove_prefix: false,
-            delete_files: true,
-            remove_settings: false,
-            remove_user_data: false,
-        };
-        let args = opts.args();
-        assert!(!args.delete_files);
-    }
-}
+#[path = "manage_tests.rs"]
+mod tests;

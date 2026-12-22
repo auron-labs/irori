@@ -260,6 +260,10 @@ impl AccountsView {
         self.select_source(SourceSelection::WineLauncher(launcher), cx);
     }
 
+    pub(crate) fn select_xbox_app(&mut self, cx: &mut Context<Self>) {
+        self.select_source(SourceSelection::XboxApp, cx);
+    }
+
     pub(crate) fn header_state(&self) -> AccountsHeaderState {
         let connected_runners = self
             .cards
@@ -331,11 +335,7 @@ impl Render for AccountsView {
             }
         }
 
-        let wine_statuses: Vec<irori_ui::store_ports::launchers::LauncherStatus> = self
-            .launchers
-            .as_ref()
-            .map(|l| l.read(cx).statuses().to_vec())
-            .unwrap_or_default();
+        let launcher_rows = self.render_launchers_rail_rows(cx);
 
         let hidden_count = inactive_cards.len() + undetected_importers.len();
         let c = UiColors::of(cx);
@@ -400,16 +400,12 @@ impl Render for AccountsView {
                                 .map(|c| self.render_store_rail_row(c, None, cx)),
                         )
                     })
-                    .when(!wine_statuses.is_empty(), |col| {
+                    .when(!launcher_rows.is_empty(), |col| {
                         col.child(Self::render_rail_heading(
                             t("manage.accounts.section.wine_launchers"),
                             cx,
                         ))
-                        .children(
-                            wine_statuses
-                                .iter()
-                                .map(|s| self.render_wine_launcher_rail_row(s, cx)),
-                        )
+                        .children(launcher_rows)
                     }),
             )
             .when(hidden_count > 0, |rail| {
@@ -427,7 +423,7 @@ impl Render for AccountsView {
                 .map(|card_data| self.render_store_detail(card_data, window, cx))
                 .unwrap_or_else(|| div().into_any_element()),
             Some(SourceSelection::Importer(launcher)) => self.render_importer_detail(launcher, cx),
-            Some(SourceSelection::WineLauncher(_)) => self
+            Some(SourceSelection::WineLauncher(_) | SourceSelection::XboxApp) => self
                 .launchers
                 .clone()
                 .map(IntoElement::into_any_element)

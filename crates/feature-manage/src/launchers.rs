@@ -42,10 +42,9 @@ use irori_core::{InstallProgress, OpContext, Runner, WineInstallation};
 use irori_ui::components::source_warning;
 use irori_ui::i18n::{t, t_args};
 use irori_ui::store_ports::launchers::{
-    LauncherKind as Launcher, LauncherSignIn, LauncherStatus, LaunchersPort,
+    LauncherKind as Launcher, LauncherSignIn, LauncherStatus, LaunchersPort, XboxAccountStatus,
+    XboxStatus,
 };
-#[cfg(not(target_os = "linux"))]
-use irori_ui::store_ports::launchers::{XboxAccountStatus, XboxStatus};
 use irori_ui::{backend, models};
 
 use crate::common::{
@@ -197,8 +196,14 @@ impl SelectItem for WineChoice {
 }
 
 /// Where the Xbox app comes from when it isn't installed.
-#[cfg(not(target_os = "linux"))]
 const XBOX_APP_PAGE: &str = "https://www.xbox.com/apps/xbox-app-for-pc";
+
+/// Which item inside [`LaunchersSection`] is focused in the Stores Hub detail pane.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LauncherFocus {
+    Launcher(Launcher),
+    XboxApp,
+}
 
 /// What a card's buttons ask of the store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,11 +223,8 @@ struct Live {
 /// The section of the Stores page.
 pub struct LaunchersSection {
     statuses: Vec<LauncherStatus>,
-    #[cfg(not(target_os = "linux"))]
     xbox: Option<XboxStatus>,
-    #[cfg(not(target_os = "linux"))]
     xbox_account: XboxAccountStatus,
-    #[cfg(not(target_os = "linux"))]
     signing_out: bool,
     /// Looking for games again.
     scanning: bool,
@@ -231,7 +233,7 @@ pub struct LaunchersSection {
     prefix_inputs: HashMap<Launcher, Entity<InputState>>,
     default_prefixes: HashMap<Launcher, std::path::PathBuf>,
     running: HashMap<Launcher, Arc<Mutex<Live>>>,
-    focused: Option<Launcher>,
+    focused: Option<LauncherFocus>,
     grid_width: Rc<Cell<Pixels>>,
     _ticker: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -254,11 +256,8 @@ impl LaunchersSection {
         subscriptions.append(&mut prefix_state.subscriptions);
         let mut this = Self {
             statuses: Vec::new(),
-            #[cfg(not(target_os = "linux"))]
             xbox: None,
-            #[cfg(not(target_os = "linux"))]
             xbox_account: XboxAccountStatus::default(),
-            #[cfg(not(target_os = "linux"))]
             signing_out: false,
             scanning: false,
             wines: Vec::new(),
@@ -282,9 +281,17 @@ impl LaunchersSection {
         &self.statuses
     }
 
-    pub(crate) fn set_focused(&mut self, kind: Option<Launcher>, cx: &mut Context<Self>) {
-        if self.focused != kind {
-            self.focused = kind;
+    pub(crate) fn xbox_status(&self) -> Option<XboxStatus> {
+        self.xbox
+    }
+
+    pub(crate) fn xbox_account_status(&self) -> &XboxAccountStatus {
+        &self.xbox_account
+    }
+
+    pub(crate) fn set_focused(&mut self, focus: Option<LauncherFocus>, cx: &mut Context<Self>) {
+        if self.focused != focus {
+            self.focused = focus;
             cx.notify();
         }
     }
@@ -297,11 +304,8 @@ impl LaunchersSection {
     fn refresh_statuses(&mut self, cx: &mut Context<Self>) {
         if let Some(store) = launchers_store(cx) {
             self.statuses = store.statuses();
-            #[cfg(not(target_os = "linux"))]
-            {
-                self.xbox = Some(store.xbox_status());
-                self.xbox_account = store.xbox_account_status();
-            }
+            self.xbox = Some(store.xbox_status());
+            self.xbox_account = store.xbox_account_status();
         }
         cx.notify();
     }
@@ -546,7 +550,6 @@ impl LaunchersSection {
     }
 
     /// Open the Xbox app, or look for its games again.
-    #[cfg(not(target_os = "linux"))]
     fn xbox_act(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(store) = launchers_store(cx) else {
             return;
@@ -562,6 +565,7 @@ impl LaunchersSection {
         });
         self.finish_store_op(
             task,
+            !open,
             t_args(
                 "manage.launchers.open_failed",
                 &[("launcher", irori_ui::store_ports::launchers::XBOX_APP)],
@@ -648,7 +652,6 @@ impl LaunchersSection {
     }
 
     /// Sign out of the Xbox account.
-    #[cfg(not(target_os = "linux"))]
     fn xbox_sign_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(store) = launchers_store(cx) else {
             return;
@@ -680,9 +683,13 @@ mod prefix;
 mod render;
 
 pub(crate) fn ensure_third_party_launchers_enabled(cx: &mut App) {
-    if !models(cx).settings.read(cx).app.third_party_launchers {
-        backend_op(cx, |b| {
-            b.settings.update_app(|s| s.third_party_launchers = true);
+    set_third_party_launchers_enabled(true, cx);
+}
+
+pub(crate) fn set_third_party_launchers_enabled(enabled: bool, cx: &mut App) {
+    if models(cx).settings.read(cx).app.third_party_launchers != enabled {
+        backend_op(cx, move |b| {
+            b.settings.update_app(|s| s.third_party_launchers = enabled);
             b.bus
                 .emit(irori_core::Event::LibraryChanged(Runner::Launchers));
         });

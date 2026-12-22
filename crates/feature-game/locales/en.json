@@ -658,6 +658,7 @@
   "game.trailer.local_preview": "Preview video",
   "game.hero.program_unset": "Not linked to a local program yet.",
   "game.hero.synced_program_hint": "Not linked here yet. Path on other computer: {path}",
+  "game.uninstall.ms_store_kept": "Removes this entry from Irori only. The Microsoft Store app and its files are kept.",
   "game.windows_file.uri_body": "“{link}” opens in the Wine prefix you choose, in the Windows program that handles such links there.",
   "game.windows_file.uri_no_games": "No Wine prefixes found. Install a Windows game, or add one with Add game, to open links in its prefix.",
   "game.windows_file.uri_started": "Opened “{link}” in {prefix}",

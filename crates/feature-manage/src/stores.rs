@@ -119,6 +119,7 @@ struct StoresTabRequest {
     game: Option<GameId>,
     runner: Option<Runner>,
     launcher: Option<irori_ui::store_ports::launchers::LauncherKind>,
+    xbox_app: bool,
 }
 
 impl StoresTabRequest {
@@ -128,6 +129,7 @@ impl StoresTabRequest {
             game: None,
             runner: None,
             launcher: None,
+            xbox_app: false,
         }
     }
 }
@@ -182,6 +184,17 @@ pub(crate) fn request_store_launcher(
     post_tab_request(
         StoresTabRequest {
             launcher: Some(launcher),
+            ..StoresTabRequest::for_tab(StoresTab::Stores)
+        },
+        cx,
+    );
+}
+
+/// Open `Stores > Stores` pre-selected on the Windows Xbox app / Microsoft Store source.
+pub(crate) fn request_store_xbox_app(cx: &mut gpui_kit::App) {
+    post_tab_request(
+        StoresTabRequest {
+            xbox_app: true,
             ..StoresTabRequest::for_tab(StoresTab::Stores)
         },
         cx,
@@ -350,6 +363,8 @@ impl StoresView {
                 } else if let Some(launcher) = req.launcher {
                     self.accounts
                         .update(cx, |a, cx| a.select_wine_launcher(launcher, cx));
+                } else if req.xbox_app {
+                    self.accounts.update(cx, |a, cx| a.select_xbox_app(cx));
                 }
             }
             StoresTab::Deals => {

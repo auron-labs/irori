@@ -648,6 +648,7 @@
   "game.trailer.local_preview": "Video di anteprima",
   "game.hero.program_unset": "Non ancora collegato a un programma locale.",
   "game.hero.synced_program_hint": "Non ancora collegato qui. Percorso sull’altro computer: {path}",
+  "game.uninstall.ms_store_kept": "Rimuove questa voce solo da Irori. L'app di Microsoft Store e i suoi file vengono mantenuti.",
   "game.windows_file.uri_body": "«{link}» si apre nel prefisso Wine che scegli, nel programma Windows che gestisce lì questo tipo di collegamenti.",
   "game.windows_file.uri_no_games": "Nessun prefisso Wine trovato. Installa un gioco Windows, o aggiungilo con Aggiungi gioco, per aprire collegamenti nel suo prefisso.",
   "game.windows_file.uri_started": "Aperto «{link}» in {prefix}",

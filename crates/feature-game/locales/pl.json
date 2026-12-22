@@ -648,6 +648,7 @@
   "game.trailer.local_preview": "Wideo podglądu",
   "game.hero.program_unset": "Nie połączono jeszcze z lokalnym programem.",
   "game.hero.synced_program_hint": "Jeszcze nie połączono tutaj. Ścieżka na innym komputerze: {path}",
+  "game.uninstall.ms_store_kept": "Usuwa ten wpis tylko z Irori. Aplikacja Microsoft Store i jej pliki pozostają nienaruszone.",
   "game.windows_file.uri_body": "„{link}” zostanie otwarty w wybranym prefiksie Wine, w programie dla systemu Windows obsługującym tam takie linki.",
   "game.windows_file.uri_no_games": "Nie znaleziono prefiksów Wine. Zainstaluj grę dla systemu Windows lub dodaj ją przez Dodaj grę, aby otwierać linki w jej prefiksie.",
   "game.windows_file.uri_started": "Otwarto „{link}” w prefiksie {prefix}",
