@@ -12,3 +12,4 @@ ed4dc6e90ac3c98704e3c38ec7e3643a934bcb5b	skipped	Removed-games dialog for upstre
 b15867a4aa6a618ba8125a442a198501b89ea777	skipped	Discord translation workflow: it depends on upstream's Discord service and repository secrets, and publishes to upstream's community
 594a22212056501425bde69535affc4605d5cff7	skipped	Discord translation workflow: it depends on upstream's Discord service and repository secrets, and publishes to upstream's community
 37aaafc4c46df77e2bab42fbcf2ade90c75a1f27	skipped	Discord translation workflow: it depends on upstream's Discord service and repository secrets, and publishes to upstream's community
+0a3dd979a60162e45b750ba66799dae73732a584	skipped	empty cherry-pick: the change is already present
