@@ -53,6 +53,8 @@ pub enum CustomKind {
     ControllerProfile,
     /// Optional Linux SC Controller (`scc-daemon`) per-game profile selector.
     ScControllerProfile,
+    /// Per-game override for Linux `/dev/uinput` virtual Xbox 360 controller.
+    VirtualXboxPad,
     /// Winetricks prefix profile selector (`None | Gaming | Custom…`).
     PrefixProfile,
 }
@@ -685,6 +687,7 @@ impl FieldSpec {
                     | "panel.steamLaunchOptions"
                     | "iroriControllerProfile"
                     | "iroriScControllerProfile"
+                    | "iroriVirtualXboxPad"
             )
     }
 

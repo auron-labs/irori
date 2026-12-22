@@ -207,6 +207,7 @@ impl BigPictureView {
             OptionItem::ControllerCreatePreset => {
                 self.open_picker(PickerKind::ControllerPreset { id }, cx)
             }
+            OptionItem::VirtualXboxPad => self.open_picker(PickerKind::VirtualXboxPad { id }, cx),
             OptionItem::ScControllerProfile => {
                 self.open_picker(PickerKind::ScControllerProfile { id }, cx)
             }
