@@ -121,6 +121,8 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
                     cx.notify();
                 });
             }
+            // Handled directly by backend services and Big Picture system hub subscribers.
+            Event::SystemSuspending | Event::SystemResumed => {}
             Event::WineVersionsChanged | Event::EnginesChanged => settings = true,
             // Services record it; screens wait for `AccountChanged`.
             Event::SourcesScanned(_) => {}
