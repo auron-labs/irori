@@ -50,7 +50,7 @@ mod sources;
 mod spotlight;
 mod system;
 mod system_battery;
-mod system_hub;
+pub(crate) mod system_hub;
 mod systems;
 pub(crate) mod tab_rail;
 mod tile;
