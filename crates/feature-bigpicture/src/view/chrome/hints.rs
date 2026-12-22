@@ -348,7 +348,7 @@ impl BigPictureView {
                 left.push(el);
             }
         }
-        h_flex()
+        let bar = h_flex()
             .id("bp-hints")
             .w_full()
             .flex_shrink_0()
@@ -367,7 +367,8 @@ impl BigPictureView {
                         .items_center()
                         .children(right),
                 )
-            })
+            });
+        self.theater_chrome(bar, "bp-hints-theater", cx)
     }
 
     fn file_picker_hints(&self) -> Vec<Hint> {
