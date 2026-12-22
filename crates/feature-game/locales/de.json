@@ -590,6 +590,7 @@
   "game.mods.loot_align": "Liste an LOOT anpassen",
   "game.mods.loot_align_tip": "Verschiebt die Mods passend zur Plugin-Reihenfolge. Das ändert, welche Mod bei gleichen Dateien gewinnt.",
   "game.uninstall.flatpak_kept": "Entfernt diesen Eintrag nur aus Irori. Die Flatpak-App und ihre Daten bleiben erhalten.",
+  "game.trailer.local_preview": "Vorschauvideo",
   "game.windows_file.uri_body": "„{link}“ wird im gewählten Wine-Präfix mit dem Windows-Programm geöffnet, das dort solche Links öffnet.",
   "game.windows_file.uri_no_games": "Keine Wine-Präfixe gefunden. Installiere ein Windows-Spiel oder füge eines mit „Spiel hinzufügen“ hinzu, um Links in seinem Präfix zu öffnen.",
   "game.windows_file.uri_started": "„{link}“ in {prefix} geöffnet",

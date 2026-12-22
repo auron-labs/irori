@@ -90,6 +90,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("backspace", gamepad::Back, ctx),
         KeyBinding::new("/", gamepad::Search, ctx),
         KeyBinding::new("m", gamepad::Menu, ctx),
+        KeyBinding::new("ctrl-m", ToggleAmbientMute, ctx),
         KeyBinding::new("shift-f10", gamepad::Menu, ctx),
         KeyBinding::new("y", gamepad::Search, ctx),
         KeyBinding::new("[", gamepad::PrevTrigger, ctx),
@@ -102,6 +103,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("down", CloseSearch, Some(SEARCH_CONTEXT)),
     ]);
 }
+
+gpui_kit::actions!(bigpicture, [ToggleAmbientMute]);
 
 /// Enter Big Picture, or leave it when it is showing.
 pub fn toggle_big_picture(cx: &mut App) {

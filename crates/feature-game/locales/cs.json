@@ -590,6 +590,7 @@
   "game.mods.loot_align": "Přizpůsobit seznam LOOT",
   "game.mods.loot_align_tip": "Přesune módy podle pořadí pluginů. Změní se, který mód vyhraje u stejných souborů.",
   "game.uninstall.flatpak_kept": "Odstraní tuto položku pouze z Irori. Aplikace Flatpak a její data zůstanou zachována.",
+  "game.trailer.local_preview": "Ukázkové video",
   "game.windows_file.uri_body": "„{link}“ se otevře ve zvoleném prefixu Wine, v programu pro Windows, který tam takové odkazy obsluhuje.",
   "game.windows_file.uri_no_games": "Nebyly nalezeny žádné prefixy Wine. Nainstalujte hru pro Windows nebo ji přidejte pomocí Přidat hru, abyste mohli v jejím prefixu otevírat odkazy.",
   "game.windows_file.uri_started": "„{link}“ otevřen v prefixu {prefix}",

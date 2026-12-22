@@ -590,6 +590,7 @@
   "game.mods.loot_align": "依 LOOT 調整清單",
   "game.mods.loot_align_tip": "依外掛順序移動模組。這會改變兩個模組含相同檔案時由哪個生效。",
   "game.uninstall.flatpak_kept": "僅從 Irori 中移除此項目。Flatpak 應用程式及其資料會保留。",
+  "game.trailer.local_preview": "預覽影片",
   "game.windows_file.uri_body": "「{link}」將會在你選擇的 Wine 前綴中，由其中處理此類連結的 Windows 程式開啟。",
   "game.windows_file.uri_no_games": "找不到 Wine 前綴。安裝一款 Windows 遊戲，或透過「新增遊戲」新增一款，即可在其前綴中開啟連結。",
   "game.windows_file.uri_started": "已在 {prefix} 中開啟「{link}」",

@@ -590,6 +590,7 @@
   "game.mods.loot_align": "목록을 LOOT에 맞추기",
   "game.mods.loot_align_tip": "플러그인 순서에 맞춰 모드를 이동합니다. 같은 파일을 가진 모드 중 우선하는 모드가 바뀝니다.",
   "game.uninstall.flatpak_kept": "이 항목을 Irori에서만 제거합니다. Flatpak 앱과 데이터는 유지됩니다.",
+  "game.trailer.local_preview": "미리 보기 동영상",
   "game.windows_file.uri_body": "“{link}”을(를) 선택한 Wine 접두사에서 해당 링크를 처리하는 Windows 프로그램으로 엽니다.",
   "game.windows_file.uri_no_games": "Wine 접두사를 찾지 못했습니다. Windows 게임을 설치하거나 게임 추가로 추가하면 해당 접두사에서 링크를 열 수 있습니다.",
   "game.windows_file.uri_started": "{prefix}에서 “{link}”을(를) 열었습니다",

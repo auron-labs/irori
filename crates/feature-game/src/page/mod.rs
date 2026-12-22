@@ -626,8 +626,7 @@ impl GamePage {
     }
 
     pub(super) fn load_extra(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // An added game's page is asked too: what the user wrote, filled in
-        // by IGDB when it is on and by the Steam app the game is linked to.
+        self.sync_trailer(Some(window), cx);
         self.extra = Load::Loading;
         let (b, id) = (backend(cx), self.id.clone());
         let task = irori_ui::run(cx, async move {
@@ -686,10 +685,11 @@ impl GamePage {
     fn on_library_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let next = lookup_game(&self.id, cx);
         let first = self.game.is_none() && next.is_some();
-        let title_changed = match (&self.game, &next) {
-            (Some(a), Some(b)) => a.title != b.title,
-            _ => false,
-        };
+        let title_changed = self
+            .game
+            .as_ref()
+            .zip(next.as_ref())
+            .is_some_and(|(a, b)| a.title != b.title);
         let previous = std::mem::replace(&mut self.game, next);
         let link = steam_link_of(self.game.as_ref(), cx);
         let relinked = std::mem::replace(&mut self.steam_link, link) != link;
@@ -721,6 +721,7 @@ impl GamePage {
             }
         }
         self.sync_install_state(previous.as_deref(), first, window, cx);
+        self.sync_local_media(window, cx);
         cx.notify();
     }
 
@@ -944,6 +945,9 @@ impl Render for GamePage {
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &RunPrimaryAction, w, cx| this.run_primary(w, cx)))
             .on_action(cx.listener(|this, _: &ToggleFavourite, _, cx| this.toggle_favourite(cx)))
+            .on_action(cx.listener(|_, _: &crate::ToggleAmbientMute, _, cx| {
+                irori_ui::ambient_media::toggle_mute(cx)
+            }))
             .on_action(cx.listener(|this, _: &OpenGameLog, w, cx| {
                 this.open_diagnostics_if_managed(w, cx);
             }))

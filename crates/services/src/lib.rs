@@ -62,6 +62,7 @@ mod installer_run;
 mod itad;
 pub mod journal;
 mod keyring_unlock;
+mod launchbox_details;
 mod launchbox_pc;
 mod library;
 pub mod local_tasks;
@@ -73,6 +74,7 @@ pub mod media;
 pub mod mod_store;
 mod mod_store_detail;
 pub mod mods;
+pub mod screenscraper;
 pub(crate) use irori_platform::network;
 pub mod news;
 pub mod news_feeds;
@@ -414,6 +416,7 @@ pub struct Inner {
     lutris: lutris::LutrisState,
     /// Wikipedia keyless localized summary fallback client.
     wikipedia: wikipedia::WikipediaState,
+    screenscraper: screenscraper::State,
     /// The VNDB client, shared so requests stay spaced.
     vndb: vndb::VndbState,
     /// Optional personal API keys (`irori_secrets`: GG.deals, ITAD BYOK, GitHub, SteamGridDB).
@@ -595,6 +598,7 @@ impl Backend {
             gamedb: Default::default(),
             lutris: Default::default(),
             wikipedia: Default::default(),
+            screenscraper: Default::default(),
             vndb: Default::default(),
             ggdeals: Default::default(),
             itad: Default::default(),
@@ -631,6 +635,7 @@ impl Backend {
             backend.refresh_launchbox_ready_async();
         }
         backend.spawn_background_tasks(interactive);
+        backend.spawn_screenscraper_dev_load();
         if interactive && !isolated {
             backend.start_now_playing_watcher();
             backend.start_sleep_watcher();
