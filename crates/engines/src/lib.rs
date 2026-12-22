@@ -41,6 +41,7 @@ pub mod content;
 pub mod custom;
 pub mod disc_detect;
 pub mod discovery;
+pub mod dsu;
 pub mod firmware;
 pub mod flatpak;
 pub mod folders;
