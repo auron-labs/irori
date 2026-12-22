@@ -45,7 +45,7 @@ Run all commands from the repository root:
 | Headless screenshots | `IRORI_SNAPSHOT_OUT=<dir> IRORI_SNAPSHOT_LINKS=irori://library cargo test -p irori snapshot -- --ignored --nocapture` |
 | Packaging tests | `python3 -m unittest discover -s packaging -p "test_*.py"` |
 | Dependency & license policy | `cargo deny check` (`deny.toml`) |
-| Nix flake | `nix build .#irori-unwrapped` when changing `flake.nix`, `nix/`, Cargo manifests, system libraries, or files the build reads |
+| Nix flake | `nix build .#irori-unwrapped .#checks.x86_64-linux.irori-unwrapped` when changing `flake.nix`, `nix/`, Cargo manifests, system libraries, or files the build reads |
 | PR & doc rule tests | `python3 -m unittest discover -s .github/scripts -p "test_*.py"` |
 | Agent docs & graph sync | `python3 .github/scripts/check_agent_docs.py` |
 | Architecture rules | `python3 .github/scripts/check_architecture.py` |

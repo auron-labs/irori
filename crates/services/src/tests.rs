@@ -1024,10 +1024,13 @@ fn play_with(app: &str, script: &str, saves_fail: bool) -> (Backend, irori_core:
         synced: None,
         statuses: Default::default(),
     });
-    (
-        Backend::start_headless(move |_, _| vec![store]).unwrap(),
-        id,
-    )
+    let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
+    b.settings.set_game_value(
+        &id,
+        "iroriSandbox",
+        Some(serde_json::to_value(irori_core::SandboxSettings::default()).unwrap()),
+    );
+    (b, id)
 }
 
 #[cfg(unix)]

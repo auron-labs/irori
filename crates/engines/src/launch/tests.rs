@@ -876,6 +876,7 @@ fn args_with_saves(
     set: &[(&str, Value)],
     saves_key: Option<&str>,
 ) -> Vec<String> {
+    let _ = crate::test_root("args-of");
     let m = crate::engine(engine).unwrap();
     let root = crate::test_root(&format!(
         "launch-args-{engine}-{system}-{}",
