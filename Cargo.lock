@@ -6020,6 +6020,7 @@ dependencies = [
  "irori-ui",
  "parking_lot",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 
@@ -6820,6 +6821,7 @@ dependencies = [
  "irori-ui",
  "parking_lot",
  "resvg 0.46.0",
+ "tokio",
 ]
 
 [[package]]
@@ -6927,6 +6929,7 @@ dependencies = [
  "irori-engines",
  "irori-extras",
  "irori-gamepad",
+ "irori-platform",
  "irori-runtime",
  "irori-services",
  "irori-ui-kit",

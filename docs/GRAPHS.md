@@ -181,6 +181,7 @@ flowchart TD
     Engines --> UiBp
     Extras --> Ui
     Gamepad --> Ui
+    Platform --> Ui
     Reshade --> UiBp
 
     UiBp --> FeatBpOverlay
