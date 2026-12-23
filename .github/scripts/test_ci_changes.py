@@ -222,6 +222,7 @@ class CiChangesTests(unittest.TestCase):
                     "nix_changed=false",
                     "nix_macos_changed=false",
                     "nix_lint_changed=false",
+                    "feature_matrix_changed=false",
                 ],
             )
 
@@ -246,6 +247,7 @@ class CiChangesTests(unittest.TestCase):
                     "nix_changed=true",
                     "nix_macos_changed=true",
                     "nix_lint_changed=true",
+                    "feature_matrix_changed=true",
                 ],
             )
 
@@ -275,6 +277,7 @@ class CiChangesTests(unittest.TestCase):
             self.assertEqual(lines[4], "nix_changed=false")
             self.assertEqual(lines[5], "nix_macos_changed=false")
             self.assertEqual(lines[6], "nix_lint_changed=false")
+            self.assertEqual(lines[7], "feature_matrix_changed=false")
 
     def test_pr_event_binary_only_crate_marks_no_lib_targets(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -302,6 +305,7 @@ class CiChangesTests(unittest.TestCase):
                     "nix_changed=false",
                     "nix_macos_changed=false",
                     "nix_lint_changed=false",
+                    "feature_matrix_changed=false",
                 ],
             )
 
