@@ -1,6 +1,6 @@
-//! [`Store`] for [`MultiAccountStore`], forwarded to [`MultiAccountInner`].
+//! [`Store`] for [`MultiAccountStore`], forwarded to `MultiAccountInner`.
 //!
-//! Every method [`MultiAccountInner`] overrides needs a line here: one left out
+//! Every method `MultiAccountInner` overrides needs a line here: one left out
 //! silently answers with the trait's default for every account store.
 
 use std::future::Future;
@@ -36,7 +36,7 @@ macro_rules! fwd_async {
 }
 
 /// Forward every [`Store`] method directly to the non-generic
-/// [`MultiAccountInner`] without `#[async_trait]`, avoiding per-store
+/// `MultiAccountInner` without `#[async_trait]`, avoiding per-store
 /// monomorphized async state machines.
 impl<S: Store> Store for MultiAccountStore<S> {
     fwd_sync! {

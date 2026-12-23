@@ -189,7 +189,7 @@ impl Backend {
 
     /// Downloadable versions of `engine`, with an explicit [`irori_core::github_releases::CheckKind`] for
     /// GitHub's shared API rate-limit budget.
-    pub async fn engine_releases_with_kind(
+    pub(crate) async fn engine_releases_with_kind(
         &self,
         engine: &str,
         refresh: bool,

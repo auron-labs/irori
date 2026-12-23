@@ -69,7 +69,7 @@ impl Capturer for ThisSystem {
 }
 
 /// The name Irori gives a screenshot of `title` taken at `at`.
-pub fn screenshot_name(title: &str, at: NaiveDateTime) -> String {
+fn screenshot_name(title: &str, at: NaiveDateTime) -> String {
     clip_name(title, at, "png")
 }
 
@@ -85,7 +85,7 @@ pub struct MarkedMoment {
 
 /// The note a moment marked at `at` starts as: at its time of day, about
 /// `capture`, waiting for words.
-pub fn moment_note(at: chrono::NaiveDateTime, capture: Option<&Path>) -> crate::JournalEntry {
+fn moment_note(at: chrono::NaiveDateTime, capture: Option<&Path>) -> crate::JournalEntry {
     use chrono::Timelike as _;
     crate::JournalEntry {
         time: chrono::NaiveTime::from_hms_opt(at.hour(), at.minute(), 0),
