@@ -6,26 +6,23 @@ Every active workspace crate in root `Cargo.toml` must appear in Graph 1, and ev
 
 ## 1. Strict workspace crate hierarchy
 
-Dependencies flow strictly downward. Protocol crates never depend directly on `irori-core`, `irori-services` drives stores through `DynStore`, and `feature-*` crates stay decoupled from each other (cross-feature UI flows route through `irori_ui::{gamepad,hooks}` and shell events).
+Dependencies flow strictly downward. Protocol crates never depend directly on `irori-core`, `irori-services` and its `irori-services-*` satellites drive stores through `DynStore`, and `feature-*` crates stay decoupled from each other (cross-feature UI flows route through `irori_ui::{gamepad,hooks}` and shell events).
 
 ```mermaid
 flowchart TD
-    subgraph Foundation["Foundation (zero internal deps)"]
+    subgraph Foundation["1. Foundation and transfer"]
         Secrets["irori-secrets (crates/secrets)"]
         Core["irori-core (crates/core)"]
-    end
-
-    subgraph Transfer["Chunked transfer engine"]
+        HelperIpc["irori-helper-ipc (crates/helper-ipc)"]
         Depot["irori-depot (crates/depot)"]
     end
 
-    subgraph Protocols["Protocol, archive, and companion crates (no direct irori-core dep)"]
+    subgraph Protocols["2. Protocol, archive, and companion crates"]
         EpicApi["irori-epic-api (crates/epic)"]
         GogApi["irori-gog-api (crates/gog)"]
         AmazonApi["irori-amazon-api (crates/amazon)"]
         ItchApi["irori-itch-api (crates/itch)"]
         GameJoltApi["irori-gamejolt-api (crates/gamejolt)"]
-        RommApi["irori-romm-api (crates/romm)"]
         SteamApi["irori-steam-api (crates/steam)"]
         RetroApi["irori-retroachievements-api (crates/retroachievements)"]
         XboxApi["irori-xbox-api (crates/xbox)"]
@@ -33,13 +30,15 @@ flowchart TD
         Msixvc["irori-msixvc (crates/msixvc)"]
         RecompApi["irori-recomp-api (crates/recomp)"]
         PsnApi["irori-psn-api (crates/psn)"]
+        RommApi["irori-romm-api (crates/romm)"]
         GogGalaxy["irori-gog-galaxy (crates/gog-galaxy)"]
         LaunchersData["irori-launchers-data (crates/launchers)"]
     end
 
-    subgraph Domain["Runtime and domain engines"]
+    subgraph Domain["3. Runtime and domain engines"]
         Runtime["irori-runtime (crates/runtime)"]
         Engines["irori-engines (crates/engines)"]
+        Extensions["irori-extensions (crates/extensions)"]
         Scripts["irori-scripts (crates/scripts)"]
         Mods["irori-mods (crates/mods)"]
         Reshade["irori-reshade (crates/reshade)"]
@@ -49,15 +48,15 @@ flowchart TD
         WebDownloads["irori-web-downloads (crates/web-downloads)"]
         FileAchievements["irori-file-achievements (crates/file-achievements)"]
         Sync["irori-sync (crates/sync)"]
-        Troubleshoot["irori-troubleshoot (crates/troubleshoot)"]
         Extras["irori-extras (crates/extras)"]
         Gamepad["irori-gamepad (crates/gamepad)"]
+        Troubleshoot["irori-troubleshoot (crates/troubleshoot)"]
         Rtss["irori-rtss (crates/rtss)"]
         WinSandbox["irori-windows-sandbox (crates/windows-sandbox)"]
         Platform["irori-platform (crates/platform)"]
     end
 
-    subgraph Stores["Store adapters (implement irori_core::Store)"]
+    subgraph StoreAdapters["4a. Store adapters"]
         StoreEpic["irori-epic (crates/store-epic)"]
         StoreGog["irori-gog (crates/store-gog)"]
         StoreAmazon["irori-amazon (crates/store-amazon)"]
@@ -68,35 +67,68 @@ flowchart TD
         StoreSteam["irori-steam (crates/store-steam)"]
         StoreLaunchers["irori-launchers (crates/store-launchers)"]
         StoreEmulation["irori-emulation (crates/store-emulation)"]
+        StoreRomm["irori-romm (crates/store-romm)"]
         StoreRecomp["irori-recomp (crates/store-recomp)"]
         StorePsn["irori-psn (crates/store-psn)"]
-        StoreRomm["irori-romm (crates/store-romm)"]
         StoreSideload["irori-sideload (crates/store-sideload)"]
     end
 
-    subgraph Facade["Backend facade"]
+    subgraph BackendFacade["4b. Backend facade and service satellites"]
         Services["irori-services (crates/services)"]
+        SvcBackups["irori-services-backups (crates/services-backups)"]
+        SvcMods["irori-services-mods (crates/services-mods)"]
+        SvcDiscover["irori-services-discover (crates/services-discover)"]
+        SvcMediaTuning["irori-services-media-tuning (crates/services-media-tuning)"]
     end
 
-    subgraph UiLayer["Shared UI bridge (irori_ui::hooks) and feature crates"]
+    subgraph UiAndBinaries["5. Shared UI, feature crates, and binaries"]
         UiKit["irori-ui-kit (crates/ui-kit)"]
-        Ui["irori-ui + irori_ui::hooks (crates/ui)"]
+        Ui["irori-ui (crates/ui)"]
+        UiBp["irori-ui-bigpicture (crates/ui-bigpicture)"]
+        FeatBackupsUi["irori-backups-ui (crates/feature-backups-ui)"]
         FeatLib["irori-library (crates/feature-library)"]
+        FeatImportDialogs["irori-import-dialogs (crates/feature-import-dialogs)"]
+        FeatStats["irori-stats (crates/feature-stats)"]
         FeatGame["irori-game (crates/feature-game)"]
         FeatManage["irori-manage (crates/feature-manage)"]
+        FeatDownloads["irori-downloads (crates/feature-downloads)"]
+        FeatOnboarding["irori-onboarding (crates/feature-onboarding)"]
+        FeatMods["irori-feature-mods (crates/feature-mods)"]
+        FeatDiscover["irori-discover (crates/feature-discover)"]
+        FeatEmulators["irori-emulators (crates/feature-emulators)"]
+        FeatWine["irori-wine (crates/feature-wine)"]
+        FeatBpOverlay["irori-bp-overlay (crates/feature-bp-overlay)"]
+        FeatBpTuning["irori-bp-tuning (crates/feature-bp-tuning)"]
+        FeatBpStore["irori-bp-store (crates/feature-bp-store)"]
         FeatBp["irori-bigpicture (crates/feature-bigpicture)"]
         FeatSettings["irori-settings (crates/feature-settings)"]
-    end
-
-    subgraph Binaries["Executable binaries"]
+        FeatHud["irori-hud (crates/feature-hud)"]
+        FeatGfxTuning["irori-graphics-tuning (crates/feature-graphics-tuning)"]
+        FeatController["irori-controller (crates/feature-controller)"]
         AppBin["irori (crates/irori)"]
         SignInBin["irori-sign-in (crates/sign-in)"]
+        ExtHostBin["irori-ext-host (crates/ext-host)"]
         SessionBin["irori-session (crates/session)"]
     end
 
     Core --> Depot
-    Secrets --> Protocols
-    Depot --> Protocols
+    HelperIpc --> GogGalaxy
+    HelperIpc --> Extensions
+    HelperIpc --> ExtHostBin
+    GogGalaxy --> AppBin
+    Extensions --> AppBin
+    Ui --> FeatImportDialogs
+    Core --> FeatImportDialogs
+    Services --> FeatImportDialogs
+    Runtime --> FeatImportDialogs
+    Engines --> FeatImportDialogs
+    Extras --> FeatImportDialogs
+    Scripts --> FeatImportDialogs
+    FeatImportDialogs --> AppBin
+    Secrets --> GogApi
+    Depot --> EpicApi
+    Depot --> GogApi
+    Depot --> AmazonApi
 
     Core --> Domain
     Depot --> Runtime
@@ -107,6 +139,8 @@ flowchart TD
     Depot --> AppUpdate
     Depot --> Ludusavi
     Depot --> WebDownloads
+    Depot --> Rtss
+    Secrets --> WinSandbox
     Runtime --> Engines
     Runtime --> Scripts
     Runtime --> Reshade
@@ -114,45 +148,169 @@ flowchart TD
     Runtime --> Ludusavi
     Runtime --> Sunshine
     Runtime --> WebDownloads
-    Depot --> Rtss
-    Secrets --> WinSandbox
     Runtime --> Rtss
     Runtime --> Platform
+    SteamApi --> FileAchievements
+    Extras --> Troubleshoot
 
-    Core --> Stores
-    Secrets --> Stores
-    Depot --> Stores
-    Protocols --> Stores
-    Domain --> Stores
+    Core --> StoreAdapters
+    Secrets --> StoreAdapters
+    Depot --> StoreAdapters
+    Protocols --> StoreAdapters
+    Domain --> StoreAdapters
 
-    Core --> Services
-    Secrets --> Services
-    Depot --> Services
-    Domain --> Services
-    SteamApi --> Services
-    Stores -. "DynStore trait object" .-> Services
+    Core --> BackendFacade
+    Secrets --> BackendFacade
+    Depot --> BackendFacade
+    SteamApi --> BackendFacade
+    Domain --> BackendFacade
+    StoreAdapters -. "DynStore / MultiAccountStore via stores.rs" .-> BackendFacade
 
+    Services --> SvcBackups
+    Services --> SvcMods
+    Services --> SvcDiscover
+    Services --> SvcMediaTuning
     UiKit --> Ui
+    Ui --> UiBp
     Services --> Ui
+    Services --> UiBp
     Core --> Ui
+    Core --> UiBp
     Runtime --> Ui
     Engines --> Ui
+    Engines --> UiBp
     Extras --> Ui
+    Gamepad --> Ui
+    Reshade --> UiBp
 
-    Ui -- "models + irori_ui::hooks" --> FeatLib
-    Ui -- "models + irori_ui::hooks" --> FeatGame
-    Ui -- "models + irori_ui::hooks" --> FeatManage
-    Ui -- "models + irori_ui::hooks" --> FeatBp
-    Ui -- "models + irori_ui::hooks" --> FeatSettings
-    Services --> UiLayer
+    UiBp --> FeatBpOverlay
+    UiBp --> FeatBpTuning
+    UiBp --> FeatBpStore
+    UiBp --> FeatBp
+    Ui -- "models + focus_zones + hooks" --> FeatBpOverlay
+    Ui -- "models + focus_zones + hooks" --> FeatBpTuning
+    Ui -- "models + focus_zones + hooks" --> FeatBpStore
+    Core --> FeatBpOverlay
+    Core --> FeatBpTuning
+    Core --> FeatBpStore
+    Services --> FeatBpOverlay
+    Services --> FeatBpTuning
+    Services --> FeatBpStore
+    SvcMediaTuning --> FeatBpOverlay
+    SvcMediaTuning --> FeatBpTuning
+    SvcMods --> FeatBpStore
+    SvcMods --> FeatBp
+    SvcBackups --> FeatBpStore
 
+    Ui -- "models + focus_zones + hooks" --> FeatBackupsUi
+    Core --> FeatBackupsUi
+    SvcBackups --> FeatBackupsUi
+    Runtime --> FeatBackupsUi
+    SvcBackups --> FeatBp
+    SvcBackups --> FeatGame
+    SvcBackups --> FeatOnboarding
+    SvcBackups --> FeatSettings
+    SvcDiscover --> FeatBp
+    SvcDiscover --> FeatDiscover
+    SvcDiscover --> FeatGame
+    SvcMediaTuning --> FeatController
+    SvcMediaTuning --> FeatGfxTuning
+    SvcMediaTuning --> FeatHud
+    SvcMediaTuning --> FeatSettings
+    SvcMods --> FeatMods
+    SvcMods --> FeatGame
+    SvcMods --> FeatGfxTuning
+    SvcMods --> FeatSettings
+    Ui -- "models + focus_zones + hooks" --> FeatLib
+    Ui -- "models + focus_zones + hooks" --> FeatStats
+    Ui -- "models + focus_zones + hooks" --> FeatGame
+    Ui -- "models + focus_zones + hooks" --> FeatManage
+    Ui -- "models + focus_zones + hooks" --> FeatDownloads
+    Ui -- "models + focus_zones + hooks" --> FeatOnboarding
+    Ui -- "models + focus_zones + hooks" --> FeatMods
+    Ui -- "models + focus_zones + hooks" --> FeatDiscover
+    Ui -- "models + focus_zones + hooks" --> FeatEmulators
+    Ui -- "models + focus_zones + hooks" --> FeatWine
+    Ui -- "models + focus_zones + hooks" --> FeatBp
+    Ui -- "models + focus_zones + hooks" --> FeatSettings
+    Ui -- "models + focus_zones + hooks" --> FeatHud
+    Ui -- "models + focus_zones + hooks" --> FeatGfxTuning
+    Ui -- "models + focus_zones + hooks" --> FeatController
+    Core --> FeatLib
+    Core --> FeatStats
+    Core --> FeatGame
+    Core --> FeatManage
+    Core --> FeatDownloads
+    Core --> FeatOnboarding
+    Core --> FeatMods
+    Core --> FeatDiscover
+    Core --> FeatEmulators
+    Core --> FeatWine
+    Core --> FeatBp
+    Core --> FeatSettings
+    Core --> FeatHud
+    Core --> FeatGfxTuning
+    Core --> FeatController
+    Services --> FeatLib
+    Services --> FeatStats
+    Services --> FeatGame
+    Services --> FeatManage
+    Services --> FeatDownloads
+    Services --> FeatOnboarding
+    Services --> FeatMods
+    Services --> FeatDiscover
+    Services --> FeatEmulators
+    Services --> FeatWine
+    Services --> FeatBp
+    Services --> FeatSettings
+    Services --> FeatHud
+    Services --> FeatGfxTuning
+    Services --> FeatController
+    Domain --> FeatLib
+    Domain --> FeatGame
+    Domain --> FeatManage
+    Extras --> FeatOnboarding
+    Extras --> FeatDiscover
+    Engines --> FeatEmulators
+    Extras --> FeatEmulators
+    Runtime --> FeatEmulators
+    Runtime --> FeatWine
+    Domain --> FeatSettings
+    Runtime --> FeatHud
+    Runtime --> FeatGfxTuning
+    Reshade --> FeatGfxTuning
+    Runtime --> FeatController
+    Engines --> FeatStats
+    Engines --> FeatBp
+
+    Core --> AppBin
+    Secrets --> AppBin
+    Runtime --> AppBin
+    Engines --> AppBin
+    Extras --> AppBin
+    Ui --> AppBin
+    FeatBackupsUi --> AppBin
     FeatLib --> AppBin
+    FeatStats --> AppBin
     FeatGame --> AppBin
     FeatManage --> AppBin
+    FeatDownloads --> AppBin
+    FeatOnboarding --> AppBin
+    FeatMods --> AppBin
+    FeatDiscover --> AppBin
+    FeatEmulators --> AppBin
+    FeatWine --> AppBin
+    FeatBpOverlay --> AppBin
+    FeatBpTuning --> AppBin
+    FeatBpStore --> AppBin
     FeatBp --> AppBin
     FeatSettings --> AppBin
-    Stores --> AppBin
-    SignInBin -. "separate process on Linux; linked on macOS/Windows" .-> AppBin
+    FeatHud --> AppBin
+    FeatGfxTuning --> AppBin
+    FeatController --> AppBin
+    StoreAdapters --> AppBin
+    BackendFacade --> AppBin
+    SignInBin -- "linked on macOS/Windows; separate process on Linux" --> AppBin
 ```
 
 Vendored `[patch.crates-io]` crates excluded from workspace lints: `crates/gpui-pre-windows`, `crates/gpui-pre-linux`, and `crates/gilrs-core`. Detailed crate responsibilities live in [docs/ARCHITECTURE.md](ARCHITECTURE.md).
@@ -239,7 +397,7 @@ flowchart LR
 
 ## 5. Rust 2018+ submodule split pattern
 
-When a `.rs` file approaches 600 to 800 lines, split it into a thin `<area>.rs` sibling facade plus cohesive `<area>/*.rs` submodules instead of growing a monolith or breaking external import paths. Real examples on `main` include `crates/core/src/settings.rs` + `crates/core/src/settings/`, `crates/feature-settings/src/form.rs` + `crates/feature-settings/src/form/`, `crates/feature-library/src/view.rs` + `crates/feature-library/src/view/`, and `crates/feature-settings/src/hud/panel.rs` + `crates/feature-settings/src/hud/panel/`.
+When a `.rs` file approaches 600 to 800 lines, split it into a thin `<area>.rs` sibling facade plus cohesive `<area>/*.rs` submodules instead of growing a monolith or breaking external import paths. Real examples on `main` include `crates/core/src/settings.rs` + `crates/core/src/settings/`, `crates/feature-settings/src/form.rs` + `crates/feature-settings/src/form/`, `crates/feature-library/src/view.rs` + `crates/feature-library/src/view/`, and `crates/feature-hud/src/hud/panel.rs` + `crates/feature-hud/src/hud/panel/`.
 
 ```mermaid
 flowchart LR

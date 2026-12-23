@@ -19,7 +19,6 @@ use irori_ui::style::art_tint;
 
 use super::BigPictureView;
 use super::parts::count_label;
-use crate::gamepad::GamepadInput;
 use crate::layout::Metrics;
 use crate::systems::{Entry, Kind};
 use crate::text;
@@ -27,6 +26,7 @@ use crate::theme::Rgb;
 use crate::view::Colors;
 use crate::view::chrome::glyph;
 use crate::view::home::SCROLL_SPRING;
+use irori_ui::gamepad::GamepadInput;
 
 impl BigPictureView {
     /// The colour of an entry's tile: a system's own, held to a middle

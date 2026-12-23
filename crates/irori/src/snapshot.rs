@@ -526,7 +526,7 @@ fn type_text(cx: &mut HeadlessAppContext, window: AnyWindowHandle, text: &str) {
 
 /// Open what `open` names over Big Picture in `window`.
 fn open_over_big_picture(cx: &mut HeadlessAppContext, window: AnyWindowHandle, open: BpOpen) {
-    use irori_bigpicture::gamepad::{Confirm, Down, Menu, NextPage};
+    use irori_ui::gamepad::{Confirm, Down, Menu, NextPage};
     match open {
         BpOpen::Menu => press(cx, window, Menu),
         BpOpen::PowerMode => {
@@ -613,7 +613,7 @@ fn init_app(backend: &Backend, cx: &mut gpui_kit::App) {
     irori_ui::init(backend.clone(), cx);
     irori_ui::i18n::register(strings::CATALOGS);
     irori_ui::hooks::install(stores::hooks(), cx);
-    irori_ui::art_picker::install(irori_library::open_art_picker_dialog, cx);
+    irori_ui::art_picker::install(irori_import_dialogs::open_art_picker_dialog, cx);
     irori_bigpicture::init(cx);
     irori_library::init(cx);
     irori_manage::init(cx);

@@ -1,0 +1,1366 @@
+//! Big Picture's derived data: Home's shelves, the Library tab's filters, the
+//! rows of the game page, the quick menu, and install defaults. Pure functions
+//! over snapshots so they are tested without a window.
+
+use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+use std::sync::Arc;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::{App, Hsla, SharedString};
+use irori_core::big_picture_prefs::NavSounds;
+use irori_core::{
+    BIG_PICTURE_SCALES, GameId, GameInfo, InstallInfo, InstallPlatform, InstallRequest, Runner,
+    StatusKind,
+};
+use irori_services::{
+    AchievementIndex, CategoryIndex, CategoryRef, LibrarySnapshot, PlayStatus, PowerAction,
+    PowerMode, PowerModes, UserData,
+};
+use irori_ui::i18n::{t, t_args};
+
+use crate::layout::{HomeLayout, SystemListLayout};
+use crate::text::store_name;
+use crate::theme::ShelfKind;
+
+/// A shelf of games on Home.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum RowKind {
+    ContinuePlaying,
+    Favourites,
+    Installed,
+    RecentlyAdded,
+    PlanToPlay,
+    /// Emulated games of one system (a systems catalog id).
+    System(&'static str),
+    Playing,
+    MostPlayed,
+    Forgotten,
+    PickOfTheDay,
+    /// The games of one store.
+    Store(Runner),
+    /// Every game; only when no other shelf has any.
+    All,
+    /// A user collection (manual or smart category), by its id or name.
+    Category(CategoryRef, SharedString),
+}
+
+impl RowKind {
+    /// Whether this shelf is a user-created collection rather than a built-in shelf.
+    pub fn is_collection(&self) -> bool {
+        matches!(self, RowKind::Category(..))
+    }
+
+    /// Icon for the shelf or user collection (honoring custom collection icons).
+    pub fn icon(&self, user: &UserData) -> IconName {
+        match self {
+            RowKind::ContinuePlaying => IconName::Clock,
+            RowKind::Installed => IconName::HardDrive,
+            RowKind::Favourites => IconName::Heart,
+            RowKind::RecentlyAdded => IconName::Sparkles,
+            RowKind::PlanToPlay => IconName::Bookmark,
+            RowKind::All => IconName::LayoutGrid,
+            RowKind::Playing => IconName::Play,
+            RowKind::MostPlayed => IconName::Trophy,
+            RowKind::Forgotten => IconName::Hourglass,
+            RowKind::PickOfTheDay => IconName::Sparkles,
+            RowKind::Store(_) => IconName::Store,
+            RowKind::System(_) => IconName::Gamepad2,
+            RowKind::Category(cat, _) => {
+                irori_ui::categories::icon_for(cat, user.category_look(cat).icon.as_deref())
+            }
+        }
+    }
+
+    /// Accent tint of a user collection, resolved legibly for the active theme.
+    pub fn colour(&self, user: &UserData, cx: &App) -> Option<Hsla> {
+        match self {
+            RowKind::Category(cat, _) => {
+                irori_ui::categories::colour(user.category_look(cat).colour.as_deref(), cx)
+            }
+            _ => None,
+        }
+    }
+
+    /// Translated shelf heading.
+    pub fn title(&self) -> SharedString {
+        match self {
+            RowKind::ContinuePlaying => t("bigpicture.shelf.continue_playing"),
+            RowKind::Installed => t("bigpicture.shelf.installed"),
+            RowKind::Favourites => t("bigpicture.shelf.favourites"),
+            RowKind::RecentlyAdded => t("bigpicture.shelf.recently_added"),
+            RowKind::PlanToPlay => t("bigpicture.shelf.plan_to_play"),
+            RowKind::All => t("bigpicture.shelf.all"),
+            RowKind::Playing => t("bigpicture.shelf.playing"),
+            RowKind::MostPlayed => t("bigpicture.shelf.most_played"),
+            RowKind::Forgotten => t("bigpicture.shelf.forgotten"),
+            RowKind::PickOfTheDay => t("bigpicture.shelf.pick_of_the_day"),
+            RowKind::Store(runner) => store_name(*runner),
+            RowKind::System(id) => irori_engines::systems::get(id)
+                .map_or_else(|| SharedString::new_static(id), |s| s.name.clone().into()),
+            RowKind::Category(_, name) => name.clone(),
+        }
+    }
+
+    /// Stable element id prefix of the row.
+    pub fn id(&self) -> SharedString {
+        SharedString::new_static(match self {
+            RowKind::ContinuePlaying => "continue",
+            RowKind::Installed => "installed",
+            RowKind::Favourites => "favourites",
+            RowKind::RecentlyAdded => "recently-added",
+            RowKind::PlanToPlay => "plan-to-play",
+            RowKind::All => "all",
+            RowKind::Playing => "playing",
+            RowKind::MostPlayed => "most-played",
+            RowKind::Forgotten => "forgotten",
+            RowKind::PickOfTheDay => "pick-of-the-day",
+            RowKind::Store(runner) => return format!("store-{}", runner.id()).into(),
+            RowKind::System(id) => id,
+            RowKind::Category(CategoryRef::Manual(name), _) => {
+                return format!("category-{name}").into();
+            }
+            RowKind::Category(CategoryRef::Smart(id), _) => return format!("smart-{id}").into(),
+        })
+    }
+
+    /// Which group of the filter strip the row sits in: recent and
+    /// favourites, stores, systems.
+    pub fn strip_group(&self) -> u8 {
+        match self {
+            RowKind::Store(_) => 1,
+            RowKind::System(_) => 2,
+            _ => 0,
+        }
+    }
+
+    /// The row's name in the filter strip.
+    pub fn strip_label(&self) -> SharedString {
+        match self {
+            RowKind::ContinuePlaying => t("bigpicture.console.recent"),
+            RowKind::System(id) => irori_engines::systems::get(id)
+                .map_or_else(|| SharedString::new_static(id), |s| s.short.clone().into()),
+            other => other.title(),
+        }
+    }
+}
+
+/// One shelf and its games, in display order.
+#[derive(Debug, Clone)]
+pub struct Row {
+    pub kind: RowKind,
+    pub games: Vec<Arc<GameInfo>>,
+}
+
+fn parse_key(key: &str) -> Option<GameId> {
+    let (runner, app) = key.split_once(':')?;
+    Some(GameId::new(Runner::from_id(runner)?, app))
+}
+
+/// Games on the "Recently added" shelf, and on the others that rank games.
+const RECENTLY_ADDED: usize = 24;
+/// Days without play after which an installed game counts as forgotten.
+const FORGOTTEN_DAYS: i64 = 90;
+
+/// The local day a session started, from its RFC 3339 time.
+fn played_on(record: Option<&irori_core::PlaytimeRecord>) -> Option<chrono::NaiveDate> {
+    let at = record?.last_played.as_deref()?;
+    chrono::DateTime::parse_from_rfc3339(at)
+        .ok()
+        .map(|t| t.with_timezone(&chrono::Local).date_naive())
+}
+
+/// Build Home's shelves of `shelves`, in that order (the systems shelf
+/// becomes one per system with emulated games), then a shelf per pinned
+/// category of either kind (`index` holds the smart ones' games). Hidden
+/// games are left out and empty shelves dropped; "All games" stands in when
+/// nothing else has a game, so a new library still shows something to play.
+pub fn build_rows(
+    library: &LibrarySnapshot,
+    user: &UserData,
+    max_recent: usize,
+    shelves: &[ShelfKind],
+    index: &CategoryIndex,
+) -> Vec<Row> {
+    let today = chrono::Local::now().date_naive();
+    build_rows_on(library, user, max_recent, shelves, index, today)
+}
+
+/// [`build_rows`] as of `today`, which the forgotten games and the pick of
+/// the day depend on.
+pub fn build_rows_on(
+    library: &LibrarySnapshot,
+    user: &UserData,
+    max_recent: usize,
+    shelves: &[ShelfKind],
+    index: &CategoryIndex,
+    today: chrono::NaiveDate,
+) -> Vec<Row> {
+    let visible: Vec<&Arc<GameInfo>> = library
+        .games
+        .iter()
+        .filter(|g| !user.hidden.contains(&g.id().key()))
+        .collect();
+    let by_key: HashMap<String, &Arc<GameInfo>> =
+        visible.iter().map(|g| (g.id().key(), *g)).collect();
+    let pick = |keep: &dyn Fn(&GameInfo) -> bool| -> Vec<Arc<GameInfo>> {
+        visible
+            .iter()
+            .filter(|g| keep(g))
+            .map(|g| (*g).clone())
+            .collect()
+    };
+
+    let mut rows = Vec::new();
+    let mut push_row = |kind: RowKind, games: Vec<Arc<GameInfo>>| rows.push(Row { kind, games });
+    for shelf in shelves {
+        match shelf {
+            ShelfKind::ContinuePlaying => push_row(
+                RowKind::ContinuePlaying,
+                user.recent_keys()
+                    .iter()
+                    .filter(|k| parse_key(k).is_some())
+                    .filter_map(|k| by_key.get(k.as_str()).map(|g| (*g).clone()))
+                    .take(max_recent.max(1))
+                    .collect(),
+            ),
+            ShelfKind::Favourites => push_row(
+                RowKind::Favourites,
+                pick(&|g| user.favourites.contains(&g.id().key())),
+            ),
+            ShelfKind::Installed => push_row(RowKind::Installed, pick(&|g| g.is_installed)),
+            ShelfKind::RecentlyAdded => {
+                let mut games = pick(&|g| date_added(g, user).is_some_and(|d| !d.is_empty()));
+                irori_core::util::sort_by(&mut games, |a, b| {
+                    date_added(b, user)
+                        .cmp(&date_added(a, user))
+                        .then_with(|| sort_key(a).cmp(&sort_key(b)))
+                });
+                games.truncate(RECENTLY_ADDED);
+                push_row(RowKind::RecentlyAdded, games);
+            }
+            ShelfKind::PlanToPlay => push_row(
+                RowKind::PlanToPlay,
+                pick(&|g| user.play_status(&g.id().key()) == Some(PlayStatus::PlanToPlay)),
+            ),
+            ShelfKind::Playing => push_row(
+                RowKind::Playing,
+                pick(&|g| user.play_status(&g.id().key()) == Some(PlayStatus::Playing)),
+            ),
+            ShelfKind::MostPlayed => {
+                let minutes = |g: &GameInfo| {
+                    user.playtime
+                        .get(&g.id().key())
+                        .map_or(0, |p| p.total_minutes)
+                };
+                let mut games = pick(&|g| minutes(g) > 0);
+                irori_core::util::sort_by(&mut games, |a, b| {
+                    minutes(b)
+                        .cmp(&minutes(a))
+                        .then_with(|| sort_key(a).cmp(&sort_key(b)))
+                });
+                games.truncate(RECENTLY_ADDED);
+                push_row(RowKind::MostPlayed, games);
+            }
+            ShelfKind::Forgotten => {
+                let last = |g: &GameInfo| played_on(user.playtime.get(&g.id().key()));
+                let cutoff = today - chrono::Duration::days(FORGOTTEN_DAYS);
+                let mut games = pick(&|g| g.is_installed && last(g).is_none_or(|d| d < cutoff));
+                // Never played first, then the longest untouched.
+                irori_core::util::sort_by(&mut games, |a, b| {
+                    last(a)
+                        .cmp(&last(b))
+                        .then_with(|| sort_key(a).cmp(&sort_key(b)))
+                });
+                games.truncate(RECENTLY_ADDED);
+                push_row(RowKind::Forgotten, games);
+            }
+            ShelfKind::PickOfTheDay => {
+                let mut games = pick(&|g| {
+                    g.is_installed
+                        && !matches!(
+                            user.play_status(&g.id().key()),
+                            Some(PlayStatus::Beaten | PlayStatus::Abandoned)
+                        )
+                });
+                irori_core::util::sort_by_key(&mut games, |g| g.id().key());
+                // The same game all day, another the next: a day's number
+                // spread over the list.
+                let day = u64::from(chrono::Datelike::num_days_from_ce(&today).unsigned_abs());
+                let games = match games.len() {
+                    0 => Vec::new(),
+                    len => {
+                        let ix = (day.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % len as u64;
+                        vec![games.swap_remove(ix as usize)]
+                    }
+                };
+                push_row(RowKind::PickOfTheDay, games);
+            }
+            ShelfKind::Stores => {
+                let mut runners: Vec<Runner> = visible.iter().map(|g| g.id().runner).collect();
+                irori_core::util::sort_by_key(&mut runners, |r| store_name(*r));
+                runners.dedup();
+                for runner in runners {
+                    push_row(RowKind::Store(runner), pick(&|g| g.id().runner == runner));
+                }
+            }
+            ShelfKind::Systems => {
+                for system in irori_engines::systems::all() {
+                    let id = system.id.as_str();
+                    push_row(
+                        RowKind::System(id),
+                        pick(&|g| g.system.as_deref() == Some(id)),
+                    );
+                }
+            }
+        }
+    }
+    // User collections (manual and smart, pinned first then alphabetical)
+    // follow the theme's built-in shelves; empty ones are dropped below.
+    for (category, name) in user.categories_in_order() {
+        let games = irori_ui::categories::games_in(&category, library, user, index);
+        push_row(RowKind::Category(category, name.into()), games);
+    }
+    rows.retain(|r| !r.games.is_empty());
+    if rows.is_empty() && !visible.is_empty() {
+        rows.push(Row {
+            kind: RowKind::All,
+            games: pick(&|_| true),
+        });
+    }
+    rows
+}
+
+/// The rows of the Console layout's filter strip: recent games, favourites,
+/// each store that has games, then each system that has. Hidden games are
+/// left out, and empty rows with them.
+pub fn build_filter_rows(
+    library: &LibrarySnapshot,
+    user: &UserData,
+    max_recent: usize,
+) -> Vec<Row> {
+    let visible: Vec<&Arc<GameInfo>> = library
+        .games
+        .iter()
+        .filter(|g| !user.hidden.contains(&g.id().key()))
+        .collect();
+    let by_key: HashMap<String, &Arc<GameInfo>> =
+        visible.iter().map(|g| (g.id().key(), *g)).collect();
+    let pick = |keep: &dyn Fn(&GameInfo) -> bool| -> Vec<Arc<GameInfo>> {
+        visible
+            .iter()
+            .filter(|g| keep(g))
+            .map(|g| (*g).clone())
+            .collect()
+    };
+    let mut rows = vec![
+        Row {
+            kind: RowKind::ContinuePlaying,
+            games: user
+                .recent_keys()
+                .iter()
+                .filter_map(|k| by_key.get(k.as_str()).map(|g| (*g).clone()))
+                .take(max_recent.max(1))
+                .collect(),
+        },
+        Row {
+            kind: RowKind::Favourites,
+            games: pick(&|g| user.favourites.contains(&g.id().key())),
+        },
+    ];
+    for runner in Runner::ALL {
+        if matches!(runner, Runner::Emulation | Runner::Sideload) {
+            continue;
+        }
+        rows.push(Row {
+            kind: RowKind::Store(runner),
+            games: pick(&|g| g.runner() == runner),
+        });
+    }
+    for system in irori_engines::systems::all() {
+        let id = system.id.as_str();
+        rows.push(Row {
+            kind: RowKind::System(id),
+            games: pick(&|g| g.system.as_deref() == Some(id)),
+        });
+    }
+    rows.retain(|r| !r.games.is_empty());
+    if rows.is_empty() && !visible.is_empty() {
+        rows.push(Row {
+            kind: RowKind::All,
+            games: pick(&|_| true),
+        });
+    }
+    rows
+}
+
+fn date_added<'a>(game: &'a GameInfo, user: &'a UserData) -> Option<&'a str> {
+    game.date_added
+        .as_deref()
+        .or_else(|| user.first_seen.get(&game.id().key()).map(String::as_str))
+}
+
+// ---- Library tab --------------------------------------------------------
+
+/// Which games the Library tab lists.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Show {
+    #[default]
+    All,
+    Favourites,
+    /// Games that have tracked achievements (Steam, GOG, RetroAchievements, local trophies).
+    Achievements,
+    Store(Runner),
+    /// Games the user hid, so they can be found and shown again.
+    Hidden,
+}
+
+impl Show {
+    pub fn label(self) -> SharedString {
+        match self {
+            Show::All => t("bigpicture.show.all"),
+            Show::Favourites => t("bigpicture.show.favourites"),
+            Show::Achievements => t("bigpicture.show.achievements"),
+            Show::Store(runner) => store_name(runner),
+            Show::Hidden => t("bigpicture.show.hidden"),
+        }
+    }
+}
+
+/// The Library tab's order.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Sort {
+    #[default]
+    Title,
+    RecentlyPlayed,
+    MostPlayed,
+    RecentlyAdded,
+    RecentActivity,
+}
+
+impl Sort {
+    pub const ALL: [Sort; 5] = [
+        Sort::Title,
+        Sort::RecentlyPlayed,
+        Sort::MostPlayed,
+        Sort::RecentlyAdded,
+        Sort::RecentActivity,
+    ];
+
+    pub fn label(self) -> SharedString {
+        t(match self {
+            Sort::Title => "bigpicture.sort.title",
+            Sort::RecentlyPlayed => "bigpicture.sort.recent",
+            Sort::MostPlayed => "bigpicture.sort.most_played",
+            Sort::RecentlyAdded => "bigpicture.sort.added",
+            Sort::RecentActivity => "bigpicture.sort.recent_activity",
+        })
+    }
+}
+
+/// The Library tab's install filter. Play statuses join it once the library
+/// records them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum StatusFilter {
+    #[default]
+    Any,
+    Installed,
+    NotInstalled,
+}
+
+impl StatusFilter {
+    pub const ALL: [StatusFilter; 3] = [
+        StatusFilter::Any,
+        StatusFilter::Installed,
+        StatusFilter::NotInstalled,
+    ];
+
+    pub fn label(self) -> SharedString {
+        t(match self {
+            StatusFilter::Any => "bigpicture.status_filter.any",
+            StatusFilter::Installed => "bigpicture.status_filter.installed",
+            StatusFilter::NotInstalled => "bigpicture.status_filter.not_installed",
+        })
+    }
+
+    fn keeps(self, game: &GameInfo) -> bool {
+        match self {
+            StatusFilter::Any => true,
+            StatusFilter::Installed => game.is_installed,
+            StatusFilter::NotInstalled => !game.is_installed,
+        }
+    }
+}
+
+/// The Library tab's filter chips, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chip {
+    Show,
+    Sort,
+    Status,
+    System,
+    Search,
+}
+
+impl Chip {
+    pub const ALL: [Chip; 5] = [
+        Chip::Show,
+        Chip::Sort,
+        Chip::Status,
+        Chip::System,
+        Chip::Search,
+    ];
+
+    /// The chips shown for `options`: System only when a game has one.
+    pub fn shown(options: &ChipOptions) -> Vec<Chip> {
+        Chip::ALL
+            .into_iter()
+            .filter(|c| *c != Chip::System || !options.systems.is_empty())
+            .collect()
+    }
+
+    pub fn label(self) -> SharedString {
+        t(match self {
+            Chip::Show => "bigpicture.chip.show",
+            Chip::Sort => "bigpicture.chip.sort",
+            Chip::Status => "bigpicture.chip.install",
+            Chip::System => "bigpicture.chip.system",
+            Chip::Search => "bigpicture.chip.search",
+        })
+    }
+
+    pub fn icon(self) -> IconName {
+        match self {
+            Chip::Show => IconName::ListFilter,
+            Chip::Sort => IconName::ArrowDownUp,
+            Chip::Status => IconName::Download,
+            Chip::System => IconName::Gamepad2,
+            Chip::Search => IconName::Search,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Chip::Show => "bp-chip-show",
+            Chip::Sort => "bp-chip-sort",
+            Chip::Status => "bp-chip-status",
+            Chip::System => "bp-chip-system",
+            Chip::Search => "bp-chip-search",
+        }
+    }
+}
+
+/// Everything the Library tab filters and sorts by.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct LibraryFilter {
+    pub show: Show,
+    pub sort: Sort,
+    pub status: StatusFilter,
+    /// Only the games of this category, of either kind (the Systems tab's
+    /// category sources; the Library tab offers no category chip).
+    pub category: Option<CategoryRef>,
+    /// Only the games of this system (`snes`, `psx`, …).
+    pub system: Option<String>,
+    pub query: String,
+}
+
+/// What the Library tab's chips offer for this library.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChipOptions {
+    pub show: Vec<Show>,
+    pub systems: Vec<String>,
+}
+
+pub fn chip_options(
+    library: &LibrarySnapshot,
+    user: &UserData,
+    achievements: &AchievementIndex,
+) -> ChipOptions {
+    ChipOptions {
+        show: show_options(library, user, achievements),
+        systems: system_options(library, user),
+    }
+}
+
+/// The systems of the library's games, in the catalog's order. Hidden
+/// games count only while they aren't locked behind the PIN.
+pub fn system_options(library: &LibrarySnapshot, user: &UserData) -> Vec<String> {
+    let present: HashSet<&str> = library
+        .games
+        .iter()
+        .filter(|g| !library.hidden_locked || !user.hidden.contains(&g.id().key()))
+        .filter_map(|g| g.system.as_deref())
+        .collect();
+    irori_engines::systems::all()
+        .iter()
+        .filter(|s| present.contains(s.id.as_str()))
+        .map(|s| s.id.clone())
+        .collect()
+}
+
+/// The system after `current` in `systems`, then none ("Any") again.
+pub fn next_system(systems: &[String], current: Option<&str>) -> Option<String> {
+    match current.and_then(|c| systems.iter().position(|s| s == c)) {
+        None => systems.first().cloned(),
+        Some(ix) => systems.get(ix + 1).cloned(),
+    }
+}
+
+/// What the Show chip offers for this library: every game, favourites,
+/// games with tracked achievements (when any exist), each store when there
+/// are several, and hidden games when there are any.
+pub fn show_options(
+    library: &LibrarySnapshot,
+    user: &UserData,
+    achievements: &AchievementIndex,
+) -> Vec<Show> {
+    let mut out = vec![Show::All, Show::Favourites];
+    if library.games.iter().any(|g| {
+        let key = g.id().key();
+        !user.hidden.contains(&key)
+            && achievements
+                .games
+                .get(&key)
+                .is_some_and(|summary| summary.total > 0)
+    }) {
+        out.push(Show::Achievements);
+    }
+    let stores: Vec<Runner> = Runner::ALL
+        .into_iter()
+        .filter(|r| library.games.iter().any(|g| g.runner() == *r))
+        .collect();
+    if stores.len() > 1 {
+        out.extend(stores.into_iter().map(Show::Store));
+    }
+    // Hidden games behind the PIN aren't offered (they unlock on the desktop).
+    if !library.hidden_locked
+        && library
+            .games
+            .iter()
+            .any(|g| user.hidden.contains(&g.id().key()))
+    {
+        out.push(Show::Hidden);
+    }
+    out
+}
+
+/// The option after `current` in `options`, wrapping to the first.
+pub fn cycle<T: PartialEq + Copy>(options: &[T], current: T) -> T {
+    let next = options
+        .iter()
+        .position(|o| *o == current)
+        .map_or(0, |i| (i + 1) % options.len().max(1));
+    options.get(next).copied().unwrap_or(current)
+}
+
+/// Filter a single Home shelf or collection by a case-insensitive multi-word
+/// query (matching the same title logic as [`library_games`]).
+pub fn filter_row_games(games: &[Arc<GameInfo>], query: &str) -> Vec<Arc<GameInfo>> {
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return games.to_vec();
+    }
+    games
+        .iter()
+        .filter(|g| {
+            let title = g.title.to_lowercase();
+            words.iter().all(|w| title.contains(w.as_str()))
+        })
+        .cloned()
+        .collect()
+}
+
+/// The Library tab's games for `filter`. Hidden games appear only under
+/// [`Show::Hidden`]. The search matches every word of the query anywhere in
+/// the title, ignoring case.
+pub fn library_games(
+    library: &LibrarySnapshot,
+    user: &UserData,
+    achievements: &AchievementIndex,
+    filter: &LibraryFilter,
+    index: &CategoryIndex,
+) -> Vec<Arc<GameInfo>> {
+    let words: Vec<String> = filter
+        .query
+        .split_whitespace()
+        .map(str::to_lowercase)
+        .collect();
+    let mut games: Vec<Arc<GameInfo>> = library
+        .games
+        .iter()
+        .filter(|g| {
+            let key = g.id().key();
+            let hidden = user.hidden.contains(&key);
+            let shown = match filter.show {
+                Show::All => !hidden,
+                Show::Favourites => !hidden && user.favourites.contains(&key),
+                Show::Achievements => {
+                    !hidden && achievements.games.get(&key).is_some_and(|s| s.total > 0)
+                }
+                Show::Store(runner) => !hidden && g.runner() == runner,
+                Show::Hidden => hidden && !library.hidden_locked,
+            };
+            shown
+                && filter.status.keeps(g)
+                && filter
+                    .category
+                    .as_ref()
+                    .is_none_or(|c| irori_ui::categories::in_entry(c, g, library, user, index))
+                && filter
+                    .system
+                    .as_deref()
+                    .is_none_or(|s| g.system.as_deref() == Some(s))
+                && {
+                    let title = g.title.to_lowercase();
+                    words.iter().all(|w| title.contains(w.as_str()))
+                }
+        })
+        .cloned()
+        .collect();
+    let played = |g: &GameInfo| user.playtime.get(&g.id().key());
+    let by_title = |a: &Arc<GameInfo>, b: &Arc<GameInfo>| sort_key(a).cmp(&sort_key(b));
+    match filter.sort {
+        Sort::Title => games.sort_by(by_title),
+        Sort::RecentlyPlayed => games.sort_by(|a, b| {
+            let last = |g: &GameInfo| played(g).and_then(|p| p.last_played.clone());
+            last(b).cmp(&last(a)).then_with(|| by_title(a, b))
+        }),
+        Sort::MostPlayed => games.sort_by_key(|g| {
+            (
+                Reverse(played(g).map_or(0, |p| p.total_minutes)),
+                sort_key(g),
+            )
+        }),
+        Sort::RecentlyAdded => games.sort_by(|a, b| {
+            date_added(b, user)
+                .cmp(&date_added(a, user))
+                .then_with(|| by_title(a, b))
+        }),
+        Sort::RecentActivity => games.sort_by_cached_key(|g| {
+            let activity = irori_services::recent_activity(
+                g.last_activity.as_deref(),
+                played(g).and_then(|p| p.last_played.as_deref()),
+                g.date_added.as_deref(),
+            );
+            (Reverse(activity), sort_key(g))
+        }),
+    }
+    games
+}
+
+pub fn sort_key(game: &GameInfo) -> String {
+    if game.sort_title.is_empty() {
+        game.title.to_lowercase()
+    } else {
+        game.sort_title.to_lowercase()
+    }
+}
+
+// ---- game page ----------------------------------------------------------
+
+/// What the game page needs to know about a game's current state.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GameState {
+    pub installed: bool,
+    pub installable: bool,
+    pub playing: bool,
+    /// Current operation, if any (installing, launching, verifying…).
+    pub busy: Option<StatusKind>,
+    /// Queued or downloading in the download queue.
+    pub in_queue: bool,
+    pub has_update: bool,
+    pub favourite: bool,
+    pub hidden: bool,
+    /// First-launch prefix/store preparation or PE-matched bundled redists are
+    /// pending for this game (pre-computed off the UI thread).
+    pub needs_prepare: bool,
+    /// Another launcher (Steam) installs and removes it.
+    pub external: bool,
+    /// A copy of the game streams in the cloud.
+    pub cloud: bool,
+    /// Some copy of the game, this one included, is installed or can be
+    /// installed here.
+    pub local_copy: bool,
+    /// Irori may not use the network now.
+    pub offline: bool,
+    /// Read-only source (PlayStation Network): no install, launch, or game settings.
+    pub read_only: bool,
+}
+
+/// A command that runs through the backend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameAction {
+    Play,
+    /// Prepare the prefix and store prerequisites without opening the game.
+    Prepare,
+    /// Play with verbose Wine/Proton logs for this session, showing the log.
+    PlayWithLog,
+    Stop,
+    /// Bring the running game's window to the front.
+    BackToGame,
+    /// Stop the launch being prepared; the game doesn't start.
+    CancelLaunch,
+    Install,
+    /// Open the game's cloud stream in the browser.
+    PlayInCloud,
+    CancelDownload,
+    Update,
+    Uninstall,
+}
+
+impl GameAction {
+    /// Translated label.
+    pub fn label(self) -> SharedString {
+        t(match self {
+            GameAction::Play => "bigpicture.action.play",
+            GameAction::Prepare => "bigpicture.action.prepare",
+            GameAction::PlayWithLog => "bigpicture.action.play_with_log",
+            GameAction::Stop => "bigpicture.action.stop",
+            GameAction::BackToGame => "bigpicture.action.back_to_game",
+            GameAction::CancelLaunch => "bigpicture.action.cancel_launch",
+            GameAction::Install => "bigpicture.action.install",
+            GameAction::PlayInCloud => "bigpicture.action.play_in_cloud",
+            GameAction::CancelDownload => "bigpicture.action.cancel_download",
+            GameAction::Update => "bigpicture.action.update",
+            GameAction::Uninstall => "bigpicture.action.uninstall",
+        })
+    }
+
+    pub fn icon(self) -> IconName {
+        match self {
+            GameAction::Play => IconName::Play,
+            GameAction::Prepare => IconName::Wrench,
+            GameAction::PlayWithLog => IconName::ScrollText,
+            GameAction::Stop => IconName::CircleStop,
+            GameAction::BackToGame => IconName::AppWindow,
+            GameAction::CancelLaunch => IconName::X,
+            GameAction::Install => IconName::Download,
+            GameAction::PlayInCloud => IconName::ExternalLink,
+            GameAction::CancelDownload => IconName::X,
+            GameAction::Update => IconName::CircleArrowUp,
+            GameAction::Uninstall => IconName::Trash,
+        }
+    }
+}
+
+/// The game's main command: Stop while it runs, Cancel launch while its
+/// launch is prepared, else Play, Cancel download while it downloads, else
+/// Play in the cloud when it streams and no copy runs here, else Install.
+pub fn main_action(state: GameState) -> GameAction {
+    if state.playing {
+        GameAction::Stop
+    } else if state.busy == Some(StatusKind::Launching) {
+        GameAction::CancelLaunch
+    } else if state.installed {
+        GameAction::Play
+    } else if state.in_queue {
+        GameAction::CancelDownload
+    } else if state.cloud && !state.local_copy && state.busy.is_none() {
+        GameAction::PlayInCloud
+    } else {
+        GameAction::Install
+    }
+}
+
+/// A row of the game page's action list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageRow {
+    Action(GameAction),
+    /// Start from the save state at this place in the list, newest first.
+    Continue(usize),
+    /// ‹ Windows › — the platform Install picks, for games with several.
+    Platform,
+    /// ‹ Playing › — inline play status cycler (synced with `irori_ui::play_status`).
+    PlayStatus,
+    /// Opens Performance Studio directly scoped to this game.
+    Performance,
+    /// 1-click Mods toggle (`On`/`Off`) or profile cycler (`‹ Profile ›` / `Off`),
+    /// expandable with Confirm to toggle individual mods inline.
+    Mods,
+    /// Individual installed mod sub-row (index into `PageExtras::mods.items`)
+    /// shown directly under `Mods` when expanded.
+    ModItem(usize),
+    Favourite,
+    /// Show the game's log beside the rows, in place of its details.
+    Log,
+    /// Under Show log while the log shows: only its errors and warnings.
+    LogErrors,
+    /// Under Show log while the log shows: keep the lines with some text.
+    LogFilter,
+    Hidden,
+}
+
+impl PageRow {
+    /// Whether Left and Right change the row's value.
+    pub fn has_value(self) -> bool {
+        matches!(
+            self,
+            PageRow::Platform
+                | PageRow::PlayStatus
+                | PageRow::Mods
+                | PageRow::ModItem(_)
+                | PageRow::Favourite
+                | PageRow::Log
+                | PageRow::LogErrors
+                | PageRow::Hidden
+        )
+    }
+}
+
+/// Info tabs shown beside the game page's action list, switched with the
+/// shoulder buttons (`LB`/`RB`) when the game log isn't showing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum PagePaneTab {
+    #[default]
+    Overview,
+    Achievements,
+    Compatibility,
+    Details,
+}
+
+impl PagePaneTab {
+    pub const ALL: [PagePaneTab; 4] = [
+        PagePaneTab::Overview,
+        PagePaneTab::Achievements,
+        PagePaneTab::Compatibility,
+        PagePaneTab::Details,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            PagePaneTab::Overview => "bp-pane-overview",
+            PagePaneTab::Achievements => "bp-pane-achievements",
+            PagePaneTab::Compatibility => "bp-pane-compatibility",
+            PagePaneTab::Details => "bp-pane-details",
+        }
+    }
+
+    /// Move `step` tabs forward (`1`) or back (`-1`), wrapping around [`Self::ALL`].
+    pub fn step(self, step: isize) -> Self {
+        let len = Self::ALL.len() as isize;
+        let ix = Self::ALL.iter().position(|t| *t == self).unwrap_or(0) as isize;
+        let next = (ix + step).rem_euclid(len) as usize;
+        Self::ALL.get(next).copied().unwrap_or(Self::Overview)
+    }
+}
+
+/// The game page's rows: the main command (with Play, Play with logs),
+/// Update and Cancel download when they apply, the install platform,
+/// Favourite, Game settings, Show log (for installed games, which have run
+/// or can) with the log's filters under it while `log_shown`, then the
+/// "Manage" group (Uninstall, Hidden). An installed game with mods gets a
+/// 1-click Mods toggle before Favourite, with inline per-mod sub-rows while
+/// `mods_expanded`. `platforms` is how many platforms the game installs for;
+/// `states` how many save states Continue lists (one row each, under Play).
+pub fn page_rows(
+    state: GameState,
+    platforms: usize,
+    states: usize,
+    log_shown: bool,
+    mods_count: usize,
+    mods_expanded: bool,
+) -> Vec<PageRow> {
+    if state.read_only {
+        return vec![PageRow::Favourite, PageRow::Hidden];
+    }
+    let main = main_action(state);
+    let mut out = vec![PageRow::Action(main)];
+    if state.playing {
+        out.push(PageRow::Action(GameAction::BackToGame));
+    }
+    if main == GameAction::Play {
+        if state.needs_prepare && !state.external {
+            out.push(PageRow::Action(GameAction::Prepare));
+        }
+        out.push(PageRow::Action(GameAction::PlayWithLog));
+        out.extend((0..states).map(PageRow::Continue));
+    }
+    if state.installed && !state.playing && state.has_update && !state.in_queue {
+        out.push(PageRow::Action(GameAction::Update));
+    }
+    if state.in_queue && main != GameAction::CancelDownload {
+        out.push(PageRow::Action(GameAction::CancelDownload));
+    }
+    if main == GameAction::Install && platforms > 1 {
+        out.push(PageRow::Platform);
+    }
+    out.push(PageRow::PlayStatus);
+    if state.installed {
+        out.push(PageRow::Performance);
+    }
+    if mods_count > 0 && state.installed && !state.playing {
+        out.push(PageRow::Mods);
+        if mods_expanded {
+            out.extend((0..mods_count).map(PageRow::ModItem));
+        }
+    }
+    out.push(PageRow::Favourite);
+    if state.installed || state.playing {
+        out.push(PageRow::Log);
+        if log_shown {
+            out.extend([PageRow::LogErrors, PageRow::LogFilter]);
+        }
+    }
+    if state.installed && !state.playing && !state.external {
+        out.push(PageRow::Action(GameAction::Uninstall));
+    }
+    out.push(PageRow::Hidden);
+    out
+}
+
+/// Whether `action` can run now, and if not, why (translated).
+pub fn disabled_reason(action: GameAction, state: GameState) -> Option<SharedString> {
+    let busy = state
+        .busy
+        .filter(|k| *k != StatusKind::Queued && *k != StatusKind::Playing);
+    match action {
+        GameAction::Play
+        | GameAction::Prepare
+        | GameAction::PlayWithLog
+        | GameAction::Update
+        | GameAction::Uninstall
+            if busy.is_some() =>
+        {
+            Some(t("bigpicture.action.busy"))
+        }
+        GameAction::Install if !state.installable => Some(t("bigpicture.action.not_installable")),
+        GameAction::PlayInCloud if state.offline => Some(t("bigpicture.action.offline")),
+        _ => None,
+    }
+}
+
+// ---- covers -------------------------------------------------------------
+
+/// Whether a click acts: a click on a cover opens its game page at once,
+/// so the second click of a double click lands on the page that opened and
+/// must not run the row under the pointer (Play, Uninstall).
+pub fn click_acts(click_count: usize) -> bool {
+    click_count <= 1
+}
+
+/// The command a cover runs without opening the game's page (its button
+/// under the mouse, and Alt): Resume (BackToGame) while running, or Play /
+/// Install when it can run now. Stop and busy operations stay on the page.
+pub fn cover_action(state: GameState) -> Option<GameAction> {
+    if state.read_only {
+        return None;
+    }
+    if state.playing {
+        return Some(GameAction::BackToGame);
+    }
+    let main = main_action(state);
+    (matches!(main, GameAction::Play | GameAction::Install)
+        && disabled_reason(main, state).is_none())
+    .then_some(main)
+}
+
+/// Platforms the game installs for, in the order the platform row cycles.
+pub fn install_platforms(game: &GameInfo) -> Vec<InstallPlatform> {
+    game.platforms
+        .iter()
+        .copied()
+        .filter(|p| *p != InstallPlatform::Browser)
+        .collect()
+}
+
+// ---- quick menu ---------------------------------------------------------
+
+/// Entries of the quick menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuItem {
+    /// Opens the sources whose games may be missing; listed only while there
+    /// are some.
+    Sources,
+    PauseDownloads,
+    ResumeDownloads,
+    /// Switches the sound output (Left and Right too); its label names the
+    /// output in use, which the view knows.
+    SoundOutput,
+    /// Cycles Big Picture's interface size; `None` = Auto, `Some(pct)` = manual percent.
+    InterfaceSize(Option<u32>),
+    /// Cycles Home's layout; carries the current one.
+    Layout(HomeLayout),
+    /// Cycles the layout of a system's games; carries the current one.
+    SystemLayout(SystemListLayout),
+    /// Cycles the navigation sounds; carries the current choice.
+    Sounds(NavSounds),
+    /// Switches Irori's screenshots between PNG and WebP; carries whether
+    /// they are PNG now.
+    ScreenshotsPng(bool),
+    /// Opens the theme editor.
+    Themes,
+    ToggleFullscreen,
+    /// Leave Big Picture and open the "Set up emulation" guide.
+    SetUpEmulation,
+    ExitBigPicture,
+    QuitIrori,
+    /// Powers off, restarts, sleeps or logs out, after asking.
+    Power(PowerAction),
+    /// Opens the power mode chooser; carries the mode in use, when known.
+    PowerMode(Option<PowerMode>),
+}
+
+impl MenuItem {
+    /// Translated entry label.
+    pub fn label(self) -> SharedString {
+        match self {
+            MenuItem::InterfaceSize(Some(pct)) => t_args(
+                "bigpicture.menu.interface_size",
+                &[("percent", &pct.to_string())],
+            ),
+            MenuItem::InterfaceSize(None) => t("bigpicture.menu.interface_size_auto"),
+            MenuItem::Sounds(sounds) => t_args(
+                "bigpicture.menu.sounds",
+                &[("sounds", sounds_label(sounds).as_str())],
+            ),
+            MenuItem::ScreenshotsPng(png) => t_args(
+                "bigpicture.menu.screenshots",
+                &[("format", if png { "PNG" } else { "WebP" })],
+            ),
+            MenuItem::Layout(layout) => t_args(
+                "bigpicture.menu.layout",
+                &[("layout", layout.label().as_str())],
+            ),
+            MenuItem::SystemLayout(layout) => t_args(
+                "bigpicture.menu.system_layout",
+                &[("layout", layout.label().as_str())],
+            ),
+            MenuItem::PowerMode(Some(mode)) => t_args(
+                "bigpicture.menu.power_mode",
+                &[("mode", power_mode_label(mode).as_str())],
+            ),
+            MenuItem::PowerMode(None) => t("bigpicture.menu.power_mode_choose"),
+            MenuItem::Themes => t("bigpicture.menu.themes"),
+            MenuItem::Sources => t("bigpicture.sources.title"),
+            MenuItem::SoundOutput => t("bigpicture.overlay.output"),
+            MenuItem::PauseDownloads => t("bigpicture.menu.pause_downloads"),
+            MenuItem::ResumeDownloads => t("bigpicture.menu.resume_downloads"),
+            MenuItem::ToggleFullscreen => t("bigpicture.menu.toggle_fullscreen"),
+            MenuItem::SetUpEmulation => t("bigpicture.menu.set_up_emulation"),
+            MenuItem::ExitBigPicture => t("bigpicture.exit"),
+            MenuItem::QuitIrori => t("bigpicture.menu.quit"),
+            MenuItem::Power(action) => t(power_label(action)),
+        }
+    }
+
+    pub fn icon(self) -> IconName {
+        match self {
+            MenuItem::Sources => IconName::TriangleAlert,
+            MenuItem::PauseDownloads => IconName::CircleStop,
+            MenuItem::ResumeDownloads => IconName::Play,
+            MenuItem::SoundOutput => IconName::Volume2,
+            MenuItem::PowerMode(_) => IconName::Gauge,
+            MenuItem::InterfaceSize(_) => IconName::ZoomIn,
+            MenuItem::Layout(_) => IconName::LayoutDashboard,
+            MenuItem::SystemLayout(layout) => layout.icon(),
+            MenuItem::Sounds(_) => IconName::Music,
+            MenuItem::ScreenshotsPng(_) => IconName::Image,
+            MenuItem::Themes => IconName::Palette,
+            MenuItem::ToggleFullscreen => IconName::Maximize,
+            MenuItem::SetUpEmulation => IconName::Joystick,
+            MenuItem::ExitBigPicture => IconName::LogOut,
+            MenuItem::QuitIrori => IconName::Power,
+            MenuItem::Power(PowerAction::PowerOff) => IconName::PowerOff,
+            MenuItem::Power(PowerAction::Restart) => IconName::RotateCcw,
+            MenuItem::Power(PowerAction::Sleep) => IconName::Moon,
+            MenuItem::Power(PowerAction::LogOut) => IconName::DoorOpen,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            MenuItem::Sources => "bp-menu-sources",
+            MenuItem::PauseDownloads => "bp-menu-pause",
+            MenuItem::ResumeDownloads => "bp-menu-resume",
+            MenuItem::SoundOutput => "bp-menu-sound-output",
+            MenuItem::PowerMode(_) => "bp-menu-power-mode",
+            MenuItem::InterfaceSize(_) => "bp-menu-size",
+            MenuItem::Layout(_) => "bp-menu-layout",
+            MenuItem::SystemLayout(_) => "bp-menu-system-layout",
+            MenuItem::Sounds(_) => "bp-menu-sounds",
+            MenuItem::ScreenshotsPng(_) => "bp-menu-screenshots",
+            MenuItem::Themes => "bp-menu-themes",
+            MenuItem::ToggleFullscreen => "bp-menu-fullscreen",
+            MenuItem::SetUpEmulation => "bp-menu-emulation",
+            MenuItem::ExitBigPicture => "bp-menu-exit",
+            MenuItem::QuitIrori => "bp-menu-quit",
+            MenuItem::Power(PowerAction::PowerOff) => "bp-menu-power-off",
+            MenuItem::Power(PowerAction::Restart) => "bp-menu-restart",
+            MenuItem::Power(PowerAction::Sleep) => "bp-menu-sleep",
+            MenuItem::Power(PowerAction::LogOut) => "bp-menu-log-out",
+        }
+    }
+}
+
+/// The catalog key naming a power action, on its menu entry and its
+/// confirmation's button.
+pub fn power_label(action: PowerAction) -> &'static str {
+    match action {
+        PowerAction::PowerOff => "bigpicture.menu.power_off",
+        PowerAction::Restart => "bigpicture.menu.restart",
+        PowerAction::Sleep => "bigpicture.menu.sleep",
+        PowerAction::LogOut => "bigpicture.menu.log_out",
+    }
+}
+
+/// The name of a power mode, in the quick menu and its chooser.
+pub fn power_mode_label(mode: PowerMode) -> SharedString {
+    t(match mode {
+        PowerMode::PowerSaver => "bigpicture.power_mode.power_saver",
+        PowerMode::Balanced => "bigpicture.power_mode.balanced",
+        PowerMode::Performance => "bigpicture.power_mode.performance",
+    })
+}
+
+/// The name of a navigation sounds choice.
+pub fn sounds_label(sounds: NavSounds) -> SharedString {
+    t(match sounds {
+        NavSounds::Off => "bigpicture.sounds.off",
+        NavSounds::Soft => "bigpicture.sounds.soft",
+        NavSounds::Classic => "bigpicture.sounds.classic",
+    })
+}
+
+/// The navigation sounds after `current`: off, soft, classic, off.
+#[cfg(test)]
+pub fn next_sounds(current: NavSounds) -> NavSounds {
+    step_sounds(current, 1)
+}
+
+/// Step navigation sounds by `step` (`-1` Left, `+1` Right), wrapping cleanly.
+pub fn step_sounds(current: NavSounds, step: isize) -> NavSounds {
+    const ALL: [NavSounds; 3] = [NavSounds::Off, NavSounds::Soft, NavSounds::Classic];
+    crate::row_helpers::cycle_slice(&ALL, current, step)
+}
+
+/// Quick menu entries given the download queue state, the interface size
+/// in percent, Home and Systems layouts, navigation sounds and whether
+/// screenshots are PNG.
+///
+/// Sounds and screenshot format share a tuple, as do power modes and power
+/// actions, to stay within clippy's argument limit. The power mode entry appears only when the
+/// system offers modes, after Sound output; the power actions the system
+/// allows come last, after leaving Big Picture and quitting Irori.
+pub fn menu_items(
+    has_downloads: bool,
+    paused: bool,
+    scale: Option<u32>,
+    layout: HomeLayout,
+    system_layout: SystemListLayout,
+    (sounds, screenshots_png): (NavSounds, bool),
+    (power_modes, power): (Option<&PowerModes>, &[PowerAction]),
+) -> Vec<MenuItem> {
+    menu_items_in(
+        has_downloads,
+        paused,
+        scale,
+        layout,
+        system_layout,
+        (sounds, screenshots_png),
+        (power_modes, power),
+        irori_core::platform::in_standalone_session(),
+    )
+}
+
+/// [`menu_items`] with an explicit `standalone_session` flag (for tests).
+///
+/// In a standalone session, `ToggleFullscreen` is omitted (the window owns
+/// the entire display) and one-click `QuitIrori` is omitted when `LogOut`
+/// is offered so closing the session always passes through confirmation and
+/// running-game save sync.
+#[allow(clippy::too_many_arguments, reason = "mirrors menu_items")]
+pub fn menu_items_in(
+    has_downloads: bool,
+    paused: bool,
+    scale: Option<u32>,
+    layout: HomeLayout,
+    system_layout: SystemListLayout,
+    (sounds, screenshots_png): (NavSounds, bool),
+    (power_modes, power): (Option<&PowerModes>, &[PowerAction]),
+    standalone_session: bool,
+) -> Vec<MenuItem> {
+    let mut out = Vec::with_capacity(12 + power.len());
+    if has_downloads {
+        out.push(if paused {
+            MenuItem::ResumeDownloads
+        } else {
+            MenuItem::PauseDownloads
+        });
+    }
+    out.extend([
+        MenuItem::InterfaceSize(scale),
+        MenuItem::Layout(layout),
+        MenuItem::SystemLayout(system_layout),
+        MenuItem::Themes,
+        MenuItem::Sounds(sounds),
+        MenuItem::ScreenshotsPng(screenshots_png),
+    ]);
+    if !standalone_session {
+        out.push(MenuItem::ToggleFullscreen);
+    }
+    out.push(MenuItem::SoundOutput);
+    out.extend(power_modes.map(|modes| MenuItem::PowerMode(modes.active)));
+    out.extend([MenuItem::SetUpEmulation, MenuItem::ExitBigPicture]);
+    if !standalone_session || !power.contains(&PowerAction::LogOut) {
+        out.push(MenuItem::QuitIrori);
+    }
+    out.extend(power.iter().copied().map(MenuItem::Power));
+    out
+}
+
+/// All offered interface sizes: `None` (Auto) followed by [`BIG_PICTURE_SCALES`].
+pub fn scale_slots() -> [Option<u32>; 6] {
+    [
+        None,
+        Some(BIG_PICTURE_SCALES[0]),
+        Some(BIG_PICTURE_SCALES[1]),
+        Some(BIG_PICTURE_SCALES[2]),
+        Some(BIG_PICTURE_SCALES[3]),
+        Some(BIG_PICTURE_SCALES[4]),
+    ]
+}
+
+/// The interface size after `current` (`Auto`, `100`, …, `200`), wrapping
+/// back to `Auto`.
+#[cfg(test)]
+pub fn next_scale(current: Option<u32>) -> Option<u32> {
+    match current {
+        None => Some(BIG_PICTURE_SCALES[0]),
+        Some(pct) => BIG_PICTURE_SCALES.iter().copied().find(|s| *s > pct),
+    }
+}
+
+/// Step the interface size (`Auto`, `100`, …, `200`) by `step` (`-1` Left to
+/// decrease, `+1` Right to increase), clamping cleanly at `Auto` and `200`.
+pub fn step_scale(current: Option<u32>, step: isize) -> Option<u32> {
+    let slots = scale_slots();
+    let ix = match current {
+        None => 0,
+        Some(pct) => slots
+            .iter()
+            .position(|s| s.is_some_and(|v| v >= pct))
+            .unwrap_or(slots.len().saturating_sub(1)),
+    };
+    let target = (ix as isize + step).clamp(0, slots.len().saturating_sub(1) as isize);
+    slots.get(target as usize).copied().flatten()
+}
+
+/// Platform to install when the user picks no options (see
+/// [`GameInfo::default_platform`]).
+pub fn default_platform(game: &GameInfo) -> InstallPlatform {
+    game.default_platform()
+}
+
+/// Install request with default options (see
+/// [`InstallRequest::with_defaults`]).
+pub fn default_install_request(
+    info: &InstallInfo,
+    install_dir: &Path,
+    platform: InstallPlatform,
+) -> InstallRequest {
+    InstallRequest::with_defaults(info, install_dir, platform)
+}
+
+#[cfg(test)]
+mod tests;

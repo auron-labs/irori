@@ -9,7 +9,7 @@ Use this skill whenever refactoring a growing `.rs` file (above roughly 600 to 8
 
 ## Core rules
 
-- Prefer the Rust 2018+ sibling facade layout: keep `crates/<crate>/src/<name>.rs` as a thin entry point and place focused child modules inside `crates/<crate>/src/<name>/*.rs` (as done in `crates/core/src/settings.rs` + `crates/core/src/settings/`, `crates/feature-settings/src/form.rs` + `crates/feature-settings/src/form/`, `crates/feature-library/src/view.rs` + `crates/feature-library/src/view/`, and `crates/feature-settings/src/hud/panel.rs` + `crates/feature-settings/src/hud/panel/`).
+- Prefer the Rust 2018+ sibling facade layout: keep `crates/<crate>/src/<name>.rs` as a thin entry point and place focused child modules inside `crates/<crate>/src/<name>/*.rs` (as done in `crates/core/src/settings.rs` + `crates/core/src/settings/`, `crates/feature-settings/src/form.rs` + `crates/feature-settings/src/form/`, `crates/feature-library/src/view.rs` + `crates/feature-library/src/view/`, and `crates/feature-hud/src/hud/panel.rs` + `crates/feature-hud/src/hud/panel/`).
 - Avoid deleting `<name>.rs` to create `<name>/mod.rs` unless the folder already uses `mod.rs` (such as `crates/feature-settings/src/registry/mod.rs` or `crates/extras/src/discounts/mod.rs`). Preserving `<name>.rs` keeps git blame intact and keeps existing documentation paths valid.
 - Preserve the exact `pub` and `pub(crate)` surface re-exported by `<name>.rs` so callers in sibling modules and downstream crates require zero edits.
 - Use `pub(super)` (or `pub(crate)` only when needed outside `<name>/`) for helpers and fields shared across `<name>/*.rs`.
@@ -47,10 +47,10 @@ Apply these guardrails whenever simplifying existing functions or cleaning up co
 
 <example>
 <input>
-Task: Split a 1,900-line GPUI panel `crates/feature-settings/src/hud/panel.rs` into cohesive submodules without changing callers in `crates/feature-settings/src/hud/mod.rs` or `crates/feature-settings/src/view.rs`.
+Task: Split a 1,900-line GPUI panel `crates/feature-hud/src/hud/panel.rs` into cohesive submodules without changing callers in `crates/feature-hud/src/hud/mod.rs` or `crates/feature-settings/src/view.rs`.
 </input>
 <output>
-1. Keep `crates/feature-settings/src/hud/panel.rs` as the entry facade declaring:
+1. Keep `crates/feature-hud/src/hud/panel.rs` as the entry facade declaring:
    ```rust
    mod helpers;
    mod labels;

@@ -6,11 +6,11 @@
 use gpui_kit::{Context, Window};
 
 use super::BigPictureView;
-use crate::gamepad::GamepadInput;
 use crate::layout::home::Dir;
 use crate::layout::systems::{TriggerAction, YAction};
 use crate::model::{Sort, cycle};
 use crate::systems::{self, Kind, SystemChip};
+use irori_ui::gamepad::GamepadInput;
 
 impl BigPictureView {
     pub(in crate::view) fn systems_input(

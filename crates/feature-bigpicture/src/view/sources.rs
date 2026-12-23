@@ -22,8 +22,8 @@ use irori_ui::source_problems::{
 use irori_ui::{hooks, models};
 
 use super::{BigPictureView, Colors, Overlay};
-use crate::gamepad::GamepadInput;
 use crate::layout::Metrics;
+use irori_ui::gamepad::GamepadInput;
 
 pub(super) struct SourcesState {
     pub problems: Entity<SourceProblems>,

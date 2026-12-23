@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use gpui_kit::{Image, ImageFormat};
-use once_cell::sync::Lazy;
 use parking_lot::Mutex;
+use std::sync::LazyLock as Lazy;
 
 macro_rules! art {
     ($($id:literal),* $(,)?) => {

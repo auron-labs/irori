@@ -14,12 +14,12 @@ use irori_ui::i18n::{t, t_args};
 use irori_ui::models;
 
 use super::BigPictureView;
-use crate::gamepad::{self, GamepadInput};
 use crate::layout::Metrics;
 use crate::systems::Entry;
 use crate::text;
 use crate::view::Colors;
 use crate::view::chrome::glyph;
+use irori_ui::gamepad::{self, GamepadInput};
 
 /// "24 games".
 pub(super) fn count_label(n: usize) -> SharedString {

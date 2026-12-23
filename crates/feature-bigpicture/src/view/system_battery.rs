@@ -8,7 +8,8 @@ use irori_services::{BatteryState, SystemBattery};
 use irori_ui::i18n::t_args;
 
 use super::BigPictureView;
-use crate::gamepad::{Battery, BatteryExt as _};
+use irori_ui::gamepad::Battery;
+use irori_ui_bigpicture::gamepad_ext::BatteryExt as _;
 
 /// What the header shows of the computer's battery.
 #[derive(Debug, Clone, PartialEq)]

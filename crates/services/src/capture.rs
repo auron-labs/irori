@@ -8,10 +8,51 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
-use irori_core::{GameId, Notice, NoticeLevel, async_trait};
+use chrono::NaiveDateTime;
+use irori_core::{GameId, Notice, NoticeLevel, ReplaySettings, async_trait};
 pub use irori_platform::capture::*;
 
 use crate::Backend;
+
+/// Where clips go: the chosen folder, else `Videos/Irori`.
+pub fn clips_root(settings: &ReplaySettings) -> PathBuf {
+    let chosen = settings.folder.trim();
+    if !chosen.is_empty() {
+        return irori_core::paths::expand_home(chosen);
+    }
+    let home = dirs::home_dir().unwrap_or_else(std::env::temp_dir);
+    dirs::video_dir()
+        .unwrap_or_else(|| home.join("Videos"))
+        .join("Irori")
+}
+
+/// The folder of one game's clips.
+pub fn game_folder(root: &Path, title: &str) -> PathBuf {
+    root.join(irori_core::paths::sanitize(title.trim()))
+}
+
+/// The file name of a clip of `title` saved at local time `at`, which the
+/// album reads the time back from.
+pub fn clip_name(title: &str, at: NaiveDateTime, ext: &str) -> String {
+    let title = irori_core::paths::sanitize(title.trim());
+    format!("{title} {}.{ext}", at.format("%Y-%m-%d %H-%M-%S"))
+}
+
+/// `name` in `dir`, numbered when a file of that name is already there.
+pub fn free_path(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
+    for n in 2u64.. {
+        let candidate = dir.join(format!("{stem} ({n}).{ext}"));
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+    first
+}
 
 /// This computer's screen, saved to the desktop's screenshot folder.
 pub(crate) struct ThisSystem;
@@ -28,8 +69,8 @@ impl Capturer for ThisSystem {
 }
 
 /// The name Irori gives a screenshot of `title` taken at `at`.
-pub fn screenshot_name(title: &str, at: chrono::NaiveDateTime) -> String {
-    crate::replay::clip_name(title, at, "png")
+pub fn screenshot_name(title: &str, at: NaiveDateTime) -> String {
+    clip_name(title, at, "png")
 }
 
 /// A moment marked in game: the journal note waiting for words and the
@@ -73,10 +114,10 @@ impl Backend {
         let _one_at_a_time = self.capture_lock.lock().await;
         let capturer = self.capturer.read().clone();
         let folder = capturer.folder();
-        let target = crate::replay::free_path(&folder, &screenshot_name(title, at));
+        let target = free_path(&folder, &screenshot_name(title, at));
         let picture = capturer.capture(&target).await?;
         let webp = (!self.settings.app().screenshots_png)
-            .then(|| folder.join(crate::replay::clip_name(title, at, "webp")));
+            .then(|| folder.join(clip_name(title, at, "webp")));
         self.spawn_blocking(move || save(picture, &target, webp.as_deref()))
             .await
             .context("Could not save the screenshot")?

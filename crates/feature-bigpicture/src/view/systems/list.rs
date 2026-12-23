@@ -20,13 +20,13 @@ use irori_ui::models;
 
 use super::BigPictureView;
 use super::parts::active_kind;
-use crate::gamepad::GamepadInput;
 use crate::layout::{Metrics, strip_range, strip_start};
 use crate::model::cover_action;
 use crate::text;
 use crate::view::Colors;
 use crate::view::chrome::glyph;
 use crate::view::home::SCROLL_SPRING;
+use irori_ui::gamepad::GamepadInput;
 
 impl BigPictureView {
     fn system_row(

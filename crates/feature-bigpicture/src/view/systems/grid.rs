@@ -12,7 +12,6 @@ use irori_ui::i18n::{t, t_args};
 
 use super::BigPictureView;
 use super::parts::active_kind;
-use crate::gamepad::GamepadInput;
 use crate::layout::systems::{GRID_INSET, RAIL};
 use crate::layout::{GRID_FOCUS_SCALE, Metrics, TILE_GAP, strip_range, strip_start};
 use crate::systems;
@@ -20,6 +19,7 @@ use crate::view::Colors;
 use crate::view::chrome::glyph;
 use crate::view::home::SCROLL_SPRING;
 use crate::view::tile::{Cover, CoverSlot};
+use irori_ui::gamepad::GamepadInput;
 
 impl BigPictureView {
     fn system_chips(&self, c: Colors, m: Metrics, cx: &mut Context<Self>) -> AnyElement {

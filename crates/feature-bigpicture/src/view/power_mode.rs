@@ -14,9 +14,9 @@ use irori_ui::i18n::{t, t_args};
 use irori_ui::motion::fade_in;
 
 use super::{BigPictureView, Colors, Overlay};
-use crate::gamepad::GamepadInput;
 use crate::layout::Metrics;
 use crate::model::power_mode_label;
+use irori_ui::gamepad::GamepadInput;
 
 fn power_mode_icon(mode: PowerMode) -> IconName {
     match mode {

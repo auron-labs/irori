@@ -9,10 +9,8 @@ Directory names and Cargo package names differ; always pass the package name to 
 | Directory | Package | Role |
 | --- | --- | --- |
 | `crates/core` | `irori-core` | Domain types, settings schema, `Store` trait, events, paths, process/HTTP/JSON utilities, `fs_guard`, record and size helpers the stores share (`store_helpers.rs`) |
+| `crates/helper-ipc` | `irori-helper-ipc` | Bounded stdio framing and helper process supervision |
 | `crates/secrets` | `irori-secrets` | AES-256-GCM encrypted login files keyed in the system keyring |
-| `crates/runtime` | `irori-runtime` | Wine/Proton/CrossOver/GPTK discovery and downloads, prefixes, DXVK/VKD3D, umu, launch environment, Linux bubblewrap and Windows `irori-sandbox` sandboxing (`sandbox.rs`) |
-| `crates/engines` | `irori-engines` | Emulators ("engines"): manifests, discovery, managed versions, RetroArch cores, BIOS index, launch commands, ROM name parsing (`rom_names.rs`) |
-| `crates/scripts` | `irori-scripts` | Lutris install scripts: typed parser, validation, variables, consent plan, confined executor with rollback, `ScriptHost` trait, lutris.net client, Wine build matching |
 | `crates/depot` | `irori-depot` | Parallel chunked download engine with resume, verification, delta updates, archive extraction (`archive.rs`), and `test-server` feature |
 | `crates/epic` | `irori-epic-api` | Epic protocol (port of legendary): auth, library, manifests, cloud saves, launch parameters |
 | `crates/gog` | `irori-gog-api` | GOG protocol (port of gogdl): auth, content system, depots, Linux installers, saves |
@@ -25,28 +23,15 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/xbox` | `irori-xbox-api` | Xbox network: Microsoft OAuth PKCE, Xbox Live user and XSTS tokens, title history, playtime, achievements, friends |
 | `crates/msstore` | `irori-msstore-api` | Microsoft Store and Xbox Live protocol (port of Xodus): device registration, RST2 with XML-DSig, CLEP/SPLicense, SISU/XSTS, display catalog, package plans, content licenses, offline leases, Game Pass, offline PC |
 | `crates/msixvc` | `irori-msixvc` | MSIXVC packages (port of Xodus): XVD and NTFS volume, AES-XTS, hash tree, streaming downloads with resume checkpoints |
-| `crates/recomp` | `irori-recomp-api` | PC recompilations catalog protocol: tolerant `pc-catalog.json` schema, competing-port title grouping, declarative `recomplauncher.json` manifest parser, and release asset matcher (`#![forbid(unsafe_code)]`, zero `irori-core` dep) |
+| `crates/recomp` | `irori-recomp-api` | PC recompilation catalog protocol and release asset matching |
 | `crates/psn` | `irori-psn-api` | PlayStation Network unofficial API client (NPSSO OAuth exchange, token refresh, played titles, playtime, play counts) |
+| `crates/romm` | `irori-romm-api` | RomM 5.0+ device sign-in, ROM library, downloads, firmware, save sync and pushed installs |
 | `crates/gog-galaxy` | `irori-gog-galaxy` | Hosts comet (Galaxy achievements, stats, leaderboards) on `127.0.0.1:9977` for games Irori started |
-| `crates/rtss` | `irori-rtss` | Windows RTSS Performance HUD and FPS limiter service (shared memory, hooks, hardware telemetry, hotkeys, managed installer) |
-| `crates/windows-sandbox` | `irori-windows-sandbox` | Windows restricted-account game sandbox (`irori-sandbox`, scoped DACLs, SID-scoped WFP firewall filters, Win32 Job Objects) |
-| `crates/platform` | `irori-platform` | OS and hardware FFI bridges (audio, displays, screenshots, GPU controls, power, game windows, portals, global shortcuts, process tracking) |
-| `crates/gamepad` | `irori-gamepad` | Headless `gilrs` controller reader (`reader.rs`), Linux `evdev` grab/lazy hotplug (`grab.rs`, `lazy_linux.rs`), Windows XInput background chords (`xinput.rs`), bindings, diagrams, and 60 Hz telemetry |
-| `crates/store-epic` | `irori-epic` | Epic `Store` (`Runner::Legendary`) |
-| `crates/store-gog` | `irori-gog` | GOG `Store` (`Runner::Gog`) |
-| `crates/store-amazon` | `irori-amazon` | Amazon `Store` (`Runner::Nile`) |
-| `crates/store-zoom` | `irori-zoom` | ZOOM Platform `Store`, opt-in through `zoomPlatform` |
-| `crates/store-gamejolt` | `irori-gamejolt` | Game Jolt `Store` (`Runner::GameJolt`), opt-in through `iroriGameJolt` |
-| `crates/store-itch` | `irori-itch` | itch.io `Store` (`Runner::Itch`), opt-in through `iroriItchIo`; handles archives, macOS disk images, silent Windows installers (Inno Setup, NSIS, MSI), and itch app receipts |
-| `crates/store-xbox` | `irori-xbox` | Xbox `Store` (`Runner::Xbox`, Linux), opt-in through `iroriXbox`; Microsoft Store and PC Game Pass installs, decrypted launch view, in-game account service |
-| `crates/store-romm` | `irori-romm` | Self-hosted ROM library, installations and emulator save sync |
-| `crates/store-steam` | `irori-steam` | Steam `Store` (`Runner::Steam`): local library, optional account, client library reader, game watch, in-app login |
-| `crates/store-sideload` | `irori-sideload` | User-added apps (native, Windows, browser) |
 | `crates/launchers` | `irori-launchers-data` | Local data readers for Battle.net (`product.db`), Ubisoft cache/registry, EA manifests, Rockstar registry, and Windows Xbox packages (`.GamingRoot`, `MicrosoftGame.config`, `AppxManifest.xml`, Gaming Services) |
-| `crates/store-launchers` | `irori-launchers` | Battle.net, EA app, Ubisoft Connect, Rockstar, and Windows Xbox app (`Runner::Launchers`) plus optional Xbox account, opt-in through `iroriThirdPartyLaunchers` |
-| `crates/store-emulation` | `irori-emulation` | ROM library (`Runner::Emulation`): scanned folders played via emulators |
-| `crates/store-recomp` | `irori-recomp` | PC recompilations `Store` (`Runner::Recomp`): lazy disk-cached catalog, GitHub release downloads with SHA-256 verification, safe multi-format unpacking, BYOD ROM linking, and save-preserving uninstall |
-| `crates/store-psn` | `irori-psn` | PlayStation Network read-only `Store` (`Runner::Psn`: NPSSO sign-in, played games, playtime, play counts), opt-in through `iroriPsn` |
+| `crates/runtime` | `irori-runtime` | Wine/Proton/CrossOver/GPTK discovery and downloads, prefixes, DXVK/VKD3D, umu, launch environment, Linux bubblewrap and Windows `irori-sandbox` sandboxing (`sandbox.rs`) |
+| `crates/engines` | `irori-engines` | Emulators ("engines"): manifests, discovery, managed versions, RetroArch cores, BIOS index, launch commands, ROM name parsing (`rom_names.rs`) |
+| `crates/extensions` | `irori-extensions` | Declarative packs, safe-mode recovery and the lazy `irori-ext-host` supervisor |
+| `crates/scripts` | `irori-scripts` | Lutris install scripts: typed parser, validation, variables, consent plan, confined executor with rollback, `ScriptHost` trait, lutris.net client, Wine build matching |
 | `crates/mods` | `irori-mods` | Per-game mod manager: storage, load order, overlay or link deployment/undeployment, per-file exclusions, conflicts, profiles, visual config editor, archives, FOMOD, Thunderstore, GameBanana, Nexus Mods |
 | `crates/reshade` | `irori-reshade` | Per-game graphics mods: PE header reader, API detection, ReShade `Compatibility.ini`, ReShade/RenoDX/OptiScaler downloads and journaled installs |
 | `crates/app-update` | `irori-app-update` | Application update checker, Linux terminal package-manager handoff, and staged self-updater (`#![forbid(unsafe_code)]`) |
@@ -57,16 +42,55 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/sync` | `irori-sync` | Multi-device sync transports (folder, WebDAV, rclone) and generic LWW hybrid-clock register primitives (`#![forbid(unsafe_code)]`) |
 | `crates/troubleshoot` | `irori-troubleshoot` | Launch diagnostics, safe PE import reader, Wine/Proton log hints, and fix recommendations (`#![forbid(unsafe_code)]`) |
 | `crates/extras` | `irori-extras` | Shortcuts, PCGamingWiki/HLTB/ProtonDB/anticheat metadata, known fixes, SteamGridDB, IGDB, VNDB, LaunchBox, deals, Heroic/Lutris/Bottles/Faugus/Playnite import planners |
-| `crates/services` | `irori-services` | `#![forbid(unsafe_code)]` `Backend` facade: library, settings, user data, download queue, launching, playtime, sync, backups, Sunshine, storage, PC Mod Store, Lutris script hosting; OS FFI lives in `irori-platform`, `irori-rtss` and `irori-windows-sandbox` |
+| `crates/rtss` | `irori-rtss` | Windows RTSS Performance HUD and FPS limiter service (shared memory, hooks, hardware telemetry, hotkeys, managed installer) |
+| `crates/windows-sandbox` | `irori-windows-sandbox` | Windows restricted-account game sandbox (`irori-sandbox`, scoped DACLs, SID-scoped WFP firewall filters, Win32 Job Objects) |
+| `crates/platform` | `irori-platform` | OS and hardware FFI bridges (audio, displays, screenshots, GPU controls, power, game windows, portals, global shortcuts, process tracking) |
+| `crates/gamepad` | `irori-gamepad` | Headless `gilrs` controller reader (`reader.rs`), Linux `evdev` grab/lazy hotplug (`grab.rs`, `lazy_linux.rs`), Windows XInput background chords (`xinput.rs`), bindings, diagrams, and 60 Hz telemetry |
+| `crates/store-epic` | `irori-epic` | Epic `Store` (`Runner::Legendary`) |
+| `crates/store-gog` | `irori-gog` | GOG `Store` (`Runner::Gog`) |
+| `crates/store-amazon` | `irori-amazon` | Amazon `Store` (`Runner::Nile`) |
+| `crates/store-zoom` | `irori-zoom` | ZOOM Platform `Store`, opt-in through `zoomPlatform` |
+| `crates/store-itch` | `irori-itch` | itch.io `Store` (`Runner::Itch`), opt-in through `iroriItchIo`; handles archives, macOS disk images, silent Windows installers (Inno Setup, NSIS, MSI), and itch app receipts |
+| `crates/store-gamejolt` | `irori-gamejolt` | Game Jolt `Store` (`Runner::GameJolt`), opt-in through `iroriGameJolt` |
+| `crates/store-xbox` | `irori-xbox` | Xbox `Store` (`Runner::Xbox`, Linux), opt-in through `iroriXbox`; Microsoft Store and PC Game Pass installs, decrypted launch view, in-game account service |
+| `crates/store-steam` | `irori-steam` | Steam `Store` (`Runner::Steam`): local library, optional account, client library reader, game watch, in-app login |
+| `crates/store-launchers` | `irori-launchers` | Battle.net, EA app, Ubisoft Connect, Rockstar, and Windows Xbox app (`Runner::Launchers`) plus optional Xbox account, opt-in through `iroriThirdPartyLaunchers` |
+| `crates/store-romm` | `irori-romm` | Self-hosted ROM library, installations and emulator save sync |
+| `crates/store-emulation` | `irori-emulation` | ROM library (`Runner::Emulation`): scanned folders played via emulators |
+| `crates/store-recomp` | `irori-recomp` | PC recompilations `Store` (`Runner::Recomp`): lazy disk-cached catalog, GitHub release downloads with SHA-256 verification, safe multi-format unpacking, BYOD ROM linking, and save-preserving uninstall |
+| `crates/store-psn` | `irori-psn` | PlayStation Network read-only `Store` (`Runner::Psn`: NPSSO sign-in, played games, playtime, play counts), opt-in through `iroriPsn` |
+| `crates/store-sideload` | `irori-sideload` | User-added apps (native, Windows, browser) |
+| `crates/services` | `irori-services` | `Backend` facade: library, settings, download queue, launching, playtime, media and the `extensions` hooks |
+| `crates/services-backups` | `irori-services-backups` | Library backup, save backups and snapshots, prefix backup, Library Sync |
+| `crates/services-mods` | `irori-services-mods` | Per-game mods, mod store and Steam Workshop |
+| `crates/services-discover` | `irori-services-discover` | ITAD deals, Steam news and release feeds |
+| `crates/services-media-tuning` | `irori-services-media-tuning` | OptiScaler, ReShade, RenoDX, RTSS, Sunshine sync and replay capture |
 | `crates/ui-kit` | `irori-ui-kit` | Backend-free GPUI primitives (`gpui-kit` only, zero workspace dependencies): controls, focus zones, motion, style, surface, tooltips; re-exported by `irori-ui` |
-| `crates/ui` | `irori-ui` | GPUI bridge (`state.rs`: `irori_ui::run`), reactive `models`, `gamepad` state/actions/capture bridge, `nav`, `hooks`, `store_ports`, `theme`, desktop/wallpaper palettes, `art` (`ArtStore`, `LruImageCache`), `i18n`, and domain components (re-exports `irori-ui-kit`) |
-| `crates/feature-library` | `irori-library` | Library grid/list/Focus, search, filters, categories, stats, Year in review, sideload dialogs, Lutris script installer |
-| `crates/feature-game` | `irori-game` | Game page and sheets (install, uninstall, logs, cloud saves, import, modify, mods, troubleshoot) |
-| `crates/feature-manage` | `irori-manage` | Downloads, Wine manager, Emulators, accounts and login, stores (Accounts, Deals, News, Recomp, PC Mod Store), onboarding, friends |
-| `crates/feature-settings` | `irori-settings` | App settings, game defaults, per-game overrides, ReShade/RenoDX/OptiScaler/Mods quick panels, logs, system info |
-| `crates/feature-bigpicture` | `irori-bigpicture` | 10-foot Big Picture interface (`view/`, `layout/`), window-level controller input routing (`gamepad/`), and in-game layer-shell/popup overlay (`overlay/`) |
-| `crates/irori` | `irori` | Main desktop binary and shell: startup pipeline (`main.rs`, `--sandbox-helper`), `stores::build` (`stores.rs`), `store_ports/` wiring, optional `store-*` Cargo features (`store-sideload` always on), single-instance IPC, sidebar (`sidebar.rs`), command palette, tray (`tray_hide.rs`), CLI (`cli.rs`) |
+| `crates/ui` | `irori-ui` | GPUI bridge (`irori_ui::run`), models, gamepad, `hooks`, `store_ports`, themes, art, i18n and shared components |
+| `crates/ui-bigpicture` | `irori-ui-bigpicture` | Shared Big Picture themes, layout, model, sounds, keyboard, `hooks` and types |
+| `crates/feature-backups-ui` | `irori-backups-ui` | Save and prefix backup panels and dialogs |
+| `crates/feature-library` | `irori-library` | Library Grid/List/Focus views (`layouts.rs`), filters, hybrid collections, categories, and per-game editing |
+| `crates/feature-import-dialogs` | `irori-import-dialogs` | Add-game, script installer, metadata, art picker and Heroic import dialogs |
+| `crates/feature-stats` | `irori-stats` | Optional Activity hub (`StatsView`), playtime analytics, backlog goals, memories, and Year in Review (`YearReviewView`) |
+| `crates/feature-game` | `irori-game` | Game page (`page/`), Cinema media rail, install/uninstall/import/modify sheets, cloud-save conflict UI, per-game mods and troubleshoot |
+| `crates/feature-manage` | `irori-manage` | Stores & Accounts hub (`stores.rs`), connected accounts, sign-in helper flows, third-party Windows launchers, Steam client library, and Xbox offline play |
+| `crates/feature-downloads` | `irori-downloads` | Unified Downloads queue (`downloads/`), header indicator pill/panel/badge, add-download dialog, and post-download power actions |
+| `crates/feature-onboarding` | `irori-onboarding` | First-run welcome flow (`onboarding/`), Getting started checklist modal/badge, and empty-library found sources |
+| `crates/feature-mods` | `irori-feature-mods` | PC Mod Store and FOMOD installer |
+| `crates/feature-discover` | `irori-discover` | Optional (`feature-discover`, default-on): Deals (`deals/`), News & release calendar (`news/`), and Steam/Xbox Friends dialogs (`friends/`) |
+| `crates/feature-emulators` | `irori-emulators` | Optional (`feature-emulators`, default-on): Emulators manager (`emulators/`), native PC Recompilations tab (`recomps/`), and ScummVM importer (`scummvm_import/`) |
+| `crates/feature-wine` | `irori-wine` | Optional (`feature-wine`, default-on): Wine, Proton, and prefix manager screen (`wine/`) |
+| `crates/feature-settings` | `irori-settings` | App and per-game settings (`registry/`, `form.rs` + `form/`), Overlay shortcuts (`overlay.rs`), Storage, Logs, Backup, Steam Launch Options |
+| `crates/feature-hud` | `irori-hud` | Optional (`feature-hud`, default-on): Split Studio Performance HUD panel (`hud/panel.rs`) for MangoHud, Metal HUD, and RTSS |
+| `crates/feature-graphics-tuning` | `irori-graphics-tuning` | Per-game OptiScaler, ReShade, RenoDX, vkBasalt and Quick Mods panels |
+| `crates/feature-controller` | `irori-controller` | Optional (`feature-controller`, default-on): Controller Hub (`controller_map.rs`, `controllers.rs`), live calibration tester, and Instant Replay settings (`replay.rs`) |
+| `crates/feature-bp-overlay` | `irori-bp-overlay` | Big Picture controller routing, in-game overlay and Quick Access |
+| `crates/feature-bp-tuning` | `irori-bp-tuning` | Big Picture Performance Studio, System Hub and picker |
+| `crates/feature-bp-store` | `irori-bp-store` | Big Picture Mod Store, Media and transfer sheet |
+| `crates/feature-bigpicture` | `irori-bigpicture` | `#![forbid(unsafe_code)]` 10-foot Big Picture shell core (`view/`, intro, home shelves, game page, power menu, and re-entrancy-safe `BpBridge` coordinating mounted satellites) |
+| `crates/irori` | `irori` | Desktop binary and shell: startup, `stores.rs`, `store_ports/`, CLI, tray |
 | `crates/sign-in` | `irori-sign-in` | Standalone store sign-in and store browser window (Wry/Tao) |
+| `crates/ext-host` | `irori-ext-host` | Standalone `#![forbid(unsafe_code)]` QuickJS extension worker binary (length-prefixed JSON-RPC 2.0 over stdio, zero GPUI, lazily spawned on demand) |
 | `crates/session` | `irori-session` | Zero-dependency standalone Linux Wayland gaming session launcher (`kwin_wayland`, `sway`, `gamescope`), packaged as an optional Linux subpackage |
 | `crates/gpui-pre-windows` | `gpui-pre-windows` | Patched GPUI Windows backend via `[patch.crates-io]`, excluded from workspace (Apache-2.0, see `PATCHES.md`) |
 | `crates/gpui-pre-linux` | `gpui-pre-linux` | Patched GPUI Linux backend via `[patch.crates-io]`, excluded from workspace (Apache-2.0, see `PATCHES.md`) |
@@ -79,48 +103,17 @@ Other top-level paths: `assets/` (bundled theme JSONs, Manrope font, `assets/eng
 
 ### Strict crate layering
 
-Never add a dependency pointing upward:
+Never add a dependency pointing upward. [Graph 1 in GRAPHS.md](GRAPHS.md) names every crate and its edges; the tiers are:
 
-```text
-irori-secrets                     (zero internal deps; usable by protocol crates)
-irori-launchers-data              (zero internal deps)
-irori-core                        (zero internal deps)
-  |- irori-depot, irori-extras
-  |- irori-runtime   (core, depot)
-  |- irori-engines   (core, runtime, depot)
-  |- irori-scripts   (core, runtime, depot; no store or UI knowledge)
-  |- irori-mods      (core, depot; no store or UI knowledge)
-  |- irori-reshade   (core, runtime, depot; no store or UI knowledge)
-  |- irori-app-update (core, runtime, depot; update checker, package-manager handoff, self-updater)
-  |- irori-ludusavi  (core, runtime, depot; Ludusavi CLI client, mapping, restore, undo)
-  |- irori-sunshine  (core, runtime; Sunshine/Apollo host detection, TOFU TLS client, sync plan)
-  |- irori-web-downloads (core, runtime, depot; HTTP probing, torrent/magnet parsing, aria2c RPC/discovery)
-  |- irori-file-achievements (core, irori-steam-api; Steam API emulator unlock discovery and parsing)
-  |- irori-sync (core; folder/WebDAV/rclone sync transports and generic LWW register CRDTs)
-  |- irori-gamepad   (core; gilrs controller thread, bindings, grabs)
-  |- irori-troubleshoot (extras; safe PE import reader, log analysis, and launch fix recommendations)
-  |- irori-rtss      (core, runtime, depot; Windows RTSS HUD and frame limiter)
-  |- irori-windows-sandbox (core, secrets; Windows restricted-account sandbox)
-  |- irori-platform  (core, runtime; audio, displays, capture, power, portals, process tracking)
-  |- protocol crates: irori-epic-api, irori-gog-api, irori-amazon-api, irori-itch-api, irori-gamejolt-api,
-  |                   irori-steam-api, irori-retroachievements-api, irori-xbox-api,
-  |                   irori-msstore-api, irori-msixvc, irori-recomp-api, irori-psn-api
-  |                   (never depend directly on irori-core; epic/gog/amazon use depot, gog uses secrets)
-  |- store crates:    irori-epic, irori-gog, irori-amazon, irori-zoom, irori-itch, irori-gamejolt,
-  |                   irori-steam, irori-sideload, irori-xbox, irori-emulation,
-  |                   irori-launchers, irori-recomp, irori-psn
-  `- irori-services   (core, secrets, depot, runtime, extras, engines, scripts, mods, reshade,
-                       irori-steam-api for public achievement schemas; drives stores via DynStore)
-irori-ui-kit      (zero internal deps; gpui-kit only)
-irori-ui          (ui-kit, services, core, runtime, engines)
-feature crates    (ui, services, core; concrete stores only where a screen needs store-specific API)
-irori (binary)    (everything; the only crate naming all stores)
-irori-sign-in     (standalone; linked by irori on macOS/Windows only)
-```
+1. `irori-core`, `irori-secrets`, `irori-helper-ipc` (no workspace deps), then `irori-depot`.
+2. Protocol crates: never depend on `irori-core`, `Paths`, settings, events or UI.
+3. Runtime and domain engines: no store or UI knowledge.
+4. Store adapters, then `irori-services` and its optional `irori-services-{backups,mods,discover,media-tuning}` satellites.
+5. `irori-ui-kit`, `irori-ui`, `irori-ui-bigpicture`, feature crates, then the `irori` binary. `irori-sign-in` and `irori-ext-host` are standalone helpers.
 
 - Protocol crates have zero knowledge of Irori's app state: no direct `irori-core` dependency, no `Paths`, no settings, no events.
 - Store crates adapt protocols into `Store`. Services drive stores strictly through `DynStore = Arc<dyn Store>`.
-- Feature crates stay decoupled from each other (the sole direct link is `irori-settings` reading `irori_bigpicture::gamepad` and `irori_bigpicture::overlay::support` for controller mapping and overlay support tables); the shell routes events (`LibraryEvent`, `GamePageEvent`) and installs cross-feature hooks (`irori_ui::hooks`, `irori_game::install_hooks`).
+- Feature crates stay decoupled from each other; the shell routes events (`LibraryEvent`, `GamePageEvent`) and installs cross-feature hooks (`irori_ui::hooks`).
 
 ## 2. Store protocol boundaries and sustainability policy
 
@@ -178,7 +171,7 @@ Read `crates/core/src/{store,events,paths,settings,process,launch}.rs` before mo
 - Metadata, enrichment, and deals: `Backend::extra_info` and `Backend::wiki_info` layer store pages, Steam links (`steam_link.rs`, `<cache>/steam-links.json`), Steam tags (`steam_tags.rs`, `iroriSteamTagLimit` 5 to 20), Steam reception (`steam_reception.rs`), PCGamingWiki bare facts (`pc_facts`), HowLongToBeat (`hltb`), opt-in IGDB (`igdb.rs`), opt-in VNDB (`vndb.rs`, filtered by content rating and `https://*.vndb.org`), age ratings (`store_facts.rs`), controller support, game modes (`game_mode::lenient`), user metadata overrides (`GameOverrides`), and global field rules (`field_rules.rs`). Store deals and giveaways live in `crates/extras/src/discounts/` (`free.rs`, `ggdeals.rs`, `regions.rs`, `search.rs`) and `crates/services/src/ggdeals.rs`.
 - Achievements (`achievements.rs`, `irori-file-achievements` via `file_achievements.rs`): always read through `Backend::achievements` so totals and monotonic unlock history persist in `state/achievements.json`. Live session watching (`watch_achievements_while_playing`) follows GOG comet events (`Event::AchievementSignal`) or Steam `UserGameStats_*.bin` via `notify`, falling back to periodic polling only when no signal exists. Steam Achievement Sets carry `group`, `achievable`, and `completed_at`. Opt-in `iroriFileAchievements` reads DRM-free Steam-emulator saves (Goldberg, gbe_fork, CODEX, RUNE) using Steam's public schema.
 - Saves, snapshots, backups, and sync:
-  - Ludusavi (`crates/services/src/ludusavi.rs`, `irori-ludusavi` in `crates/ludusavi/src/{restore,undo}.rs`): external `--api` CLI (never bundled), per-prefix redirects via temporary config copies without modifying user Ludusavi config, undo snapshots in `<data>/save-restore-undo/<game>/`, optional in-session interval backups (`iroriLudusaviInterval`).
+  - Ludusavi (`crates/services-backups/src/ludusavi.rs`, `irori-ludusavi` in `crates/ludusavi/src/{restore,undo}.rs`): external `--api` CLI (never bundled), per-prefix redirects via temporary config copies without modifying user Ludusavi config, undo snapshots in `<data>/save-restore-undo/<game>/`, optional in-session interval backups (`iroriLudusaviInterval`).
   - Save snapshots (`save_snapshots.rs`, `iroriSaveSnapshots` default 5, 1 GiB cap): automatic pre-sync backups in `<data>/save-snapshots/` with SHA-256 deduplication.
   - Config/library backups (`backup.rs`, `backup_paths.rs`, `backup_restore.rs`): JSON backups omitting store credentials and `iroriBackups`/`iroriSync`/`iroriSunshine`, with cross-machine path remapping and install reattachment.
   - Multi-device sync (`sync/`): folder, WebDAV, or user's `rclone` remote writing `Irori sync/<device id>.json` with hybrid-clock last-writer-wins registers (`sync/merge.rs`, `playtime_guard`, `iroriSync.playtimeOnly`, `playtime_adjust`) and optional cloud copies (`sync/copies.rs`). New synced user data requires a register and tests in `sync/merge_tests.rs`.
@@ -288,7 +281,7 @@ Key environment variables: `IRORI_HOME` (relocate config/data/cache), `IRORI_LOG
 ### Splitting large modules into submodules
 
 - Split `.rs` files before they grow past roughly 600 to 800 lines instead of letting views, forms, or schemas become monoliths.
-- Prefer the Rust 2018+ sibling facade layout (`<module>.rs` + `<module>/*.rs`) when refactoring an existing file, as used in `crates/core/src/settings.rs` + `crates/core/src/settings/`, `crates/feature-settings/src/form.rs` + `crates/feature-settings/src/form/`, `crates/feature-library/src/view.rs` + `crates/feature-library/src/view/`, and `crates/feature-settings/src/hud/panel.rs` + `crates/feature-settings/src/hud/panel/` (alongside existing directory modules such as `crates/feature-settings/src/registry/mod.rs`, `crates/feature-game/src/page/mod.rs`, and `crates/extras/src/discounts/mod.rs`).
+- Prefer the Rust 2018+ sibling facade layout (`<module>.rs` + `<module>/*.rs`) when refactoring an existing file, as used in `crates/core/src/settings.rs` + `crates/core/src/settings/`, `crates/feature-settings/src/form.rs` + `crates/feature-settings/src/form/`, `crates/feature-library/src/view.rs` + `crates/feature-library/src/view/`, and `crates/feature-hud/src/hud/panel.rs` + `crates/feature-hud/src/hud/panel/` (alongside existing directory modules such as `crates/feature-settings/src/registry/mod.rs`, `crates/feature-game/src/page/mod.rs`, and `crates/extras/src/discounts/mod.rs`).
 - Keep `<module>.rs` thin (module docs, `mod` declarations, `pub` or `pub(crate)` re-exports, and core struct definitions) and move focused concerns into `<module>/{actions,render,sections,helpers,tests}.rs` using `pub(super)` or `pub(crate)` visibility so external crate paths never change.
 - Run `python3 .github/scripts/check_agent_docs.py` whenever splitting, moving, or renaming modules or crates so `docs/`, `docs/GRAPHS.md`, `.agents/skills/`, and the `.github/scripts/large_rs_baseline.json` size ratchet stay synchronized with the source tree (remove a file's baseline entry once a split brings it to 800 lines or fewer).
 

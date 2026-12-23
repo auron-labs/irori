@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use crate::romm_folder::RommFolder;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -22,22 +23,7 @@ use irori_ui::i18n::{t, t_args};
 use irori_ui::models;
 use irori_ui::theme::UiColors;
 
-use crate::romm_folder::RommFolder;
-
-/// Stores with an entry on the Stores Hub, in display order. Steam is
-/// detected on this computer and also supports optional multi-account sign-in.
-pub(crate) const ACCOUNT_STORES: [Runner; 10] = [
-    Runner::Legendary,
-    Runner::Gog,
-    Runner::Nile,
-    Runner::Zoom,
-    Runner::Itch,
-    Runner::GameJolt,
-    Runner::Xbox,
-    Runner::Romm,
-    Runner::Steam,
-    Runner::Psn,
-];
+pub(crate) use irori_ui::store_cards::ACCOUNT_STORES;
 
 /// Fixed width of the left source rail, in rem.
 const RAIL_WIDTH_REM: f32 = 17.5;
@@ -62,8 +48,8 @@ pub use detail::aurelia_login::open_aurelia_login_dialog;
 use importers::{ExternalLauncher, ImporterProbe};
 pub(crate) use model::{
     AccountSection, AccountsHeaderState, SourceSelection, StoreCard, classify_card,
-    connect_steam_one_click, connected_summary_text, set_store_enabled, shorten_home_path,
-    sort_connected_by_priority, store_cards, store_icon,
+    connect_steam_one_click, connected_summary_text, sort_connected_by_priority, store_cards,
+    store_icon,
 };
 
 /// Master-Detail Stores & Accounts hub view.

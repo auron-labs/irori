@@ -71,7 +71,7 @@ Run `cargo clippy --locked -p irori-services --all-targets --profile ci -- -D wa
 ```xml
 <context>
 Read AGENTS.md, DESIGN.md, docs/UI_CONVENTIONS.md, and .agents/skills/irori-gpui-ui/SKILL.md.
-Target files: crates/feature-manage/src/wine/mod.rs and crates/feature-manage/locales/en.json.
+Target files: crates/feature-wine/src/wine/mod.rs and crates/feature-manage/locales/en.json.
 </context>
 
 <task>
@@ -169,7 +169,7 @@ Automated tests verify widget trees without proving visual balance, contrast, or
 
 ### Voice dictation paired with typed symbols
 
-System-wide speech-to-text tools speed up architectural descriptions and PR plain-language summaries, while speech recognizers routinely mangle Rust identifiers. Dictate high-level intent and user flows by voice, then type exact crate names, file paths, and identifiers (`GameSettingsOverrides`, `enviromentOptions`, `irori_ui::run`, `fs_guard::ensure_deletable`). If you bind a desktop push-to-talk shortcut, never use `F24` while testing Irori (`crates/feature-bigpicture/src/gamepad/pointer.rs` synthesizes `F24` to hide the pointer).
+System-wide speech-to-text tools speed up architectural descriptions and PR plain-language summaries, while speech recognizers routinely mangle Rust identifiers. Dictate high-level intent and user flows by voice, then type exact crate names, file paths, and identifiers (`GameSettingsOverrides`, `enviromentOptions`, `irori_ui::run`, `fs_guard::ensure_deletable`). If you bind a desktop push-to-talk shortcut, never use `F24` while testing Irori (`crates/feature-bp-overlay/src/gamepad/pointer.rs` synthesizes `F24` to hide the pointer).
 
 ## 6. Junior-analyst diff audit (10 silent LLM traps in Irori)
 

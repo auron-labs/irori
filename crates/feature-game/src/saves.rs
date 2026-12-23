@@ -395,7 +395,7 @@ impl CloudSavesPanel {
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 if let Err(e) = result {
-                    notify_error(window, cx, t("game.saves.sync_failed"), &e);
+                    notify_error(t("game.saves.sync_failed"), &e, window, cx);
                 }
                 this.load_romm_status(window, cx);
             });
@@ -674,13 +674,13 @@ impl CloudSavesPanel {
                             this.set_rows(blank, window, cx);
                         }
                         notify_error(
-                            window,
-                            cx,
                             t("game.saves.not_found_title"),
                             &anyhow::anyhow!(t("game.saves.not_found_hint")),
+                            window,
+                            cx,
                         )
                     }
-                    Err(e) => notify_error(window, cx, t("game.saves.detect_failed"), &e),
+                    Err(e) => notify_error(t("game.saves.detect_failed"), &e, window, cx),
                 }
                 cx.notify();
             });
@@ -833,7 +833,7 @@ impl CloudSavesPanel {
                                 cx,
                             );
                         }
-                        None => notify_error(window, cx, t("game.saves.sync_failed"), &e),
+                        None => notify_error(t("game.saves.sync_failed"), &e, window, cx),
                     },
                 }
                 if this.romm.is_some() {

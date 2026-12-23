@@ -18,10 +18,10 @@ use irori_ui::motion::rise_in;
 
 use super::systems::active_kind;
 use super::{BigPictureView, Colors, Tab};
-use crate::gamepad::GamepadInput;
 use crate::layout::Metrics;
 use crate::text;
 use crate::view::chrome::glyph;
+use irori_ui::gamepad::GamepadInput;
 
 impl BigPictureView {
     /// The hero's facts: system or store with the emulator, playtime and
