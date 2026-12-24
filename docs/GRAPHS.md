@@ -281,6 +281,7 @@ flowchart TD
     Domain --> FeatManage
     Extras --> FeatOnboarding
     Extras --> FeatDiscover
+    Mods --> FeatMods
     Engines --> FeatEmulators
     Extras --> FeatEmulators
     Runtime --> FeatEmulators

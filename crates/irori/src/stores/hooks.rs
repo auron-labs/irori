@@ -86,10 +86,7 @@ pub fn hooks() -> Hooks {
         })),
         prepare_game: viewer_guard(|id, w, cx| irori_game::ops::prepare_game(&id, w, cx).detach()),
         #[cfg(feature = "feature-mods")]
-        open_mod_store: Some(Arc::new(|id, _, cx| {
-            irori_manage::request_mod_store(Some(id), cx);
-            irori_ui::navigate(irori_ui::Route::Stores, cx);
-        })),
+        open_mod_store: Some(Arc::new(irori_manage::open_mod_store)),
         download_media_for_game: Some(Arc::new(irori_library::download_media_for_game)),
         open_scrape_dialog: Some(Arc::new(|ids, window, cx| {
             irori_library::open_scrape_dialog(ids, None, window, cx);
@@ -190,7 +187,7 @@ fn tuning_hooks() -> Hooks {
 }
 
 fn manage_hooks() -> Hooks {
-    Hooks {
+    let hooks = Hooks {
         #[cfg(feature = "feature-wine")]
         wine_manager_view: Some(Arc::new(|w, cx| {
             cx.new(|cx| irori_wine::WineManagerView::new(w, cx)).into()
@@ -226,10 +223,6 @@ fn manage_hooks() -> Hooks {
         news_tab: Some(Arc::new(irori_discover::news_tab_handle)),
         #[cfg(feature = "feature-discover")]
         open_friends_dialog: Some(Arc::new(irori_discover::open_friends_dialog_kind)),
-        #[cfg(feature = "feature-mods")]
-        mod_store_tab: Some(Arc::new(irori_feature_mods::mod_store_tab_handle)),
-        #[cfg(feature = "feature-mods")]
-        open_nexus_window: Some(Arc::new(irori_feature_mods::open_nexus_companion)),
         request_store_runner: Some(Arc::new(irori_manage::request_store_runner)),
         request_store_launcher: Some(Arc::new(irori_manage::request_store_launcher)),
         request_store_xbox_app: Some(Arc::new(irori_manage::request_store_xbox_app)),
@@ -237,10 +230,12 @@ fn manage_hooks() -> Hooks {
         open_steam_library_dialog: Some(Arc::new(irori_manage::open_steam_library_dialog)),
         open_login_dialog: Some(Arc::new(irori_manage::open_login_dialog)),
         backups: irori_backups_ui::hooks(),
-        #[cfg(feature = "feature-mods")]
-        open_fomod_dialog: Some(Arc::new(irori_feature_mods::open_fomod_dialog_any)),
         ..Hooks::default()
-    }
+    };
+    #[cfg(feature = "feature-mods")]
+    let hooks =
+        irori_feature_mods::with_hooks(hooks, Arc::new(irori_manage::open_mod_store_collection));
+    hooks
 }
 
 pub(crate) fn steam_collections_hooks() -> irori_ui::steam_collections_hooks::SteamCollectionsHooks
