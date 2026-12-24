@@ -109,6 +109,7 @@ pub enum OptionsTab {
     Saves,
     Controller,
     Cheats,
+    Textures,
     Performance,
     DisplayScaling,
     FrameGen,
@@ -116,12 +117,13 @@ pub enum OptionsTab {
 }
 
 impl OptionsTab {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Manage,
         Self::Compatibility,
         Self::Saves,
         Self::Controller,
         Self::Cheats,
+        Self::Textures,
         Self::Performance,
         Self::DisplayScaling,
         Self::FrameGen,
@@ -131,9 +133,10 @@ impl OptionsTab {
     /// The tabs a game has. An emulator starts without Wine, and ROM games
     /// take no post-processing mods or save backups.
     pub fn shown(roms: bool) -> &'static [Self] {
-        const ROMS: [OptionsTab; 5] = [
+        const ROMS: [OptionsTab; 6] = [
             OptionsTab::Manage,
             OptionsTab::Cheats,
+            OptionsTab::Textures,
             OptionsTab::Performance,
             OptionsTab::DisplayScaling,
             OptionsTab::FrameGen,
@@ -158,9 +161,12 @@ impl OptionsTab {
             Self::DisplayScaling => Some(PerfTab::Upscaling),
             Self::FrameGen => Some(PerfTab::FrameGen),
             Self::PostFx => Some(PerfTab::PostFx),
-            Self::Manage | Self::Compatibility | Self::Saves | Self::Controller | Self::Cheats => {
-                None
-            }
+            Self::Manage
+            | Self::Compatibility
+            | Self::Saves
+            | Self::Controller
+            | Self::Cheats
+            | Self::Textures => None,
         }
     }
 
@@ -171,6 +177,7 @@ impl OptionsTab {
             Self::Saves => "bigpicture.options.tab.saves",
             Self::Controller => "bigpicture.options.tab.controller",
             Self::Cheats => "bigpicture.options.tab.cheats",
+            Self::Textures => "bigpicture.options.tab.textures",
             Self::Performance => "bigpicture.perf.title",
             Self::DisplayScaling => "bigpicture.options.tab.display_scaling",
             Self::FrameGen => "bigpicture.perf.tab.framegen",
@@ -185,6 +192,7 @@ impl OptionsTab {
             Self::Saves => "bigpicture.options.tag.saves",
             Self::Controller => "bigpicture.options.tag.controller",
             Self::Cheats => "bigpicture.options.tag.cheats",
+            Self::Textures => "bigpicture.options.tag.textures",
             Self::Performance => "bigpicture.options.tag.performance",
             Self::DisplayScaling => "bigpicture.options.tag.upscaling",
             Self::FrameGen => "bigpicture.options.tag.framegen",
@@ -199,6 +207,7 @@ impl OptionsTab {
             Self::Saves => IconName::Cloud,
             Self::Controller => IconName::Gamepad2,
             Self::Cheats => IconName::Zap,
+            Self::Textures => IconName::Images,
             Self::Performance => IconName::Gauge,
             Self::DisplayScaling => IconName::Maximize2,
             Self::FrameGen => IconName::Layers,
@@ -408,6 +417,8 @@ pub enum FilePickerTarget {
     LibraryMusic,
     /// Pick a local folder containing custom UI sound pack `.wav` files.
     SoundPack,
+    /// Pick a local `.zip`, `.7z`, or folder HD texture pack for `GameId`.
+    TexturePack(GameId),
 }
 
 impl FilePickerTarget {
@@ -428,6 +439,7 @@ impl FilePickerTarget {
             Self::ThemeMusic(_) | Self::CollectionMusic(_) | Self::LibraryMusic => {
                 irori_core::settings::AUDIO_EXTENSIONS
             }
+            Self::TexturePack(_) => &["zip", "7z"],
             _ => &[],
         }
     }
