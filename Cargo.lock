@@ -6183,6 +6183,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "irori-media-hls"
+version = "1.6.8"
+dependencies = [
+ "anyhow",
+ "futures",
+ "hex",
+ "irori-core",
+ "parking_lot",
+ "reqwest",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid 1.29.3",
+]
+
+[[package]]
 name = "irori-mods"
 version = "1.6.8"
 dependencies = [
@@ -6610,6 +6627,7 @@ dependencies = [
  "irori-extras",
  "irori-file-achievements",
  "irori-gamepad",
+ "irori-media-hls",
  "irori-mods",
  "irori-platform",
  "irori-runtime",

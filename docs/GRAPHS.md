@@ -45,6 +45,7 @@ flowchart TD
         Reshade["irori-reshade (crates/reshade)"]
         AppUpdate["irori-app-update (crates/app-update)"]
         Ludusavi["irori-ludusavi (crates/ludusavi)"]
+        MediaHls["irori-media-hls (crates/media-hls)"]
         Sunshine["irori-sunshine (crates/sunshine)"]
         WebDownloads["irori-web-downloads (crates/web-downloads)"]
         FileAchievements["irori-file-achievements (crates/file-achievements)"]
@@ -175,6 +176,7 @@ flowchart TD
     RichText --> Ui
     Ui --> UiBp
     Services --> Ui
+    MediaHls --> Services
     Services --> UiBp
     Core --> Ui
     Core --> UiBp

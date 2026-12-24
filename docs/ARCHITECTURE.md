@@ -37,6 +37,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/reshade` | `irori-reshade` | Per-game graphics mods: PE header reader, API detection, ReShade `Compatibility.ini`, ReShade/RenoDX/OptiScaler downloads and journaled installs |
 | `crates/app-update` | `irori-app-update` | Application update checker, Linux terminal package-manager handoff, and staged self-updater (`#![forbid(unsafe_code)]`) |
 | `crates/ludusavi` | `irori-ludusavi` | Ludusavi CLI client, installer, mapping/name matching, restore planning, and undo snapshots (`#![forbid(unsafe_code)]`) |
+| `crates/media-hls` | `irori-media-hls` | HLS trailer resolver and loopback caching proxy |
 | `crates/sunshine` | `irori-sunshine` | Sunshine/Apollo host detection, TOFU-pinned TLS client, cover formatting, and app sync planning (`#![forbid(unsafe_code)]`) |
 | `crates/web-downloads` | `irori-web-downloads` | Direct HTTP probing, torrent/magnet metadata parsing, and on-demand `aria2c` discovery and loopback WebSocket RPC (`#![forbid(unsafe_code)]`) |
 | `crates/file-achievements` | `irori-file-achievements` | Steam API emulator achievement file discovery, parsing, and public schema merging (`#![forbid(unsafe_code)]`) |
