@@ -39,6 +39,12 @@ impl BigPictureView {
             .cloned();
         let key = game.as_ref().map(|g| g.id().key()).unwrap_or_default();
         let shape = self.look.theme().covers.shape;
+        let ratio_override = self
+            .systems
+            .tab
+            .open
+            .as_ref()
+            .and_then(|o| crate::view::tile::console_list_ratio(&o.games, shape, cx));
         let position = (len > 0).then(|| {
             t_args(
                 "bigpicture.library.position",
@@ -81,6 +87,7 @@ impl BigPictureView {
                 width: tile,
                 scale: FOCUS_SCALE,
                 shape,
+                ratio_override,
                 gap: TILE_GAP,
                 focused: i == ix && self.overlay.is_none(),
                 slot: CoverSlot::System(i),

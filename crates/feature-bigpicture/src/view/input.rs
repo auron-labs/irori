@@ -112,8 +112,11 @@ impl BigPictureView {
             }
             return;
         }
-        // An input that wakes Big Picture from the idle screen does nothing
-        // else.
+        // Interactive screensaver: Slideshow supports browsing slides and
+        // opening the shown game; any other input wakes without leaking.
+        if self.handle_idle_input(input, cx) {
+            return;
+        }
         if self.note_input(cx) {
             return;
         }
@@ -505,6 +508,10 @@ impl BigPictureView {
             return;
         }
         self.library.searching = false;
+        let q = self.library.filter.query.clone();
+        if !q.is_empty() {
+            self.record_recent_search(&q, cx);
+        }
         self.focus.focus(window, cx);
         self.library.focus = if self.library.games.is_empty() {
             LibraryFocus::Chips(self.chips().len() - 1)

@@ -185,6 +185,12 @@ impl BigPictureView {
         let header = self.system_header(c, m, geo.header, None, cx);
         let chips = self.system_chips(c, m, cx);
         let shape = self.look.theme().covers.shape;
+        let ratio_override = self
+            .systems
+            .tab
+            .open
+            .as_ref()
+            .and_then(|o| crate::view::tile::console_list_ratio(&o.games, shape, cx));
         let rows = len.div_ceil(geo.cols);
         let start = strip_start(ix / geo.cols, rows, geo.rows_shown);
         let range = strip_range(start, rows, geo.rows_shown + 1, 1);
@@ -204,6 +210,7 @@ impl BigPictureView {
                     width: geo.tile,
                     scale: GRID_FOCUS_SCALE,
                     shape,
+                    ratio_override,
                     gap: TILE_GAP,
                     focused: i == ix && self.overlay.is_none(),
                     slot: CoverSlot::System(i),
