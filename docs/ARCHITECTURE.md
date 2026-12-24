@@ -30,6 +30,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/gog-galaxy` | `irori-gog-galaxy` | Hosts comet (Galaxy achievements, stats, leaderboards) on `127.0.0.1:9977` for games Irori started |
 | `crates/launchers` | `irori-launchers-data` | Local data readers for Battle.net (`product.db`), Ubisoft cache/registry, EA manifests, Rockstar registry, and Windows Xbox packages (`.GamingRoot`, `MicrosoftGame.config`, `AppxManifest.xml`, Gaming Services) |
 | `crates/runtime` | `irori-runtime` | Wine/Proton/CrossOver/GPTK discovery and downloads, prefixes, DXVK/VKD3D, umu, launch environment, Linux bubblewrap and Windows `irori-sandbox` sandboxing (`sandbox.rs`) |
+| `crates/framegen` | `irori-framegen` | `#![forbid(unsafe_code)]` Linux Vulkan implicit frame generation layer installer, version tracker, and update checker (`lsfg-vk`, MAKO Renderer, `afmf-linux`) |
 | `crates/engines` | `irori-engines` | Emulators ("engines"): manifests, discovery, managed versions, RetroArch cores, BIOS index, launch commands, ROM name parsing (`rom_names.rs`) |
 | `crates/extensions` | `irori-extensions` | Declarative packs, safe-mode recovery and the lazy `irori-ext-host` supervisor |
 | `crates/scripts` | `irori-scripts` | Lutris install scripts: typed parser, validation, variables, consent plan, confined executor with rollback, `ScriptHost` trait, lutris.net client, Wine build matching |

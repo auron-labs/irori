@@ -182,8 +182,10 @@ pub(super) fn perf_row_icon(row: &PerfRow) -> IconName {
         | PerfRow::FontScale
         | PerfRow::BgAlpha => IconName::SlidersHorizontal,
         PerfRow::FgMethod
+        | PerfRow::LsfgModel
         | PerfRow::LsfgMultiplier
         | PerfRow::LsfgFlowScale
+        | PerfRow::LsfgHdr
         | PerfRow::LsfgPerfMode
         | PerfRow::MakoAdaptive
         | PerfRow::MakoTargetFps

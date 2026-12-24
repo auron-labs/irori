@@ -38,6 +38,7 @@ flowchart TD
 
     subgraph Domain["3. Runtime and domain engines"]
         Runtime["irori-runtime (crates/runtime)"]
+        Framegen["irori-framegen (crates/framegen)"]
         Engines["irori-engines (crates/engines)"]
         Extensions["irori-extensions (crates/extensions)"]
         Scripts["irori-scripts (crates/scripts)"]
@@ -134,6 +135,8 @@ flowchart TD
 
     Core --> Domain
     Depot --> Runtime
+    Depot --> Framegen
+    Framegen --> Runtime
     Depot --> Engines
     Depot --> Scripts
     Depot --> Mods
