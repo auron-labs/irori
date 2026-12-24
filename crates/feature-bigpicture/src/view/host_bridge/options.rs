@@ -235,6 +235,10 @@ impl BigPictureView {
                         HomeLayout::Wall => "bigpicture.editor.layout_wall_desc",
                         HomeLayout::Compact => "bigpicture.editor.layout_compact_desc",
                         HomeLayout::Console => "bigpicture.editor.layout_console_desc",
+                        HomeLayout::Showcase => "bigpicture.editor.layout_showcase_desc",
+                        HomeLayout::Dock => "bigpicture.editor.layout_dock_desc",
+                        HomeLayout::Crossbar => "bigpicture.editor.layout_crossbar_desc",
+                        HomeLayout::Tiles => "bigpicture.editor.layout_tiles_desc",
                         _ => "bigpicture.editor.layout_cinema_desc",
                     };
                     opt_sub(layout.label(), Some(t(key)), layout == editor.layout)

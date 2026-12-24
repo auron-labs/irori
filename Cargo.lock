@@ -5350,7 +5350,6 @@ dependencies = [
  "futures",
  "gpui-kit",
  "gpui-pre",
- "image",
  "irori-bp-overlay",
  "irori-bp-store",
  "irori-bp-tuning",

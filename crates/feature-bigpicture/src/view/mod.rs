@@ -22,6 +22,8 @@ mod cinema;
 mod commands;
 mod compact;
 mod console;
+mod crossbar;
+mod dock;
 mod editor;
 pub(crate) mod file_picker;
 mod home;
@@ -42,6 +44,7 @@ mod page_actions;
 mod power_menu;
 mod power_mode;
 mod recent_search;
+mod showcase;
 mod sound;
 mod sources;
 mod spotlight;
@@ -49,6 +52,7 @@ mod system;
 mod system_battery;
 mod systems;
 mod tile;
+mod tiles;
 mod uninstall_sheet;
 mod wall;
 mod welcome;
@@ -367,13 +371,9 @@ impl GamePage {
     }
 }
 
-/// Whether `layout` uses the horizontal shelf/collection rail navigated by
-/// pressing Up from the games strip and Left/Right along the rail.
+/// Whether `layout` uses the horizontal shelf/collection rail.
 pub(super) fn uses_shelf_rail(layout: HomeLayout) -> bool {
-    matches!(
-        layout,
-        HomeLayout::Cinema | HomeLayout::Spotlight | HomeLayout::Carousel
-    )
+    layout.uses_shelf_rail()
 }
 
 /// Where the Library tab's focus is.
@@ -1368,15 +1368,7 @@ impl Render for BigPictureView {
             self.render_page(c, metrics, window, cx)
         } else {
             let tab = match self.tab {
-                Tab::Home => match self.look.layout() {
-                    HomeLayout::Shelves => self.render_home(c, metrics, window, cx),
-                    HomeLayout::Spotlight => self.render_spotlight(c, metrics, window, cx),
-                    HomeLayout::Cinema => self.render_cinema(c, metrics, window, cx),
-                    HomeLayout::Wall => self.render_wall(c, metrics, window, cx),
-                    HomeLayout::Carousel => self.render_carousel(c, metrics, window, cx),
-                    HomeLayout::Compact => self.render_compact(c, metrics, window, cx),
-                    HomeLayout::Console => self.render_console(c, metrics, window, cx),
-                },
+                Tab::Home => self.render_home_layout(c, metrics, window, cx),
                 Tab::Library => self.render_library(c, metrics, window, cx),
                 Tab::Systems => self.render_systems(c, metrics, window, cx),
             };

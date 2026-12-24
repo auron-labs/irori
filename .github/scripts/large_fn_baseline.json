@@ -18,7 +18,6 @@
   "crates/feature-bigpicture/src/view/page/options/describe.rs::describe_option_row": 249,
   "crates/feature-bigpicture/src/view/page/options/rail.rs::render_options_rail": 205,
   "crates/feature-bigpicture/src/view/page/overview.rs::render_hero_lower": 386,
-  "crates/feature-bigpicture/src/view/power_menu.rs::render_power_menu": 246,
   "crates/feature-bigpicture/src/view/systems/carousel.rs::render_carousel_page": 238,
   "crates/feature-bp-tuning/src/perf_studio/apply.rs::perf_studio_apply_row": 298,
   "crates/feature-bp-tuning/src/perf_studio/hud_customizer/render.rs::render_hud_customizer": 287,

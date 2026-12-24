@@ -91,6 +91,7 @@ impl BigPictureView {
                 gap: TILE_GAP,
                 focused: i == ix && self.overlay.is_none(),
                 slot: CoverSlot::System(i),
+                expand_wide: false,
             };
             tiles.push(self.render_cover(cover, c, window, cx));
         }
