@@ -29,7 +29,7 @@ pub struct QuickAccessDrawer {
     #[doc(hidden)]
     pub tab: QuickTab,
     pub(crate) host: BpHost,
-    pub menu_scroll: ScrollHandle,
+    pub(crate) qa_scroll: ScrollHandle,
 }
 
 impl QuickAccessDrawer {
@@ -37,7 +37,7 @@ impl QuickAccessDrawer {
         Self {
             tab: QuickTab::Menu,
             host,
-            menu_scroll: ScrollHandle::new(),
+            qa_scroll: ScrollHandle::new(),
         }
     }
 
@@ -185,8 +185,9 @@ impl QuickAccessDrawer {
                     self.host
                         .run_action(BpHostAction::RefreshSystemHub, window, cx);
                 }
-                self.menu_scroll.scroll_to_item(0);
+                self.qa_scroll.scroll_to_item(0);
                 self.host.set_overlay(Some(Overlay::Menu { ix: 0 }), cx);
+                self.qa_scroll.scroll_to_item(0);
             }
             GamepadInput::Up | GamepadInput::Down => {
                 self.host
@@ -196,8 +197,11 @@ impl QuickAccessDrawer {
                 } else {
                     (ix + 1).min(last)
                 };
-                self.menu_scroll.scroll_to_item(next);
+                self.qa_scroll.scroll_to_item(next);
                 self.host.set_overlay(Some(Overlay::Menu { ix: next }), cx);
+                if rows.get(next) != Some(&QuickRow::OpenPower) {
+                    self.qa_scroll.scroll_to_item(next);
+                }
             }
             GamepadInput::Confirm => {
                 if let Some(row) = rows.get(ix).cloned() {

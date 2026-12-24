@@ -619,7 +619,12 @@ impl SettingsForm {
             | CustomKind::TrayIcon
             | CustomKind::ControllerProfile
             | CustomKind::ScControllerProfile
-            | CustomKind::VirtualXboxPad => {}
+            | CustomKind::VirtualXboxPad
+            | CustomKind::BigPictureLayout
+            | CustomKind::BigPictureCoverShape
+            | CustomKind::BigPictureTheme
+            | CustomKind::BigPictureAccent
+            | CustomKind::BigPictureSoundPack => {}
         }
     }
 

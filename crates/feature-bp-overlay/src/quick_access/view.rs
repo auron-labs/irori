@@ -258,7 +258,7 @@ impl QuickAccessDrawer {
             .child(
                 v_flex()
                     .id("bp-qa-rows")
-                    .track_scroll(&self.menu_scroll)
+                    .track_scroll(&self.qa_scroll)
                     .flex_shrink_1()
                     .min_h_0()
                     .overflow_y_scroll()

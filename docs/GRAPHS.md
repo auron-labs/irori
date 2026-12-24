@@ -181,6 +181,8 @@ flowchart TD
     Services --> Ui
     MediaHls --> Services
     Services --> UiBp
+    SvcMediaTuning --> Ui
+    SvcMediaTuning --> UiBp
     Core --> Ui
     Core --> UiBp
     Runtime --> Ui
