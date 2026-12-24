@@ -36,6 +36,7 @@ pub mod bios;
 pub mod catalog;
 pub mod catalog_sources;
 pub mod chd;
+pub mod cheats;
 pub mod cheevos;
 pub mod content;
 pub mod custom;

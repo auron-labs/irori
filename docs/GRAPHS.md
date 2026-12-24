@@ -80,6 +80,7 @@ flowchart TD
         Services["irori-services (crates/services)"]
         SvcBackups["irori-services-backups (crates/services-backups)"]
         SvcMods["irori-services-mods (crates/services-mods)"]
+        SvcEmulation["irori-services-emulation (crates/services-emulation)"]
         SvcDiscover["irori-services-discover (crates/services-discover)"]
         SvcMediaTuning["irori-services-media-tuning (crates/services-media-tuning)"]
     end
@@ -175,6 +176,8 @@ flowchart TD
     Services --> SvcMods
     Services --> SvcDiscover
     Services --> SvcMediaTuning
+    Services --> SvcEmulation
+    SvcEmulation --> UiBp
     UiKit --> Ui
     RichText --> Ui
     Ui --> UiBp
@@ -227,6 +230,9 @@ flowchart TD
     SvcMediaTuning --> FeatGfxTuning
     SvcMediaTuning --> FeatHud
     SvcMediaTuning --> FeatSettings
+    SvcEmulation --> FeatEmulators
+    SvcEmulation --> FeatSettings
+    SvcEmulation --> FeatBp
     SvcMods --> FeatMods
     SvcMods --> FeatGame
     SvcMods --> FeatGfxTuning

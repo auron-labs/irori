@@ -144,9 +144,9 @@ pub(crate) fn pcsx2_root(install: &Installation, roots: &Roots) -> PathBuf {
     }
 }
 
-/// PPSSPP's `PSP/SYSTEM` folder.
-pub(crate) fn ppsspp_system(install: &Installation, roots: &Roots) -> PathBuf {
-    let root = if let Some((dir, _)) = isolated_home("ppsspp", install, roots) {
+/// PPSSPP's `memstick` root (holding `PSP/SYSTEM`, `PSP/Cheats`, `PSP/TEXTURES`).
+pub(crate) fn ppsspp_root(install: &Installation, roots: &Roots) -> PathBuf {
+    if let Some((dir, _)) = isolated_home("ppsspp", install, roots) {
         dir.join("memstick")
     } else if let Some(dir) = portable_dir(install, roots) {
         dir.join("memstick")
@@ -158,8 +158,36 @@ pub(crate) fn ppsspp_system(install: &Installation, roots: &Roots) -> PathBuf {
             (Os::Windows, _) => roots.documents.join("PPSSPP"),
             _ => roots.xdg_config.join("ppsspp"),
         }
-    };
-    root.join("PSP").join("SYSTEM")
+    }
+}
+
+/// PPSSPP's `PSP/SYSTEM` folder.
+pub(crate) fn ppsspp_system(install: &Installation, roots: &Roots) -> PathBuf {
+    ppsspp_root(install, roots).join("PSP").join("SYSTEM")
+}
+
+/// Dolphin's user data folder (holding `Config/`, `GameSettings/`, `Load/Textures/`).
+pub(crate) fn dolphin_user_root(install: &Installation, roots: &Roots) -> PathBuf {
+    if roots.os == Os::Linux
+        && !matches!(install.origin, Origin::Flatpak)
+        && isolated_home("dolphin", install, roots).is_none()
+        && portable_dir(install, roots).is_none()
+        && beside_program(install, &["portable.txt"]).is_none()
+    {
+        let legacy = roots.home.join(".dolphin-emu");
+        return if legacy.exists() {
+            legacy
+        } else {
+            roots.home.join(".local/share/dolphin-emu")
+        };
+    }
+    if roots.os == Os::Linux && install.origin == Origin::Flatpak {
+        return roots
+            .home
+            .join(".var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu");
+    }
+    let config = dolphin_config(install, roots);
+    config.parent().map(Path::to_path_buf).unwrap_or(config)
 }
 
 /// Dolphin's folder of `.ini` files.
@@ -241,6 +269,40 @@ pub(crate) fn flycast_config(install: &Installation, roots: &Roots) -> PathBuf {
         (Os::Windows, _) => roots.home.join("AppData/Roaming/Flycast"),
     };
     root.join("emu.cfg")
+}
+
+/// RPCS3's config/user folder (holding `patches/patch.yml` and `config/patch_config.yml`).
+pub(crate) fn rpcs3_root(install: &Installation, roots: &Roots) -> PathBuf {
+    if let Some((dir, _)) = isolated_home("rpcs3", install, roots) {
+        return dir;
+    }
+    if let Some(dir) = portable_dir(install, roots) {
+        return dir;
+    }
+    match (roots.os, install.origin) {
+        (Os::Linux, Origin::Flatpak) => roots.flatpak_config("net.rpcs3.RPCS3").join("rpcs3"),
+        (Os::Linux, _) => roots.xdg_config.join("rpcs3"),
+        (Os::Macos, _) => roots.home.join("Library/Application Support/rpcs3"),
+        (Os::Windows, _) => roots.home.join("AppData/Roaming/rpcs3"),
+    }
+}
+
+/// Azahar's user data folder (holding `load/textures/` and `config/qt-config.ini`).
+pub fn azahar_root(install: &Installation, roots: &Roots) -> PathBuf {
+    if let Some((dir, _)) = isolated_home("azahar", install, roots) {
+        return dir;
+    }
+    if let Some(dir) = portable_dir(install, roots) {
+        return dir;
+    }
+    match (roots.os, install.origin) {
+        (Os::Linux, Origin::Flatpak) => roots
+            .home
+            .join(".var/app/org.azahar_emu.Azahar/data/azahar-emu"),
+        (Os::Linux, _) => roots.home.join(".local/share/azahar-emu"),
+        (Os::Macos, _) => roots.home.join("Library/Application Support/Azahar"),
+        (Os::Windows, _) => roots.home.join("AppData/Roaming/Azahar"),
+    }
 }
 
 /// The folder of a program (an AppImage included) with one of `markers`

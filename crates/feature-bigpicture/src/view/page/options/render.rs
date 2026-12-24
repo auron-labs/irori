@@ -430,9 +430,9 @@ impl BigPictureView {
             .gap_1p5()
             .p_2()
             .children(
-                OptionsTab::shown(game.runner().plays_roms())
-                    .iter()
-                    .map(|&tab| {
+                self.visible_options_tabs(&game.id(), cx)
+                    .into_iter()
+                    .map(|tab| {
                         let active = tab == active_tab;
                         h_flex()
                             .id(SharedString::from(format!("bp-opt-narrow-{tab:?}")))

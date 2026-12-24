@@ -66,6 +66,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/services` | `irori-services` | `Backend` facade: library, settings, download queue, launching, playtime, media and the `extensions` hooks |
 | `crates/services-backups` | `irori-services-backups` | Library backup, save backups and snapshots, prefix backup, Library Sync |
 | `crates/services-mods` | `irori-services-mods` | Per-game mods, mod store and Steam Workshop |
+| `crates/services-emulation` | `irori-services-emulation` | Per-game emulation cheats, 60 FPS/widescreen patches and HD texture packs (`EmulationServiceExt`) |
 | `crates/services-discover` | `irori-services-discover` | ITAD deals, Steam news and release feeds |
 | `crates/services-media-tuning` | `irori-services-media-tuning` | OptiScaler, ReShade, RenoDX, RTSS, Sunshine sync and replay capture |
 | `crates/ui-kit` | `irori-ui-kit` | Backend-free GPUI primitives (`gpui-kit` only, zero workspace dependencies): controls, focus zones, motion, style, surface, tooltips; re-exported by `irori-ui` |

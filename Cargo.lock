@@ -5358,6 +5358,7 @@ dependencies = [
  "irori-services",
  "irori-services-backups",
  "irori-services-discover",
+ "irori-services-emulation",
  "irori-services-media-tuning",
  "irori-services-mods",
  "irori-ui",
@@ -5594,6 +5595,7 @@ dependencies = [
  "irori-recomp",
  "irori-runtime",
  "irori-services",
+ "irori-services-emulation",
  "irori-ui",
  "serde_json",
  "tempfile",
@@ -6730,6 +6732,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "irori-services-emulation"
+version = "1.6.8"
+dependencies = [
+ "anyhow",
+ "irori-core",
+ "irori-engines",
+ "irori-services",
+ "tokio",
+]
+
+[[package]]
 name = "irori-services-media-tuning"
 version = "1.6.8"
 dependencies = [
@@ -6803,6 +6816,7 @@ dependencies = [
  "irori-runtime",
  "irori-services",
  "irori-services-backups",
+ "irori-services-emulation",
  "irori-services-media-tuning",
  "irori-services-mods",
  "irori-steam",
@@ -7025,6 +7039,7 @@ dependencies = [
  "irori-engines",
  "irori-reshade",
  "irori-services",
+ "irori-services-emulation",
  "irori-services-media-tuning",
  "irori-ui",
  "once_cell",

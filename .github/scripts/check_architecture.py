@@ -78,6 +78,7 @@ FORBID_UNSAFE_CRATES = frozenset({
     "crates/services",
     "crates/services-backups",
     "crates/services-discover",
+    "crates/services-emulation",
     "crates/services-media-tuning",
     "crates/services-mods",
     "crates/ui-bigpicture",
@@ -129,6 +130,7 @@ LAYER_4_SERVICES = frozenset({
     "crates/services",
     "crates/services-backups",
     "crates/services-discover",
+    "crates/services-emulation",
     "crates/services-media-tuning",
     "crates/services-mods",
 })
