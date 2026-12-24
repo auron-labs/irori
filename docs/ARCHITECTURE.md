@@ -10,6 +10,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | --- | --- | --- |
 | `crates/core` | `irori-core` | Domain types, settings schema, `Store` trait, events, paths, process/HTTP/JSON utilities, `fs_guard`, record and size helpers the stores share (`store_helpers.rs`) |
 | `crates/helper-ipc` | `irori-helper-ipc` | Bounded stdio framing and helper process supervision |
+| `crates/rich-text` | `irori-rich-text` | GPUI-free HTML, BBCode and Markdown sanitizing, and web URL checks |
 | `crates/secrets` | `irori-secrets` | AES-256-GCM encrypted login files keyed in the system keyring |
 | `crates/depot` | `irori-depot` | Parallel chunked download engine with resume, verification, delta updates, archive extraction (`archive.rs`), and `test-server` feature |
 | `crates/epic` | `irori-epic-api` | Epic protocol (port of legendary): auth, library, manifests, cloud saves, launch parameters |
@@ -105,7 +106,7 @@ Other top-level paths: `assets/` (bundled theme JSONs, Manrope font, `assets/eng
 
 Never add a dependency pointing upward. [Graph 1 in GRAPHS.md](GRAPHS.md) names every crate and its edges; the tiers are:
 
-1. `irori-core`, `irori-secrets`, `irori-helper-ipc` (no workspace deps), then `irori-depot`.
+1. `irori-core`, `irori-secrets`, `irori-helper-ipc`, `irori-rich-text` (no workspace deps), then `irori-depot`.
 2. Protocol crates: never depend on `irori-core`, `Paths`, settings, events or UI.
 3. Runtime and domain engines: no store or UI knowledge.
 4. Store adapters, then `irori-services` and its optional `irori-services-{backups,mods,discover,media-tuning}` satellites.

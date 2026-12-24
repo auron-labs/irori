@@ -14,6 +14,7 @@ flowchart TD
         Secrets["irori-secrets (crates/secrets)"]
         Core["irori-core (crates/core)"]
         HelperIpc["irori-helper-ipc (crates/helper-ipc)"]
+        RichText["irori-rich-text (crates/rich-text)"]
         Depot["irori-depot (crates/depot)"]
     end
 
@@ -171,6 +172,7 @@ flowchart TD
     Services --> SvcDiscover
     Services --> SvcMediaTuning
     UiKit --> Ui
+    RichText --> Ui
     Ui --> UiBp
     Services --> Ui
     Services --> UiBp
