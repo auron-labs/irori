@@ -145,7 +145,6 @@ flowchart TD
     Depot --> AppUpdate
     Depot --> Ludusavi
     Depot --> WebDownloads
-    Depot --> Rtss
     Secrets --> WinSandbox
     Runtime --> Engines
     Runtime --> Scripts
