@@ -327,6 +327,7 @@ async fn achievement_summaries_uses_batch_completion_progress_without_per_game_c
     let played = mk_local("gb:played", "gb", rom_played);
     let unplayed = mk_local("gb:unplayed", "gb", rom_unplayed);
     let ps3 = mk_local("ps3:demo", "ps3", dir.path().join("demo.iso"));
+    let xbox360 = mk_local("xbox360:halo3", "xbox360", dir.path().join("halo3.iso"));
     let linked_snes = RomEntry {
         app_name: "snes:ct".into(),
         system: "snes".into(),
@@ -347,6 +348,7 @@ async fn achievement_summaries_uses_batch_completion_progress_without_per_game_c
             (&unplayed, None),
             (&linked_snes, Some(901)),
             (&ps3, None),
+            (&xbox360, None),
         ])
         .await
         .unwrap();
@@ -354,8 +356,9 @@ async fn achievement_summaries_uses_batch_completion_progress_without_per_game_c
     assert_eq!(per_game_calls.load(Ordering::SeqCst), 0);
     assert_eq!(completion_calls.load(Ordering::SeqCst), 1);
 
-    // Installed PS3 game is omitted so local RPCS3 trophies handle it.
+    // Installed PS3 and Xbox 360 games are omitted so local RPCS3/Xenia discovery handles them.
     assert!(!summaries.contains_key("ps3:demo"));
+    assert!(!summaries.contains_key("xbox360:halo3"));
 
     let s_played = summaries.get("gb:played").unwrap();
     assert_eq!(s_played.total, 20);

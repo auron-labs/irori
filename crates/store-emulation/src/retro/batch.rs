@@ -158,8 +158,8 @@ impl Retro {
     /// paginated `API_GetUserCompletionProgress` sync rather than N individual
     /// `API_GetGameInfoAndUserProgress` calls.
     ///
-    /// Installed PS3/PS4 games are intentionally omitted so local RPCS3/shadPS4
-    /// trophy discovery still runs for them during scans.
+    /// Installed PS3/PS4/Xbox 360 games are intentionally omitted so local
+    /// RPCS3/shadPS4/Xenia discovery still runs for them during scans.
     pub async fn achievement_summaries_for(
         &self,
         entries: &[(&RomEntry, Option<u64>)],
@@ -176,7 +176,7 @@ impl Retro {
         let mut summaries = HashMap::with_capacity(entries.len());
 
         for &(entry, manual_ra_id) in entries {
-            if matches!(entry.system.as_str(), "ps3" | "ps4") {
+            if super::local::is_local_achievement_system(&entry.system) {
                 continue;
             }
             let summary = match self
