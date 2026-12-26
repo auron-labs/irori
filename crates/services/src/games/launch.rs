@@ -704,6 +704,7 @@ impl Backend {
                 seconds,
                 crashed,
                 exit_code: exit_code.filter(|_| crashed),
+                ..Default::default()
             };
             if let Err(e) = crate::sessions::append(&session) {
                 tracing::warn!("recording the session of {id}: {e:#}");

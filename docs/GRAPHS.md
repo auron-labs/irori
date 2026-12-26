@@ -125,6 +125,7 @@ flowchart TD
     HelperIpc --> ExtHostBin
     GogGalaxy --> AppBin
     Extensions --> AppBin
+    SvcBackups --> FeatStats
     Ui --> FeatExtensions
     Core --> FeatExtensions
     Services --> FeatExtensions
