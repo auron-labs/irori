@@ -50,11 +50,12 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/windows-sandbox` | `irori-windows-sandbox` | Windows restricted-account game sandbox (`irori-sandbox`, scoped DACLs, SID-scoped WFP firewall filters, Win32 Job Objects) |
 | `crates/platform` | `irori-platform` | OS and hardware FFI bridges (audio, displays, screenshots, GPU controls, power, game windows, portals, global shortcuts, process tracking) |
 | `crates/gamepad` | `irori-gamepad` | Headless `gilrs` controller reader (`reader.rs`), Linux `evdev` grab/lazy hotplug (`grab.rs`, `lazy_linux.rs`), Windows XInput background chords (`xinput.rs`), bindings, diagrams, and 60 Hz telemetry |
+| `crates/steam-controller` | `irori-steam-controller` | Steam Controller HID codec |
 | `crates/store-epic` | `irori-epic` | Epic `Store` (`Runner::Legendary`) |
 | `crates/store-gog` | `irori-gog` | GOG `Store` (`Runner::Gog`) |
 | `crates/store-amazon` | `irori-amazon` | Amazon `Store` (`Runner::Nile`) |
-| `crates/store-zoom` | `irori-zoom` | ZOOM Platform `Store`, opt-in through `zoomPlatform` |
-| `crates/store-itch` | `irori-itch` | itch.io `Store` (`Runner::Itch`), opt-in through `iroriItchIo`; handles archives, macOS disk images, silent Windows installers (Inno Setup, NSIS, MSI), and itch app receipts |
+| `crates/store-zoom` | `irori-zoom` | ZOOM `Store`, opt-in through `zoomPlatform` |
+| `crates/store-itch` | `irori-itch` | itch.io `Store` (`Runner::Itch`), opt-in through `iroriItchIo`; handles archives, disk images, silent Windows installers and itch receipts |
 | `crates/store-gamejolt` | `irori-gamejolt` | Game Jolt `Store` (`Runner::GameJolt`), opt-in through `iroriGameJolt` |
 | `crates/store-xbox` | `irori-xbox` | Xbox `Store` (`Runner::Xbox`, Linux), opt-in through `iroriXbox`; Microsoft Store and PC Game Pass installs, decrypted launch view, in-game account service |
 | `crates/store-steam` | `irori-steam` | Steam `Store` (`Runner::Steam`): local library, optional account, client library reader, game watch, in-app login |

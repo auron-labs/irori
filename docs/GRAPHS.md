@@ -54,6 +54,7 @@ flowchart TD
         Sync["irori-sync (crates/sync)"]
         Extras["irori-extras (crates/extras)"]
         Gamepad["irori-gamepad (crates/gamepad)"]
+        SteamController["irori-steam-controller (crates/steam-controller)"]
         Troubleshoot["irori-troubleshoot (crates/troubleshoot)"]
         Rtss["irori-rtss (crates/rtss)"]
         WinSandbox["irori-windows-sandbox (crates/windows-sandbox)"]
@@ -123,6 +124,9 @@ flowchart TD
     HelperIpc --> ExtHostBin
     GogGalaxy --> AppBin
     Extensions --> AppBin
+    SteamController --> Gamepad
+    SteamController --> FeatBpOverlay
+    SteamController --> FeatController
     Secrets --> Extensions
     Platform --> Extensions
     WinSandbox --> Extensions

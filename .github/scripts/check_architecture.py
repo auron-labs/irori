@@ -82,6 +82,7 @@ FORBID_UNSAFE_CRATES = frozenset({
     "crates/services-emulation",
     "crates/services-media-tuning",
     "crates/services-mods",
+    "crates/steam-controller",
     "crates/store-extension",
     "crates/ui-bigpicture",
 })
@@ -123,6 +124,7 @@ LAYER_3_DOMAIN = frozenset({
     "crates/rtss",
     "crates/runtime",
     "crates/scripts",
+    "crates/steam-controller",
     "crates/sunshine",
     "crates/sync",
     "crates/troubleshoot",

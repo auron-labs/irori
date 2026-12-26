@@ -5385,6 +5385,7 @@ dependencies = [
  "irori-core",
  "irori-services",
  "irori-services-media-tuning",
+ "irori-steam-controller",
  "irori-ui",
  "irori-ui-bigpicture",
  "parking_lot",
@@ -5443,6 +5444,7 @@ dependencies = [
  "irori-runtime",
  "irori-services",
  "irori-services-media-tuning",
+ "irori-steam-controller",
  "irori-ui",
  "serde_json",
  "tempfile",
@@ -5909,7 +5911,10 @@ dependencies = [
  "futures",
  "gilrs",
  "irori-core",
+ "irori-steam-controller",
  "libc",
+ "objc2-core-foundation",
+ "objc2-io-kit",
  "once_cell",
  "parking_lot",
  "tempfile",
@@ -6787,12 +6792,14 @@ dependencies = [
  "irori-core",
  "irori-depot",
  "irori-extras",
+ "irori-gamepad",
  "irori-platform",
  "irori-reshade",
  "irori-rtss",
  "irori-runtime",
  "irori-secrets",
  "irori-services",
+ "irori-steam-controller",
  "irori-sunshine",
  "once_cell",
  "parking_lot",
@@ -6961,6 +6968,16 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "irori-steam-controller"
+version = "1.6.8"
+dependencies = [
+ "anyhow",
+ "irori-core",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]
