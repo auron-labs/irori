@@ -33,7 +33,7 @@ mod cards;
 mod detail;
 pub(crate) mod epic_tools;
 mod importers;
-mod model;
+pub(crate) mod model;
 mod preview;
 #[cfg(test)]
 pub(crate) use detail::aurelia::aurelia_ops;

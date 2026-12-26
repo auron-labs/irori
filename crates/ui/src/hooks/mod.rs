@@ -58,10 +58,10 @@ pub use types::{
     WebViewPointerCmd, WebViewPointerSink,
 };
 pub use views::{
-    downloads_view, emulators_view, found_sources, game_panel, game_settings, game_setup,
-    global_settings_view, open_emulated_library, open_library_look, open_library_with_status,
-    open_mod_store, open_steam_store, open_store_page, set_wine_manager_tab, stats_view,
-    stores_view, wine_manager_view,
+    addons_view, downloads_view, emulators_view, found_sources, game_panel, game_settings,
+    game_setup, global_settings_view, open_emulated_library, open_library_look,
+    open_library_with_status, open_mod_store, open_steam_store, open_store_page,
+    set_wine_manager_tab, stats_view, stores_view, wine_manager_view,
 };
 
 use types::{
@@ -112,6 +112,8 @@ pub struct Hooks {
     pub set_wine_manager_tab: Option<ViewTabFn>,
     /// Make the Emulators view shown inside Settings.
     pub emulators_view: Option<ViewFn>,
+    /// Make the unified Addons view shown inside Settings.
+    pub addons_view: Option<ViewFn>,
     /// Embedded desktop parity panels hosted inside Big Picture fullscreen.
     pub downloads_view: Option<ViewFn>,
     pub stores_view: Option<ViewFn>,

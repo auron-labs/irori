@@ -75,6 +75,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/ui-kit` | `irori-ui-kit` | Backend-free GPUI primitives (`gpui-kit` only, zero workspace dependencies): controls, focus zones, motion, style, surface, tooltips; re-exported by `irori-ui` |
 | `crates/ui` | `irori-ui` | GPUI bridge (`irori_ui::run`), models, gamepad, `hooks`, `store_ports`, themes, art, i18n and shared components |
 | `crates/ui-bigpicture` | `irori-ui-bigpicture` | Shared Big Picture themes, layout, model, sounds, keyboard, `hooks` and types |
+| `crates/feature-extensions` | `irori-extensions-ui` | Addons settings |
 | `crates/feature-backups-ui` | `irori-backups-ui` | Save and prefix backup panels and dialogs |
 | `crates/feature-library` | `irori-library` | Library Grid/List/Focus views (`layouts.rs`), filters, hybrid collections, categories, and per-game editing |
 | `crates/feature-import-dialogs` | `irori-import-dialogs` | Add-game, script installer, metadata, art picker and Heroic import dialogs |
@@ -88,6 +89,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/feature-emulators` | `irori-emulators` | Optional (`feature-emulators`, default-on): Emulators manager (`emulators/`), native PC Recompilations tab (`recomps/`), and ScummVM importer (`scummvm_import/`) |
 | `crates/feature-wine` | `irori-wine` | Optional (`feature-wine`, default-on): Wine, Proton, and prefix manager screen (`wine/`) |
 | `crates/feature-settings` | `irori-settings` | App and per-game settings (`registry/`, `form.rs` + `form/`), Overlay shortcuts (`overlay.rs`), Storage, Logs, Backup, Steam Launch Options |
+| `crates/feature-extensions` | `irori-extensions-ui` | `#![forbid(unsafe_code)]` optional (`feature-extensions`, default-on) unified Addons Settings panel (Theme/Layout Packs + Functional Extensions / Custom Store Adapters), typed consent modal, per-host revocation, `irori://addon/<id>` preview, and `--ext-dev` session consent |
 | `crates/feature-hud` | `irori-hud` | Optional (`feature-hud`, default-on): Split Studio Performance HUD panel (`hud/panel.rs`) for MangoHud, Metal HUD, and RTSS |
 | `crates/feature-graphics-tuning` | `irori-graphics-tuning` | Per-game OptiScaler, ReShade, RenoDX, vkBasalt and Quick Mods panels |
 | `crates/feature-controller` | `irori-controller` | Optional (`feature-controller`, default-on): Controller Hub (`controller_map.rs`, `controllers.rs`), live calibration tester, and Instant Replay settings (`replay.rs`) |

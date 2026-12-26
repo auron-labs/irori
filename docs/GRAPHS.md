@@ -109,6 +109,7 @@ flowchart TD
         FeatBpStore["irori-bp-store (crates/feature-bp-store)"]
         FeatBp["irori-bigpicture (crates/feature-bigpicture)"]
         FeatSettings["irori-settings (crates/feature-settings)"]
+        FeatExtensions["irori-extensions-ui (crates/feature-extensions)"]
         FeatHud["irori-hud (crates/feature-hud)"]
         FeatGfxTuning["irori-graphics-tuning (crates/feature-graphics-tuning)"]
         FeatController["irori-controller (crates/feature-controller)"]
@@ -124,6 +125,12 @@ flowchart TD
     HelperIpc --> ExtHostBin
     GogGalaxy --> AppBin
     Extensions --> AppBin
+    Ui --> FeatExtensions
+    Core --> FeatExtensions
+    Services --> FeatExtensions
+    Extensions --> FeatExtensions
+    Packs --> FeatExtensions
+    FeatExtensions --> AppBin
     SteamController --> Gamepad
     SteamController --> FeatBpOverlay
     SteamController --> FeatController
