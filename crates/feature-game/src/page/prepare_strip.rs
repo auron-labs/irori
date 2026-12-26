@@ -97,8 +97,8 @@ impl GamePage {
             let game = game.clone();
             async move {
                 let store = b
-                    .store(id.runner)
-                    .ok_or_else(|| crate::i18n::store_unavailable(id.runner))?;
+                    .store(&id.runner)
+                    .ok_or_else(|| crate::i18n::store_unavailable(id.runner.clone()))?;
                 let options = store
                     .launch_options(&id.app_name, &b.settings.game(&id))
                     .await

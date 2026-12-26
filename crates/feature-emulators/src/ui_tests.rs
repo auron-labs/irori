@@ -830,7 +830,7 @@ fn rom_folder_rows_say_what_could_not_be_read(cx: &mut TestAppContext) {
     std::fs::remove_file(strays.join("mystery.iso")).expect("remove");
     backend
         .runtime()
-        .block_on(backend.refresh_store(Runner::Emulation, false))
+        .block_on(backend.refresh_store(&Runner::Emulation, false))
         .expect("rescans");
     assert_eq!(
         backend.folder_statuses()[&stray].state,

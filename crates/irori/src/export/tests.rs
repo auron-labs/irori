@@ -162,15 +162,15 @@ fn client_run_games_are_opt_in_and_emulation_stays_excluded() {
         Runner::Sideload,
         Runner::Recomp,
     ] {
-        assert!(listed(runner, false), "{runner:?} default");
-        assert!(listed(runner, true), "{runner:?} include_clients");
+        assert!(listed(runner.clone(), false), "{runner:?} default");
+        assert!(listed(runner.clone(), true), "{runner:?} include_clients");
     }
     assert!(!listed(Runner::Steam, false));
     assert!(!listed(Runner::Launchers, false));
     assert!(listed(Runner::Steam, true));
     assert!(listed(Runner::Launchers, true));
     for runner in [Runner::Emulation, Runner::Romm] {
-        assert!(!listed(runner, false));
+        assert!(!listed(runner.clone(), false));
         assert!(!listed(runner, true));
     }
 }
@@ -224,7 +224,7 @@ fn client_run_games_never_resolve_or_export_wine() {
     ));
 
     for runner in [Runner::Steam, Runner::Launchers] {
-        let g = game(runner, "Game.exe");
+        let g = game(runner.clone(), "Game.exe");
         let exported = entry(
             &g,
             &GameSettings::default(),

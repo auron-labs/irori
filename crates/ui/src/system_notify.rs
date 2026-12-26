@@ -242,17 +242,17 @@ pub fn notice_route(notice: &Notice) -> Option<Route> {
     if let Some(key) = &notice.deal {
         return Some(Route::Deal(key.clone()));
     }
-    if let Some(runner) = notice.source {
+    if let Some(runner) = &notice.source {
         return Some(source_route(runner));
     }
     if notice.imports {
         return Some(Route::StoreCards);
     }
-    notice.account.map(|_| Route::StoreCards)
+    notice.account.as_ref().map(|_| Route::StoreCards)
 }
 
 /// The page holding a source's card.
-pub(crate) fn source_route(runner: Runner) -> Route {
+pub(crate) fn source_route(runner: &Runner) -> Route {
     match runner {
         Runner::Emulation => Route::RomFolders,
         _ => Route::StoreCards,

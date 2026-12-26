@@ -185,7 +185,7 @@ struct FakeStore {
 #[async_trait]
 impl Store for FakeStore {
     fn runner(&self) -> Runner {
-        self.runner
+        self.runner.clone()
     }
     async fn init(&self) -> Result<()> {
         Ok(())
@@ -436,11 +436,11 @@ fn start_backend_refusing_unlocked(refusing: Arc<AtomicBool>) -> Backend {
         let games = library();
         let store = |runner: Runner| -> DynStore {
             Arc::new(FakeStore {
-                runner,
+                runner: runner.clone(),
                 refusing: refusing.clone(),
                 games: games
                     .iter()
-                    .filter(|g| g.runner() == runner)
+                    .filter(|g| g.runner_ref() == &runner)
                     .cloned()
                     .collect(),
             })
@@ -2140,7 +2140,7 @@ fn a_controller_reaches_failed_sources_and_retries_them(cx: &mut TestAppContext)
     refusing.store(true, Ordering::SeqCst);
     for runner in [Runner::Gog, Runner::Legendary] {
         let b = backend.clone();
-        backend.spawn(async move { b.refresh_store(runner, false).await });
+        backend.spawn(async move { b.refresh_store(&runner, false).await });
     }
     wait_for(cx, |cx| {
         models(cx).accounts.read(cx).sources.len() == 2

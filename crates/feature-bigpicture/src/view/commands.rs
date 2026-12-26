@@ -292,14 +292,14 @@ impl BigPictureView {
                     return;
                 }
                 let (tid, game) = (id.clone(), game.clone());
-                let task = if !b.store_manages_installs(id.runner) {
+                let task = if !b.store_manages_installs(&id.runner) {
                     irori_ui::run(cx, async move {
                         b.client_action(&tid, irori_core::ClientAction::Install)
                             .await
                     })
                 } else {
                     let dir = irori_core::paths::expand_home(
-                        &models(cx).settings.read(cx).app.install_folder(id.runner),
+                        &models(cx).settings.read(cx).app.install_folder(&id.runner),
                     );
                     let platform = platform.unwrap_or_else(|| default_platform(&game));
                     irori_ui::run(cx, async move {
@@ -312,10 +312,10 @@ impl BigPictureView {
                         if let Some(launcher) = &game.third_party_managed_app {
                             bail!("{}", third_party(launcher));
                         }
-                        let store = b.store(tid.runner).with_context(|| {
+                        let store = b.store(&tid.runner).with_context(|| {
                             t_args(
                                 "bigpicture.error.store_unavailable",
-                                &[("store", store_name(tid.runner).as_str())],
+                                &[("store", store_name(tid.runner.clone()).as_str())],
                             )
                         })?;
                         let info = store
@@ -374,7 +374,7 @@ impl BigPictureView {
 
     pub(super) fn uninstall(&mut self, id: GameId, window: &mut Window, cx: &mut Context<Self>) {
         let (b, args, tid) = (irori_ui::backend(cx), self.uninstall_opts, id.clone());
-        let managed = b.store_manages_installs(id.runner);
+        let managed = b.store_manages_installs(&id.runner);
         let task = irori_ui::run(cx, async move {
             if managed {
                 b.uninstall(&tid, args).await

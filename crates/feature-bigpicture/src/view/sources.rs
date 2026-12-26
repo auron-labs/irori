@@ -137,7 +137,7 @@ impl BigPictureView {
         }
         self.sources.fixing.push(source.clone());
         let task: Task<Result<()>> = match &source {
-            Source::Store(runner) => refresh(*runner, true, cx),
+            Source::Store(runner) => refresh(runner.clone(), true, cx),
             Source::Folder(_) => refresh(Runner::Emulation, false, cx),
             Source::Import(launcher) => import(*launcher, cx),
         };
@@ -301,7 +301,7 @@ fn row_of(problems: &[SourceProblem], focused: Option<&Source>) -> usize {
 
 fn refresh(runner: Runner, full: bool, cx: &App) -> Task<Result<()>> {
     let b = irori_ui::backend(cx);
-    let task = irori_ui::run(cx, async move { b.refresh_store(runner, full).await });
+    let task = irori_ui::run(cx, async move { b.refresh_store(&runner, full).await });
     cx.spawn(async move |_| task.await)
 }
 

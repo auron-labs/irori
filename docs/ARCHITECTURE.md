@@ -31,8 +31,9 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/launchers` | `irori-launchers-data` | Local data readers for Battle.net (`product.db`), Ubisoft cache/registry, EA manifests, Rockstar registry, and Windows Xbox packages (`.GamingRoot`, `MicrosoftGame.config`, `AppxManifest.xml`, Gaming Services) |
 | `crates/runtime` | `irori-runtime` | Wine/Proton/CrossOver/GPTK discovery and downloads, prefixes, DXVK/VKD3D, umu, launch environment, Linux bubblewrap and Windows `irori-sandbox` sandboxing (`sandbox.rs`) |
 | `crates/framegen` | `irori-framegen` | `#![forbid(unsafe_code)]` Linux Vulkan implicit frame generation layer installer, version tracker, and update checker (`lsfg-vk`, MAKO Renderer, `afmf-linux`) |
-| `crates/engines` | `irori-engines` | Emulators ("engines"): manifests, discovery, managed versions, RetroArch cores, BIOS index, launch commands, ROM name parsing (`rom_names.rs`) |
+| `crates/engines` | `irori-engines` | Emulators ("engines"): manifests, discovery, managed versions, RetroArch cores, BIOS index, launch commands, ROM names (`rom_names.rs`) |
 | `crates/extensions` | `irori-extensions` | Declarative packs, safe-mode recovery and the lazy `irori-ext-host` supervisor |
+| `crates/packs` | `irori-packs` | Declarative packs |
 | `crates/scripts` | `irori-scripts` | Lutris install scripts: typed parser, variables, consent plan, confined executor, `ScriptHost` trait, lutris.net client, Wine build matching |
 | `crates/mods` | `irori-mods` | Mod manager: storage, load order, overlay or link deployment, per-file exclusions, conflicts, profiles, config editor, archives, FOMOD, Thunderstore, GameBanana, Nexus Mods |
 | `crates/reshade` | `irori-reshade` | Per-game graphics mods: PE header reader, API detection, ReShade `Compatibility.ini`, ReShade/RenoDX/OptiScaler downloads and journaled installs |
@@ -63,6 +64,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/store-recomp` | `irori-recomp` | PC recompilations `Store` (`Runner::Recomp`): lazy disk-cached catalog, GitHub release downloads with SHA-256 verification, safe multi-format unpacking, BYOD ROM linking, and save-preserving uninstall |
 | `crates/store-psn` | `irori-psn` | PlayStation Network read-only `Store` (`Runner::Psn`: NPSSO sign-in, played games, playtime, play counts), opt-in through `iroriPsn` |
 | `crates/store-sideload` | `irori-sideload` | User-added apps (native, Windows, browser) |
+| `crates/store-extension` | `irori-store-extension` | Extension `Store` |
 | `crates/services` | `irori-services` | `Backend` facade: library, settings, download queue, launching, playtime, media and the `extensions` hooks |
 | `crates/services-backups` | `irori-services-backups` | Library backup, save backups and snapshots, prefix backup, Library Sync |
 | `crates/services-mods` | `irori-services-mods` | Per-game mods, mod store and Steam Workshop |
@@ -121,7 +123,7 @@ Never add a dependency pointing upward. [Graph 1 in GRAPHS.md](GRAPHS.md) names 
 
 ## 2. Store protocol boundaries and sustainability policy
 
-Irori implements store protocols directly in Rust (ports of legendary, gogdl, nile, and Xodus, plus public Steam/itch.io/Xbox/RetroAchievements APIs and comet as a library) and never shells out to Heroic or those CLI tools.
+Store protocols are native Rust (ports of legendary, gogdl, nile and Xodus, public Steam/itch.io/Xbox/RetroAchievements APIs, comet as a library); never shell out to Heroic or those tools.
 
 When upstream store endpoints, anti-tamper rules, or third-party launchers change or break:
 
@@ -132,7 +134,7 @@ When upstream store endpoints, anti-tamper rules, or third-party launchers chang
 
 ## 3. Core contracts (`irori-core`)
 
-Read `crates/core/src/{store,events,paths,settings,process,launch}.rs` before modifying backend layers.
+Read `crates/core/src/{store,events,paths,settings,process,launch}.rs` before changing backend layers.
 
 ### `Store` trait (`store.rs`)
 
@@ -149,10 +151,10 @@ Read `crates/core/src/{store,events,paths,settings,process,launch}.rs` before mo
 
 ### Events, paths, persistence, and secrets
 
-- `EventBus` (`events.rs`): Tokio broadcast channel (capacity 1024). Events carry identities, never full payloads. Stores emit `LibraryChanged(Runner)` and `AccountChanged(Runner)`; UI listens for `LibraryUpdated(rev)` after snapshot rebuilds. Startup notices must use `EventBus::startup_notice` because the UI subscribes after backend start.
+- `EventBus` (`events.rs`): Tokio broadcast channel (capacity 1024). Events carry identities, not payloads. Stores emit `LibraryChanged(Runner)` and `AccountChanged(Runner)`; UI listens for `LibraryUpdated(rev)` after snapshot rebuilds. Startup notices use `EventBus::startup_notice`: the UI subscribes after backend start.
 - `Paths` (`paths.rs`): global singleton initialized once per process (`Paths::init(Paths::under(tmp))` in tests). Relocated by `IRORI_HOME` or a sibling `portable` file next to `irori.exe` on Windows (`paths::is_portable` skips URL handler and Start menu registration). Store configs live under `store_config_dir(runner)`, caches under `store_cache_dir(runner)`, state (`library.json`, `downloads.json`, `sessions.jsonl`, `running.json`) under `state_dir()`, per-game settings at `config/games/<runner>/<app>.json`, and logs/crash dumps (`crash-<time>.txt`, parsed and listed via `crates/core/src/crash.rs`) under `logs_dir()`.
-- Atomic JSON persistence (`json_store.rs`): always write via `json_store::write`/`write_bytes` (`.tmp` sibling + atomic rename). `read` returns `Ok(None)` when missing; `read_or_default` logs and falls back on corruption. `home_rename.rs` remaps renamed macOS `/Users/<old>` paths only when enabled in `crates/irori/src/main.rs`.
-- Secrets (`irori-secrets`): all logins, tokens, cookies, API keys, and passwords use `irori_secrets::read_json`/`load`/`write_json`, never `json_store`. Files are AES-256-GCM sealed with a single random key stored in the OS keyring (keeping credentials out of Windows' ~2.5 KB keyring entry limit), falling back to mode `0600` plain JSON when no keyring exists and upgrading automatically once available. Only `crates/irori/src/main.rs` enables `use_os_keyring`, keeping tests isolated from real keyrings. Never read secrets on the UI thread; locked vaults raise `shell.notice.logins_locked`.
+- Atomic JSON persistence (`json_store.rs`): always write via `json_store::write`/`write_bytes` (`.tmp` + atomic rename). `read` returns `Ok(None)` if missing; `read_or_default` logs and falls back on corruption. `home_rename.rs` remaps renamed macOS `/Users/<old>` paths only if enabled in `crates/irori/src/main.rs`.
+- Secrets (`irori-secrets`): logins, tokens, cookies, API keys, and passwords use `irori_secrets::read_json`/`load`/`write_json`, never `json_store`. Files are AES-256-GCM sealed with a single random key stored in the OS keyring (avoiding Windows' ~2.5 KB keyring limit), using `0600` plain JSON without a keyring and upgrading once available. Only `crates/irori/src/main.rs` enables `use_os_keyring`, keeping tests isolated from real keyrings. Never read secrets on the UI thread; locked vaults raise `shell.notice.logins_locked`.
 
 ### Settings, processes, HTTP, host helpers, and deletion safety
 

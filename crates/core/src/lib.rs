@@ -90,7 +90,8 @@ pub use status::{GameStatus, StatusKind};
 pub use store::{
     AchievementSignal, AureliaAuthRequired, AureliaUnavailable, ClientAction, DynStore,
     InstallInfoQuery, LoginApproval, LoginFlow, MAIN_ACCOUNT, OpContext, SessionExpired,
-    SettingsFn, Store, StoreAccount, WishlistGame,
+    SettingsFn, Store, StoreAccount, StoreCapabilities, StoreDescriptor, StoreIconHint,
+    WishlistGame,
 };
 pub use user_actions::UserAction;
 

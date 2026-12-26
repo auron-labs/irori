@@ -522,7 +522,7 @@ impl BigPictureView {
                 let achievements = irori_ui::backend(cx).cached_achievement_index();
                 let options = self.chip_options(&snapshot, &user, &achievements);
                 let filter = &mut self.library.filter;
-                filter.show = cycle(&options.show, filter.show);
+                filter.show = cycle(&options.show, filter.show.clone());
             }
             Chip::Sort => {
                 let filter = &mut self.library.filter;

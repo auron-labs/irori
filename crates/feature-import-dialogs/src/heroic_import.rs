@@ -25,7 +25,7 @@ pub async fn apply_launcher_data(
         }
     }
     let data = irori_extras::heroic_import::import(heroic_dir.to_path_buf(), move |app| {
-        index.get(app).copied()
+        index.get(app).cloned()
     })
     .await
     .inspect_err(|e| backend.note_import(ImportSource::Heroic, Err(e)))?;

@@ -22,10 +22,10 @@ pub(crate) fn store_source_line(
     retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Option<AnyElement> {
-    let runner = data.runner;
+    let runner = &data.runner;
     let id = move |part: &str| format!("store-{part}-{}", runner.id());
     let line = v_flex().debug_selector(move || id("source")).gap_2();
-    let message = store_message(runner, status.state)?;
+    let message = store_message(runner.clone(), status.state)?;
     if status.state == SourceState::NotChecked {
         return Some(
             line.text_sm()
@@ -37,13 +37,14 @@ pub(crate) fn store_source_line(
     let fix = status.fix().and_then(|fix| match fix {
         SourceFix::SignInAgain => {
             let slot = expired_slot(&data.accounts);
+            let runner = data.runner.clone();
             Some(
                 Button::new("source-sign-in")
                     .debug_selector(move || id("sign-in"))
                     .small()
                     .label(fix_label(SourceFix::SignInAgain))
                     .on_click(move |_, window, cx| {
-                        open_account_login_dialog(runner, slot.clone(), window, cx);
+                        open_account_login_dialog(runner.clone(), slot.clone(), window, cx);
                     }),
             )
         }
@@ -65,7 +66,7 @@ pub(crate) fn store_source_line(
             message,
             Some(status.checked_at),
             fix,
-            Some(Source::Store(runner)),
+            Some(Source::Store(runner.clone())),
             cx,
         )
         .into_any_element(),
@@ -84,6 +85,6 @@ fn expired_slot(accounts: &[StoreAccount]) -> Option<String> {
 
 /// Open the login dialog for a store whose saved login was refused.
 pub fn sign_in_again(runner: Runner, window: &mut Window, cx: &mut App) {
-    let slot = expired_slot(irori_ui::models(cx).accounts.read(cx).accounts(runner));
+    let slot = expired_slot(irori_ui::models(cx).accounts.read(cx).accounts(&runner));
     open_account_login_dialog(runner, slot, window, cx);
 }

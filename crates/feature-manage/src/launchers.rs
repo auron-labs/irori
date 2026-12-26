@@ -457,7 +457,7 @@ impl LaunchersSection {
         let task = irori_ui::run(cx, async move {
             match action {
                 Action::Open => store.open(launcher).await,
-                Action::Scan => b.refresh_store(Runner::Launchers, false).await,
+                Action::Scan => b.refresh_store(&Runner::Launchers, false).await,
                 Action::Close => store.close(launcher).await,
                 Action::Forget => store.forget(launcher).await,
             }
@@ -566,7 +566,7 @@ impl LaunchersSection {
             if open {
                 store.open_xbox_app().await
             } else {
-                b.refresh_store(Runner::Launchers, false).await
+                b.refresh_store(&Runner::Launchers, false).await
             }
         });
         self.finish_store_op(
@@ -590,7 +590,7 @@ impl LaunchersSection {
         cx.notify();
         let b = backend(cx);
         let task = irori_ui::run(cx, async move {
-            b.refresh_store(Runner::Launchers, false).await
+            b.refresh_store(&Runner::Launchers, false).await
         });
         cx.spawn(async move |this, cx| {
             // The card shows how it went, from the status the backend kept.

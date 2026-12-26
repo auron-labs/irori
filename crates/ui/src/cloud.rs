@@ -64,7 +64,7 @@ pub fn open(id: &GameId, window: &mut Window, cx: &mut App) {
     let b = backend(cx);
     let copy = cloud.clone();
     let task = run(cx, async move {
-        let store = b.store(copy.runner).ok_or_else(|| {
+        let store = b.store(&copy.runner).ok_or_else(|| {
             anyhow::anyhow!("The {} store is not available", copy.runner.store_name())
         })?;
         let options = store

@@ -753,7 +753,7 @@ impl ShuffleDialog {
                     .gap_1p5()
                     .text_xs()
                     .text_color(c.muted)
-                    .when_some(StoreLogo::of_runner(winner.runner()), |row, logo| {
+                    .when_some(StoreLogo::of_runner(&winner.runner()), |row, logo| {
                         row.child(logo.icon().size(px(13.)).text_color(c.fg.opacity(0.82)))
                     })
                     .child(div().min_w_0().truncate().child(meta_parts.join(" · "))),
@@ -917,7 +917,7 @@ impl Render for ShuffleDialog {
                         .text_xs()
                         .text_color(c.muted.opacity(0.75))
                         .truncate()
-                        .child(self.shown.runner().store_name()),
+                        .child(self.shown.runner_ref().store_name().to_string()),
                 )
                 .into_any_element()
         };

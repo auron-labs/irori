@@ -11,6 +11,7 @@ publish.workspace = true
 irori-core.workspace = true
 irori-depot.workspace = true
 irori-ludusavi.workspace = true
+irori-packs.workspace = true
 irori-runtime.workspace = true
 irori-secrets.workspace = true
 irori-services.workspace = true

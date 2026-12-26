@@ -109,7 +109,7 @@ impl EmulatorsView {
     fn rescan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let b = backend(cx);
         self.run_scan(window, cx, async move {
-            b.refresh_store(irori_core::Runner::Emulation, false)
+            b.refresh_store(&irori_core::Runner::Emulation, false)
                 .await?;
             b.rescan_all_bios().await?;
             Ok(())

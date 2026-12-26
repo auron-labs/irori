@@ -177,7 +177,18 @@ fn working_offline_refreshes_only_stores_that_read_this_computer() {
         Runner::Emulation,
         Runner::Sideload,
     ] {
-        assert!(crate::refreshes_offline(runner), "{runner}");
+        assert!(
+            irori_core::StoreDescriptor::native(
+                runner.clone(),
+                runner.manages_installs(),
+                false,
+                false,
+                false
+            )
+            .capabilities
+            .refreshes_offline,
+            "{runner}"
+        );
     }
     for runner in [
         Runner::Legendary,
@@ -187,7 +198,18 @@ fn working_offline_refreshes_only_stores_that_read_this_computer() {
         Runner::Itch,
         Runner::Xbox,
     ] {
-        assert!(!crate::refreshes_offline(runner), "{runner}");
+        assert!(
+            !irori_core::StoreDescriptor::native(
+                runner.clone(),
+                runner.manages_installs(),
+                false,
+                false,
+                false
+            )
+            .capabilities
+            .refreshes_offline,
+            "{runner}"
+        );
     }
 }
 
@@ -262,7 +284,7 @@ fn a_refresh_queues_requested_installs_and_says_how_each_ended() {
     let b = Backend::start_for_tests(move |_, _| vec![dyn_store]).unwrap();
     b.pause_downloads();
     b.runtime()
-        .block_on(b.refresh_store(Runner::Gog, false))
+        .block_on(b.refresh_store(&Runner::Gog, false))
         .unwrap();
     let id = |app: &str| irori_core::GameId::new(Runner::Gog, app);
     assert!(b.is_queued(&id("ok")) && b.is_queued(&id("broken")));
@@ -287,7 +309,7 @@ fn a_requested_install_found_installed_meanwhile_counts_as_done() {
     let b = Backend::start_for_tests(move |_, _| vec![dyn_store]).unwrap();
     b.pause_downloads();
     b.runtime()
-        .block_on(b.refresh_store(Runner::Gog, false))
+        .block_on(b.refresh_store(&Runner::Gog, false))
         .unwrap();
     // A library folder check installs it while it waits.
     store.installed.lock().push("found".into());
@@ -333,7 +355,7 @@ fn requested_installs_wait_outside_the_hours_for_unattended_downloads() {
     };
     hours(at(2), at(3));
     b.runtime()
-        .block_on(b.refresh_store(Runner::Gog, false))
+        .block_on(b.refresh_store(&Runner::Gog, false))
         .unwrap();
     hours(String::new(), String::new());
 
@@ -348,7 +370,7 @@ fn a_command_line_run_leaves_requested_installs_with_the_store() {
     let dyn_store: irori_core::DynStore = store.clone();
     let b = Backend::start_headless(move |_, _| vec![dyn_store]).unwrap();
     b.runtime()
-        .block_on(b.refresh_store(Runner::Gog, false))
+        .block_on(b.refresh_store(&Runner::Gog, false))
         .unwrap();
     assert_eq!(store.asked.load(Ordering::SeqCst), 0);
 }
@@ -383,7 +405,7 @@ fn asks_once_to_log_in_again_and_forgets_after_a_good_refresh() {
     for _ in 0..2 {
         let e = b
             .runtime()
-            .block_on(b.refresh_store(Runner::Gog, false))
+            .block_on(b.refresh_store(&Runner::Gog, false))
             .unwrap_err();
         assert!(SessionExpired::of(&e).is_some());
     }
@@ -404,7 +426,7 @@ fn asks_once_to_log_in_again_and_forgets_after_a_good_refresh() {
 
     store.refused.store(false, Ordering::SeqCst);
     b.runtime()
-        .block_on(b.refresh_store(Runner::Gog, false))
+        .block_on(b.refresh_store(&Runner::Gog, false))
         .unwrap();
     assert!(b.expired_logins().is_empty());
     assert_eq!(source(&b), Some(SourceState::Complete));
@@ -498,7 +520,7 @@ fn a_failed_refresh_is_told_once_until_the_source_recovers() {
     b.set_working_offline(true);
     refresh();
     let offline = source(&b);
-    let asked = b.runtime().block_on(b.refresh_store(Runner::Gog, false));
+    let asked = b.runtime().block_on(b.refresh_store(&Runner::Gog, false));
     let asked_offline = source(&b);
     // Test backends never probe, so only "always online" brings them back.
     b.settings
@@ -529,7 +551,7 @@ fn a_failed_refresh_is_told_once_until_the_source_recovers() {
     );
 
     // Signing in again or disconnecting drops the status at once.
-    b.forget_expired_login(Runner::Gog);
+    b.forget_expired_login(&Runner::Gog);
     assert_eq!(source(&b), None);
 }
 
@@ -563,7 +585,7 @@ struct LoggedOutUpdateStore {
 #[async_trait]
 impl Store for LoggedOutUpdateStore {
     fn runner(&self) -> Runner {
-        self.runner
+        self.runner.clone()
     }
     async fn init(&self) -> Result<()> {
         Ok(())
@@ -808,7 +830,7 @@ pub(crate) struct PlayStore {
 #[async_trait]
 impl Store for PlayStore {
     fn runner(&self) -> Runner {
-        self.game.runner.unwrap_or(Runner::Sideload)
+        self.game.runner.clone().unwrap_or(Runner::Sideload)
     }
     async fn init(&self) -> Result<()> {
         Ok(())
@@ -1569,7 +1591,7 @@ impl ListStore {
             .map(|(app, title)| {
                 Arc::new(
                     GameInfo {
-                        runner: Some(runner),
+                        runner: Some(runner.clone()),
                         app_name: (*app).into(),
                         title: (*title).into(),
                         ..Default::default()
@@ -1589,7 +1611,7 @@ impl ListStore {
 #[async_trait]
 impl Store for ListStore {
     fn runner(&self) -> Runner {
-        self.runner
+        self.runner.clone()
     }
     async fn wishlist(
         &self,
@@ -2705,7 +2727,7 @@ fn disconnect_store_clears_store_window_cookies_and_disables_steam_local() {
     #[irori_core::async_trait]
     impl irori_core::Store for CountingStore {
         fn runner(&self) -> Runner {
-            self.runner
+            self.runner.clone()
         }
         async fn init(&self) -> anyhow::Result<()> {
             Ok(())
@@ -2834,11 +2856,11 @@ fn disconnect_store_clears_store_window_cookies_and_disables_steam_local() {
     let b = Backend::start_headless(|_, _| vec![gog_store, steam_store]).unwrap();
     let rt = b.runtime();
 
-    let cookies = irori_core::Paths::get().store_window_dir(Runner::Gog);
+    let cookies = irori_core::Paths::get().store_window_dir(&Runner::Gog);
     std::fs::create_dir_all(&cookies).unwrap();
     std::fs::write(cookies.join("Cookies"), "secret").unwrap();
 
-    rt.block_on(b.disconnect_store(Runner::Gog)).unwrap();
+    rt.block_on(b.disconnect_store(&Runner::Gog)).unwrap();
     assert_eq!(gog_disc.load(Ordering::Relaxed), 1);
     assert!(!cookies.exists(), "disconnect removes store window cookies");
 
@@ -3331,7 +3353,7 @@ fn windows_file_prefixes_list_and_open_across_all_prefix_sources() {
 
     // Write `launchers.json` for a third-party launcher prefix.
     let launchers_path = irori_core::Paths::get()
-        .store_config_dir(Runner::Launchers)
+        .store_config_dir(&Runner::Launchers)
         .join("launchers.json");
     irori_core::json_store::write(
         &launchers_path,
@@ -3553,7 +3575,7 @@ impl FakeStartupStore {
 #[async_trait]
 impl Store for FakeStartupStore {
     fn runner(&self) -> Runner {
-        self.runner
+        self.runner.clone()
     }
     async fn init(&self) -> Result<()> {
         if let Some(started) = &self.init_started {
@@ -3568,7 +3590,7 @@ impl Store for FakeStartupStore {
         *self.user.lock() = self.pending_user.clone();
         *self.games.lock() = self.pending_games.clone();
         if let Some(bus) = &self.bus {
-            bus.emit(Event::LibraryChanged(self.runner));
+            bus.emit(Event::LibraryChanged(self.runner.clone()));
         }
         Ok(())
     }
@@ -3872,11 +3894,11 @@ fn startup_coalesces_mid_init_events_into_single_library_updated() {
         runners
             .iter()
             .enumerate()
-            .map(|(i, &runner)| {
-                let mut store = FakeStartupStore::new(runner);
+            .map(|(i, runner)| {
+                let mut store = FakeStartupStore::new(runner.clone());
                 store.bus = Some(bus.clone());
                 store.pending_games = vec![fake_game(
-                    runner,
+                    runner.clone(),
                     &format!("game-{i}"),
                     &format!("Game {i}"),
                     true,

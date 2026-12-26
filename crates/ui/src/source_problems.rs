@@ -36,7 +36,7 @@ impl SourceProblem {
 
     pub fn message(&self) -> Option<SharedString> {
         match &self.source {
-            Source::Store(runner) => store_message(*runner, self.status.state),
+            Source::Store(runner) => store_message(runner.clone(), self.status.state),
             Source::Folder(_) => folder_message(self.status.state),
             Source::Import(source) => import_message(source.name(), self.status.state),
         }
@@ -45,24 +45,14 @@ impl SourceProblem {
     /// The page holding the source's card.
     pub fn route(&self) -> Route {
         match &self.source {
-            Source::Store(runner) => crate::system_notify::source_route(*runner),
+            Source::Store(runner) => crate::system_notify::source_route(runner),
             Source::Folder(_) => Route::RomFolders,
             Source::Import(_) => Route::StoreCards,
         }
     }
 }
 
-/// Whether an opt-in store is turned on (stores without a switch always are).
-pub fn store_enabled(app: &AppSettings, runner: Runner) -> bool {
-    match runner {
-        Runner::Zoom => app.zoom_platform,
-        Runner::Itch => app.itch_io,
-        Runner::GameJolt => app.game_jolt,
-        Runner::Xbox => app.xbox,
-        Runner::Psn => app.psn,
-        _ => true,
-    }
-}
+pub use crate::store_cards::store_enabled;
 
 pub fn store_message(runner: Runner, state: SourceState) -> Option<SharedString> {
     let args = [("store", runner.store_name())];
@@ -187,7 +177,7 @@ fn visible(
     let stores = accounts
         .sources
         .iter()
-        .filter(|(runner, status)| match **runner {
+        .filter(|(runner, status)| match runner {
             // The launcher cards only show games they skipped.
             Runner::Launchers => {
                 app.third_party_launchers && matches!(status.state, SourceState::Partial { .. })
@@ -195,7 +185,7 @@ fn visible(
             Runner::Steam => true,
             runner => runner.has_account() && store_enabled(app, runner),
         })
-        .map(|(runner, status)| (Source::Store(*runner), status));
+        .map(|(runner, status)| (Source::Store((*runner).clone()), status));
     let folders = accounts
         .folders
         .iter()

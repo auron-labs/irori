@@ -96,7 +96,7 @@ impl Backend {
         sources
             .iter()
             .filter_map(|(key, s)| match key {
-                Key::Store(runner) => Some((*runner, s.status)),
+                Key::Store(runner) => Some((runner.clone(), s.status)),
                 Key::Folder(..) | Key::Import(_) => None,
             })
             .collect()
@@ -216,17 +216,22 @@ impl Backend {
 
     /// Forget how a store's login and last refresh went (the user logged in
     /// again, logged out or disconnected it).
-    pub fn forget_expired_login(&self, runner: Runner) {
-        let expired = self.expired_logins.write().remove(&runner).is_some();
-        let status = self.sources.0.write().remove(&Key::Store(runner)).is_some();
+    pub fn forget_expired_login(&self, runner: &Runner) {
+        let expired = self.expired_logins.write().remove(runner).is_some();
+        let status = self
+            .sources
+            .0
+            .write()
+            .remove(&Key::Store(runner.clone()))
+            .is_some();
         if expired || status {
-            self.bus.emit(Event::AccountChanged(runner));
+            self.bus.emit(Event::AccountChanged(runner.clone()));
         }
     }
 
     /// Record how a scan a store ran by itself left it.
     pub fn note_scan(&self, runner: Runner) {
-        if let Some(store) = self.store(runner) {
+        if let Some(store) = self.store(&runner) {
             self.note_refresh(&store, &Ok(()));
         }
     }
@@ -241,7 +246,7 @@ impl Backend {
                 if state != SourceState::Failed(SourceReason::SignedOut)
                     && self.expired_logins.write().remove(&runner).is_some()
                 {
-                    self.bus.emit(Event::AccountChanged(runner));
+                    self.bus.emit(Event::AccountChanged(runner.clone()));
                 }
                 false
             }
@@ -250,7 +255,7 @@ impl Backend {
                 SessionExpired::of(e).is_some_and(|expired| {
                     self.expired_logins
                         .write()
-                        .insert(runner, expired.reason.clone())
+                        .insert(runner.clone(), expired.reason.clone())
                         .is_none()
                 })
             }
@@ -260,7 +265,7 @@ impl Backend {
             state = SourceState::NotChecked;
         }
         let detail = result.as_ref().err().map(|e| format!("{e:#}"));
-        self.record_source(runner, state, detail, newly_expired);
+        self.record_source(runner.clone(), state, detail, newly_expired);
         if result.is_ok() {
             self.record_folders(runner, store.folder_statuses());
         }
@@ -286,9 +291,9 @@ impl Backend {
                 }
                 SourceState::Complete | SourceState::NotChecked => None,
             };
-            let change = self
-                .sources
-                .keep(Key::Folder(runner, folder.clone()), state, detail);
+            let change =
+                self.sources
+                    .keep(Key::Folder(runner.clone(), folder.clone()), state, detail);
             changed |= state != change.before || state != SourceState::Complete;
             let title = match state {
                 SourceState::Partial {
@@ -312,7 +317,7 @@ impl Backend {
                     Some("shell.notice.folder_message"),
                     &[("folder", &folder)],
                 )
-                .source(runner),
+                .source(runner.clone()),
             );
         }
         if changed {
@@ -332,9 +337,9 @@ impl Backend {
         let Change {
             before,
             was_failing,
-        } = self.sources.keep(Key::Store(runner), state, detail);
+        } = self.sources.keep(Key::Store(runner.clone()), state, detail);
         if state != before || state != SourceState::Complete {
-            self.bus.emit(Event::AccountChanged(runner));
+            self.bus.emit(Event::AccountChanged(runner.clone()));
         }
         let (title, reason) = match state {
             SourceState::Failed(reason) => ("shell.notice.refresh_failed", reason),
@@ -357,8 +362,8 @@ impl Backend {
             SourceState::Partial { reason, .. } => ("shell.notice.refresh_partial", reason),
             SourceState::Complete | SourceState::NotChecked => return,
         };
-        let store = runner.store_name();
-        let args = [("store", store)];
+        let store = self.store_display_name(&runner);
+        let args = [("store", store.as_str())];
         let message = match reason {
             SourceReason::SignedOut => {
                 if newly_expired {
@@ -380,7 +385,7 @@ impl Backend {
             SourceReason::SteamLibrary => "shell.notice.steam_library_message",
         };
         // RomM's card is on the Accounts page.
-        if was_failing || !(has_store_card(runner) || runner == Runner::Romm) {
+        if was_failing || !(has_store_card(runner.clone()) || runner == Runner::Romm) {
             return;
         }
         self.bus.notice(
@@ -391,9 +396,9 @@ impl Backend {
     }
 
     fn login_notice(&self, runner: Runner) -> Notice {
-        let store = runner.store_name();
+        let store = self.store_display_name(&runner);
         let reason = self.expired_logins.read().get(&runner).cloned();
-        let card = has_store_card(runner);
+        let card = has_store_card(runner.clone());
         let message = if card {
             "shell.notice.source_login_expired_message"
         } else {
@@ -404,7 +409,7 @@ impl Backend {
             .keys(
                 "shell.notice.login_expired",
                 Some(message),
-                &[("store", store)],
+                &[("store", store.as_str())],
             );
         if card {
             notice.source(runner)

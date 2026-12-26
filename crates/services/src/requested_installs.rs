@@ -12,7 +12,7 @@ impl Backend {
     /// these back too; the store keeps them until a later refresh. Only the
     /// app takes them, not a command-line run beside it.
     pub(crate) async fn queue_requested_installs(&self, runner: Runner) {
-        let Some(store) = self.store(runner).filter(|s| s.is_logged_in()) else {
+        let Some(store) = self.store(&runner).filter(|s| s.is_logged_in()) else {
             return;
         };
         if !self.interactive || self.auto_update_hold(&self.settings.app()).await.is_some() {
@@ -26,7 +26,7 @@ impl Backend {
             }
         };
         for app in apps {
-            let id = GameId::new(runner, app);
+            let id = GameId::new(runner.clone(), app);
             if self.is_queued(&id) {
                 continue;
             }
@@ -39,7 +39,7 @@ impl Backend {
 
     /// Tell `id`'s store how its install ended, without holding up the queue.
     pub(crate) fn tell_install_ended(&self, id: &GameId, installed: bool) {
-        let Some(store) = self.store(id.runner) else {
+        let Some(store) = self.store(&id.runner) else {
             return;
         };
         let id = id.clone();

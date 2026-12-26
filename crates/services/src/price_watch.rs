@@ -243,7 +243,7 @@ impl Backend {
 
     /// The GOG store, while signed in.
     fn gog_store(&self) -> Option<DynStore> {
-        self.store(Runner::Gog).filter(|s| s.is_logged_in())
+        self.store(&Runner::Gog).filter(|s| s.is_logged_in())
     }
 
     /// Reads the wishlist, passing over `seen`, and watches what is new.

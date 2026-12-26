@@ -316,7 +316,7 @@ impl TestStore {
 #[async_trait]
 impl Store for TestStore {
     fn runner(&self) -> Runner {
-        self.runner
+        self.runner.clone()
     }
     async fn init(&self) -> Result<()> {
         Ok(())
@@ -353,7 +353,7 @@ impl Store for TestStore {
                 Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into())
             }
             Some(Fault::SignedOut) => {
-                Err(irori_core::SessionExpired::new(self.runner, "revoked").into())
+                Err(irori_core::SessionExpired::new(self.runner.clone(), "revoked").into())
             }
             None => Ok(()),
         }
@@ -722,7 +722,7 @@ fn connected_stores_rail_orders_by_priority_and_resets(cx: &mut TestAppContext) 
     wait_for_settings_model(
         &mut vcx,
         "dropping a connected store saves ui.store_priority and updates SettingsModel",
-        |app| app.ui.store_priority.first().copied() == Some(Runner::Nile),
+        |app| app.ui.store_priority.first().cloned() == Some(Runner::Nile),
     );
     settle(&mut vcx);
 
@@ -1711,7 +1711,7 @@ fn a_store_card_says_why_it_could_not_refresh(cx: &mut TestAppContext) {
     let refresh = || {
         backend
             .runtime()
-            .block_on(backend.refresh_store(Runner::Gog, false))
+            .block_on(backend.refresh_store(&Runner::Gog, false))
     };
     assert!(refresh().is_err());
 
@@ -1753,7 +1753,7 @@ fn a_read_only_store_card_says_why_it_could_not_refresh(cx: &mut TestAppContext)
     assert!(
         backend
             .runtime()
-            .block_on(backend.refresh_store(Runner::Psn, false))
+            .block_on(backend.refresh_store(&Runner::Psn, false))
             .is_err()
     );
 
@@ -1782,7 +1782,7 @@ fn a_stores_request_shows_the_store_that_needs_attention(cx: &mut TestAppContext
     assert!(
         backend
             .runtime()
-            .block_on(backend.refresh_store(Runner::Gog, false))
+            .block_on(backend.refresh_store(&Runner::Gog, false))
             .is_err()
     );
 

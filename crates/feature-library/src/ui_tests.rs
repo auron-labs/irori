@@ -731,7 +731,7 @@ impl RemovableStore {
             .map(|app| {
                 Arc::new(
                     GameInfo {
-                        runner: Some(runner),
+                        runner: Some(runner.clone()),
                         app_name: (*app).into(),
                         title: (*app).into(),
                         is_installed: true,
@@ -753,7 +753,7 @@ impl RemovableStore {
 #[async_trait]
 impl Store for RemovableStore {
     fn runner(&self) -> Runner {
-        self.runner
+        self.runner.clone()
     }
     async fn init(&self) -> Result<()> {
         Ok(())
@@ -3605,7 +3605,7 @@ fn a_source_that_failed_gets_one_entry_that_opens_its_card(cx: &mut TestAppConte
     let refresh = |refusing: bool| {
         store.refusing.store(refusing, Ordering::SeqCst);
         let b = backend.clone();
-        backend.spawn(async move { b.refresh_store(Runner::Gog, false).await });
+        backend.spawn(async move { b.refresh_store(&Runner::Gog, false).await });
     };
     let wait_until = |vcx: &mut gpui_kit::VisualTestContext, shown: bool| {
         let deadline = Instant::now() + Duration::from_secs(10);

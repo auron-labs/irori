@@ -16,7 +16,7 @@ impl Backend {
     /// The save states Continue offers for a ROM game, newest first. Empty
     /// when the game has none or its store can't list them.
     pub async fn save_states(&self, id: &GameId) -> Vec<irori_core::SaveState> {
-        let Some(store) = self.store(id.runner) else {
+        let Some(store) = self.store(&id.runner) else {
             return Vec::new();
         };
         match store
@@ -46,7 +46,7 @@ impl Backend {
     ) -> Result<String> {
         let _guard = self.statuses.guard(id, StatusKind::SyncingSaves);
         let saves = self.save_locations(id).await?;
-        let store = self.store(id.runner).context("store not available")?;
+        let store = self.store(&id.runner).context("store not available")?;
         self.snapshot_saves(id, &saves, direction).await;
         if direction == SyncDirection::ForceUpload && !skip_cloud_backup && !id.runner.plays_roms()
         {
@@ -180,15 +180,24 @@ impl Backend {
     /// Upload the saves after a session, within [`SAVE_SYNC_TIMEOUT`]; a
     /// conflict or a failed upload is told with a notice, as the saves only
     /// reach the cloud when the user acts.
-    pub(super) async fn upload_after_session(&self, id: &GameId, game: &GameInfo) {
-        let Some(store) = self.store(id.runner) else {
-            return;
+    pub(super) async fn upload_after_session(
+        &self,
+        id: &GameId,
+        game: &GameInfo,
+        retained_store: Option<&irori_core::DynStore>,
+    ) {
+        let store = match retained_store {
+            Some(s) => s.clone(),
+            None => match self.store(&id.runner) {
+                Some(s) => s,
+                None => return,
+            },
         };
         if !store.supports_cloud_saves() || !game.cloud_save_enabled {
             return;
         }
         let _guard = self.statuses.guard(id, StatusKind::SyncingSaves);
-        let saves = match self.save_locations(id).await {
+        let saves = match self.save_locations_for(id, game, &store).await {
             Ok(saves) => saves,
             Err(e) => {
                 tracing::warn!("post-exit save sync of {id}: {e:#}");
@@ -234,7 +243,16 @@ impl Backend {
     /// store finds the emulator's save files itself, and they have no prefix.
     pub(super) async fn save_locations(&self, id: &GameId) -> Result<String> {
         let game = self.installed_game(id)?;
-        let store = self.store(id.runner).context("store not available")?;
+        let store = self.store(&id.runner).context("store not available")?;
+        self.save_locations_for(id, &game, &store).await
+    }
+
+    async fn save_locations_for(
+        &self,
+        id: &GameId,
+        game: &GameInfo,
+        store: &irori_core::DynStore,
+    ) -> Result<String> {
         if !store.supports_cloud_saves() || !game.cloud_save_enabled {
             bail!("{} has no cloud saves", game.title);
         }
@@ -245,7 +263,7 @@ impl Backend {
         let mut settings = self.settings.game(id);
         if settings.saves_path.is_empty() && settings.gog_saves.is_empty() {
             let app = self.settings.app();
-            let prefix = irori_runtime::prefix_path(&app, &settings, &game);
+            let prefix = irori_runtime::prefix_path(&app, &settings, game);
             let path = store.default_save_path(&id.app_name, Some(&prefix)).await?;
             self.settings
                 .set_game_value(id, "savesPath", Some(Value::String(path.clone())));

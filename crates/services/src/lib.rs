@@ -104,6 +104,7 @@ mod steam_tags;
 mod steamgrid;
 pub mod storage;
 mod store_facts;
+mod store_registry;
 pub mod system_battery;
 pub mod text_inject;
 pub use irori_platform::trash;
@@ -190,6 +191,7 @@ pub use steam_link::{STEAM_NONE, SteamAppMetadata, SteamLink, TitleLinkReport};
 pub use steam_overlay::SteamLaunch;
 pub use storage::{CleanupKind, StorageReport};
 pub use store_facts::{DetailsReport, FetchedApply, ScoreFetchProgress, ScoreFetchReport};
+pub use store_registry::{StoreRegistryHandle, UnregisterStoreResult};
 pub use system_battery::{BatterySource, BatteryState, SystemBattery};
 pub use updates::*;
 pub use userdata::{BulkSnapshot, UserData, UserDataService};
@@ -201,16 +203,6 @@ pub use web_downloads::{
 };
 pub use windows_files::can_open_windows_files_by_default;
 pub use windows_sandbox::SandboxStatus as WindowsSandboxStatus;
-
-/// Whether a store's library refresh reads only this computer while Irori
-/// works offline: these stores read local files and leave their network
-/// parts (Steam's account, the Xbox account) out while working offline.
-fn refreshes_offline(runner: Runner) -> bool {
-    matches!(
-        runner,
-        Runner::Steam | Runner::Launchers | Runner::Emulation | Runner::Sideload | Runner::Recomp
-    )
-}
 
 /// Whether the network mode settles being online without a probe: working
 /// offline never is, "always online" always is; `None` probes.
@@ -260,7 +252,10 @@ pub struct Inner {
     steam_links: steam_link::SteamLinkService,
     hidden_lock: hidden_lock::HiddenLock,
     pub statuses: StatusRegistry,
-    stores: BTreeMap<Runner, DynStore>,
+    stores: RwLock<BTreeMap<Runner, DynStore>>,
+    /// Extension IDs awaiting user consent (`PendingConsent`), held in
+    /// `Paused` state by `download_worker` and preserved by shortcut/Sunshine sync.
+    pending_consent_extensions: RwLock<std::collections::HashSet<String>>,
     library: RwLock<Arc<LibrarySnapshot>>,
     downloads: Mutex<downloads::QueueState>,
     downloads_wake: Notify,
@@ -385,7 +380,8 @@ pub struct Inner {
     /// Stores with a recent external client action and its unix timestamp.
     recent_client_actions: Mutex<BTreeMap<Runner, u64>>,
     sleep_state: Mutex<sleep_watch::SleepResumeState>,
-    pub ext_host: irori_extensions::ExtHostManager,
+    pub boot_guard: irori_extensions::BootGuard,
+    pub ext_host: Arc<irori_extensions::ExtHostManager>,
     pub packs: irori_extensions::PacksService,
 }
 
@@ -462,7 +458,12 @@ impl Backend {
             let settings = settings.clone();
             Arc::new(move || settings.app())
         };
-        let stores = make_stores(bus.clone(), settings_fn);
+        let ext_host = Arc::new(irori_extensions::ExtHostManager::for_paths(
+            irori_core::Paths::get(),
+        ));
+        let stores = irori_extensions::ExtHostManager::scope_current(&ext_host, || {
+            make_stores(bus.clone(), settings_fn)
+        });
         let initial_speed_bps = u64::from(settings.app().max_download_speed) * 1024;
         let allow_web_auto_start = interactive && !isolated;
         let backend = Backend(Arc::new(Inner {
@@ -476,7 +477,8 @@ impl Backend {
             steam_links: steam_link::SteamLinkService::load(),
             hidden_lock: hidden_lock::HiddenLock::load(),
             statuses: StatusRegistry::new(bus.clone()),
-            stores: stores.into_iter().map(|s| (s.runner(), s)).collect(),
+            stores: RwLock::new(stores.into_iter().map(|s| (s.runner(), s)).collect()),
+            pending_consent_extensions: RwLock::new(std::collections::HashSet::new()),
             library: RwLock::new(Arc::new(LibrarySnapshot::default())),
             downloads: Mutex::new(downloads::QueueState::load()),
             downloads_wake: Notify::new(),
@@ -547,7 +549,8 @@ impl Backend {
             last_client_rescan_at: std::sync::atomic::AtomicU64::new(0),
             recent_client_actions: Mutex::new(BTreeMap::new()),
             sleep_state: Mutex::new(sleep_watch::SleepResumeState::default()),
-            ext_host: irori_extensions::ExtHostManager::new(),
+            boot_guard: irori_extensions::BootGuard::new(irori_core::Paths::get().state_dir()),
+            ext_host,
             packs: irori_extensions::PacksService::new(irori_core::Paths::get().data.join("packs")),
             bus,
         }));
@@ -648,12 +651,52 @@ impl Backend {
         self.store_init_errors.lock().clone()
     }
 
-    pub fn store(&self, runner: Runner) -> Option<DynStore> {
-        self.stores.get(&runner).cloned()
+    pub fn store(&self, runner: &Runner) -> Option<DynStore> {
+        self.stores.read().get(runner).cloned()
     }
 
-    pub fn stores(&self) -> impl Iterator<Item = &DynStore> {
-        self.stores.values()
+    pub fn stores(&self) -> Vec<DynStore> {
+        self.stores.read().values().cloned().collect()
+    }
+
+    /// Sub-handle for dynamic store registration, descriptors, and `PendingConsent` tracking.
+    pub fn stores_registry(&self) -> StoreRegistryHandle {
+        StoreRegistryHandle::new(self.clone())
+    }
+
+    pub(crate) fn store_capabilities(&self, runner: &Runner) -> irori_core::StoreCapabilities {
+        self.store(runner)
+            .map(|s| s.descriptor().capabilities)
+            .unwrap_or_else(|| {
+                irori_core::StoreDescriptor::native(
+                    runner.clone(),
+                    runner.manages_installs(),
+                    false,
+                    false,
+                    false,
+                )
+                .capabilities
+            })
+    }
+
+    pub(crate) fn store_display_name(&self, runner: &Runner) -> String {
+        self.store(runner)
+            .map(|s| s.descriptor().display_name)
+            .unwrap_or_else(|| runner.store_name().to_string())
+    }
+
+    pub(crate) fn store_manages_installs_directly(&self, runner: &Runner) -> bool {
+        let caps = self.store_capabilities(runner);
+        caps.manages_installs && !caps.has_client
+    }
+
+    pub(crate) fn is_extension_download_held(&self, runner: &Runner) -> bool {
+        let Some(ext_id) = runner.extension_id() else {
+            return false;
+        };
+        self.boot_guard.is_suppressed()
+            || self.ext_host.is_suppressed()
+            || self.pending_consent_extensions.read().contains(ext_id)
     }
 
     /// Whether Irori may use the network now: the connection works and the
@@ -756,6 +799,7 @@ impl Backend {
         self.pause_web_downloads_for_shutdown();
         self.aria2.shutdown().await;
         self.ext_host.shutdown().await;
+        self.boot_guard.clear_after_first_frame();
         for hook in self.extensions.launch_hooks() {
             hook.on_shutdown(self);
         }
@@ -1128,15 +1172,15 @@ impl Backend {
         let mut rx = self.subscribe();
 
         let offline = self.working_offline();
-        let jobs = self
-            .stores
-            .values()
+        let stores = self.stores();
+        let jobs = stores
+            .into_iter()
             .filter(|s| s.is_logged_in() || s.runner() == Runner::Sideload)
-            .filter(|s| !offline || refreshes_offline(s.runner()))
+            .filter(|s| !offline || s.descriptor().capabilities.refreshes_offline)
             .map(|s| {
-                let s = s.clone();
                 let b = self.clone();
                 async move {
+                    let runner = s.runner();
                     let result = s.refresh(full).await;
                     b.note_refresh(&s, &result);
                     result.is_ok().then(|| s.runner())
@@ -1144,8 +1188,8 @@ impl Backend {
             });
         let refreshed = futures::future::join_all(jobs).await;
         if offline {
-            for store in self.stores.values().filter(|s| s.is_logged_in()) {
-                if !refreshes_offline(store.runner()) {
+            for store in self.stores().into_iter().filter(|s| s.is_logged_in()) {
+                if !store.descriptor().capabilities.refreshes_offline {
                     self.record_source(store.runner(), SourceState::NotChecked, None, false);
                 }
             }
@@ -1208,23 +1252,24 @@ impl Backend {
         }
     }
 
-    pub async fn refresh_store(&self, runner: Runner, full: bool) -> anyhow::Result<()> {
+    pub async fn refresh_store(&self, runner: &Runner, full: bool) -> anyhow::Result<()> {
         let store = self
             .store(runner)
             .ok_or_else(|| anyhow::anyhow!("{runner} is not available"))?;
-        if !refreshes_offline(runner) {
+        let refreshes_offline = store.descriptor().capabilities.refreshes_offline;
+        if !refreshes_offline {
             self.ensure_online().inspect_err(|_| {
-                self.record_source(runner, SourceState::NotChecked, None, false);
+                self.record_source(runner.clone(), SourceState::NotChecked, None, false);
             })?;
         }
         let result = store.refresh(full).await;
         self.note_refresh(&store, &result);
         result?;
-        if (!self.working_offline() || refreshes_offline(runner)) && store.is_logged_in() {
+        if (!self.working_offline() || refreshes_offline) && store.is_logged_in() {
             self.sync_single_store_playtime(&store).await;
         }
         self.rebuild_library();
-        self.queue_requested_installs(runner).await;
+        self.queue_requested_installs(runner.clone()).await;
         Ok(())
     }
 
@@ -1259,7 +1304,7 @@ impl Backend {
             return Vec::new();
         }
         self.last_client_rescan_at.store(now, Ordering::Release);
-        map.keys().copied().collect()
+        map.keys().cloned().collect()
     }
 
     /// Re-read local installation manifests for stores that recently handed an
@@ -1272,14 +1317,14 @@ impl Backend {
         }
         let mut any_changed = false;
         for runner in runners {
-            let Some(store) = self.store(runner) else {
+            let Some(store) = self.store(&runner) else {
                 continue;
             };
             match store.rescan_local().await {
                 Ok(changed) => any_changed |= changed,
                 Err(e) => tracing::warn!(
                     "rescanning {} after client action: {e:#}",
-                    runner.store_name()
+                    store.descriptor().display_name
                 ),
             }
         }
@@ -1291,7 +1336,7 @@ impl Backend {
     /// Refresh one account of a store (`slot` from [`irori_core::Store::accounts`]).
     pub async fn refresh_account(
         &self,
-        runner: Runner,
+        runner: &Runner,
         slot: &str,
         full: bool,
     ) -> anyhow::Result<()> {
@@ -1299,7 +1344,7 @@ impl Backend {
             .store(runner)
             .ok_or_else(|| anyhow::anyhow!("{runner} is not available"))?;
         self.ensure_online().inspect_err(|_| {
-            self.record_source(runner, SourceState::NotChecked, None, false);
+            self.record_source(runner.clone(), SourceState::NotChecked, None, false);
         })?;
         let result = store.refresh_account(slot, full).await;
         self.note_refresh(&store, &result);
@@ -1308,7 +1353,7 @@ impl Backend {
             self.sync_single_store_playtime(&store).await;
         }
         self.rebuild_library();
-        self.queue_requested_installs(runner).await;
+        self.queue_requested_installs(runner.clone()).await;
         Ok(())
     }
 
@@ -1317,7 +1362,7 @@ impl Backend {
     /// install found on disk or a Steam account signed in).
     pub async fn connect_steam_local(&self) -> anyhow::Result<bool> {
         self.settings.update_app(|s| s.steam_local = true);
-        let Some(steam) = self.store(Runner::Steam) else {
+        let Some(steam) = self.store(&Runner::Steam) else {
             return Ok(false);
         };
         steam.set_active(true).await?;
@@ -1331,7 +1376,7 @@ impl Backend {
     /// Disconnect a single store: sign out every account, stop local Steam
     /// detection (for Steam), clear embedded store browser cookies, and
     /// rebuild the library. Installed game files on disk are never deleted.
-    pub async fn disconnect_store(&self, runner: Runner) -> anyhow::Result<()> {
+    pub async fn disconnect_store(&self, runner: &Runner) -> anyhow::Result<()> {
         self.disconnect_one(runner).await?;
         self.rebuild_library();
         Ok(())
@@ -1341,9 +1386,9 @@ impl Backend {
     /// Continues across stores if one fails, returning the combined error.
     pub async fn disconnect_all_stores(&self, runners: &[Runner]) -> anyhow::Result<()> {
         let mut errors: Vec<String> = Vec::new();
-        for &runner in runners {
+        for runner in runners {
             if let Err(e) = self.disconnect_one(runner).await {
-                errors.push(format!("{}: {e:#}", runner.store_name()));
+                errors.push(format!("{}: {e:#}", self.store_display_name(runner)));
             }
         }
         self.rebuild_library();
@@ -1354,16 +1399,16 @@ impl Backend {
         }
     }
 
-    async fn disconnect_one(&self, runner: Runner) -> anyhow::Result<()> {
+    async fn disconnect_one(&self, runner: &Runner) -> anyhow::Result<()> {
         // Flip `steam_local` off before `disconnect()` so any internal scan
         // during optional-account logout skips disk scanning and watchers.
-        if runner == Runner::Steam {
+        if *runner == Runner::Steam {
             self.settings.update_app(|s| s.steam_local = false);
         }
         if let Some(store) = self.store(runner) {
             store.disconnect().await?;
         }
-        self.forget_expired_login(runner);
+        self.forget_expired_login(&runner.clone());
         let profile = irori_core::Paths::get().store_window_dir(runner);
         let _ = self
             .spawn_blocking(
@@ -1403,7 +1448,8 @@ impl Backend {
     }
 
     /// Drop discardable backend and static helper caches (SearchIndex, Steam
-    /// reception, AntiCheat DB, Known Fixes, and UMU database). All entries
+    /// reception, AntiCheat DB, Known Fixes, and UMU database) and hibernate
+    /// any idle `irori-ext-host` workers (`in_flight == 0`). All entries
     /// rebuild lazily from disk or in-memory library state on next use.
     pub fn clear_volatile_caches(&self) {
         self.library().clear_search_index();
@@ -1411,6 +1457,15 @@ impl Backend {
         irori_extras::anticheat::clear_cache();
         irori_extras::known_fixes::clear_cache();
         irori_runtime::umu::clear_cache();
+        if self.ext_host.has_active_workers() {
+            let backend = self.clone();
+            self.rt.spawn(async move {
+                let hibernated = backend.ext_host.hibernate_idle().await;
+                if hibernated > 0 {
+                    tracing::debug!(hibernated, "hibernated idle extension workers");
+                }
+            });
+        }
     }
 
     /// Discover external Linux SC Controller daemon and `.sccprofile` profiles.

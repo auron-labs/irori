@@ -1207,7 +1207,7 @@ impl BigPictureView {
             has_update: lib.has_update(&id),
             favourite: lib.is_favourite(&id),
             hidden: lib.is_hidden(&id),
-            external: !irori_ui::backend(cx).store_manages_installs(id.runner),
+            external: !irori_ui::backend(cx).store_manages_installs(&id.runner),
             cloud: cloud.is_some(),
             local_copy,
             offline: !m.accounts.read(cx).online,

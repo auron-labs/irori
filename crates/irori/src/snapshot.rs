@@ -652,7 +652,7 @@ fn snapshot() {
     let text_system = gpui_platform::current_platform(true).text_system();
     let mut cx = HeadlessAppContext::with_platform(
         text_system,
-        Arc::new(crate::icons::IroriAssets),
+        Arc::new(crate::icons::IroriAssets::bundled()),
         gpui_platform::current_headless_renderer,
     );
     cx.allow_parking();

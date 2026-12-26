@@ -109,14 +109,15 @@ impl<S: Store> MultiAccountStore<S> {
     pub fn new(main: Arc<S>, bus: EventBus, make: MakeSlot<S>) -> Arc<Self> {
         let runner = main.runner();
         let paths = Paths::get();
+        let dir_runner = runner.clone();
         Self::build(
             main,
             bus,
             make,
-            paths.store_config_dir(runner),
+            paths.store_config_dir(&runner),
             Arc::new(move |id| SlotDirs {
-                config: Paths::get().account_config_dir(runner, id),
-                cache: Paths::get().account_cache_dir(runner, id),
+                config: Paths::get().account_config_dir(&dir_runner, id),
+                cache: Paths::get().account_cache_dir(&dir_runner, id),
             }),
         )
     }
@@ -258,7 +259,7 @@ impl MultiAccountInner {
             return (None, None);
         };
         let app = settings_fn();
-        let key = GameId::new(self.runner, app_name).key();
+        let key = GameId::new(self.runner.clone(), app_name).key();
         let game_override = app.game_accounts.get(&key).cloned();
         let store_default = app.store_default_accounts.get(self.runner.id()).cloned();
         (game_override, store_default)
@@ -470,7 +471,7 @@ impl MultiAccountInner {
                     .insert(slot.id.clone(), expired.reason.clone());
                 match self.name_of(slot).filter(|_| self.several()) {
                     Some(name) => Err(SessionExpired::new(
-                        self.runner,
+                        self.runner.clone(),
                         format!("{name}: {}", expired.reason),
                     )
                     .into()),
@@ -488,8 +489,8 @@ impl MultiAccountInner {
     }
 
     fn changed(&self) {
-        self.bus.emit(Event::AccountChanged(self.runner));
-        self.bus.emit(Event::LibraryChanged(self.runner));
+        self.bus.emit(Event::AccountChanged(self.runner.clone()));
+        self.bus.emit(Event::LibraryChanged(self.runner.clone()));
     }
 
     /// The instance a new account signs in with: the main one while it

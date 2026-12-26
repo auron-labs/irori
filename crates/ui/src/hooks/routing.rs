@@ -13,7 +13,7 @@ pub fn sign_in_again(runner: Runner, window: &mut Window, cx: &mut App) {
         .and_then(|h| h.sign_in_again.clone())
     {
         Some(open) => open(runner, window, cx),
-        None => crate::navigate(crate::system_notify::source_route(runner), cx),
+        None => crate::navigate(crate::system_notify::source_route(&runner), cx),
     }
 }
 

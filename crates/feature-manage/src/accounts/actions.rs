@@ -73,8 +73,8 @@ impl AccountsView {
     }
 
     pub(super) fn ensure_valid_selection(&mut self, cx: &mut Context<Self>) {
-        let valid = match self.selected {
-            Some(SourceSelection::Store(r)) => self.cards.iter().any(|c| c.runner == r),
+        let valid = match &self.selected {
+            Some(SourceSelection::Store(r)) => self.cards.iter().any(|c| c.runner == *r),
             Some(SourceSelection::Importer(_)) => true,
             Some(SourceSelection::WineLauncher(_) | SourceSelection::XboxApp) => {
                 self.launchers.is_some()
@@ -98,7 +98,7 @@ impl AccountsView {
                 self.cards
                     .iter()
                     .filter(|c| classify_card(c) == AccountSection::Connected)
-                    .min_by_key(|c| store_priority_rank(&priority, c.runner))
+                    .min_by_key(|c| store_priority_rank(&priority, c.runner.clone()))
             })
             .or_else(|| {
                 self.cards
@@ -106,7 +106,7 @@ impl AccountsView {
                     .find(|c| classify_card(c) == AccountSection::Available)
             })
             .or_else(|| self.cards.first())
-            .map(|c| SourceSelection::Store(c.runner));
+            .map(|c| SourceSelection::Store(c.runner.clone()));
         if let Some(sel) = next {
             self.select_source(sel, cx);
         }
@@ -120,7 +120,7 @@ impl AccountsView {
             .cards
             .iter()
             .find(|c| needs_attention(c))
-            .map(|c| SourceSelection::Store(c.runner));
+            .map(|c| SourceSelection::Store(c.runner.clone()));
         let importer = || {
             let imports = &models(cx).accounts.read(cx).imports;
             [
@@ -143,7 +143,7 @@ impl AccountsView {
     }
 
     pub(super) fn select_source(&mut self, selection: SourceSelection, cx: &mut Context<Self>) {
-        self.selected = Some(selection);
+        self.selected = Some(selection.clone());
         self.shelf_offset = 0;
         self.show_library = false;
         self.sync_preview(cx);
@@ -274,9 +274,9 @@ impl AccountsView {
             .cards
             .iter()
             .filter(|c| classify_card(c) == AccountSection::Connected)
-            .map(|c| c.runner)
+            .map(|c| c.runner.clone())
             .collect();
-        irori_core::util::sort_by_key(&mut connected, |&r| store_priority_rank(priority, r));
+        irori_core::util::sort_by_key(&mut connected, |r| store_priority_rank(priority, r.clone()));
         connected
     }
 
@@ -326,8 +326,8 @@ impl AccountsView {
     /// Move `runner` to the top of connected stores (highest copy priority).
     pub(super) fn move_connected_store_to_top(&mut self, runner: Runner, cx: &mut Context<Self>) {
         self.apply_store_reorder(cx, |full, visible| {
-            let &first = visible.first()?;
-            reordered_after_drop(full, visible, runner, first)
+            let first = visible.first()?;
+            reordered_after_drop(full, visible, runner, first.clone())
         });
     }
 
@@ -355,7 +355,8 @@ impl AccountsView {
                     s.store_default_accounts.remove(&key);
                 }
             });
-            b.bus.emit(irori_core::Event::AccountChanged(runner));
+            b.bus
+                .emit(irori_core::Event::AccountChanged(runner.clone()));
             b.bus.emit(irori_core::Event::LibraryChanged(runner));
         });
     }
@@ -438,17 +439,18 @@ impl AccountsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let key = (runner, slot.clone());
+        let key = (runner.clone(), slot.clone());
         if !self.refreshing.insert(key.clone()) {
             return;
         }
         cx.notify();
         let b = backend(cx);
+        let refresh_runner = runner.clone();
         let task = irori_ui::run(cx, async move {
             if slot == STORE_WIDE {
-                b.refresh_store(runner, true).await?;
+                b.refresh_store(&refresh_runner, true).await?;
             } else {
-                b.refresh_account(runner, &slot, true).await?;
+                b.refresh_account(&refresh_runner, &slot, true).await?;
             }
             b.refresh_updates().await;
             Ok(())
@@ -542,7 +544,9 @@ impl AccountsView {
             t("manage.accounts.logout_confirm.ok"),
             window,
             cx,
-            move |this, window, cx| this.logout(runner, slot.clone(), label.clone(), window, cx),
+            move |this, window, cx| {
+                this.logout(runner.clone(), slot.clone(), label.clone(), window, cx)
+            },
         );
     }
 
@@ -555,10 +559,10 @@ impl AccountsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(store) = backend(cx).store(runner) else {
+        let Some(store) = backend(cx).store(&runner) else {
             return;
         };
-        let key = (runner, slot.clone());
+        let key = (runner.clone(), slot.clone());
         if !self.logging_out.insert(key.clone()) {
             return;
         }
@@ -571,7 +575,7 @@ impl AccountsView {
                 let store = runner.store_name();
                 match result {
                     Ok(()) => {
-                        backend(cx).forget_expired_login(runner);
+                        backend(cx).forget_expired_login(&runner);
                         let message = match &name {
                             Some(name) => t_args(
                                 "manage.accounts.logged_out_account",
@@ -624,7 +628,7 @@ impl AccountsView {
             t("manage.accounts.disconnect"),
             window,
             cx,
-            move |this, window, cx| this.disconnect(runner, window, cx),
+            move |this, window, cx| this.disconnect(runner.clone(), window, cx),
         );
     }
 
@@ -635,7 +639,7 @@ impl AccountsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.disconnecting.insert(runner) {
+        if !self.disconnecting.insert(runner.clone()) {
             return;
         }
         cx.notify();
@@ -644,8 +648,9 @@ impl AccountsView {
         let launchers = (runner == Runner::Xbox)
             .then(|| crate::launchers::launchers_store(cx))
             .flatten();
+        let disconnect_runner = runner.clone();
         let task = irori_ui::run(cx, async move {
-            b.disconnect_store(runner).await?;
+            b.disconnect_store(&disconnect_runner).await?;
             #[cfg(target_os = "linux")]
             if let Some(store) = launchers
                 && store.has_xbox_account()

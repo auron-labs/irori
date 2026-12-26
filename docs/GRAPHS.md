@@ -41,6 +41,7 @@ flowchart TD
         Framegen["irori-framegen (crates/framegen)"]
         Engines["irori-engines (crates/engines)"]
         Extensions["irori-extensions (crates/extensions)"]
+        Packs["irori-packs (crates/packs)"]
         Scripts["irori-scripts (crates/scripts)"]
         Mods["irori-mods (crates/mods)"]
         Reshade["irori-reshade (crates/reshade)"]
@@ -74,6 +75,7 @@ flowchart TD
         StoreRecomp["irori-recomp (crates/store-recomp)"]
         StorePsn["irori-psn (crates/store-psn)"]
         StoreSideload["irori-sideload (crates/store-sideload)"]
+        StoreExtension["irori-store-extension (crates/store-extension)"]
     end
 
     subgraph BackendFacade["4b. Backend facade and service satellites"]
@@ -121,6 +123,15 @@ flowchart TD
     HelperIpc --> ExtHostBin
     GogGalaxy --> AppBin
     Extensions --> AppBin
+    Secrets --> Extensions
+    Platform --> Extensions
+    WinSandbox --> Extensions
+    Extensions --> StoreExtension
+    StoreExtension --> AppBin
+    Packs --> AppBin
+    Packs --> Ui
+    Packs --> UiBp
+    Packs --> SvcBackups
     Ui --> FeatImportDialogs
     Core --> FeatImportDialogs
     Services --> FeatImportDialogs

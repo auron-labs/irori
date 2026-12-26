@@ -1,5 +1,5 @@
 use irori_core::{PlaytimeRecord, SdlOption};
-use irori_services::{PowerMode, PowerModes};
+use irori_services::{PlayStatus, PowerMode, PowerModes};
 
 use crate::layout::SystemListLayout;
 

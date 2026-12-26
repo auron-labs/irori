@@ -39,8 +39,8 @@ impl SignIn {
         let server = irori_romm_api::server_url(server)?;
         let paths = Paths::get();
         let layout = Layout {
-            config: paths.store_config_dir(Runner::Romm),
-            cache: paths.store_cache_dir(Runner::Romm),
+            config: paths.store_config_dir(&Runner::Romm),
+            cache: paths.store_cache_dir(&Runner::Romm),
         };
         let id = tokio::task::spawn_blocking(move || records::device_id(&layout)).await??;
         let host = sysinfo::System::host_name()

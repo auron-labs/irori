@@ -64,7 +64,7 @@ impl Backend {
                 let Some((runner, app)) = key.split_once(':') else {
                     continue;
                 };
-                let store = b.stores.values().find(|s| s.runner().id() == runner);
+                let store = b.stores().into_iter().find(|s| s.runner().id() == runner);
                 if let Some(store) = store
                     && let Err(e) = store.set_play_status(app, status).await
                 {
@@ -101,7 +101,7 @@ impl Backend {
                     }
                 }
             }
-            let futs: Vec<_> = b.stores.values().cloned().map(init_store).collect();
+            let futs: Vec<_> = b.stores().into_iter().map(init_store).collect();
             let mut init_errors: Vec<(Runner, String)> = futures::stream::iter(futs)
                 .buffer_unordered(4)
                 .collect::<Vec<_>>()
@@ -109,7 +109,7 @@ impl Backend {
                 .into_iter()
                 .flatten()
                 .collect();
-            irori_core::util::sort_by_key(&mut init_errors, |(runner, _)| *runner);
+            irori_core::util::sort_by(&mut init_errors, |(a, _), (b, _)| a.cmp(b));
             if !init_errors.is_empty() {
                 *b.store_init_errors.lock() = init_errors;
             }
@@ -171,9 +171,9 @@ impl Backend {
                 .join("onboarding-done")
                 .exists();
             let any_account_signed_in = b
-                .stores
-                .values()
-                .any(|s| s.runner().has_account() && s.is_logged_in());
+                .stores()
+                .into_iter()
+                .any(|s| s.descriptor().capabilities.has_account && s.is_logged_in());
             let has_active_profile =
                 onboarding_done || any_account_signed_in || !b.library().is_empty();
             if has_active_profile {
@@ -308,7 +308,7 @@ impl Backend {
                             default_steam_path = app.default_steam_path.clone();
                         }
                         if (steam_local_changed || steam_path_changed)
-                            && let Some(steam) = b.store(Runner::Steam)
+                            && let Some(steam) = b.store(&Runner::Steam)
                         {
                             let b = b.clone();
                             b.clone().spawn(async move {
@@ -447,7 +447,7 @@ impl Backend {
                 // The launchers' games are read from local files, so this
                 // runs offline too.
                 since_launchers = Duration::ZERO;
-                if let Err(e) = self.refresh_store(Runner::Launchers, false).await {
+                if let Err(e) = self.refresh_store(&Runner::Launchers, false).await {
                     tracing::info!("rescanning third-party launchers: {e:#}");
                 }
             }

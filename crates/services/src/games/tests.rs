@@ -110,11 +110,11 @@ mod launch_tests {
     fn the_default_steam_runtime_leaves_emulators_alone() {
         let sniper = || Some("umu-sniper".to_string());
         for runner in [Runner::Gog, Runner::Sideload, Runner::Legendary] {
-            assert_eq!(launch_steam_runtime(runner, false, sniper()), sniper());
+            assert_eq!(launch_steam_runtime(&runner, false, sniper()), sniper());
         }
         for runner in [Runner::Emulation, Runner::Romm] {
-            assert_eq!(launch_steam_runtime(runner, false, sniper()), None);
-            assert_eq!(launch_steam_runtime(runner, true, sniper()), sniper());
+            assert_eq!(launch_steam_runtime(&runner, false, sniper()), None);
+            assert_eq!(launch_steam_runtime(&runner, true, sniper()), sniper());
         }
     }
 
@@ -127,7 +127,7 @@ mod launch_tests {
         let off = SandboxSettings::default();
         let supported = cfg!(any(target_os = "linux", target_os = "windows"));
         let windows_game = launch_sandbox(
-            Runner::Gog,
+            &Runner::Gog,
             InstallPlatform::Windows,
             false,
             off,
@@ -139,13 +139,21 @@ mod launch_tests {
         // ROMs, launchers' games, Steam's and web apps keep starting.
         for runner in [Runner::Emulation, Runner::Launchers, Runner::Steam] {
             assert_eq!(
-                launch_sandbox(runner, InstallPlatform::Windows, false, off, None, on, None),
+                launch_sandbox(
+                    &runner,
+                    InstallPlatform::Windows,
+                    false,
+                    off,
+                    None,
+                    on,
+                    None
+                ),
                 off
             );
         }
         assert_eq!(
             launch_sandbox(
-                Runner::Sideload,
+                &Runner::Sideload,
                 InstallPlatform::Browser,
                 false,
                 off,
@@ -158,7 +166,7 @@ mod launch_tests {
         // A game's own choice is kept as it is.
         assert_eq!(
             launch_sandbox(
-                Runner::Emulation,
+                &Runner::Emulation,
                 InstallPlatform::Windows,
                 true,
                 on,
@@ -201,7 +209,7 @@ mod launch_tests {
             // even with per-game override and store_sandbox enabled.
             assert_eq!(
                 launch_sandbox(
-                    runner,
+                    &runner,
                     InstallPlatform::Windows,
                     true,
                     per_game,
@@ -213,7 +221,7 @@ mod launch_tests {
             );
             assert_eq!(
                 launch_sandbox(
-                    runner,
+                    &runner,
                     InstallPlatform::Windows,
                     true,
                     per_game,
@@ -225,7 +233,7 @@ mod launch_tests {
             );
             assert_eq!(
                 launch_sandbox(
-                    runner,
+                    &runner,
                     InstallPlatform::Windows,
                     false,
                     off,
@@ -238,7 +246,7 @@ mod launch_tests {
             // 2. Persisted explicit-false per-game override beats store_sandbox = {true, true} and global.
             assert_eq!(
                 launch_sandbox(
-                    runner,
+                    &runner,
                     InstallPlatform::Windows,
                     true,
                     off,
@@ -251,7 +259,7 @@ mod launch_tests {
             // 2b. Persisted per-game override beats per-store and global defaults.
             assert_eq!(
                 launch_sandbox(
-                    runner,
+                    &runner,
                     InstallPlatform::Windows,
                     true,
                     per_game,
@@ -264,7 +272,7 @@ mod launch_tests {
             // 3. Per-store default beats global default when un-overridden.
             assert_eq!(
                 launch_sandbox(
-                    runner,
+                    &runner,
                     InstallPlatform::Windows,
                     false,
                     off,
@@ -277,7 +285,7 @@ mod launch_tests {
             // 4. Global default applies when neither per-game nor per-store is set.
             assert_eq!(
                 launch_sandbox(
-                    runner,
+                    &runner,
                     InstallPlatform::Windows,
                     false,
                     off,
@@ -298,12 +306,12 @@ mod launch_tests {
             (Runner::Sideload, InstallPlatform::Browser),
         ] {
             assert_eq!(
-                launch_sandbox(runner, platform, false, off, Some(store), global, None),
+                launch_sandbox(&runner, platform, false, off, Some(store), global, None),
                 off
             );
             assert_eq!(
                 launch_sandbox(
-                    runner,
+                    &runner,
                     platform,
                     false,
                     off,
@@ -314,12 +322,12 @@ mod launch_tests {
                 off
             );
             assert_eq!(
-                launch_sandbox(runner, platform, true, per_game, Some(store), global, None),
+                launch_sandbox(&runner, platform, true, per_game, Some(store), global, None),
                 per_game
             );
             assert_eq!(
                 launch_sandbox(
-                    runner,
+                    &runner,
                     platform,
                     true,
                     per_game,
@@ -609,6 +617,7 @@ fn launch_promotes_to_playing_immediately_and_reverts_on_startup_crash() {
     b.runtime().block_on(b.finish_session(SessionEnd {
         id: id.clone(),
         game: Some(game.clone()),
+        store: None,
         settings: Default::default(),
         started: Instant::now(),
         started_at: irori_core::util::now_rfc3339(),
@@ -632,6 +641,7 @@ fn launch_promotes_to_playing_immediately_and_reverts_on_startup_crash() {
     b.runtime().block_on(b.finish_session(SessionEnd {
         id: id.clone(),
         game: Some(game),
+        store: None,
         settings: Default::default(),
         started: Instant::now(),
         started_at: irori_core::util::now_rfc3339(),

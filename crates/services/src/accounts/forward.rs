@@ -41,6 +41,7 @@ macro_rules! fwd_async {
 impl<S: Store> Store for MultiAccountStore<S> {
     fwd_sync! {
         fn runner(&self) -> Runner;
+        fn descriptor(&self) -> irori_core::StoreDescriptor;
         fn manages_installs(&self) -> bool;
         fn user(&self) -> Option<UserInfo>;
         fn login_flow(&self) -> LoginFlow;

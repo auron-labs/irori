@@ -277,7 +277,7 @@ impl LibraryView {
         let b = backend(cx);
         let lookup = id.clone();
         let task = irori_ui::run(cx, async move {
-            let options = match b.store(lookup.runner) {
+            let options = match b.store(&lookup.runner) {
                 Some(store) => store
                     .launch_options(&lookup.app_name, &b.settings.game(&lookup))
                     .await

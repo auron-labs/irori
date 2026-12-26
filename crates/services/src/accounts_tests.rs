@@ -502,7 +502,7 @@ fn refreshing_one_account_keeps_another_accounts_problem() {
     let all = || b.runtime().block_on(b.refresh_all(false));
     let alice = || {
         b.runtime()
-            .block_on(b.refresh_account(Runner::Gog, MAIN_ACCOUNT, false))
+            .block_on(b.refresh_account(&Runner::Gog, MAIN_ACCOUNT, false))
             .unwrap();
     };
     let state = || b.source_statuses()[&Runner::Gog].state;
@@ -525,7 +525,7 @@ fn refreshing_one_account_keeps_another_accounts_problem() {
     bob.refused.store(false, Ordering::SeqCst);
     bob.down.store(false, Ordering::SeqCst);
     b.runtime()
-        .block_on(b.refresh_account(Runner::Gog, "2", false))
+        .block_on(b.refresh_account(&Runner::Gog, "2", false))
         .unwrap();
     assert_eq!(state(), SourceState::Complete);
     assert!(b.expired_logins().is_empty());

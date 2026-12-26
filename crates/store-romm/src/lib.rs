@@ -435,8 +435,8 @@ impl RommStore {
             bus,
             settings,
             Layout {
-                config: paths.store_config_dir(Runner::Romm),
-                cache: paths.store_cache_dir(Runner::Romm),
+                config: paths.store_config_dir(&Runner::Romm),
+                cache: paths.store_cache_dir(&Runner::Romm),
             },
         )
     }

@@ -612,7 +612,7 @@ impl Backend {
         };
         let before: std::collections::HashSet<String> =
             emu_keys(&self.library()).into_iter().collect();
-        self.refresh_store(irori_core::Runner::Emulation, false)
+        self.refresh_store(&irori_core::Runner::Emulation, false)
             .await?;
         let new_keys: Vec<String> = emu_keys(&self.library())
             .into_iter()
@@ -722,7 +722,7 @@ impl Backend {
                 !p.starts_with(&removed) || remaining.iter().any(|r| p.starts_with(r))
             });
         });
-        self.refresh_store(irori_core::Runner::Emulation, false)
+        self.refresh_store(&irori_core::Runner::Emulation, false)
             .await
     }
 
@@ -751,7 +751,7 @@ impl Backend {
                 s.rom_folder_systems.insert(key, id);
             }
         });
-        self.refresh_store(irori_core::Runner::Emulation, false)
+        self.refresh_store(&irori_core::Runner::Emulation, false)
             .await
     }
 
@@ -781,7 +781,7 @@ impl Backend {
                 })
                 .collect();
         });
-        self.refresh_store(irori_core::Runner::Emulation, false)
+        self.refresh_store(&irori_core::Runner::Emulation, false)
             .await
     }
 

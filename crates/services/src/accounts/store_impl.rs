@@ -5,7 +5,13 @@ use super::*;
 #[async_trait]
 impl Store for MultiAccountInner {
     fn runner(&self) -> Runner {
-        self.runner
+        self.runner.clone()
+    }
+
+    fn descriptor(&self) -> irori_core::StoreDescriptor {
+        let mut desc = self.main.store.descriptor();
+        desc.capabilities.multi_account = true;
+        desc
     }
 
     fn manages_installs(&self) -> bool {
@@ -308,7 +314,7 @@ impl Store for MultiAccountInner {
             for game in slot.store.games() {
                 let game_override = app_settings.as_ref().and_then(|s| {
                     s.game_accounts
-                        .get(&GameId::new(self.runner, game.app_name.as_str()).key())
+                        .get(&GameId::new(self.runner.clone(), game.app_name.as_str()).key())
                         .cloned()
                 });
                 let is_override = game_override
