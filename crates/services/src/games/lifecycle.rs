@@ -164,7 +164,7 @@ impl Backend {
         // An added game whose program is gone is not installed, yet removing
         // it from the library must still work.
         let game = match id.runner {
-            Runner::Sideload => self
+            Runner::Sideload | Runner::Recomp => self
                 .game(id)
                 .with_context(|| format!("{} is not in the library", id.app_name))?,
             _ => self.installed_game(id)?,
