@@ -91,6 +91,8 @@
   "game.compat.deck.verified": "Verified",
   "game.compat.empty": "No reports for this game yet.",
   "game.compat.engine": "Engine",
+  "game.compat.ext_action_failed": "Extension action failed",
+  "game.compat.ext_copied": "Copied to clipboard",
   "game.compat.failed": "Couldn't load compatibility reports. {error}",
   "game.compat.fix_environment": "Environment: {variables}",
   "game.compat.fix_run_in_prefix": "Runs in prefix: {programs}",

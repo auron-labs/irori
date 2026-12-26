@@ -87,6 +87,8 @@
   "game.compat.deck.verified": "Verificado",
   "game.compat.empty": "Aún no hay informes de este juego.",
   "game.compat.engine": "Motor",
+  "game.compat.ext_action_failed": "Error en la acción de la extensión",
+  "game.compat.ext_copied": "Copiado al portapapeles",
   "game.compat.failed": "No se pudieron cargar los informes de compatibilidad. {error}",
   "game.compat.fix_environment": "Entorno: {variables}",
   "game.compat.fix_run_in_prefix": "Se ejecuta en el prefijo: {programs}",

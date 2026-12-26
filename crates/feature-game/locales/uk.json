@@ -87,6 +87,8 @@
   "game.compat.deck.verified": "Перевірено",
   "game.compat.empty": "Для цієї гри ще немає звітів.",
   "game.compat.engine": "Рушій",
+  "game.compat.ext_action_failed": "Помилка дії розширення",
+  "game.compat.ext_copied": "Скопійовано в буфер обміну",
   "game.compat.failed": "Не вдалося завантажити звіти про сумісність. {error}",
   "game.compat.fix_environment": "Середовище: {variables}",
   "game.compat.fix_run_in_prefix": "Запускається в префіксі: {programs}",

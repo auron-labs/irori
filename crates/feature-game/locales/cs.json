@@ -87,6 +87,8 @@
   "game.compat.deck.verified": "Ověřeno",
   "game.compat.empty": "Pro tuto hru zatím nejsou žádná hlášení.",
   "game.compat.engine": "Engine",
+  "game.compat.ext_action_failed": "Akce rozšíření selhala",
+  "game.compat.ext_copied": "Zkopírováno do schránky",
   "game.compat.failed": "Hlášení o kompatibilitě se nepodařilo načíst. {error}",
   "game.compat.fix_environment": "Prostředí: {variables}",
   "game.compat.fix_run_in_prefix": "Spouští se v prefixu: {programs}",

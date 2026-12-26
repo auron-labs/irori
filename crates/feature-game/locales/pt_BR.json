@@ -87,6 +87,8 @@
   "game.compat.deck.verified": "Verificado",
   "game.compat.empty": "Ainda não há relatórios para este jogo.",
   "game.compat.engine": "Engine",
+  "game.compat.ext_action_failed": "A ação da extensão falhou",
+  "game.compat.ext_copied": "Copiado para a área de transferência",
   "game.compat.failed": "Não foi possível carregar os relatórios de compatibilidade. {error}",
   "game.compat.fix_environment": "Ambiente: {variables}",
   "game.compat.fix_run_in_prefix": "Executado no prefixo: {programs}",

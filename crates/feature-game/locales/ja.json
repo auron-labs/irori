@@ -87,6 +87,8 @@
   "game.compat.deck.verified": "確認済み",
   "game.compat.empty": "このゲームのレポートはまだありません。",
   "game.compat.engine": "エンジン",
+  "game.compat.ext_action_failed": "拡張機能のアクションに失敗しました",
+  "game.compat.ext_copied": "クリップボードにコピーしました",
   "game.compat.failed": "互換性レポートを読み込めませんでした。{error}",
   "game.compat.fix_environment": "環境変数: {variables}",
   "game.compat.fix_run_in_prefix": "プレフィックスで実行: {programs}",
