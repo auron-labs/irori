@@ -461,6 +461,24 @@ fn append_open_and_edit_submenus(
 fn append_danger_items(mut menu: PopupMenu, ctx: &MenuCtx) -> PopupMenu {
     if let Some(item) = helpers::uninstall_danger_item(&ctx.id, &ctx.game, ctx.flags) {
         menu = menu.separator().item(item);
+        has_danger = true;
+    }
+    if helpers::offers_store_remove(&ctx.id, &ctx.game, ctx.flags.viewer)
+    {
+        if !has_danger {
+            menu = menu.separator();
+        }
+        let i = Arc::clone(&ctx.id);
+        menu = menu.item(
+            irori_ui::style::danger_menu_item(
+                t("game.menu.remove_from_library"),
+                IconName::ListX,
+                !ctx.flags.idle,
+            )
+            .on_click(move |_, window, cx| {
+                manage::open_remove_from_library_dialog((*i).clone(), window, cx)
+            }),
+        );
     }
 
     menu

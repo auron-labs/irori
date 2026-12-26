@@ -197,6 +197,11 @@ pub fn menu(state: &GameState) -> Vec<Vec<GameCommand>> {
     if !state.viewer_mode && (state.installed || state.sideload) && managed && !busy && !playing {
         danger.push(Uninstall);
     }
+    // A store game leaves the library only while it is not installed.
+    let store_game = !state.sideload && !state.rom;
+    if !state.viewer_mode && store_game && !state.installed && !busy && !playing {
+        danger.push(RemoveFromLibrary);
+    }
 
     [main, library, files, danger]
         .into_iter()
@@ -545,5 +550,34 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(primary(&playing), Some(Stop));
+    }
+
+    #[test]
+    fn a_store_game_offers_remove_from_library_only_while_not_installed() {
+        crate::i18n::register();
+        let owned = GameState {
+            installable: true,
+            ..Default::default()
+        };
+        assert!(flat(&owned).contains(&RemoveFromLibrary));
+
+        let installed = GameState {
+            installed: true,
+            ..owned.clone()
+        };
+        assert!(!flat(&installed).contains(&RemoveFromLibrary));
+
+        let viewer = GameState {
+            viewer_mode: true,
+            ..owned.clone()
+        };
+        assert!(!flat(&viewer).contains(&RemoveFromLibrary));
+
+        // Added games are removed from their own menu entry.
+        let added = GameState {
+            sideload: true,
+            ..owned
+        };
+        assert!(!flat(&added).contains(&RemoveFromLibrary));
     }
 }

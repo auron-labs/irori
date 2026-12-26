@@ -596,6 +596,16 @@ pub(crate) fn offers_wine_submenu(
         && host.needs_wine(installed_platform.unwrap_or(InstallPlatform::Windows))
 }
 
+/// Whether "Remove from library…" goes on the removed list for this copy: a
+/// store's game (not added by hand, not a ROM) that is not installed.
+pub(crate) fn offers_store_remove(id: &GameId, game: &GameInfo, viewer: bool) -> bool {
+    !viewer
+        && !game.is_dlc
+        && !game.is_installed
+        && id.runner != Runner::Sideload
+        && !id.runner.plays_roms()
+}
+
 const MENU_ANCHOR_CLEARANCE_REM: f32 = 1.75;
 const MENU_VIEWPORT_CLEARANCE_REM: f32 = 2.5;
 const MENU_MIN_COMFORTABLE_REM: f32 = 12.;
