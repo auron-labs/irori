@@ -132,6 +132,11 @@ fn apply(batch: Vec<Event>, resync: bool, cx: &mut App) {
             // Services follow it; screens wait for what it unlocked.
             Event::AchievementSignal(_) => {}
             Event::AchievementsUnlocked(id) => {
+                m.library.update(cx, |l, cx| {
+                    let rev = l.achievement_revisions.entry(id.clone()).or_insert(0);
+                    *rev = rev.wrapping_add(1);
+                    cx.notify();
+                });
                 let unlocks = b.take_live_unlocks(&id);
                 if !unlocks.is_empty()
                     && !crate::hooks::show_unlocks(id.clone(), unlocks.clone(), cx)

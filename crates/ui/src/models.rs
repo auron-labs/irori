@@ -42,11 +42,15 @@ pub struct LibraryModel {
     pending_refresh: Option<bool>,
     /// Per-game counter bumped on `Event::GameChanged` so open pages reload `extra_info`.
     extra_revisions: HashMap<GameId, u64>,
+    achievement_revisions: HashMap<GameId, u64>,
 }
 
 impl LibraryModel {
     pub fn extra_revision(&self, id: &GameId) -> u64 {
         self.extra_revisions.get(id).copied().unwrap_or(0)
+    }
+    pub fn achievement_revision(&self, id: &GameId) -> u64 {
+        self.achievement_revisions.get(id).copied().unwrap_or(0)
     }
 
     pub fn is_favourite(&self, id: &GameId) -> bool {
@@ -399,6 +403,7 @@ pub(crate) fn install(cx: &mut App) {
         refreshing: false,
         pending_refresh: None,
         extra_revisions: HashMap::new(),
+        achievement_revisions: HashMap::new(),
     });
     let statuses = cx.new(|_| StatusModel {
         statuses: b
