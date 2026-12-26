@@ -611,6 +611,7 @@ impl FieldSpec {
                     | "maxSharpness"
                     | "enableWineWayland"
                     | "enableHDR"
+                    | "iroriWineDpi"
                     | "enableWoW64"
                     | "iroriProtonPreferSdl"
                     | "eacRuntime"

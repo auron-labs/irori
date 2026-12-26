@@ -724,6 +724,7 @@
   "ui.settings_transfer.key.game_hud": "Game HUD",
   "ui.settings_transfer.key.shader_cache_size": "Shader cache size",
   "ui.settings_transfer.key.windows_gpu": "Windows GPU",
+  "ui.settings_transfer.key.wine_dpi": "Wine DPI scaling",
   "ui.settings_transfer.key.hide_gpu": "Hide GPU",
   "ui.settings_transfer.key.mesa_glthread": "Mesa OpenGL threading",
   "ui.settings_transfer.key.dlss_upgrade": "DLSS upgrade",

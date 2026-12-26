@@ -116,6 +116,7 @@ pub const SYNCABLE_GAME_SETTING_KEYS: &[&str] = &[
 pub const LOCAL_ONLY_GAME_SETTING_KEYS: &[&str] = &[
     "iroriPowerMode",
     "gamescope",
+    "iroriWineDpi",
     "lastUsedLaunchOption",
     "nvidiaPrime",
     "targetExe",
@@ -310,6 +311,7 @@ pub fn setting_key_policy(key: &str) -> SettingKeyPolicy {
         | "enableFsync"
         | "iroriNtsync"
         | "enableWineWayland"
+        | "iroriWineDpi"
         | "enableHDR"
         | "enableWoW64"
         | "iroriProtonPreferSdl"
