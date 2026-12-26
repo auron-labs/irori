@@ -59,9 +59,9 @@ impl RemovalPlan {
 
 }
 
-/// A store's game, not one added by hand or a ROM.
+/// A store's game, not one added by hand, a ROM, or a Recomp port.
 fn is_store_game(game: &GameInfo) -> bool {
-    *game.runner_ref() != Runner::Sideload && !game.runner_ref().plays_roms()
+    !matches!(game.runner_ref(), Runner::Sideload | Runner::Recomp) && !game.runner_ref().plays_roms()
 }
 
 /// Whether removing `game` from the library is Irori's to do: a store's

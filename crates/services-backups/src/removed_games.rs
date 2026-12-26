@@ -53,7 +53,7 @@ pub trait RemovedGamesServiceExt {
 
 /// Whether removing `runner`'s games is this list's job.
 fn is_store(runner: &Runner) -> bool {
-    *runner != Runner::Sideload && !runner.plays_roms()
+    !matches!(runner, Runner::Sideload | Runner::Recomp) && !runner.plays_roms()
 }
 
 /// The game a removed-list key (`runner:app_name`) names.
