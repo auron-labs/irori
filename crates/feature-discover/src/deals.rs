@@ -43,7 +43,7 @@ use gpui_kit::component::select::{SelectEvent, SelectState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, Entity, IntoElement as _, ListAlignment, ListState,
+    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, IntoElement as _, ListAlignment, ListState,
     ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
     Window, px, rems,
 };
@@ -133,6 +133,7 @@ pub(super) struct CachedView {
 /// The Deals tab of the Stores page.
 pub(crate) struct DealsSection {
     embedded: bool,
+    pub(super) focus_handle: FocusHandle,
     cache: Entity<DealsCache>,
     search: Entity<InputState>,
     region_select: Entity<SelectState<Vec<SelectChoice>>>,
@@ -288,6 +289,7 @@ impl DealsSection {
         }
         let mut this = Self {
             embedded,
+            focus_handle: cx.focus_handle(),
             cache,
             search,
             region_select,
