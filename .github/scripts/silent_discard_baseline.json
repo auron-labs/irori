@@ -455,7 +455,7 @@
   "crates/store-recomp/src/offline.rs": 2,
   "crates/store-romm/src/install.rs": 3,
   "crates/store-sideload/src/lib.rs": 1,
-  "crates/store-steam/src/aurelia/ops.rs": 4,
+  "crates/store-steam/src/aurelia/ops.rs": 2,
   "crates/store-steam/src/bottle/ops.rs": 1,
   "crates/store-steam/src/client_library/devtools.rs": 1,
   "crates/store-steam/src/compat/login_switch.rs": 2,

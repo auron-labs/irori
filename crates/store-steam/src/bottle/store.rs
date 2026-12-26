@@ -12,6 +12,20 @@ use irori_core::{
 use super::DetectedBottle;
 use crate::{SteamStore, client};
 
+/// Result of a single off-thread local Steam scan.
+#[derive(Default)]
+pub(crate) struct LocalScanResult {
+    pub found: bool,
+    pub libraries: Vec<std::path::PathBuf>,
+    pub apps: Vec<crate::scan::InstalledApp>,
+    pub art: std::collections::HashMap<String, crate::scan::LocalArt>,
+    pub collections: Option<crate::hidden::LocalCollections>,
+    pub local_users: std::collections::HashMap<String, crate::compat::login_switch::LocalSteamUser>,
+    pub local_config: std::sync::Arc<crate::scan::LocalConfigData>,
+    /// Steam libraries that are configured but couldn't be read.
+    pub unread: usize,
+}
+
 impl SteamStore {
     /// Configured and enabled macOS Windows Steam bottle (active on macOS, or
     /// in offline unit tests that explicitly configure one).
@@ -289,27 +303,46 @@ impl SteamStore {
         Ok(())
     }
 
-    #[allow(
-        clippy::type_complexity,
-        reason = "internal type kept inline to avoid single-use alias noise"
-    )]
+    /// Re-read Steam's files and publish the installed games together with
+    /// the accounts'. Reports whether the library changed.
+    pub(crate) async fn scan(&self) -> Result<bool> {
+        if !self.scans_local() {
+            self.unread_libraries.store(0, std::sync::atomic::Ordering::Relaxed);
+            return Ok(self.publish(LocalScanResult::default()));
+        }
+        let (dir, installs) = (self.steam_dir(), self.steam_installs());
+        *self.cached_steam_dir.write() = Some(dir.clone());
+        let bottle_prefix = self
+            .active_mac_bottle_config()
+            .map(|c| c.expanded_prefix_path());
+        let account_games = self.merged_account_games();
+        let client = self.client_games();
+        let extra_ids: Vec<String> = account_games
+            .iter()
+            .map(|g| g.app_id.clone())
+            .chain(client.games.iter().map(|g| g.app_id.clone()))
+            .collect();
+        let mut scanned = self
+            .scan_local_blocking(dir, installs, bottle_prefix, extra_ids)
+            .await?;
+        *self.local_users.write() = std::mem::take(&mut scanned.local_users);
+        self.unread_libraries
+            .store(scanned.unread, std::sync::atomic::Ordering::Relaxed);
+        Ok(self.publish(scanned))
+    }
+
     pub(crate) async fn scan_local_blocking(
         &self,
         dir: std::path::PathBuf,
         installs: Vec<std::path::PathBuf>,
         bottle_prefix: Option<std::path::PathBuf>,
         extra_ids: Vec<String>,
-    ) -> Result<(
-        bool,
-        Vec<crate::scan::InstalledApp>,
-        std::collections::HashMap<String, crate::scan::LocalArt>,
-        Option<crate::hidden::LocalCollections>,
-        std::collections::HashMap<String, crate::compat::login_switch::LocalSteamUser>,
-        std::sync::Arc<crate::scan::LocalConfigData>,
-        usize,
-    )> {
+    ) -> Result<LocalScanResult> {
         let steamids = self.steamids();
         let local_config_cache = self.local_config_cache.clone();
+        let config_root = self.files.config_root.clone();
+        let aurelia_libraries = self.aurelia_libraries.clone();
+        let app_settings = (self.settings)();
         Ok(irori_core::task::spawn_blocking(move || {
             let bottle_steam_dir = bottle_prefix
                 .as_deref()
@@ -341,8 +374,16 @@ impl SteamStore {
                 bottle_steam_dir.as_deref(),
                 &steamids,
             );
-            let native_apps = crate::scan::installed_apps(&installs);
+            let libraries = crate::scan::libraries(&installs);
+            let custom_libraries = aurelia_libraries.prune_and_save(&config_root, &libraries);
+            let recovery = crate::aurelia::libraries::recovery_library(&app_settings);
+            let scan_libs = crate::aurelia::libraries::merge_scan_libraries(
+                &libraries,
+                &custom_libraries,
+                recovery,
+            );
             let unread = crate::scan::unreadable_libraries(&installs);
+            let native_apps = crate::scan::installed_apps_in(&installs, &scan_libs);
             let bottle_apps = bottle_prefix
                 .as_deref()
                 .map(crate::scan::installed_apps_in_bottle)
@@ -367,15 +408,16 @@ impl SteamStore {
                     (id.to_string(), local)
                 })
                 .collect();
-            (
+            LocalScanResult {
                 found,
+                libraries,
                 apps,
                 art,
                 collections,
                 local_users,
                 local_config,
                 unread,
-            )
+            }
         })
         .await?)
     }

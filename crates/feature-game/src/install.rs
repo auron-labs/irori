@@ -96,6 +96,7 @@ pub struct InstallSheet {
     wine_select: Entity<ChoiceSelect>,
     proton: ProtonDownload,
     _proton_ticker: Option<Task<()>>,
+    steam_aurelia_launch: bool,
     prefix: Entity<InputState>,
     disk: Load<DiskSpace>,
     disk_rev: u64,
@@ -260,11 +261,79 @@ impl InstallTarget {
     }
 }
 
-fn build_install_targets(
+/// Whether the install sheet shows a compatibility-tool selector for this
+/// runner/platform combination. Steam only uses Irori's Wine/Proton choice
+/// when launching through Aurelia (`iroriSteamAureliaLaunch`); native Steam
+/// launches read Steam's own `CompatToolMapping` in Game Settings.
+pub(crate) fn sheet_uses_wine(
+    runner: &Runner,
+    platform: InstallPlatform,
+    steam_aurelia_launch: bool,
+) -> bool {
+    if !platform.needs_wine() {
+        return false;
+    }
+    match runner {
+        r if r.plays_roms() => false,
+        Runner::Steam => steam_aurelia_launch,
+        _ => true,
+    }
+}
+
+/// Whether the install sheet should display and persist an Irori Wine prefix
+/// folder. Steam and Aurelia always manage `steamapps/compatdata/<appid>`.
+pub(crate) fn sheet_shows_wine_prefix(runner: &Runner) -> bool {
+    *runner != Runner::Steam
+}
+
+/// Default install folder and quick-pick destination chips for a Steam/Aurelia
+/// game: Steam's configured library folders (`libraryfolders.vdf`), deduplicated.
+pub(crate) fn steam_install_targets(
+    steam_libraries: &[std::path::PathBuf],
+) -> Option<(String, Vec<InstallTarget>)> {
+    let base_label =
+        irori_ui::library_folders::label(&irori_core::settings::LibraryFolder::default());
+    let mut targets: Vec<InstallTarget> = Vec::new();
+    for dir in steam_libraries {
+        let raw = dir.display().to_string();
+        let trimmed = raw.trim();
+        if trimmed.is_empty()
+            || targets
+                .iter()
+                .any(|e| irori_core::settings::same_folder(&e.base_path, trimmed))
+        {
+            continue;
+        }
+        let is_default = targets.is_empty();
+        let label = if is_default {
+            default_target_label(dir, base_label.clone())
+        } else {
+            irori_core::settings::folder_name(trimmed).into()
+        };
+        targets.push(InstallTarget::new(label, trimmed.to_string(), is_default));
+    }
+    let first = targets.first()?.base_path.clone();
+    Some((first, targets))
+}
+
+pub(crate) fn build_install_targets(
     app: &irori_core::AppSettings,
     id: &GameId,
     mode: InstallMode,
+    steam_libraries: &[std::path::PathBuf],
 ) -> (String, Vec<InstallTarget>) {
+    if id.runner == Runner::Steam
+        && let Some((path, targets)) = steam_install_targets(steam_libraries)
+    {
+        return (
+            path,
+            if mode == InstallMode::Install {
+                targets
+            } else {
+                Vec::new()
+            },
+        );
+    }
     let path = app.install_folder(&id.runner);
     if mode != InstallMode::Install {
         return (path, Vec::new());
@@ -340,7 +409,16 @@ impl InstallSheet {
             Vec::new()
         };
         let account = owners.first().map(|(id, _)| id.clone());
-        let (default_path, install_targets) = build_install_targets(&app, &id, mode);
+        let steam_libraries = if id.runner == Runner::Steam {
+            irori_ui::store_ports::steam_port(cx)
+                .map(|p| p.steam_library_folders())
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let (default_path, install_targets) =
+            build_install_targets(&app, &id, mode, &steam_libraries);
+        let initial_path = default_path.clone();
         let path = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(t("game.install.path_placeholder"))
@@ -351,7 +429,9 @@ impl InstallSheet {
                 .placeholder(t("game.install.password_placeholder"))
                 .masked(true)
         });
-        let prefix_default = if settings.wine_prefix.is_empty() {
+        let prefix_default = if !sheet_shows_wine_prefix(&id.runner) {
+            String::new()
+        } else if settings.wine_prefix.is_empty() {
             irori_runtime::default_prefix(&app, &game)
                 .to_string_lossy()
                 .into_owned()
@@ -399,12 +479,10 @@ impl InstallSheet {
             }),
         ];
 
-        let options_expanded = should_auto_expand_options(
-            mode,
-            platform.needs_wine(),
-            false,
-            &ProtonDownload::Offered,
-        );
+        let steam_aurelia_launch = app.steam_aurelia_launch;
+        let needs_wine = sheet_uses_wine(&id.runner, platform, steam_aurelia_launch);
+        let options_expanded =
+            should_auto_expand_options(mode, needs_wine, false, &ProtonDownload::Offered);
 
         let mut this = Self {
             id,
@@ -438,6 +516,7 @@ impl InstallSheet {
             wine_select,
             proton: ProtonDownload::Offered,
             _proton_ticker: None,
+            steam_aurelia_launch,
             prefix,
             disk: Load::Idle,
             disk_rev: 0,
@@ -467,11 +546,15 @@ impl InstallSheet {
         self.mode == InstallMode::Modify
     }
 
+    pub(super) fn uses_wine(&self) -> bool {
+        sheet_uses_wine(&self.id.runner, self.platform, self.steam_aurelia_launch)
+    }
+
     fn sync_auto_expand(&mut self) {
         let wines_empty = self.wines.ready().is_some_and(|w| w.is_empty());
         if should_auto_expand_options(
             self.mode,
-            self.platform.needs_wine(),
+            self.uses_wine(),
             wines_empty,
             &self.proton,
         ) {

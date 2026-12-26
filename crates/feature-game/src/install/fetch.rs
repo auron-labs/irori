@@ -29,6 +29,7 @@ impl InstallSheet {
         if self.is_modify() {
             return;
         }
+        let skip_extra_drives = self.id.runner == irori_core::Runner::Steam;
         let configured: Vec<PathBuf> = self
             .install_targets
             .iter()
@@ -61,7 +62,7 @@ impl InstallSheet {
                         target.label = format!("{default_name} ({disk_label})").into();
                     }
                 }
-                for drive in probe.extras {
+                for drive in probe.extras.into_iter().filter(|_| !skip_extra_drives) {
                     let already = this.install_targets.iter().any(|t| {
                         let expanded = irori_core::paths::expand_home(t.base_path.trim());
                         same_dir(&expanded, &drive.mount)
@@ -278,7 +279,10 @@ impl InstallSheet {
     /// Replace a saved prefix that no longer exists with the one the
     /// defaults give, unless the user already typed another.
     pub(super) fn check_prefix(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_modify() {
+        if self.is_modify()
+            || self.id.runner.plays_roms()
+            || !super::sheet_shows_wine_prefix(&self.id.runner)
+        {
             return;
         }
         let b = backend(cx);
@@ -318,7 +322,7 @@ impl InstallSheet {
     }
 
     pub(super) fn fetch_requirements(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_modify() || self.id.runner == irori_core::Runner::Emulation {
+        if self.is_modify() || self.id.runner.plays_roms() {
             return;
         }
         let (b, id) = (backend(cx), self.id.clone());
