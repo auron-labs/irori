@@ -194,7 +194,7 @@ pub use store_facts::{DetailsReport, FetchedApply, ScoreFetchProgress, ScoreFetc
 pub use store_registry::{StoreRegistryHandle, UnregisterStoreResult};
 pub use system_battery::{BatterySource, BatteryState, SystemBattery};
 pub use updates::*;
-pub use userdata::{BulkSnapshot, UserData, UserDataService};
+pub use userdata::{BulkSnapshot, RemovedGame, UserData, UserDataService};
 pub use userdata_collections::CollectionMergeSummary;
 pub use web_downloads::{
     Aria2Status, DebridAccountInfo, DownloadSource, PostAction, SideloadBridge, SideloadCandidate,
