@@ -389,6 +389,7 @@
   "game.menu.launch_options": "Launch options…",
   "game.menu.modify": "Modify installation…",
   "game.menu.move": "Move install…",
+  "game.menu.move_to_prefix": "Move to prefix...",
   "game.menu.open_install_folder": "Open install folder",
   "game.menu.open_prefix": "Open Wine prefix",
   "game.menu.play_skip_update": "Play without checking for updates",

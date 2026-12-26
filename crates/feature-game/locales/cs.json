@@ -421,6 +421,7 @@
   "game.menu.launch_options": "Možnosti spuštění…",
   "game.menu.modify": "Upravit instalaci…",
   "game.menu.move": "Přesunout instalaci…",
+  "game.menu.move_to_prefix": "Přesunout do prefixu...",
   "game.menu.open_install_folder": "Otevřít složku instalace",
   "game.menu.open_prefix": "Otevřít prefix Wine",
   "game.menu.play_skip_update": "Hrát bez kontroly aktualizací",

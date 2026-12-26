@@ -421,6 +421,7 @@
   "game.menu.launch_options": "启动选项…",
   "game.menu.modify": "修改安装…",
   "game.menu.move": "移动安装…",
+  "game.menu.move_to_prefix": "移动到前缀...",
   "game.menu.open_install_folder": "打开安装文件夹",
   "game.menu.open_prefix": "打开 Wine 前缀",
   "game.menu.play_skip_update": "不检查更新直接游玩",

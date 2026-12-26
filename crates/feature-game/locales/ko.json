@@ -421,6 +421,7 @@
   "game.menu.launch_options": "실행 옵션…",
   "game.menu.modify": "설치 수정…",
   "game.menu.move": "설치 이동…",
+  "game.menu.move_to_prefix": "프리픽스로 이동...",
   "game.menu.open_install_folder": "설치 폴더 열기",
   "game.menu.open_prefix": "Wine 프리픽스 열기",
   "game.menu.play_skip_update": "업데이트 확인 없이 플레이",

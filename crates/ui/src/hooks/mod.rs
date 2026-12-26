@@ -17,13 +17,17 @@ pub mod tuning;
 mod types;
 mod views;
 
+pub(super) fn get<T: Clone>(cx: &App, f: impl FnOnce(&Hooks) -> Option<T>) -> Option<T> {
+    cx.try_global::<Hooks>().and_then(f)
+}
+
 pub use backups::{BackupsHooks, SaveBackupsPanelHandle, SyncSavesCallback};
 pub use dialogs::{
     add_to_library, before_launch, dismiss_steam_library_hint, download_launchbox, install_game,
-    open_add_emulated_game, open_aurelia_login, open_diagnostics, open_emulation_setup,
-    open_getting_started, open_nexus_window, open_playtime_dialog, open_steam_library_hint,
-    play_game, prepare_game, resolve_launch_error, show_unlocks, steam_library_hint_shown,
-    uninstall,
+    open_add_emulated_game, open_add_game_in_prefix, open_aurelia_login, open_diagnostics,
+    open_emulation_setup, open_getting_started, open_move_to_prefix, open_nexus_window,
+    open_playtime_dialog, open_steam_library_hint, play_game, prepare_game, resolve_launch_error,
+    show_unlocks, steam_library_hint_shown, uninstall,
 };
 pub use fomod::{
     FomodCallbacks, FomodClosedFn, FomodDoneFn, FomodErrFn, FomodLabels, FomodStepLabelFn,
@@ -62,15 +66,15 @@ pub use views::{
     addons_view, downloads_view, emulators_view, found_sources, game_panel, game_settings,
     game_setup, global_settings_view, open_emulated_library, open_library_look,
     open_library_with_status, open_mod_store, open_steam_store, open_store_page,
-    set_wine_manager_tab, stats_view, stores_view, wine_manager_view,
+    prefix_detail_view, set_wine_manager_tab, stats_view, stores_view, wine_manager_view,
 };
 
 use types::{
-    ActivatablePanelFn, AddEmulatedGameFn, AppCallbackFn, ApplySteamLaunchFn, BeforeLaunchFn,
+    ActivatablePanelFn, AddEmulatedGameFn, AddGameInPrefixFn, AppCallbackFn, ApplySteamLaunchFn, BeforeLaunchFn,
     ButtonMapPanelFn, CacheableTabFn, ControllerTestPanelFn, DealsTabFn, EmulatedLibraryFn,
     FrameGenPanelFn, FriendsDialogFn, GameFn, GamePanelFn, GameSettingsFn, GameViewFn, GamesFn,
     HudPanelFn, ImportFn, LauncherKindAppFn, LutrisFn, ModStoreTabFn, OpenFn,
-    OpenLibraryWithStatusFn, OpenNexusWindowFn, OptiscalerPanelFn, PathFn, RenodxPanelFn,
+    OpenLibraryWithStatusFn, OpenNexusWindowFn, OptiscalerPanelFn, PathFn, PrefixDetailViewFn, RenodxPanelFn,
     ReplayPanelFn, ReshadePanelFn, ResolveLaunchErrorFn, RouteFn, RunnerAppFn, RunnerWindowFn,
     ScummvmDialogFn, ScummvmToastFn, SectionViewFn, SignInFn, StaticStrAppFn,
     SteamCollectionsImportFn, SteamLaunchStateFn, StorePageFn, UnlocksFn, ViewFn, ViewTabFn,
@@ -217,6 +221,9 @@ pub struct Hooks {
     /// (`feature-mods`), decoupling `irori-ui` from all `services-*` crates.
     pub backups: BackupsHooks,
     pub open_fomod_dialog: Option<OpenFomodDialogFn>,
+    pub prefix_detail_view: Option<PrefixDetailViewFn>,
+    pub open_add_game_in_prefix: Option<AddGameInPrefixFn>,
+    pub open_move_to_prefix: Option<GameFn>,
 }
 
 impl Global for Hooks {}

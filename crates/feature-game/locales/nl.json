@@ -421,6 +421,7 @@
   "game.menu.launch_options": "Startopties…",
   "game.menu.modify": "Installatie aanpassen…",
   "game.menu.move": "Installatie verplaatsen…",
+  "game.menu.move_to_prefix": "Verplaatsen naar prefix...",
   "game.menu.open_install_folder": "Installatiemap openen",
   "game.menu.open_prefix": "Wine-prefix openen",
   "game.menu.play_skip_update": "Spelen zonder op updates te controleren",

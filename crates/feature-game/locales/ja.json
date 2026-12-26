@@ -421,6 +421,7 @@
   "game.menu.launch_options": "起動オプション…",
   "game.menu.modify": "インストールを変更…",
   "game.menu.move": "インストールを移動…",
+  "game.menu.move_to_prefix": "プレフィックスへ移動...",
   "game.menu.open_install_folder": "インストールフォルダーを開く",
   "game.menu.open_prefix": "Wine プレフィックスを開く",
   "game.menu.play_skip_update": "アップデートを確認せずにプレイ",

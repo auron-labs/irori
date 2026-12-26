@@ -5219,6 +5219,7 @@ dependencies = [
  "irori-services-discover",
  "irori-services-media-tuning",
  "irori-services-mods",
+ "irori-services-prefixes",
  "irori-settings",
  "irori-sideload",
  "irori-sign-in",
@@ -5424,8 +5425,10 @@ dependencies = [
  "gpui-kit",
  "gpui-pre",
  "irori-core",
+ "irori-runtime",
  "irori-services",
  "irori-services-media-tuning",
+ "irori-services-prefixes",
  "irori-ui",
  "irori-ui-bigpicture",
  "raw-window-handle",
@@ -5871,6 +5874,7 @@ dependencies = [
  "irori-services-backups",
  "irori-services-discover",
  "irori-services-mods",
+ "irori-services-prefixes",
  "irori-sideload",
  "irori-ui",
  "nix 0.32.0",
@@ -6078,6 +6082,7 @@ dependencies = [
  "irori-runtime",
  "irori-scripts",
  "irori-services",
+ "irori-services-prefixes",
  "irori-sideload",
  "irori-ui",
  "parking_lot",
@@ -6181,6 +6186,7 @@ dependencies = [
  "irori-extras",
  "irori-services",
  "irori-services-backups",
+ "irori-services-prefixes",
  "irori-ui",
  "parking_lot",
  "regex",
@@ -6860,6 +6866,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "irori-services-prefixes"
+version = "1.6.8"
+dependencies = [
+ "anyhow",
+ "irori-core",
+ "irori-runtime",
+ "irori-services",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid 1.29.3",
+]
+
+[[package]]
 name = "irori-session"
 version = "1.6.8"
 
@@ -6880,6 +6903,7 @@ dependencies = [
  "irori-services-emulation",
  "irori-services-media-tuning",
  "irori-services-mods",
+ "irori-services-prefixes",
  "irori-steam",
  "irori-steam-api",
  "irori-ui",
@@ -7218,7 +7242,9 @@ dependencies = [
  "irori-core",
  "irori-runtime",
  "irori-services",
+ "irori-services-prefixes",
  "irori-ui",
+ "serde_json",
  "tempfile",
  "tracing",
 ]

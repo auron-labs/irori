@@ -421,6 +421,7 @@
   "game.menu.launch_options": "Параметры запуска…",
   "game.menu.modify": "Изменить установку…",
   "game.menu.move": "Переместить установку…",
+  "game.menu.move_to_prefix": "Переместить в префикс...",
   "game.menu.open_install_folder": "Открыть папку установки",
   "game.menu.open_prefix": "Открыть префикс Wine",
   "game.menu.play_skip_update": "Играть без проверки обновлений",

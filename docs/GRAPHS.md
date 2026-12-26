@@ -86,6 +86,7 @@ flowchart TD
         SvcEmulation["irori-services-emulation (crates/services-emulation)"]
         SvcDiscover["irori-services-discover (crates/services-discover)"]
         SvcMediaTuning["irori-services-media-tuning (crates/services-media-tuning)"]
+        SvcPrefixes["irori-services-prefixes (crates/services-prefixes)"]
     end
 
     subgraph UiAndBinaries["5. Shared UI, feature crates, and binaries"]
@@ -198,6 +199,7 @@ flowchart TD
     Services --> SvcMods
     Services --> SvcDiscover
     Services --> SvcMediaTuning
+    Services --> SvcPrefixes
     Services --> SvcEmulation
     SvcEmulation --> UiBp
     UiKit --> Ui
@@ -259,6 +261,12 @@ flowchart TD
     SvcMods --> FeatGame
     SvcMods --> FeatGfxTuning
     SvcMods --> FeatSettings
+    SvcPrefixes --> FeatBpTuning
+    SvcPrefixes --> FeatGame
+    SvcPrefixes --> FeatImportDialogs
+    SvcPrefixes --> FeatLib
+    SvcPrefixes --> FeatSettings
+    SvcPrefixes --> FeatWine
     Ui -- "models + focus_zones + hooks" --> FeatLib
     Ui -- "models + focus_zones + hooks" --> FeatStats
     Ui -- "models + focus_zones + hooks" --> FeatGame

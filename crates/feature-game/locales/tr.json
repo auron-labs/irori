@@ -421,6 +421,7 @@
   "game.menu.launch_options": "Başlatma seçenekleri…",
   "game.menu.modify": "Kurulumu düzenle…",
   "game.menu.move": "Kurulumu taşı…",
+  "game.menu.move_to_prefix": "Ön eke taşı...",
   "game.menu.open_install_folder": "Yükleme klasörünü aç",
   "game.menu.open_prefix": "Wine prefix’ini aç",
   "game.menu.play_skip_update": "Güncellemeleri denetlemeden oyna",

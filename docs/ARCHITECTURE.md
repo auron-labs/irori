@@ -72,6 +72,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/services-emulation` | `irori-services-emulation` | Emulation cheats, patches and HD texture packs (`EmulationServiceExt`) |
 | `crates/services-discover` | `irori-services-discover` | ITAD deals, Steam news and release feeds |
 | `crates/services-media-tuning` | `irori-services-media-tuning` | OptiScaler, ReShade, RenoDX, RTSS, Sunshine sync and replay capture |
+| `crates/services-prefixes` | `irori-services-prefixes` | Managed Wine/Proton prefix registry and inheritance (`PrefixServiceExt`) |
 | `crates/ui-kit` | `irori-ui-kit` | Backend-free GPUI primitives (`gpui-kit` only, zero workspace dependencies): controls, focus zones, motion, style, surface, tooltips; re-exported by `irori-ui` |
 | `crates/ui` | `irori-ui` | GPUI bridge (`irori_ui::run`), models, gamepad, `hooks`, `store_ports`, themes, art, i18n and shared components |
 | `crates/ui-bigpicture` | `irori-ui-bigpicture` | Shared Big Picture themes, layout, model, sounds, keyboard, `hooks` and types |

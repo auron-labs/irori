@@ -421,6 +421,7 @@
   "game.menu.launch_options": "Opções de arranque…",
   "game.menu.modify": "Modificar instalação…",
   "game.menu.move": "Mover instalação…",
+  "game.menu.move_to_prefix": "Mover para prefixo...",
   "game.menu.open_install_folder": "Abrir pasta de instalação",
   "game.menu.open_prefix": "Abrir prefixo do Wine",
   "game.menu.play_skip_update": "Jogar sem procurar atualizações",

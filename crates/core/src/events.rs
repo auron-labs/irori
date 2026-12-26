@@ -157,6 +157,8 @@ pub enum Event {
     /// Long-running local tasks (prefix backup, restore, snapshot) changed.
     LocalTasksChanged,
     WineVersionsChanged,
+    /// Managed Wine/Proton prefixes or their settings changed.
+    PrefixesChanged,
     /// An emulator, core or BIOS folder was installed, removed or rescanned.
     EnginesChanged,
     /// A game's mods were installed, removed, reordered or switched.
