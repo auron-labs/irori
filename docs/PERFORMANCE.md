@@ -69,7 +69,7 @@ Never re-sort, re-filter, compile regexes (`Regex::new`), or clone `LibrarySnaps
 
 ### Event-driven monitoring and bounded I/O
 
-- Controller input (`crates/feature-bigpicture/src/gamepad/reader.rs`) runs on a dedicated `gilrs` thread that blocks until an input event arrives, consuming zero CPU when idle. The in-game overlay's raw `evdev` reader thread and Windows XInput watcher exist only while a game or overlay is active.
+- Controller input (`crates/gamepad/src/reader.rs`) runs on a dedicated `gilrs` thread that blocks until an input event arrives, consuming zero CPU when idle. The in-game overlay's raw `evdev` reader thread and Windows XInput watcher exist only while a game or overlay is active.
 - Process tracking prefers kernel `pidfd_open(2)` with `poll(2)` on Linux (`GameWatch::wait_for_exit`) and checks known PIDs before falling back to broader scans; polling occurs only while a watched game is running, never at idle.
 - Download queue (`irori-services`) processes one download at a time, persisted in `state/downloads.json`, with cancellation via `CancellationToken`.
 - All shared HTTP requests use `irori_core::http::client()` (10 s connect timeout, 60 s total timeout unless overridden by `iroriNetworkTimeout`). Large transfers use `download_client()` or `irori-depot`.
