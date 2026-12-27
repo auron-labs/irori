@@ -500,6 +500,19 @@ leaves user-configured ports and an unwritten `PCSX2.ini` alone.
 - Upstream changes: port PCSX2 manifest, settings-file and launch changes, keeping the defaults run after `portable::prepare` and before any settings write, `GameFile::title` filled by every store, and writes limited to free or Irori-written USB sections. With own settings on, none of this runs. Prefer an upstream first-run or USB implementation that keeps these guarantees. Core Audio and WASAPI microphone listing lives in `irori_core::audio_inputs` (a shared `Microphone` type), and `irori-engines` carries no Windows or macOS audio dependencies; port upstream changes to that listing there.
 - Local commits: `5b692952`, `f8ba86b1`, `4e425aae`, `ad7b6eb8`, `bd23ee0e`.
 
+## Riffmaster guitars in PCSX2
+
+Starting a Guitar Hero game in PCSX2 (without "own settings") with PDP
+Riffmaster guitars plugged in maps them to controller ports: one guitar takes
+port 1, two take ports 1 and 2. The player's previous pad bindings are saved and
+restored by the next game. `scripts/riffmaster-wizard.sh` captures a mapping by
+hand.
+
+- Paths: `crates/engines/src/pcsx2_usb.rs`, `crates/engines/src/pcsx2_usb/guitar.rs`, `scripts/riffmaster-wizard.sh`, `SECURITY.md`, `docs/FEATURES.md`.
+- Check: `cargo test --locked -p irori-engines -- pcsx2_usb`. By hand, start a Guitar Hero game with one and with two guitars, then another game, and check `[Pad1]`/`[Pad2]`.
+- Upstream changes: port PCSX2 launch and input changes, keeping the bindings limited to Guitar Hero titles and plugged-in guitars, and the user's pads saved and restored. An upstream guitar mapping may replace this one if it preserves that.
+- Local commits: `3b7635a0`, `1ec73962`.
+
 ## Settings tab links and window inventory
 
 `irori://settings/<section>/<tab>` opens Settings on that tab, and
