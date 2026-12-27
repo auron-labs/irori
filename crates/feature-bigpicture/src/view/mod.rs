@@ -548,6 +548,9 @@ impl BigPictureView {
                     restore_minimized_on_blur(cx);
                     this.launch_splash_lost_focus(cx);
                 }
+                if active {
+                    crate::nav_sound::warm(cx);
+                }
                 this.was_window_active = active;
             }),
             cx.observe_global::<crate::ShowSystems>(|this, cx| this.show_requested_systems(cx)),
@@ -742,6 +745,7 @@ impl BigPictureView {
         this.show_requested_systems(cx);
         this.hero = this.focused_game().cloned();
         this.schedule_idle(cx);
+        crate::nav_sound::warm(cx);
         if irori_ui::backend(cx).running_games().is_empty() {
             this.start_intro(window, cx);
         }
