@@ -360,6 +360,7 @@ async fn galaxy_handoff_survives_client_exiting_with_error_status() {
                 option: None,
                 extra_args: Vec::new(),
                 offline: false,
+                state: None,
                 skip_version_check: false,
                 log_file: log_file.clone(),
             },
