@@ -17,7 +17,7 @@ Use this skill whenever modifying `packaging/`, `.github/workflows/`, `.github/a
 3. **macOS dynamic library allowlist.** `validate_macos_dependencies` in `packaging/package.py` runs `otool -L` and rejects any dylib outside `/System/Library/` and `/usr/lib/` (for example Homebrew `/opt/homebrew` or `/usr/local`). Link third-party libraries statically (such as `xz2`'s `static` feature) or use Apple frameworks.
 4. **Windows CRT bundling by architecture.** Bundle `vcruntime140.dll` and `vcruntime140_1.dll` on `x64`, and `vcruntime140.dll` only on `arm64` (`windows_crt_files` in `packaging/package.py`). Honor `IRORI_WINDOWS_CRT_DIR` when auto-discovery cannot locate Visual Studio redistributables.
 5. **Preserve `SHA256SUMS` coverage and package naming.** `crates/app-update` verifies release downloads against `SHA256SUMS` and tests `.github/workflows/release.yml` for every `package.py` archive name. Keep x86-64 archives on plain names (`Irori-X.Y.Z-linux.tar.gz`, `Irori-X.Y.Z-windows.zip`) and arm64 archives suffixed (`-arm64`, or `-aarch64` for AppImages).
-6. **Desktop and Flatpak metadata parity.** Keep `packaging/irori.desktop`, `packaging/linux/app.irori.Irori.metainfo.xml`, `packaging/flatpak/app.irori.Irori.yml`, and `crates/irori/Cargo.toml` (`[package.metadata.deb]` / `[package.metadata.generate-rpm]`) aligned whenever adding URL schemes, MIME types, or D-Bus permissions.
+6. **Desktop and Flatpak metadata parity.** Keep `packaging/app.irori.Irori.desktop`, `packaging/linux/app.irori.Irori.metainfo.xml`, `packaging/flatpak/app.irori.Irori.yml`, and `crates/irori/Cargo.toml` (`[package.metadata.deb]` / `[package.metadata.generate-rpm]`) aligned whenever adding URL schemes, MIME types, or D-Bus permissions.
 
 ## CI and release workflow rules
 
@@ -39,7 +39,7 @@ python3 .github/scripts/check_agent_docs.py
 <example>
 <input>Add a new D-Bus permission to the Linux desktop entry and Flatpak manifest for active-monitor capture.</input>
 <output>
-1. Add `X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2` to `packaging/irori.desktop`.
+1. Add `X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2` to `packaging/app.irori.Irori.desktop`.
 2. Add `--talk-name=org.kde.KWin.ScreenShot2` next to `org.kde.KWin` in `packaging/flatpak/app.irori.Irori.yml`.
 3. Add a regression assertion in `packaging/test_package.py` confirming the `.desktop` file carries the key.
 4. Run `python3 -m unittest discover -s packaging -p "test_*.py"` and `python3 .github/scripts/check_agent_docs.py`.

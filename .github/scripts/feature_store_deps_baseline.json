@@ -4,6 +4,7 @@
     "irori-gog",
     "irori-recomp",
     "irori-recomp-api",
+    "irori-romm",
     "irori-sideload"
   ],
   "crates/feature-library": [
@@ -16,6 +17,7 @@
     "irori-launchers",
     "irori-recomp",
     "irori-recomp-api",
+    "irori-romm",
     "irori-steam"
   ],
   "crates/feature-settings": [

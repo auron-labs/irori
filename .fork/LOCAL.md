@@ -532,7 +532,11 @@ as a PNG.
 past upstream's baseline, or past the 800-line ceiling, are listed at their
 size when the ratchet arrived, so they can only shrink.
 
-- Paths: `.github/scripts/large_rs_baseline.json`.
-- Check: `python3 .github/scripts/check_agent_docs.py`.
+`check_architecture.py`'s ratchets (lint suppressions, large functions, silent
+discards, feature-to-store dependencies including `irori-romm`) likewise list
+the fork's own code.
+
+- Paths: `.github/scripts/*_baseline.json`.
+- Check: `python3 .github/scripts/check_agent_docs.py` and `python3 .github/scripts/check_architecture.py`.
 - Upstream changes: take upstream's baseline reductions and removals, keeping the fork's larger count for a file the fork grew. When a replay leaves a fork module over its entry, split it or record the size in a follow-up commit.
 - Local commit: `59ced01a`.

@@ -35,7 +35,7 @@ class CiChangesTests(unittest.TestCase):
                 "docs/FEATURE_MAP.md",
                 ".agents/skills/irori-gpui-ui/SKILL.md",
                 ".github/copilot-instructions.md",
-                ".github/pull_request_template.md",
+                ".github/PULL_REQUEST_TEMPLATE.md",
                 "fuzz/README.md",
                 "tests/postman/README.md",
                 ".github/ISSUE_TEMPLATE/bug_report.yml",

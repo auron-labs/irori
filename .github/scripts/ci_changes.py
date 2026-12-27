@@ -34,7 +34,7 @@ DOCS_ONLY_EXACT = frozenset({
     "fuzz/README.md",
     "tests/postman/README.md",
     "tests/postman/simulations/runtime-releases.context.md",
-    ".github/pull_request_template.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/copilot-instructions.md",
     ".github/CODEOWNERS",
     ".github/workflows/pr-rules.yml",
