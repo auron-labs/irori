@@ -9,3 +9,6 @@ path:.github/workflows/deals-feed.yml	skipped	publishes upstream's deals feed by
 373132ef95422dfeb72a636c496f12a0840eec7a	skipped	Fix to upstream's RomM source; the fork's RomM store downloads each listed file under its own name
 5ada3f39536ea75607c70fa31fdb5b881d2bd4a7	skipped	Fix to upstream's RomM source; the fork's RomM store already installs folder ROMs from their file list
 ed4dc6e90ac3c98704e3c38ec7e3643a934bcb5b	skipped	Removed-games dialog for upstream's RomM source, which the fork does not ship
+b15867a4aa6a618ba8125a442a198501b89ea777	skipped	Discord translation workflow: it depends on upstream's Discord service and repository secrets, and publishes to upstream's community
+594a22212056501425bde69535affc4605d5cff7	skipped	Discord translation workflow: it depends on upstream's Discord service and repository secrets, and publishes to upstream's community
+37aaafc4c46df77e2bab42fbcf2ade90c75a1f27	skipped	Discord translation workflow: it depends on upstream's Discord service and repository secrets, and publishes to upstream's community
