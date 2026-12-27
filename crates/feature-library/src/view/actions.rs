@@ -641,7 +641,6 @@ impl LibraryView {
             move |ui| ui.library_layout = layout,
             cx,
         );
-        self.on_score_sort_changed(cx);
         self.scroll_to_focused();
         cx.notify();
     }
@@ -689,7 +688,7 @@ impl LibraryView {
     /// Restore the visual properties (layout, cover shape, sizes) saved for
     /// `tab`, falling back to global `ui_prefs` for any property the tab hasn't
     /// customized yet.
-    fn restore_tab_visuals(
+    pub(super) fn restore_tab_visuals(
         &mut self,
         tab: &TabKey,
         window: Option<&mut Window>,
@@ -759,7 +758,6 @@ impl LibraryView {
         self.suppress_filter_sync = false;
 
         self.restore_tab_visuals(&tab, window, cx);
-        self.on_score_sort_changed(cx);
         cx.notify();
     }
 
@@ -774,7 +772,6 @@ impl LibraryView {
         if self.suppress_filter_sync {
             return;
         }
-        self.on_score_sort_changed(cx);
         let filter = filters.read(cx).filter().clone();
         let col_tabs = {
             let user = &models(cx).library.read(cx).user;

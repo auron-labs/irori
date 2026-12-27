@@ -197,6 +197,7 @@ fn working_offline_refreshes_only_stores_that_read_this_computer() {
         Runner::Zoom,
         Runner::Itch,
         Runner::Xbox,
+        Runner::BattleNet,
     ] {
         assert!(
             !irori_core::StoreDescriptor::native(
@@ -4124,6 +4125,8 @@ fn art_icon_override_sets_and_clears_custom_art_icon_flag() {
     });
     let b = Backend::start_for_tests(move |_, _| vec![store]).unwrap();
     let rt = b.runtime();
+    // Let the startup snapshot finish before testing consecutive overrides.
+    assert!(rt.block_on(b.wait_until_stores_ready(std::time::Duration::from_secs(5))));
 
     let initial = b.game(&id).unwrap();
     assert_eq!(initial.art_icon.as_deref(), Some("https://store/icon.png"));
@@ -4524,4 +4527,282 @@ fn backend_uninstall_keep_in_library_preserves_activity_stats_and_allows_removin
             .map(|p| p.total_minutes),
         Some(120)
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn default_prefix_switch_detects_initialized_unpinned_games_and_preserves_saves() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    isolate_paths();
+    let dir = tempfile::tempdir().unwrap();
+    let prefixes_root = dir.path().join("Prefixes");
+    let hades_pfx = prefixes_root.join("Hades II");
+    let pinned_pfx = prefixes_root.join("PinnedCustom");
+    let shared_pfx = prefixes_root.join("Default");
+    std::fs::create_dir_all(hades_pfx.join("drive_c")).unwrap();
+    std::fs::write(hades_pfx.join("system.reg"), "").unwrap();
+    std::fs::create_dir_all(pinned_pfx.join("drive_c")).unwrap();
+    std::fs::write(pinned_pfx.join("system.reg"), "").unwrap();
+
+    let make_game = |app_name: &str, title: &str| {
+        Arc::new(
+            GameInfo {
+                runner: Some(Runner::Sideload),
+                app_name: app_name.into(),
+                title: title.into(),
+                is_installed: true,
+                install: Some(irori_core::InstalledInfo {
+                    install_path: dir.path().join(app_name).display().to_string(),
+                    platform: InstallPlatform::Windows,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }
+            .finalize(),
+        )
+    };
+    let g_hades = make_game("hades-2-pfx", "Hades II");
+    let g_uninit = make_game("celeste-uninit", "Celeste");
+    let g_pinned = make_game("pinned-game", "Pinned Game");
+    let id_hades = g_hades.id();
+    let id_uninit = g_uninit.id();
+    let id_pinned = g_pinned.id();
+
+    let store: irori_core::DynStore = Arc::new(ListStore {
+        runner: Runner::Sideload,
+        games: vec![g_hades, g_uninit, g_pinned],
+    });
+    let b = Backend::start_headless(move |_, _| vec![store]).unwrap();
+    let rt = b.runtime();
+    assert!(rt.block_on(b.wait_until_stores_ready(std::time::Duration::from_secs(5))));
+
+    b.settings.update_app(|a| {
+        a.default_wine_prefix_dir = prefixes_root.display().to_string();
+        a.game.wine_prefix.clear();
+        a.game.disable_umu = true;
+    });
+    b.settings.set_game_value(
+        &id_pinned,
+        "winePrefix",
+        Some(serde_json::Value::String(pinned_pfx.display().to_string())),
+    );
+
+    // `all_prefix_choices` includes every initialized prefix without excluding any game.
+    let choices = b.all_prefix_choices();
+    assert!(choices.iter().any(|c| c.path == hades_pfx));
+    assert!(choices.iter().any(|c| c.path == pinned_pfx));
+
+    // Only `Hades II` is unpinned AND has an initialized prefix on disk.
+    let shared_str = shared_pfx.display().to_string();
+    let affected = rt.block_on(b.games_affected_by_default_prefix_change(Some(&shared_str)));
+    assert_eq!(affected.len(), 1);
+    assert_eq!(affected[0].id, id_hades);
+    assert_eq!(affected[0].current_prefix, hades_pfx);
+
+    // Switching with `keep_existing` pins Hades II to its old prefix and leaves Celeste inheriting Shared.
+    b.switch_default_wine_prefix(Some(shared_str.clone()), &affected);
+    assert_eq!(b.settings.app().game.wine_prefix, shared_str);
+    assert!(b.settings.overrides(&id_hades).is_overridden("winePrefix"));
+    assert_eq!(
+        b.settings.game(&id_hades).wine_prefix,
+        hades_pfx.display().to_string()
+    );
+    assert!(!b.settings.overrides(&id_uninit).is_overridden("winePrefix"));
+    assert_eq!(b.settings.game(&id_uninit).wine_prefix, shared_str);
+
+    // `create_wine_prefix` with `prefix: None` inherits the active shared default prefix.
+    let fake_wine = dir.path().join("wine");
+    std::fs::write(
+        &fake_wine,
+        "#!/bin/sh\nmkdir -p \"$WINEPREFIX/drive_c\" \"$WINEPREFIX/dosdevices\"\ntouch \"$WINEPREFIX/system.reg\" \"$WINEPREFIX/user.reg\" \"$WINEPREFIX/userdef.reg\"\nexit 0\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake_wine, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let fake_wineserver = dir.path().join("wineserver");
+    std::fs::write(&fake_wineserver, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&fake_wineserver, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let wine = irori_core::WineInstallation {
+        bin: fake_wine.display().to_string(),
+        name: "Fake Wine".into(),
+        wineserver: Some(fake_wineserver.display().to_string()),
+        kind: irori_core::WineKind::Wine,
+        ..Default::default()
+    };
+    assert!(irori_runtime::discovery::is_usable(&wine));
+    let created = rt
+        .block_on(b.create_wine_prefix(
+            "Silksong",
+            Some(wine),
+            None,
+            irori_core::process::CancellationToken::new(),
+        ))
+        .unwrap();
+    assert_eq!(created.prefix, shared_pfx);
+
+    // Switching back to Per-game without `keep_existing` updates unpinned Celeste directly.
+    b.switch_default_wine_prefix(None, &[]);
+    assert!(b.settings.app().game.wine_prefix.is_empty());
+    assert!(b.settings.game(&id_uninit).wine_prefix.is_empty());
+    assert_eq!(
+        b.settings.game(&id_hades).wine_prefix,
+        hades_pfx.display().to_string()
+    );
+}
+
+#[test]
+fn apply_extra_component_update_errors_when_unhandled() {
+    isolate_paths();
+    let b = Backend::start_headless(|_, _| Vec::new()).unwrap();
+    let rt = b.runtime();
+    let err = rt
+        .block_on(b.apply_extra_component_update_hook(
+            "anr-fg:unknown:game",
+            Arc::new(|_| {}),
+            irori_core::process::CancellationToken::new(),
+        ))
+        .expect_err("unhandled satellite component update must error");
+    assert!(
+        err.to_string().contains("anr-fg:unknown:game"),
+        "unexpected error: {err}"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn scenario_execution_preview_uses_selected_environment_platform_and_inactive_gamescope() {
+    use irori_core::{GameId, InstalledInfo};
+    use serde_json::json;
+    isolate_paths();
+    let folder = tempfile::tempdir().unwrap();
+    let cwd = folder.path().join("working folder");
+    std::fs::create_dir(&cwd).unwrap();
+    let make = |name: &str| {
+        Arc::new(
+            GameInfo {
+                runner: Some(Runner::Sideload),
+                app_name: name.into(),
+                title: name.into(),
+                is_installed: true,
+                flatpak_app_id: (name == "preview-flatpak").then(|| "org.example.Sample".into()),
+                ms_store_aumid: (name == "preview-store").then(|| "Example_000!App".into()),
+                install: Some(InstalledInfo {
+                    platform: if name == "preview-store" {
+                        InstallPlatform::Windows
+                    } else {
+                        InstallPlatform::Linux
+                    },
+                    install_path: folder.path().display().to_string(),
+                    executable: "game with spaces".into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }
+            .finalize(),
+        )
+    };
+    let store = ListStore {
+        runner: Runner::Sideload,
+        games: vec![
+            make("preview-local"),
+            make("preview-flatpak"),
+            make("preview-store"),
+        ],
+    };
+    let steam = ListStore::store(Runner::Steam, &[("882329", "Steam example")]);
+    let b = Backend::start_for_tests(move |_, _| vec![Arc::new(store), steam]).unwrap();
+    b.set_working_offline(true);
+    let steam_id = GameId::new(Runner::Steam, "882329");
+    let local = GameId::new(Runner::Sideload, "preview-local");
+    let fp = GameId::new(Runner::Sideload, "preview-flatpak");
+    let ms = GameId::new(Runner::Sideload, "preview-store");
+    let rt = b.runtime();
+    let preview = |id: &GameId| rt.block_on(b.how_it_starts(id));
+    let timeout = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while (b.game(&ms).is_none() || b.game(&steam_id).is_none())
+        && std::time::Instant::now() < timeout
+    {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    for id in [&local, &fp, &ms, &steam_id] {
+        for (key, value) in [
+            (
+                "enviromentOptions",
+                json!([{"key":"EXAMPLE_TOKEN","value":"fixture-value"},{"key":"NORMAL","value":"visible"}]),
+            ),
+            ("launcherArgs", json!(r#"--lang "pt BR""#)),
+            ("iroriWorkingDir", json!(cwd)),
+            ("nvidiaPrime", true.into()),
+            ("useGameMode", true.into()),
+        ] {
+            b.settings.set_game_value(id, key, Some(value));
+        }
+    }
+    let how = preview(&local).unwrap();
+    assert!(
+        how.env
+            .iter()
+            .any(|(k, v)| k == "EXAMPLE_TOKEN" && v == crate::how_it_starts::MASK)
+    );
+    assert!(how.env.iter().any(|(k, v)| k == "NORMAL" && v == "visible"));
+    assert!(how.env.iter().any(|(k, v)| k == "DRI_PRIME" && v == "1"));
+    assert!(!how.as_command().contains("fixture-value"));
+    assert!(how.command.ends_with(&[
+        folder.path().join("game with spaces").display().to_string(),
+        "--lang".into(),
+        "pt BR".into()
+    ]));
+    assert_eq!(
+        how.command.iter().any(|s| s.ends_with("gamemoderun")),
+        irori_runtime::has_gamemode_bin()
+    );
+    let flatpak = preview(&fp).unwrap();
+    assert!(flatpak.command.ends_with(&[
+        "run".into(),
+        format!("--cwd={}", cwd.display()),
+        "org.example.Sample".into(),
+        "--lang".into(),
+        "pt BR".into()
+    ]));
+    assert!(!flatpak.sandboxed);
+    assert!(!flatpak.as_command().contains("fixture-value"));
+    let steam = preview(&steam_id).unwrap();
+    assert!(steam.handed_over && steam.command.is_empty() && steam.env.is_empty());
+    let delegated = preview(&ms).unwrap();
+    assert!(delegated.handed_over && delegated.without_wine);
+    assert_eq!(
+        delegated.command.last().unwrap(),
+        r"shell:AppsFolder\Example_000!App"
+    );
+    assert!(delegated.env.is_empty());
+    for key in ["nvidiaPrime", "useGameMode"] {
+        b.settings.set_game_value(&local, key, Some(false.into()));
+    }
+    for enabled in [false, true, false] {
+        b.settings.set_game_value(&local,"gamescope",Some(json!({
+            "iroriEnabled":enabled,"enableUpscaling":true,"upscaleWidth":"1600","upscaleHeight":"900"
+        })));
+        let saved = b.settings.game(&local);
+        assert_eq!(saved.gamescope.upscale_width, "1600");
+        assert_eq!(saved.gamescope.upscale_height, "900");
+        let expected = enabled && !irori_runtime::locations::is_gamescope_session();
+        let result = preview(&local);
+        if expected && which::which("gamescope").is_err() {
+            assert!(result.unwrap_err().to_string().contains("gamescope"));
+            continue;
+        }
+        let how = result.unwrap();
+        assert_eq!(
+            how.command.iter().any(|s| s.ends_with("gamescope")),
+            expected
+        );
+        assert_eq!(
+            how.command
+                .windows(4)
+                .any(|a| a == ["-W", "1600", "-H", "900"]),
+            expected
+        );
+        assert!(!how.command.iter().any(|s| s.ends_with("gamemoderun")));
+        assert!(!how.env.iter().any(|(k, v)| k == "DRI_PRIME" && v == "1"));
+    }
 }

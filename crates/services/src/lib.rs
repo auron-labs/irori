@@ -140,7 +140,7 @@ pub use achievements::{
 pub use app_update::{AppUpdateStatus, InstallKind, Release, SelfInstall, SystemPackageManager};
 pub use artwork_fill::{
     ArtworkFillKind, ArtworkFillProgress, ArtworkFillReport, ArtworkFillState, ArtworkFillSummary,
-    ArtworkUndoEntry, has_missing_artwork,
+    ArtworkReviewAction, ArtworkUndoEntry, has_missing_artwork,
 };
 pub use audio::{GameAudio, Volume, VolumeTarget};
 pub use backup_paths::Remap;
@@ -534,7 +534,7 @@ impl Backend {
             gamedb: Default::default(),
             lutris: Default::default(),
             wikipedia: Default::default(),
-            screenscraper: Default::default(),
+            screenscraper: screenscraper::State::load(isolated),
             vndb: Default::default(),
             ggdeals: Default::default(),
             price_watch: price_watch::PriceWatchState::load(),
@@ -1003,7 +1003,7 @@ impl Backend {
     /// Update the anticheat and known-fixes databases when their published
     /// checksums change (at most once per 24 hours when both cache files exist).
     pub(crate) async fn refresh_compat_data(&self) {
-        if cfg!(windows) || self.working_offline() {
+        if cfg!(windows) || !self.is_online() {
             return;
         }
         const TTL: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
@@ -1138,6 +1138,9 @@ impl Backend {
             },
         };
         if self.online.swap(ok, Ordering::Relaxed) != ok {
+            if ok {
+                self.queue_scores(false);
+            }
             self.bus.emit(Event::Connectivity(ok));
         }
         ok

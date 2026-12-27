@@ -283,7 +283,14 @@ pub trait SaveSnapshotHook: Send + Sync {
     /// Remove what a cloud copy left behind. Blocking.
     fn discard_cloud_staging(&self, id: &GameId);
 
-    async fn before_prefix_tool(&self, _backend: &Backend, _prefix: &Path, _tool: &str) {}
+    async fn before_prefix_tool(
+        &self,
+        _backend: &Backend,
+        _prefix: &Path,
+        _tool: &str,
+    ) -> anyhow::Result<()> {
+        Ok(())
+    }
 }
 
 /// Type-erased extension state and lifecycle hooks held by [`crate::Inner`].
@@ -532,10 +539,17 @@ impl Backend {
         anyhow::bail!("No registered handler for component update {id}")
     }
 
-    pub(crate) async fn before_prefix_tool_hook(&self, prefix: &Path, tool: &str) {
+    pub(crate) async fn before_prefix_tool_hook(
+        &self,
+        prefix: &Path,
+        tool: &str,
+    ) -> anyhow::Result<()> {
         if let Some(hook) = self.extensions.save_snapshot_hook() {
-            hook.before_prefix_tool(self, prefix, tool).await;
+            hook.before_prefix_tool(self, prefix, tool).await?;
+        } else if self.settings.app().backups.prefix_snapshots_before_tools {
+            anyhow::bail!("Prefix snapshots unavailable");
         }
+        Ok(())
     }
 
     /// Acquire all registered playtime-serialization guards (e.g. library sync).

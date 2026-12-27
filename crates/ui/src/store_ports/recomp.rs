@@ -171,6 +171,7 @@ impl DetectedSource {
                 Runner::GameJolt => "Game Jolt".to_owned(),
                 Runner::Xbox => "Xbox".to_owned(),
                 Runner::Romm => "RomM".to_owned(),
+                Runner::BattleNet => "Battle.net".to_owned(),
                 Runner::Sideload
                 | Runner::Launchers
                 | Runner::Emulation

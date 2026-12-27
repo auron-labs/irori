@@ -63,9 +63,9 @@ use client_library::{ClientCache, ClientFiles, ClientSettings};
 pub use client_library::{ClientLibraryError, ClientLibraryMode, ClientLibraryState};
 pub use compat::login_switch::LocalSteamUser;
 pub use compat::{
-    COMMAND as LAUNCH_COMMAND, CompatTool, CompatToolState, LaunchOptionsState, SteamRunning,
-    ToolSource, variable as launch_variable, with_dll_overrides,
-    with_variable as with_launch_variable, without_dll_overrides,
+    COMMAND as LAUNCH_COMMAND, CompatTool, CompatToolState, LaunchOptionsState,
+    SteamGuideOverlayState, SteamRunning, ToolSource, variable as launch_variable,
+    with_dll_overrides, with_variable as with_launch_variable, without_dll_overrides,
 };
 pub use friends::{FriendLink, FriendState, Friends, SteamFriend};
 pub use hidden::{SteamCollectionPreview, SteamCollections, SteamCollectionsInfo};
@@ -820,6 +820,10 @@ impl SteamStore {
 
     /// Fetch missing store-page art once per app and persist in main library cache.
     async fn refresh_missing_art(&self) -> Result<bool> {
+        let app = (self.settings)();
+        if app.network_mode == irori_core::net::NetworkMode::Offline {
+            return Ok(false);
+        }
         let missing: Vec<u32> = self
             .library
             .read()
@@ -833,7 +837,7 @@ impl SteamStore {
         let Some(client) = &self.client else {
             return Ok(false);
         };
-        let language = entries::store_language(&(self.settings)().ui_language);
+        let language = entries::store_language(&app.ui_language);
         let found = match entries::fetch_store_assets(client, &missing, language).await {
             Ok(found) => found,
             Err(e) => {

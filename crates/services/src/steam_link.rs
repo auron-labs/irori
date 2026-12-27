@@ -1000,7 +1000,7 @@ impl Backend {
             .and_then(|p| p.metacritic))
     }
 
-    /// The parts of app `app`'s store page a linked game uses, cached a week.
+    /// The parts of app `app`’s store page a linked game uses, cached a week.
     async fn steam_page(&self, app: u32, language: &str) -> Result<Option<SteamPage>> {
         let path = details_file(app, language);
         let read = path.clone();
@@ -1054,3 +1054,5 @@ impl Backend {
 
 #[cfg(test)]
 mod tests;
+
+mod reviews;

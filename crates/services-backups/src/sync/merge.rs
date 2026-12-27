@@ -93,6 +93,8 @@ use view::{View, adjust_view, differing, rules_from, rules_view, values};
 pub struct Registers {
     pub favourites: Lww<String, bool>,
     pub hidden: Lww<String, bool>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub removed: Lww<String, Option<RemovedGame>>,
     pub ratings: Lww<String, Option<u8>>,
     pub play_status: Lww<String, Option<PlayStatusRecord>>,
     /// Whether each category exists (it may be empty).
@@ -139,9 +141,6 @@ pub struct Registers {
     /// Games muted in the unified News feed.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub news_muted: Lww<String, bool>,
-    /// Store games removed from the library, with their title, by game key.
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub removed: Lww<String, Option<RemovedGame>>,
     /// Synced local-file artwork overrides, by game key (`LinksAndFiles` only).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub art_files: Lww<String, Option<SyncedArtSlots>>,
@@ -182,6 +181,7 @@ impl Registers {
         [
             max(&self.favourites),
             max(&self.hidden),
+            max(&self.removed),
             max(&self.ratings),
             max(&self.play_status),
             max(&self.categories),
@@ -200,7 +200,6 @@ impl Registers {
             max(&self.watches),
             max(&self.news_followed),
             max(&self.news_muted),
-            max(&self.removed),
             max(&self.art_files),
             self.game_settings.values().map(max).max().unwrap_or(0),
             max(&self.pack_slots),
@@ -413,6 +412,7 @@ fn record_with_view(
     let mut changed = 0;
     changed += note(&mut regs.favourites, &view.favourites, me, |_| plain);
     changed += note(&mut regs.hidden, &view.hidden, me, |_| plain);
+    changed += note(&mut regs.removed, &view.removed, me, |_| plain);
     changed += note(&mut regs.ratings, &view.ratings, me, |_| plain);
     changed += note(
         &mut regs.play_status,
@@ -462,7 +462,6 @@ fn record_with_view(
     changed += note(&mut regs.watches, &watches_view(data), me, |_| plain);
     changed += note(&mut regs.news_followed, &view.news_followed, me, |_| plain);
     changed += note(&mut regs.news_muted, &view.news_muted, me, |_| plain);
-    changed += note(&mut regs.removed, &view.removed, me, |_| plain);
     // Playtime removed here since the last sync, or back after a removal.
     for key in known_playtime {
         let removed = regs.playtime_removed.get(key).is_some_and(|r| r.value);
@@ -537,6 +536,7 @@ pub fn merge_with_artwork(
     }
     take_all!(favourites, ConflictField::Favourite);
     take_all!(hidden, ConflictField::Hidden);
+    take_all!(removed, ConflictField::Custom);
     take_all!(ratings, ConflictField::Rating);
     take_all!(play_status, ConflictField::PlayStatus);
     take_all!(categories, ConflictField::Category);
@@ -552,7 +552,6 @@ pub fn merge_with_artwork(
     take_all!(watches, ConflictField::Custom);
     take_all!(news_followed, ConflictField::Custom);
     take_all!(news_muted, ConflictField::Custom);
-    take_all!(removed, ConflictField::Custom);
     if artwork == SyncArtworkMode::LinksAndFiles {
         take_all!(art_files, ConflictField::Custom);
     }

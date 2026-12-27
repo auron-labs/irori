@@ -18,7 +18,7 @@ use crate::{backend, models};
 
 /// Stores with an entry on the Stores Hub, in display order. Steam is
 /// detected on this computer and also supports optional multi-account sign-in.
-pub const ACCOUNT_STORES: [Runner; 10] = [
+pub const ACCOUNT_STORES: [Runner; 11] = [
     Runner::Legendary,
     Runner::Gog,
     Runner::Nile,
@@ -27,6 +27,7 @@ pub const ACCOUNT_STORES: [Runner; 10] = [
     Runner::GameJolt,
     Runner::Xbox,
     Runner::Romm,
+    Runner::BattleNet,
     Runner::Steam,
     Runner::Psn,
 ];
@@ -111,6 +112,7 @@ pub fn classify_card(card: &StoreCard) -> AccountSection {
         || card.accounts.iter().any(|a| a.signed_in)
         || card.expired.is_some()
         || card.xbox_live_connected
+        || (card.runner.has_optional_account() && (card.installed > 0 || card.games > 0))
     {
         AccountSection::Connected
     } else {
@@ -135,6 +137,7 @@ pub fn store_icon(runner: &Runner) -> Icon {
         Runner::Launchers => IconName::Rocket,
         Runner::Recomp => IconName::Cpu,
         Runner::Psn => IconName::Gamepad2,
+        Runner::BattleNet => IconName::Gamepad2,
         Runner::Extension(_) => IconName::Package,
     };
     crate::components::runner_icon(runner, fallback)
@@ -148,6 +151,7 @@ pub fn store_enabled(app: &irori_core::AppSettings, runner: &Runner) -> bool {
         Runner::GameJolt => app.game_jolt,
         Runner::Xbox => app.xbox,
         Runner::Psn => app.psn,
+        Runner::BattleNet => app.battlenet,
         _ => true,
     }
 }
@@ -160,6 +164,7 @@ pub fn set_store_enabled(app: &mut irori_core::AppSettings, runner: &Runner, on:
         Runner::GameJolt => app.game_jolt = on,
         Runner::Xbox => app.xbox = on,
         Runner::Psn => app.psn = on,
+        Runner::BattleNet => app.battlenet = on,
         _ => {}
     }
 }

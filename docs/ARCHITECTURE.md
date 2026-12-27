@@ -18,24 +18,25 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/amazon` | `irori-amazon-api` | Amazon Games protocol (port of nile): device sign-in, library, signed manifests |
 | `crates/itch` | `irori-itch-api` | itch.io public API: API-key login, owned keys, uploads, download links |
 | `crates/gamejolt` | `irori-gamejolt-api` | Game Jolt site-API client (cookie auth, library collections, builds, sync, trophies) |
-| `crates/romm` | `irori-romm-api` | RomM 5.0+ device sign-in, ROM library, downloads, firmware, save sync and pushed installs |
 | `crates/steam` | `irori-steam-api` | Steam Web API: web session cookie refresh (`/jwt/refresh`) and personal API key auth, owned and Family games, store art/pages, achievements, friends |
 | `crates/retroachievements` | `irori-retroachievements-api` | RetroAchievements Web API, emulator token login, rcheevos-compatible ROM hashes |
 | `crates/xbox` | `irori-xbox-api` | Xbox network: Microsoft OAuth PKCE, Xbox Live user and XSTS tokens, title history, playtime, achievements, friends |
 | `crates/msstore` | `irori-msstore-api` | Microsoft Store and Xbox Live protocol (port of Xodus): device registration, RST2 with XML-DSig, CLEP/SPLicense, SISU/XSTS, display catalog, package plans, content licenses, offline leases, Game Pass, offline PC |
 | `crates/msixvc` | `irori-msixvc` | MSIXVC packages (port of Xodus): XVD and NTFS volume, AES-XTS, hash tree, streaming downloads with resume checkpoints |
 | `crates/recomp` | `irori-recomp-api` | PC recompilation catalog protocol and release asset matching |
-| `crates/psn` | `irori-psn-api` | PlayStation Network unofficial API client (NPSSO OAuth exchange, token refresh, played titles, playtime, play counts) |
+| `crates/psn` | `irori-psn-api` | Unofficial PlayStation Network client |
 | `crates/romm` | `irori-romm-api` | RomM 5.0+ device sign-in, ROM library, downloads, firmware, save sync and pushed installs |
+| `crates/tact` | `irori-tact` | TACT, BLTE, CASC and NGDP parsers and the local CASC store |
+| `crates/battlenet` | `irori-battlenet-api` | Battle.net sign-in, catalog, installer and game tokens |
 | `crates/gog-galaxy` | `irori-gog-galaxy` | Hosts comet (Galaxy achievements, stats, leaderboards) on `127.0.0.1:9977` for games Irori started |
-| `crates/launchers` | `irori-launchers-data` | Local data readers for Battle.net (`product.db`), Ubisoft cache/registry, EA manifests, Rockstar registry, and Windows Xbox packages (`.GamingRoot`, `MicrosoftGame.config`, `AppxManifest.xml`, Gaming Services) |
-| `crates/runtime` | `irori-runtime` | Wine/Proton/CrossOver/GPTK discovery and downloads, prefixes, DXVK/VKD3D, umu, launch environment, Linux bubblewrap and Windows `irori-sandbox` sandboxing (`sandbox.rs`) |
+| `crates/launchers` | `irori-launchers-data` | Local Battle.net, Ubisoft, EA, Rockstar and Windows Xbox data readers |
+| `crates/runtime` | `irori-runtime` | Wine/Proton/CrossOver/GPTK, prefixes, DXVK/VKD3D, umu, launch environment, Linux and Windows sandboxing (`sandbox.rs`) |
 | `crates/framegen` | `irori-framegen` | `#![forbid(unsafe_code)]` Linux Vulkan implicit frame generation layer installer, version tracker, and update checker (`lsfg-vk`, MAKO Renderer, `afmf-linux`) |
 | `crates/engines` | `irori-engines` | Emulators ("engines"): manifests, discovery, managed versions, RetroArch cores, BIOS index, launch commands, ROM names (`rom_names.rs`) |
 | `crates/extensions` | `irori-extensions` | Declarative packs, safe-mode recovery and the lazy `irori-ext-host` supervisor |
 | `crates/packs` | `irori-packs` | Declarative packs |
 | `crates/scripts` | `irori-scripts` | Lutris install scripts: typed parser, variables, consent plan, confined executor, `ScriptHost` trait, lutris.net client, Wine build matching |
-| `crates/mods` | `irori-mods` | Mod manager: storage, load order, overlay or link deployment, per-file exclusions, conflicts, profiles, config editor, archives, FOMOD, Thunderstore, GameBanana, Nexus Mods |
+| `crates/mods` | `irori-mods` | Mod storage, deployment, conflicts, profiles, configs, FOMOD, Thunderstore, GameBanana, Nexus |
 | `crates/reshade` | `irori-reshade` | Per-game graphics mods: PE header reader, API detection, ReShade `Compatibility.ini`, ReShade/RenoDX/OptiScaler downloads and journaled installs |
 | `crates/app-update` | `irori-app-update` | Application update checker, Linux terminal package-manager handoff, and staged self-updater (`#![forbid(unsafe_code)]`) |
 | `crates/ludusavi` | `irori-ludusavi` | Ludusavi CLI client, installer, name matching, restore planning, undo snapshots (`#![forbid(unsafe_code)]`) |
@@ -55,14 +56,15 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/store-gog` | `irori-gog` | GOG `Store` (`Runner::Gog`) |
 | `crates/store-amazon` | `irori-amazon` | Amazon `Store` (`Runner::Nile`) |
 | `crates/store-zoom` | `irori-zoom` | ZOOM `Store`, opt-in through `zoomPlatform` |
-| `crates/store-itch` | `irori-itch` | itch.io `Store` (`Runner::Itch`), opt-in through `iroriItchIo`; handles archives, disk images, silent Windows installers and itch receipts |
+| `crates/store-itch` | `irori-itch` | itch.io `Store` (`Runner::Itch`), opt-in through `iroriItchIo` |
 | `crates/store-gamejolt` | `irori-gamejolt` | Game Jolt `Store` (`Runner::GameJolt`), opt-in through `iroriGameJolt` |
-| `crates/store-xbox` | `irori-xbox` | Xbox `Store` (`Runner::Xbox`, Linux), opt-in through `iroriXbox`; Microsoft Store and PC Game Pass installs, decrypted launch view, in-game account service |
+| `crates/store-xbox` | `irori-xbox` | Linux Microsoft Store and PC Game Pass `Store` (`Runner::Xbox`), opt-in through `iroriXbox` |
+| `crates/store-battlenet` | `irori-battlenet` | Battle.net `Store` (`Runner::BattleNet`), opt-in through `iroriBattlenet` |
 | `crates/store-steam` | `irori-steam` | Steam `Store` (`Runner::Steam`): local library, optional account, client library reader, game watch, in-app login |
 | `crates/store-launchers` | `irori-launchers` | Battle.net, EA app, Ubisoft Connect, Rockstar, and Windows Xbox app (`Runner::Launchers`) plus optional Xbox account, opt-in through `iroriThirdPartyLaunchers` |
 | `crates/store-romm` | `irori-romm` | Self-hosted ROM library, installations and emulator save sync |
 | `crates/store-emulation` | `irori-emulation` | ROM library (`Runner::Emulation`): scanned folders played via emulators |
-| `crates/store-recomp` | `irori-recomp` | PC recompilations `Store` (`Runner::Recomp`): lazy disk-cached catalog, GitHub release downloads with SHA-256 verification, safe multi-format unpacking, BYOD ROM linking, and save-preserving uninstall |
+| `crates/store-recomp` | `irori-recomp` | PC recompilations `Store` (`Runner::Recomp`): cached catalog, verified GitHub downloads, BYOD ROM linking, save-preserving uninstall |
 | `crates/store-psn` | `irori-psn` | PlayStation Network read-only `Store` (`Runner::Psn`: NPSSO sign-in, played games, playtime, play counts), opt-in through `iroriPsn` |
 | `crates/store-sideload` | `irori-sideload` | User-added apps (native, Windows, browser) |
 | `crates/store-extension` | `irori-store-extension` | Extension `Store` |
@@ -89,7 +91,9 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/feature-discover` | `irori-discover` | Optional (`feature-discover`, default-on): Deals (`deals/`), News & release calendar (`news/`), and Steam/Xbox Friends dialogs (`friends/`) |
 | `crates/feature-emulators` | `irori-emulators` | Optional (`feature-emulators`, default-on): Emulators manager (`emulators/`), native PC Recompilations tab (`recomps/`), and ScummVM importer (`scummvm_import/`) |
 | `crates/feature-wine` | `irori-wine` | Optional (`feature-wine`, default-on): Wine, Proton, and prefix manager screen (`wine/`) |
-| `crates/feature-settings` | `irori-settings` | App and per-game settings (`registry/`, `form.rs` + `form/`), Overlay shortcuts (`overlay.rs`), Storage, Logs, Backup, Steam Launch Options |
+| `crates/prefix-ui` | `irori-prefix-ui` | Shared prefix components, Winetricks catalog, profile editor |
+| `crates/settings-registry` | `irori-settings-registry` | Shared field definitions, availability, localized labels and search |
+| `crates/feature-settings` | `irori-settings` | App and per-game settings (`registry/`, `form/`), Overlay shortcuts (`overlay.rs`), Storage, Logs, Backup, Steam Launch Options |
 | `crates/feature-extensions` | `irori-extensions-ui` | `#![forbid(unsafe_code)]` optional (`feature-extensions`, default-on) unified Addons Settings panel (Theme/Layout Packs + Functional Extensions / Custom Store Adapters), typed consent modal, per-host revocation, `irori://addon/<id>` preview, and `--ext-dev` session consent |
 | `crates/feature-hud` | `irori-hud` | Optional (`feature-hud`, default-on): Split Studio Performance HUD panel (`hud/panel.rs`) for MangoHud, Metal HUD, and RTSS |
 | `crates/feature-graphics-tuning` | `irori-graphics-tuning` | Per-game OptiScaler, ReShade, RenoDX, vkBasalt and Quick Mods panels |
@@ -100,6 +104,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/feature-bigpicture` | `irori-bigpicture` | `#![forbid(unsafe_code)]` 10-foot Big Picture shell core (`view/`, intro, home shelves, game page, power menu, and re-entrancy-safe `BpBridge` coordinating mounted satellites) |
 | `crates/irori` | `irori` | Desktop binary and shell: startup, `stores.rs`, `store_ports/`, CLI, tray |
 | `crates/sign-in` | `irori-sign-in` | Standalone store sign-in and store browser window (Wry/Tao) |
+| `crates/bnet-gamelogin` | `irori-bnet-gamelogin` | Windows helper passing a sealed game token to Battle.net games |
 | `crates/ext-host` | `irori-ext-host` | Standalone `#![forbid(unsafe_code)]` QuickJS extension worker binary (length-prefixed JSON-RPC 2.0 over stdio, zero GPUI, lazily spawned on demand) |
 | `crates/session` | `irori-session` | Zero-dependency standalone Linux Wayland gaming session launcher (`kwin_wayland`, `sway`, `gamescope`), packaged as an optional Linux subpackage |
 | `crates/gpui-pre-windows` | `gpui-pre-windows` | Patched GPUI Windows backend via `[patch.crates-io]`, excluded from workspace (Apache-2.0, see `PATCHES.md`) |

@@ -32,6 +32,8 @@ flowchart TD
         RecompApi["irori-recomp-api (crates/recomp)"]
         PsnApi["irori-psn-api (crates/psn)"]
         RommApi["irori-romm-api (crates/romm)"]
+        Tact["irori-tact (crates/tact)"]
+        BattlenetApi["irori-battlenet-api (crates/battlenet)"]
         GogGalaxy["irori-gog-galaxy (crates/gog-galaxy)"]
         LaunchersData["irori-launchers-data (crates/launchers)"]
     end
@@ -69,6 +71,7 @@ flowchart TD
         StoreItch["irori-itch (crates/store-itch)"]
         StoreGameJolt["irori-gamejolt (crates/store-gamejolt)"]
         StoreXbox["irori-xbox (crates/store-xbox)"]
+        StoreBattleNet["irori-battlenet (crates/store-battlenet)"]
         StoreSteam["irori-steam (crates/store-steam)"]
         StoreLaunchers["irori-launchers (crates/store-launchers)"]
         StoreEmulation["irori-emulation (crates/store-emulation)"]
@@ -93,6 +96,8 @@ flowchart TD
         UiKit["irori-ui-kit (crates/ui-kit)"]
         Ui["irori-ui (crates/ui)"]
         UiBp["irori-ui-bigpicture (crates/ui-bigpicture)"]
+        PrefixUi["irori-prefix-ui (crates/prefix-ui)"]
+        SettingsRegistry["irori-settings-registry (crates/settings-registry)"]
         FeatBackupsUi["irori-backups-ui (crates/feature-backups-ui)"]
         FeatLib["irori-library (crates/feature-library)"]
         FeatImportDialogs["irori-import-dialogs (crates/feature-import-dialogs)"]
@@ -116,11 +121,27 @@ flowchart TD
         FeatController["irori-controller (crates/feature-controller)"]
         AppBin["irori (crates/irori)"]
         SignInBin["irori-sign-in (crates/sign-in)"]
+        BnetGameLoginBin["irori-bnet-gamelogin (crates/bnet-gamelogin)"]
         ExtHostBin["irori-ext-host (crates/ext-host)"]
         SessionBin["irori-session (crates/session)"]
     end
 
     Core --> Depot
+    Tact --> BattlenetApi
+    BattlenetApi --> StoreBattleNet
+    Core --> StoreBattleNet
+    Secrets --> StoreBattleNet
+    Core --> PrefixUi
+    Ui --> PrefixUi
+    Services --> PrefixUi
+    Runtime --> PrefixUi
+    Core --> SettingsRegistry
+    Ui --> SettingsRegistry
+    Services --> SettingsRegistry
+    Runtime --> SettingsRegistry
+    PrefixUi --> FeatSettings
+    PrefixUi --> FeatWine
+    SettingsRegistry --> FeatSettings
     HelperIpc --> GogGalaxy
     HelperIpc --> Extensions
     HelperIpc --> ExtHostBin

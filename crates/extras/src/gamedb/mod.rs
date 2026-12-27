@@ -582,7 +582,7 @@ fn pick_best_raw(lookup: &Lookup, rows: &[RawGame]) -> Option<RawGame> {
     let wanted = normalize_title(&lookup.title);
     let wanted_num = normalize_romans(&wanted);
 
-    let pc_only = lookup.runner != Runner::Emulation;
+    let pc_only = !lookup.runner.plays_roms();
     let eligible: Vec<&RawGame> = rows
         .iter()
         .filter(not_conflicting)

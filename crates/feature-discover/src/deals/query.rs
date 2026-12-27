@@ -135,6 +135,10 @@ fn bayesian_review_score(pct: Option<u8>, count: Option<u32>) -> f64 {
     ratio - (ratio - 0.5) * 2.0_f64.powf(-(total + 1.0).log10())
 }
 
+pub(crate) fn is_deal_owned(p: &CatalogProduct, owned: &HashSet<String>) -> bool {
+    is_owned_base_game(&p.title, owned)
+}
+
 pub(crate) struct DealQuery<'a> {
     pub scope_tab: DealsScopeTab,
     pub selected_stores: &'a HashSet<String>,
@@ -160,7 +164,7 @@ impl DealQuery<'_> {
         if (!self.hidden_stores.is_empty() && store_key_hidden(self.hidden_stores, &store_key))
             || (!self.selected_stores.is_empty() && !self.selected_stores.contains(&store_key))
             || (self.historical_lows_only && !p.is_historical_low)
-            || (self.hide_owned && is_owned_base_game(&p.title, self.owned))
+            || (self.hide_owned && is_deal_owned(p, self.owned))
             || (self.base_only
                 && (p.is_dlc
                     || p.product_type.eq_ignore_ascii_case("dlc")
