@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Store-Verhalten",
   "settings.launch.store_behavior_tip": "Store-Optionen für Offline-Start und Update-Prüfungen.",
   "settings.about.credit_recomplauncher": "RecompLauncher-Katalog",
+  "settings.about.credit_quiver": "Quiver-Katalog",
   "settings.field.recomps.label": "Recomp-Katalog anzeigen",
   "settings.field.recomps.help": "Zeigt den Recomp-Tab auf der Stores-Seite, um native PC-Ports und Rekompilierungen zu durchsuchen und zu installieren. Wird erst beim Öffnen geladen.",
   "settings.field.recomps_catalog_url.label": "Eigener Recomp-Katalog",

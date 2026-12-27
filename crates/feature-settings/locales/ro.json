@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Comportament magazin",
   "settings.launch.store_behavior_tip": "Opțiuni de magazin pentru pornire offline și verificări de actualizări.",
   "settings.about.credit_recomplauncher": "Catalog RecompLauncher",
+  "settings.about.credit_quiver": "Catalog Quiver",
   "settings.field.recomps.label": "Afișează catalogul Recomp",
   "settings.field.recomps.help": "Afișează fila Recomp pe pagina Magazine pentru a răsfoi și instala portări PC native și recompilări. Se încarcă doar la deschidere.",
   "settings.field.recomps_catalog_url.label": "Catalog Recomp personalizat",

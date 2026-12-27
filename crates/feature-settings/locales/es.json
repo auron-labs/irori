@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Comportamiento de la tienda",
   "settings.launch.store_behavior_tip": "Opciones de tienda para iniciar sin conexión e ignorar actualizaciones.",
   "settings.about.credit_recomplauncher": "Catálogo de RecompLauncher",
+  "settings.about.credit_quiver": "Catálogo de Quiver",
   "settings.field.recomps.label": "Mostrar catálogo Recomp",
   "settings.field.recomps.help": "Muestra la pestaña Recomp en la página Tiendas para explorar e instalar adaptaciones nativas de PC y recompilaciones. Solo se carga al abrirla.",
   "settings.field.recomps_catalog_url.label": "Catálogo Recomp personalizado",

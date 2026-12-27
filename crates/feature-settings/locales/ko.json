@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "스토어 동작",
   "settings.launch.store_behavior_tip": "오프라인 실행 및 업데이트 확인 같은 스토어 동작 설정입니다.",
   "settings.about.credit_recomplauncher": "RecompLauncher 카탈로그",
+  "settings.about.credit_quiver": "Quiver 카탈로그",
   "settings.field.recomps.label": "Recomp 카탈로그 표시",
   "settings.field.recomps.help": "네이티브 PC 포트 및 재컴파일 빌드를 탐색하고 설치할 수 있도록 스토어 페이지에 Recomp 탭을 표시합니다. 열 때만 로드됩니다.",
   "settings.field.recomps_catalog_url.label": "사용자 지정 Recomp 카탈로그",

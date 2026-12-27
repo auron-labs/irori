@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Поведение магазина",
   "settings.launch.store_behavior_tip": "Параметры магазина для офлайн-запуска и проверки обновлений.",
   "settings.about.credit_recomplauncher": "Каталог RecompLauncher",
+  "settings.about.credit_quiver": "Каталог Quiver",
   "settings.field.recomps.label": "Показывать каталог Recomp",
   "settings.field.recomps.help": "Показывает вкладку Recomp на странице магазинов для просмотра и установки нативных ПК-портов и рекомпиляций. Загружается только при открытии.",
   "settings.field.recomps_catalog_url.label": "Свой каталог Recomp",

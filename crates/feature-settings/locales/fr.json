@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Comportement de la boutique",
   "settings.launch.store_behavior_tip": "Options de boutique pour le lancement hors ligne et les vérifications de mise à jour.",
   "settings.about.credit_recomplauncher": "Catalogue RecompLauncher",
+  "settings.about.credit_quiver": "Catalogue Quiver",
   "settings.field.recomps.label": "Afficher le catalogue Recomp",
   "settings.field.recomps.help": "Affiche l'onglet Recomp sur la page Boutiques pour parcourir et installer des portages PC natifs et des recompilations. Chargé uniquement à l'ouverture.",
   "settings.field.recomps_catalog_url.label": "Catalogue Recomp personnalisé",

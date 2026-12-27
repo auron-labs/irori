@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Winkelgedrag",
   "settings.launch.store_behavior_tip": "Winkelopties voor offline starten en updatecontroles.",
   "settings.about.credit_recomplauncher": "RecompLauncher-catalogus",
+  "settings.about.credit_quiver": "Quiver-catalogus",
   "settings.field.recomps.label": "Recomp-catalogus tonen",
   "settings.field.recomps.help": "Toont het tabblad Recomp op de pagina Winkels om native pc-ports en recompilaties te bekijken en te installeren. Wordt alleen geladen wanneer geopend.",
   "settings.field.recomps_catalog_url.label": "Aangepaste Recomp-catalogus",

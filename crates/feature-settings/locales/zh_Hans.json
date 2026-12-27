@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "商店行为",
   "settings.launch.store_behavior_tip": "商店级别的离线启动与更新检查选项。",
   "settings.about.credit_recomplauncher": "RecompLauncher 目录",
+  "settings.about.credit_quiver": "Quiver 目录",
   "settings.field.recomps.label": "显示 Recomp 目录",
   "settings.field.recomps.help": "在“商店”页面显示 Recomp 标签页，用于浏览和安装原生 PC 移植版与重编译项目。仅在打开时加载。",
   "settings.field.recomps_catalog_url.label": "自定义 Recomp 目录",

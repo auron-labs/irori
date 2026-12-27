@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Chování obchodu",
   "settings.launch.store_behavior_tip": "Volby obchodu pro offline spuštění a kontrolu aktualizací.",
   "settings.about.credit_recomplauncher": "Katalog RecompLauncher",
+  "settings.about.credit_quiver": "Katalog Quiver",
   "settings.field.recomps.label": "Zobrazit katalog Recomp",
   "settings.field.recomps.help": "Zobrazí kartu Recomp na stránce Obchody pro procházení a instalaci nativních PC portů a rekompilací. Načte se až po otevření.",
   "settings.field.recomps_catalog_url.label": "Vlastní katalog Recomp",

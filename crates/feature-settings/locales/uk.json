@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Поведінка крамниці",
   "settings.launch.store_behavior_tip": "Параметри крамниці для офлайн-запуску та перевірки оновлень.",
   "settings.about.credit_recomplauncher": "Каталог RecompLauncher",
+  "settings.about.credit_quiver": "Каталог Quiver",
   "settings.field.recomps.label": "Показувати каталог Recomp",
   "settings.field.recomps.help": "Показує вкладку Recomp на сторінці «Крамниці» для перегляду й установлення нативних ПК-портів і рекомпіляцій. Завантажується лише під час відкриття.",
   "settings.field.recomps_catalog_url.label": "Власний каталог Recomp",

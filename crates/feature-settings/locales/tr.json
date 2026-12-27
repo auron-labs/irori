@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Mağaza davranışı",
   "settings.launch.store_behavior_tip": "Çevrim dışı başlatma ve güncelleme denetimi için mağaza seçenekleri.",
   "settings.about.credit_recomplauncher": "RecompLauncher kataloğu",
+  "settings.about.credit_quiver": "Quiver kataloğu",
   "settings.field.recomps.label": "Recomp kataloğunu göster",
   "settings.field.recomps.help": "Yerel PC uyarlamalarına ve yeniden derlemelerine göz atmak ve bunları yüklemek için Mağazalar sayfasında Recomp sekmesini gösterir. Yalnızca açıldığında yüklenir.",
   "settings.field.recomps_catalog_url.label": "Özel Recomp kataloğu",

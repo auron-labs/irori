@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Butiksbeteende",
   "settings.launch.store_behavior_tip": "Butiksalternativ för offlinestart och uppdateringskontroller.",
   "settings.about.credit_recomplauncher": "RecompLauncher-katalog",
+  "settings.about.credit_quiver": "Quiver-katalog",
   "settings.field.recomps.label": "Visa Recomp-katalog",
   "settings.field.recomps.help": "Visar fliken Recomp på sidan Butiker för att bläddra bland och installera inbyggda PC-portar och omkompileringar. Laddas först när den öppnas.",
   "settings.field.recomps_catalog_url.label": "Anpassad Recomp-katalog",

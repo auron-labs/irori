@@ -3512,6 +3512,7 @@
   "settings.launch.store_behavior": "Store behavior",
   "settings.launch.store_behavior_tip": "Store-level offline launch and update checks.",
   "settings.about.credit_recomplauncher": "RecompLauncher catalog",
+  "settings.about.credit_quiver": "Quiver catalog",
   "settings.field.preferred_regions.help": "When a ROM has several versions, the one from the region highest in this list plays by default.",
   "settings.field.preferred_regions.label": "Preferred regions",
   "settings.field.recomps.label": "Show Recomp catalog",

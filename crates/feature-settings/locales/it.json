@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "Comportamento dello store",
   "settings.launch.store_behavior_tip": "Opzioni dello store per avvio offline e controlli aggiornamenti.",
   "settings.about.credit_recomplauncher": "Catalogo RecompLauncher",
+  "settings.about.credit_quiver": "Catalogo Quiver",
   "settings.field.recomps.label": "Mostra catalogo Recomp",
   "settings.field.recomps.help": "Mostra la scheda Recomp nella pagina Negozi per sfogliare e installare porting PC nativi e ricompilazioni. Viene caricata solo all'apertura.",
   "settings.field.recomps_catalog_url.label": "Catalogo Recomp personalizzato",

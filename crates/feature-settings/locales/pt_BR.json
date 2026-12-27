@@ -3273,6 +3273,7 @@
   "settings.launch.store_behavior": "Comportamento da loja",
   "settings.launch.store_behavior_tip": "Opções da loja para iniciar offline e ignorar atualizações.",
   "settings.about.credit_recomplauncher": "Catálogo do RecompLauncher",
+  "settings.about.credit_quiver": "Catálogo do Quiver",
   "settings.field.recomps.label": "Mostrar catálogo Recomp",
   "settings.field.recomps.help": "Mostra a aba Recomp na página Lojas para navegar e instalar ports nativos de PC e recompilações. Carregado apenas ao abrir.",
   "settings.field.recomps_catalog_url.label": "Catálogo Recomp personalizado",

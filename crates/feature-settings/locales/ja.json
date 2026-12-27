@@ -3190,6 +3190,7 @@
   "settings.launch.store_behavior": "ストアの動作",
   "settings.launch.store_behavior_tip": "オフライン起動やアップデート確認などストア側の動作設定です。",
   "settings.about.credit_recomplauncher": "RecompLauncher カタログ",
+  "settings.about.credit_quiver": "Quiver カタログ",
   "settings.field.recomps.label": "Recomp カタログを表示",
   "settings.field.recomps.help": "ストアページに Recomp タブを表示し、ネイティブ PC 移植版やリコンパイル作品を閲覧・インストールできるようにします。開いたときにのみ読み込まれます。",
   "settings.field.recomps_catalog_url.label": "カスタム Recomp カタログ",
