@@ -11,7 +11,8 @@
 //! modification time, so a rescan of a 10,000-file library only lists
 //! folders. Nothing here touches the network.
 
-mod disc;
+pub(crate) mod disc;
+pub(crate) mod preview;
 mod report;
 #[cfg(test)]
 mod tests;
@@ -558,7 +559,7 @@ fn extension(path: &Path) -> Option<String> {
 
 /// Files that look like a game a user would expect to see, for the
 /// "not recognised" count.
-fn is_game_like(path: &Path) -> bool {
+pub(crate) fn is_game_like(path: &Path) -> bool {
     matches!(
         extension(path).as_deref(),
         Some(
