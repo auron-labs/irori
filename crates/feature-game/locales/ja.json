@@ -459,7 +459,7 @@
   "game.mods.add_thunderstore_for": "Thunderstore から（{game}）…",
   "game.mods.add_nexus": "Nexus Mods から…",
   "game.mods.open_folder": "Mod フォルダーを開く",
-  "game.mods.pick_archive": "Modアーカイブを選択 (zip、7z、rar)",
+  "game.mods.pick_archive": "Mod ファイルを選択 ({formats})",
   "game.mods.installing": "{name} をインストール中…",
   "game.mods.installed": "「{name}」をインストールしました",
   "game.mods.install_failed": "Mod をインストールできませんでした",

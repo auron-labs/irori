@@ -459,7 +459,7 @@
   "game.mods.add_thunderstore_for": "Z Thunderstore ({game})…",
   "game.mods.add_nexus": "Z Nexus Mods…",
   "game.mods.open_folder": "Otevřít složku módů",
-  "game.mods.pick_archive": "Vyberte archivy modů (zip, 7z nebo rar)",
+  "game.mods.pick_archive": "Vyberte soubory modů ({formats})",
   "game.mods.installing": "Instaluje se {name}…",
   "game.mods.installed": "„{name}“ nainstalován",
   "game.mods.install_failed": "Mód se nepodařilo nainstalovat",

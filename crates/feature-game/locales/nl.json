@@ -459,7 +459,7 @@
   "game.mods.add_thunderstore_for": "Van Thunderstore ({game})…",
   "game.mods.add_nexus": "Van Nexus Mods…",
   "game.mods.open_folder": "Modmap openen",
-  "game.mods.pick_archive": "Kies mod-archieven (zip, 7z of rar)",
+  "game.mods.pick_archive": "Kies mod-bestanden ({formats})",
   "game.mods.installing": "{name} installeren…",
   "game.mods.installed": "‘{name}’ geïnstalleerd",
   "game.mods.install_failed": "De mod kon niet worden geïnstalleerd",

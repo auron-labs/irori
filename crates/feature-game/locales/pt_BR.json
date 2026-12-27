@@ -459,7 +459,7 @@
   "game.mods.add_thunderstore_for": "Do Thunderstore ({game})…",
   "game.mods.add_nexus": "Do Nexus Mods…",
   "game.mods.open_folder": "Abrir a pasta de mods",
-  "game.mods.pick_archive": "Escolher arquivos de mod (zip, 7z ou rar)",
+  "game.mods.pick_archive": "Escolher arquivos de mod ({formats})",
   "game.mods.installing": "Instalando {name}…",
   "game.mods.installed": "“{name}” instalado",
   "game.mods.install_failed": "Não foi possível instalar o mod",

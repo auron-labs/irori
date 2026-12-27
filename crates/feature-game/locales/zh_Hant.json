@@ -459,7 +459,7 @@
   "game.mods.add_thunderstore_for": "從 Thunderstore（{game}）…",
   "game.mods.add_nexus": "從 Nexus Mods…",
   "game.mods.open_folder": "開啟模組資料夾",
-  "game.mods.pick_archive": "選擇模組壓縮檔 (zip、7z 或 rar)",
+  "game.mods.pick_archive": "選擇模組檔案（{formats}）",
   "game.mods.installing": "正在安裝 {name}…",
   "game.mods.installed": "已安裝「{name}」",
   "game.mods.install_failed": "無法安裝模組",
