@@ -93,10 +93,8 @@ use crate::grid::FocusGrid;
 use crate::layout::wheel::WheelTravel;
 use crate::layout::{HomeLayout, Metrics};
 use crate::model::{
-    Chip, ChipOptions, GameState, LibraryFilter, Row, build_filter_rows, build_rows, chip_options,
-    filter_row_games, library_games,
+    Chip, ChipOptions, GameState, LibraryFilter, Row, chip_options, filter_row_games, library_games,
 };
-use crate::theme::ShelfKind;
 use irori_services::{LibrarySnapshot, UserData};
 
 /// Focus must rest this long before the backdrop art follows it, so fast
@@ -391,7 +389,7 @@ pub struct BigPictureView {
     applied_zoom: Option<f32>,
     last_viewport_h: f32,
     rows: Vec<Row>,
-    rows_key: Option<(u64, usize, u32, Vec<ShelfKind>, bool)>,
+    rows_key: Option<irori_ui_bigpicture::pack_runtime::HomeRowsKey>,
     /// The Library tab's chip choices (Show, System), per library revision
     /// and user data: working them out reads every game, too much for each
     /// typed letter.
@@ -472,6 +470,9 @@ pub struct BigPictureView {
     pub(crate) bp_cheats: page::cheats::BpCheatsState,
     /// Loaded emulation HD texture pack state for `OptionsTab::Textures`.
     pub(crate) bp_textures: page::textures::BpTexturesState,
+    /// Declarative Big Picture pack runtime (ResolvedBpPack, glyphs, sounds,
+    /// pack ambient, embedded packs panel, trial bar, and extension shelves).
+    pub(crate) packs: irori_ui_bigpicture::pack_runtime::BpPacksRuntime,
     language: irori_ui::i18n::LanguageStamp,
     _subscriptions: Vec<Subscription>,
 }
@@ -723,23 +724,11 @@ impl BigPictureView {
             explicit_cue: None,
             bp_cheats: page::cheats::BpCheatsState::default(),
             bp_textures: page::textures::BpTexturesState::default(),
+            packs: irori_ui_bigpicture::pack_runtime::BpPacksRuntime::default(),
             language: irori_ui::i18n::LanguageStamp::new(),
             _subscriptions: subscriptions,
         };
         this.finish_new(window, cx);
-        // Warm cached achievements off the UI thread so Library badges populate without blocking.
-        let ach_backend = irori_ui::backend(cx);
-        let ach_task = irori_ui::state::run_infallible(cx, async move {
-            let _ = ach_backend.achievement_index().await;
-        });
-        cx.spawn(async move |this, cx| {
-            let _ = ach_task.await;
-            let _ = this.update(cx, |this, cx| {
-                this.refresh(cx);
-                cx.notify();
-            });
-        })
-        .detach();
         this.restore_session(window, cx);
         this.show_requested_game(cx);
         this.show_requested_systems(cx);
@@ -783,8 +772,22 @@ impl BigPictureView {
         }
         self.load_user_themes(window, cx);
         self.init_ambient(window, cx);
+        self.sync_packs_runtime(window, cx);
         self.refresh_power(cx);
         self.refresh_outputs(cx);
+        // Warm cached achievements off the UI thread so Library badges populate without blocking.
+        let ach_backend = irori_ui::backend(cx);
+        let ach_task = irori_ui::state::run_infallible(cx, async move {
+            let _ = ach_backend.achievement_index().await;
+        });
+        cx.spawn(async move |this, cx| {
+            let _ = ach_task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.refresh(cx);
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Release cover, hero backdrop, and theme picture textures from the active
@@ -1071,7 +1074,7 @@ impl BigPictureView {
         Metrics::styled(
             size.width / rem,
             size.height / rem,
-            self.look.theme().covers,
+            self.look.effective_cover_style(),
         )
     }
 
@@ -1091,33 +1094,7 @@ impl BigPictureView {
         // The category index is new whenever the user data is, and with new
         // HowLongToBeat times or a new day.
         let user_ptr = Arc::as_ptr(&categories) as usize;
-
-        let shelves = self.look.theme().shelves.clone();
-        let console = self.look.layout() == HomeLayout::Console;
-        let key = (snapshot.revision, user_ptr, max_recent, shelves, console);
-        if self.rows_key.as_ref() != Some(&key) {
-            let previous = self.grid.focused(&self.lens()).and_then(|(r, c)| {
-                Some((
-                    self.rows.get(r)?.kind.clone(),
-                    self.rows.get(r)?.games.get(c)?.id(),
-                ))
-            });
-            self.rows = if console {
-                build_filter_rows(&snapshot, &user, max_recent as usize)
-            } else {
-                build_rows(&snapshot, &user, max_recent as usize, &key.3, &categories)
-            };
-            self.rows_key = Some(key);
-            let lens = self.lens();
-            self.grid.clamp(&lens);
-            if let Some((kind, id)) = previous
-                && let Some(row) = self.rows.iter().position(|r| r.kind == kind)
-                && let Some(col) = self.rows[row].games.iter().position(|g| g.id() == id)
-            {
-                self.grid.set(row, col, &lens);
-            }
-            self.sync_home_search(cx);
-        }
+        self.refresh_home_rows(&snapshot, &user, &categories, max_recent, cx);
 
         let achievements = irori_ui::backend(cx).cached_achievement_index();
         let ach_ptr = Arc::as_ptr(&achievements) as usize;
@@ -1296,7 +1273,15 @@ impl Render for BigPictureView {
             }
             self.focus.focus(window, cx);
         }
+        irori_ui::focus_zones::register_zone(
+            irori_ui::focus_zones::ZoneSlot::Content,
+            &self.focus,
+            window,
+            cx,
+        );
         self.sync_zoom(window, cx);
+        self.sync_packs_runtime(window, cx);
+        self.sync_extension_shelves(cx);
         self.sync_background_grab(window, cx);
         self.sync_ambient(window, cx);
         if let Some((msg, is_err)) = self.tuning.as_ref().and_then(|t| t.take_pending_toast(cx)) {
@@ -1324,7 +1309,7 @@ impl Render for BigPictureView {
             self.sync_log(None, cx);
         }
         // Console's rows are its filters; the layout may have just changed.
-        if self.rows_key.as_ref().is_some_and(|k| k.4)
+        if self.rows_key.as_ref().is_some_and(|k| k.console)
             != (self.look.layout() == HomeLayout::Console)
         {
             self.refresh(cx);
@@ -1437,7 +1422,21 @@ impl Render for BigPictureView {
                     .when_some(self.render_page_lightbox(c, window, cx), |d, lb| {
                         d.child(lb)
                     })
-                    .when_some(self.render_editor(c, metrics, cx), |d, editor| {
+                    .when_some(
+                        self.look
+                            .editor
+                            .is_none()
+                            .then(|| self.packs.bp_trial_bar.clone())
+                            .flatten(),
+                        |d, bar| {
+                            d.child(
+                                irori_ui_bigpicture::pack_runtime::render_bp_trial_bar_overlay(
+                                    bar, metrics,
+                                ),
+                            )
+                        },
+                    )
+                    .when_some(self.render_editor(c, metrics, window, cx), |d, editor| {
                         d.child(editor)
                     })
                     .when_some(self.render_overlay(c, metrics, cx), |d, overlay| {
