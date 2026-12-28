@@ -14,3 +14,6 @@ b15867a4aa6a618ba8125a442a198501b89ea777	skipped	Discord translation workflow: i
 37aaafc4c46df77e2bab42fbcf2ade90c75a1f27	skipped	Discord translation workflow: it depends on upstream's Discord service and repository secrets, and publishes to upstream's community
 0a3dd979a60162e45b750ba66799dae73732a584	skipped	empty cherry-pick: the change is already present
 4ad5d6e555687f5eff5c3807612e6a3ec61adca8	skipped	UI review gate for upstream's contributor process: it blocks pull requests on before/after captures or a second maintainer's approval, and edits upstream's consolidated agent documents that the fork keeps split
+path:.github/workflows/discord-i18n.yml	skipped	Upstream's Discord translation workflow needs upstream's service and secrets
+path:.github/scripts/discord_i18n.py	skipped	Upstream's Discord translation workflow needs upstream's service and secrets
+path:.github/scripts/test_discord_i18n.py	skipped	Upstream's Discord translation workflow needs upstream's service and secrets

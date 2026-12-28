@@ -186,7 +186,9 @@ Maintainers can render real application routes to PNG without a display using
 an isolated in-memory backend. The ignored snapshot test accepts route, theme,
 language, size and output-folder settings and keeps normal application startup
 and tests unchanged. It uses GPUI's offscreen renderer without introducing a
-second application binary. `IRORI_SNAPSHOT_BP_OPEN` (`menu`, `power_mode`)
+second application binary. It initialises every feature crate as the app does,
+skips Big Screen's startup splash and first-run welcome and renders with reduced
+motion. `IRORI_SNAPSHOT_BP_OPEN` (`menu` or `power_mode`, one per run)
 opens Big Picture's quick menu or its power mode row over a stand-in computer
 with every power mode and a charging battery;
 `IRORI_SNAPSHOT_LOOKS`, `IRORI_SNAPSHOT_WATCHES`, `IRORI_SNAPSHOT_CLICK` and
@@ -272,6 +274,16 @@ The fork keeps its existing review ownership when replaying upstream governance.
 - Check: `test ! -e .github/CODEOWNERS`.
 - Upstream changes: skip assignments to upstream maintainers. Keep the fork's own review ownership.
 
+## Upstream community and review automation
+
+The fork does not run upstream's Discord translation workflow, which depends on
+upstream's Discord service and secrets, or its UI review gate, which blocks pull
+requests on screenshots or a second maintainer's approval.
+
+- Paths: `.github/workflows/`, `.github/scripts/`.
+- Check: `test ! -e .github/workflows/discord-i18n.yml -a ! -e .github/workflows/deals-feed.yml`.
+- Upstream changes: skip both, including later changes to them.
+
 ## Project license
 
 The fork adopts upstream's GPL-3.0-or-later project license. Cargo, the README,
@@ -332,8 +344,8 @@ stops the launch with a plain reason. Covers local ROMs and RomM.
 ## Power mode and system battery
 
 On Linux with power-profiles-daemon, Big Picture's quick menu (Performance tab)
-switches between Power saver, Balanced and Performance. Upstream removed the
-interactive in-game overlay, so the in-game row is gone. A game can have
+switches between Power saver, Balanced and Performance. Upstream's in-game
+overlay drawer has no power mode row. A game can have
 its own power mode, applied at launch and restored when the last game exits
 (a mode changed by hand during play is kept; after a crash the previous mode
 returns at next start). Big Picture's header shows the battery level and
@@ -342,7 +354,7 @@ system lacks power modes or a battery, and in Steam's Game Mode. A failed switch
 shows a notice and never blocks a launch.
 
 - Paths: `crates/services/src/power_profiles/`, `crates/services/src/system_battery/`, `crates/services/src/{lib,games}.rs`, `crates/core/src/settings/game.rs`, `crates/settings-registry/src/`, `crates/ui-bigpicture/src/model.rs`, `crates/feature-bp-overlay/src/quick_access/`, `crates/feature-bigpicture/src/{view/power_mode.rs,view/system_battery.rs,view/chrome.rs}`, `packaging/flatpak/app.irori.Irori.yml`, the feature-bigpicture, feature-settings and irori locales, `docs/RUNTIME_AND_STORES.md`, `docs/FEATURES.md`, `docs/RELEASE_QA.md`.
-- Check: `cargo test --locked -p irori-services -- power_profiles system_battery`; on Linux `xvfb-run -a cargo test --locked -p irori-bigpicture -- power_mode battery` and `xvfb-run -a cargo test --locked -p irori-settings power_mode_is_stored_per_game_and_resets`; render `IRORI_SNAPSHOT_BP_OPEN=menu,power_mode` through the snapshot check.
+- Check: `cargo test --locked -p irori-services -- power_profiles system_battery`; on Linux `xvfb-run -a cargo test --locked -p irori-bigpicture -- power_mode battery` and `xvfb-run -a cargo test --locked -p irori-settings power_mode_is_stored_per_game_and_resets`; render `IRORI_SNAPSHOT_BP_OPEN=menu` and then `=power_mode` through the snapshot check.
 - Upstream changes: port quick menu, header and launch-session changes while keeping the controls, the header battery, the `iroriPowerMode` key, the crash restore from `state/power-mode.json` and the Flatpak `--system-talk-name` entries. Keep the `PowerProfiles` and `BatterySource` seams so tests never touch the real system. Apply a game's mode only to sessions Irori owns.
 - Local commits: `c1f3ebb7`, `0725f04b`, `94323d33`, `baa2ddf0`, `7c18669a`, `d95515dc`, `24a77631`, `c6efcd6d`.
 
