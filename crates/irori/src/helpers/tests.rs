@@ -186,6 +186,7 @@ async fn backend_shutdown_clears_armed_pre_paint_boot_sentinel() {
 
 #[gpui_kit::test]
 fn safe_mode_suppresses_pack_slots_and_pack_dev_startup_packs(cx: &mut gpui_kit::TestAppContext) {
+    cx.executor().allow_parking();
     let (backend, _) = init_isolated_backend();
     let pack_dir = tempfile::tempdir().expect("pack tempdir");
     std::fs::write(
