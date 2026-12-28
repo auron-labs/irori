@@ -430,6 +430,7 @@
   "game.menu.prepare_first_launch": "初回起動の準備",
   "game.menu.redmod": "REDmod の Mod…",
   "game.menu.mods": "Mod…",
+  "game.menu.remove_from_library": "ライブラリから削除…",
   "game.menu.remove_from_recent": "「最近」から削除",
   "game.menu.pin_sidebar": "サイドバーにピン留め",
   "game.menu.unpin_sidebar": "サイドバーのピン留めを外す",

@@ -441,6 +441,7 @@
   "game.ra_link.unlinked": "Automatic (matched by ROM hash)",
   "game.menu.redmod": "REDmod mods…",
   "game.menu.mods": "Mods…",
+  "game.menu.remove_from_library": "Remove from library…",
   "game.menu.remove_from_recent": "Remove from Recent",
   "game.menu.pin_sidebar": "Pin to the sidebar",
   "game.menu.unpin_sidebar": "Unpin from the sidebar",

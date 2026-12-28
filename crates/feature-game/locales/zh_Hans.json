@@ -430,6 +430,7 @@
   "game.menu.prepare_first_launch": "首次启动准备",
   "game.menu.redmod": "REDmod 模组…",
   "game.menu.mods": "模组…",
+  "game.menu.remove_from_library": "从库中移除…",
   "game.menu.remove_from_recent": "从“最近游玩”中移除",
   "game.menu.pin_sidebar": "固定到侧边栏",
   "game.menu.unpin_sidebar": "从侧边栏取消固定",

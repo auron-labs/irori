@@ -430,6 +430,7 @@
   "game.menu.prepare_first_launch": "첫 실행 준비",
   "game.menu.redmod": "REDmod 모드…",
   "game.menu.mods": "모드…",
+  "game.menu.remove_from_library": "라이브러리에서 제거…",
   "game.menu.remove_from_recent": "최근 항목에서 제거",
   "game.menu.pin_sidebar": "사이드바에 고정",
   "game.menu.unpin_sidebar": "사이드바에서 고정 해제",
