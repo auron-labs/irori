@@ -316,7 +316,7 @@ pub fn store_cards(cx: &App) -> Vec<StoreCard> {
                 disabled: !store_enabled(app, runner),
                 steam_local: app.steam_local,
                 expired: accounts.login_expired(runner).map(str::to_string),
-                source: accounts.sources.get(&runner).copied(),
+                source: accounts.sources.get(runner).copied(),
                 local,
                 accounts: accounts.accounts(runner).to_vec(),
                 can_add: b.store(runner).is_some_and(|s| s.can_add_account()),
