@@ -2,6 +2,7 @@
   "manage.romm.intro": "Введите адрес вашего сервера RomM. Irori откроет RomM в браузере, чтобы вы подтвердили вход.",
   "manage.romm.continue": "Продолжить в браузере",
   "manage.romm.approve": "Подтвердите Irori в браузере. RomM показывает этот код:",
+  "manage.romm.removed.restore": "Восстановить",
   "manage.romm.waiting": "Ожидание подтверждения…",
   "manage.romm.back": "Сменить сервер",
   "manage.romm.reopen": "Открыть страницу снова",

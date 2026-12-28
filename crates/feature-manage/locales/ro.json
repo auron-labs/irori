@@ -2,6 +2,7 @@
   "manage.romm.intro": "Introdu adresa serverului tău RomM. Irori deschide RomM în browser ca să aprobi conectarea.",
   "manage.romm.continue": "Continuă în browser",
   "manage.romm.approve": "Aprobă Irori în browser. RomM afișează acest cod:",
+  "manage.romm.removed.restore": "Restaurează",
   "manage.romm.waiting": "Se așteaptă aprobarea…",
   "manage.romm.back": "Schimbă serverul",
   "manage.romm.reopen": "Deschide din nou pagina",

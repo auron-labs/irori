@@ -2,6 +2,7 @@
   "manage.romm.intro": "Ange adressen till din RomM-server. Irori öppnar RomM i webbläsaren så att du kan godkänna inloggningen.",
   "manage.romm.continue": "Fortsätt i webbläsaren",
   "manage.romm.approve": "Godkänn Irori i webbläsaren. RomM visar den här koden:",
+  "manage.romm.removed.restore": "Återställ",
   "manage.romm.waiting": "Väntar på godkännande…",
   "manage.romm.back": "Byt server",
   "manage.romm.reopen": "Öppna sidan igen",

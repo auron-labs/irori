@@ -2,6 +2,7 @@
   "manage.romm.intro": "RomM サーバーのアドレスを入力してください。Irori がブラウザーで RomM を開くので、サインインを承認してください。",
   "manage.romm.continue": "ブラウザーで続行",
   "manage.romm.approve": "ブラウザーで Irori を承認してください。RomM に表示されるコード:",
+  "manage.romm.removed.restore": "復元",
   "manage.romm.waiting": "承認を待っています…",
   "manage.romm.back": "サーバーを変更",
   "manage.romm.reopen": "ページをもう一度開く",

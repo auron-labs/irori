@@ -84,15 +84,6 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "triggers",
     ]),
     app(
-        "iroriScreenshotsPng",
-        "settings.field.screenshots_png.label",
-        super::types::FieldSection::General,
-        "settings.group.overlay",
-        Toggle,
-    )
-    .help("settings.field.screenshots_png.help")
-    .keywords(&["screenshot", "capture", "png", "webp", "format"]),
-    app(
         "panel.big-screen-navigation",
         "settings.big_screen.navigation",
         super::types::FieldSection::General,
@@ -140,4 +131,13 @@ pub(super) const FIELDS: &[FieldSpec] = &[
         "guide",
         "chord",
     ]),
+    app(
+        "iroriScreenshotsPng",
+        "settings.field.screenshots_png.label",
+        super::types::FieldSection::General,
+        "settings.group.overlay",
+        Toggle,
+    )
+    .help("settings.field.screenshots_png.help")
+    .keywords(&["screenshot", "capture", "png", "webp", "format"]),
 ];

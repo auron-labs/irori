@@ -2,6 +2,7 @@
   "manage.romm.intro": "输入你的 RomM 服务器地址。Irori 会在浏览器中打开 RomM，供你批准登录。",
   "manage.romm.continue": "在浏览器中继续",
   "manage.romm.approve": "请在浏览器中批准 Irori。RomM 显示此代码：",
+  "manage.romm.removed.restore": "恢复",
   "manage.romm.waiting": "正在等待批准…",
   "manage.romm.back": "更换服务器",
   "manage.romm.reopen": "重新打开页面",

@@ -168,9 +168,8 @@ fn store_and_platform_specific_rows_follow_their_context(cx: &mut TestAppContext
         app_form.update(cx, |f, cx| f.set_query("controller", cx));
         // Overview, In-game remaps, Test, connected controllers, Big Picture on
         // controller connect, Big Screen trigger, the unified Shortcuts panel,
-        // and the Steam Home button / overlay panel
-        // and the screenshot format surface under "controller".
-        assert_eq!(app_form.read(cx).visible_count(), 8 + 1);
+        // and the Steam Home button / overlay panel.
+        assert_eq!(app_form.read(cx).visible_count(), 8);
         assert!(general > 20);
     });
 }

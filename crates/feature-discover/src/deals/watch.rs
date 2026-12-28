@@ -294,6 +294,8 @@ impl DealsSection {
                 t("manage.deals.watch.action_tooltip")
             })
             .on_click(move |_, window, cx| {
+                // The card underneath opens the price comparison.
+                cx.stop_propagation();
                 if let Some(watched_as) = watched_as.clone() {
                     backend_op(cx, move |b| b.unwatch_price(&watched_as));
                     return;

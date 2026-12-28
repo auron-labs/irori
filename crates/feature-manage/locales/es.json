@@ -2,6 +2,7 @@
   "manage.romm.intro": "Escribe la dirección de tu servidor RomM. Irori abrirá RomM en el navegador para que apruebes el inicio de sesión.",
   "manage.romm.continue": "Continuar en el navegador",
   "manage.romm.approve": "Aprueba Irori en el navegador. RomM muestra este código:",
+  "manage.romm.removed.restore": "Restaurar",
   "manage.romm.waiting": "Esperando la aprobación…",
   "manage.romm.back": "Cambiar de servidor",
   "manage.romm.reopen": "Abrir la página de nuevo",

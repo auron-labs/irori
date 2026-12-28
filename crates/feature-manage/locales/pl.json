@@ -2,6 +2,7 @@
   "manage.romm.intro": "Wpisz adres swojego serwera RomM. Irori otworzy RomM w przeglądarce, gdzie zatwierdzisz logowanie.",
   "manage.romm.continue": "Kontynuuj w przeglądarce",
   "manage.romm.approve": "Zatwierdź Irori w przeglądarce. RomM wyświetla ten kod:",
+  "manage.romm.removed.restore": "Przywróć",
   "manage.romm.waiting": "Oczekiwanie na zatwierdzenie…",
   "manage.romm.back": "Zmień serwer",
   "manage.romm.reopen": "Otwórz stronę ponownie",

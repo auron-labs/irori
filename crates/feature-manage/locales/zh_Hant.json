@@ -2,6 +2,7 @@
   "manage.romm.intro": "輸入你的 RomM 伺服器位址。Irori 會在瀏覽器中開啟 RomM，讓你核准登入。",
   "manage.romm.continue": "在瀏覽器中繼續",
   "manage.romm.approve": "請在瀏覽器中核准 Irori。RomM 顯示此代碼：",
+  "manage.romm.removed.restore": "復原",
   "manage.romm.waiting": "正在等待核准…",
   "manage.romm.back": "更換伺服器",
   "manage.romm.reopen": "重新開啟頁面",

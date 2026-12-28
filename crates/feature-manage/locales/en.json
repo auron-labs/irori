@@ -11,6 +11,7 @@
   "manage.romm.folder.not_found": "Not found. Connect its drive or share, or choose the folder again.",
   "manage.romm.folder.other_account": "Set up for another RomM account, and Irori still only reads it. Choosing a folder replaces it.",
   "manage.romm.folder.prompt": "Choose RomM's library folder",
+  "manage.romm.removed.restore": "Restore",
   "manage.scummvm_import.badge.folder_missing": "Folder missing",
   "manage.scummvm_import.badge.folder_missing_tip": "Game folder was not found on disk.",
   "manage.scummvm_import.badge.folder_moved": "Folder moved",

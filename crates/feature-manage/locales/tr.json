@@ -2,6 +2,7 @@
   "manage.romm.intro": "RomM sunucunuzun adresini girin. Irori, oturum açmayı onaylamanız için RomM'u tarayıcınızda açar.",
   "manage.romm.continue": "Tarayıcıda devam et",
   "manage.romm.approve": "Irori'yi tarayıcınızda onaylayın. RomM şu kodu gösteriyor:",
+  "manage.romm.removed.restore": "Geri yükle",
   "manage.romm.waiting": "Onay bekleniyor…",
   "manage.romm.back": "Sunucuyu değiştir",
   "manage.romm.reopen": "Sayfayı yeniden aç",

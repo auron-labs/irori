@@ -2,6 +2,7 @@
   "manage.romm.intro": "Zadejte adresu svého serveru RomM. Irori otevře RomM v prohlížeči, kde přihlášení schválíte.",
   "manage.romm.continue": "Pokračovat v prohlížeči",
   "manage.romm.approve": "Schvalte Irori v prohlížeči. RomM zobrazuje tento kód:",
+  "manage.romm.removed.restore": "Obnovit",
   "manage.romm.waiting": "Čeká se na schválení…",
   "manage.romm.back": "Změnit server",
   "manage.romm.reopen": "Znovu otevřít stránku",

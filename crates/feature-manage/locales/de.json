@@ -2,6 +2,7 @@
   "manage.romm.intro": "Gib die Adresse deines RomM-Servers ein. Irori öffnet RomM im Browser, damit du die Anmeldung bestätigen kannst.",
   "manage.romm.continue": "Im Browser fortfahren",
   "manage.romm.approve": "Bestätige Irori im Browser. RomM zeigt diesen Code:",
+  "manage.romm.removed.restore": "Wiederherstellen",
   "manage.romm.waiting": "Warte auf Bestätigung…",
   "manage.romm.back": "Server ändern",
   "manage.romm.reopen": "Seite erneut öffnen",

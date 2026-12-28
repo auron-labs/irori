@@ -2,6 +2,7 @@
   "manage.romm.intro": "Voer het adres van je RomM-server in. Irori opent RomM in je browser zodat je de aanmelding kunt goedkeuren.",
   "manage.romm.continue": "Doorgaan in browser",
   "manage.romm.approve": "Keur Irori goed in je browser. RomM toont deze code:",
+  "manage.romm.removed.restore": "Herstellen",
   "manage.romm.waiting": "Wachten op goedkeuring…",
   "manage.romm.back": "Andere server",
   "manage.romm.reopen": "Pagina opnieuw openen",
