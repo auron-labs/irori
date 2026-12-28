@@ -103,7 +103,7 @@ pub struct CopySourceGame {
 
 /// Whether `game` runs through Wine/Proton on `host`.
 pub(crate) fn game_uses_wine(game: &GameInfo, host: HostPlatform) -> bool {
-    if matches!(game.runner(), Runner::Steam | Runner::Emulation) || game.browser_url.is_some() {
+    if (game.runner() == Runner::Steam || game.runner().plays_roms()) || game.browser_url.is_some() {
         return false;
     }
     let platform = game.installed_platform().unwrap_or_else(|| {
@@ -412,7 +412,7 @@ impl Backend {
                 let target_info = SettingTransferTarget {
                     same_game: source_id.as_ref() == Some(id),
                     uses_wine: game_uses_wine(&game, host),
-                    is_emulation: id.runner == Runner::Emulation,
+                    is_emulation: id.runner.plays_roms(),
                 };
                 Some(build_import_plan(ImportPlanInput {
                     target_id: id,
