@@ -481,6 +481,7 @@ fn slot_host_renders_cached_badges_sidebar_pages_and_bp_shelves(cx: &mut TestApp
 
 #[gpui_kit::test]
 fn slot_host_invalidates_on_library_revision_and_settings_change(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
     ensure_slot_test_paths();
     let backend = Backend::start_for_tests(|_, _| Vec::new()).expect("backend for tests");
     backend
