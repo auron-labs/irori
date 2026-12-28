@@ -1,11 +1,10 @@
 {
   "crates/app-update/src/app_update.rs": 1579,
   "crates/app-update/src/self_update.rs": 1692,
-  "crates/core/src/game.rs": 1000,
+  "crates/core/src/game.rs": 1010,
   "crates/core/src/github_releases.rs": 833,
   "crates/core/src/hud.rs": 1623,
   "crates/core/src/process.rs": 1797,
-  "crates/core/src/settings/game.rs": 812,
   "crates/engines/src/saves.rs": 1614,
   "crates/epic/src/api.rs": 1216,
   "crates/epic/src/manifest.rs": 1040,

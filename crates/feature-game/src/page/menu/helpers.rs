@@ -88,8 +88,7 @@ pub(super) fn can_prepare_install(
     game: &GameInfo,
     host: irori_core::HostPlatform,
 ) -> bool {
-    if !id.runner.manages_installs() || id.runner.plays_roms() || game.browser_url.is_some()
-    {
+    if !id.runner.manages_installs() || id.runner.plays_roms() || game.browser_url.is_some() {
         return false;
     }
     let build = game
