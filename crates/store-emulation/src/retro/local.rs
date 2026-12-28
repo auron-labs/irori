@@ -192,8 +192,7 @@ pub(crate) async fn achievement_signal_with_roots(
     entry: &RomEntry,
     roots: Option<EmulatorRoots>,
 ) -> AchievementSignal {
-    if !is_local_achievement_system(&entry.system)
-    {
+    if !is_local_achievement_system(&entry.system) {
         return AchievementSignal::None;
     }
     let system = entry.system.clone();

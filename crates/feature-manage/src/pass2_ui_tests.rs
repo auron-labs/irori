@@ -621,6 +621,7 @@ fn pass2_accounts_other_store_libraries_and_settings(cx: &mut TestAppContext) {
             store!(GameJolt, "gamejolt"),
             store!(Xbox, "xbox"),
             store!(Psn, "psn"),
+            store!(Romm, "romm"),
         ];
         assert_eq!(stores.len() + 1, ACCOUNT_STORES.len());
         for (runner, hero, account_panel, folder_panel) in stores {

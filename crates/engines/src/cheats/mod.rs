@@ -20,8 +20,8 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
-use crate::settings_files::Roots;
 use crate::discovery::Installation;
+use crate::settings_files::Roots;
 
 /// Emulators supported by Irori's native cheats & patches manager.
 pub const SUPPORTED_ENGINES: [&str; 6] = [

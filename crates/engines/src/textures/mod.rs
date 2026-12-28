@@ -13,11 +13,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::cheats::{atomic_write_text, detect_serial};
 use crate::cheevos::set_ini;
+use crate::discovery::Installation;
 use crate::settings_files::{
     Roots, azahar_root, dolphin_config, dolphin_user_root, duckstation_root, pcsx2_root,
     ppsspp_root,
 };
-use crate::discovery::Installation;
 
 /// Emulators supported by Irori's HD texture pack manager.
 pub const SUPPORTED_ENGINES: [&str; 5] = ["pcsx2", "ppsspp", "dolphin", "duckstation", "azahar"];

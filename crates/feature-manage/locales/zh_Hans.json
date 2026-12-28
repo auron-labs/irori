@@ -1334,7 +1334,6 @@
   "manage.emulators.cores.dialog_title": "RetroArch 核心",
   "manage.emulators.cores.search": "搜索核心或平台",
   "manage.retro.connected": "已连接",
-  "manage.accounts.sync": "同步",
   "manage.accounts.sync_all": "同步所有商店",
   "manage.accounts.synced_all": "已同步所有已连接商店",
   "manage.accounts.connect": "连接",

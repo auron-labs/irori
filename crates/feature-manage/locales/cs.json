@@ -1334,7 +1334,6 @@
   "manage.emulators.cores.dialog_title": "Jádra RetroArch",
   "manage.emulators.cores.search": "Hledat jádra nebo systémy",
   "manage.retro.connected": "Připojeno",
-  "manage.accounts.sync": "Synchronizovat",
   "manage.accounts.sync_all": "Synchronizovat obchody",
   "manage.accounts.synced_all": "Všechny připojené obchody synchronizovány",
   "manage.accounts.connect": "Připojit",

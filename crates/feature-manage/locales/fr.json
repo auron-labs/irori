@@ -1334,7 +1334,6 @@
   "manage.emulators.cores.dialog_title": "Cœurs RetroArch",
   "manage.emulators.cores.search": "Rechercher des cœurs ou systèmes",
   "manage.retro.connected": "Connecté",
-  "manage.accounts.sync": "Synchroniser",
   "manage.accounts.sync_all": "Synchroniser les boutiques",
   "manage.accounts.synced_all": "Toutes les boutiques connectées sont synchronisées",
   "manage.accounts.connect": "Connecter",

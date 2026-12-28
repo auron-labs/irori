@@ -1334,7 +1334,6 @@
   "manage.emulators.cores.dialog_title": "Rdzenie RetroArch",
   "manage.emulators.cores.search": "Szukaj rdzeni lub systemów",
   "manage.retro.connected": "Połączono",
-  "manage.accounts.sync": "Synchronizuj",
   "manage.accounts.sync_all": "Synchronizuj sklepy",
   "manage.accounts.synced_all": "Zsynchronizowano wszystkie połączone sklepy",
   "manage.accounts.connect": "Połącz",

@@ -9,8 +9,8 @@ use super::{
     CheatEntry, CheatListResult, GameCheatContext, RaCompatibility, atomic_write_text,
     classify_category,
 };
-use crate::settings_files::Roots;
 use crate::discovery::Installation;
+use crate::settings_files::Roots;
 
 pub(crate) fn list(
     ctx: &GameCheatContext,

@@ -33,17 +33,17 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/framegen` | `irori-framegen` | `#![forbid(unsafe_code)]` Linux Vulkan implicit frame generation layer installer, version tracker, and update checker (`lsfg-vk`, MAKO Renderer, `afmf-linux`) |
 | `crates/engines` | `irori-engines` | Emulators ("engines"): manifests, discovery, managed versions, RetroArch cores, BIOS index, launch commands, ROM name parsing (`rom_names.rs`) |
 | `crates/extensions` | `irori-extensions` | Declarative packs, safe-mode recovery and the lazy `irori-ext-host` supervisor |
-| `crates/scripts` | `irori-scripts` | Lutris install scripts: typed parser, validation, variables, consent plan, confined executor with rollback, `ScriptHost` trait, lutris.net client, Wine build matching |
-| `crates/mods` | `irori-mods` | Per-game mod manager: storage, load order, overlay or link deployment/undeployment, per-file exclusions, conflicts, profiles, visual config editor, archives, FOMOD, Thunderstore, GameBanana, Nexus Mods |
+| `crates/scripts` | `irori-scripts` | Lutris install scripts: typed parser, variables, consent plan, confined executor, `ScriptHost` trait, lutris.net client, Wine build matching |
+| `crates/mods` | `irori-mods` | Mod manager: storage, load order, overlay or link deployment, per-file exclusions, conflicts, profiles, config editor, archives, FOMOD, Thunderstore, GameBanana, Nexus Mods |
 | `crates/reshade` | `irori-reshade` | Per-game graphics mods: PE header reader, API detection, ReShade `Compatibility.ini`, ReShade/RenoDX/OptiScaler downloads and journaled installs |
 | `crates/app-update` | `irori-app-update` | Application update checker, Linux terminal package-manager handoff, and staged self-updater (`#![forbid(unsafe_code)]`) |
-| `crates/ludusavi` | `irori-ludusavi` | Ludusavi CLI client, installer, mapping/name matching, restore planning, and undo snapshots (`#![forbid(unsafe_code)]`) |
-| `crates/media-hls` | `irori-media-hls` | HLS trailer resolver and loopback caching proxy |
+| `crates/ludusavi` | `irori-ludusavi` | Ludusavi CLI client, installer, name matching, restore planning, undo snapshots (`#![forbid(unsafe_code)]`) |
+| `crates/media-hls` | `irori-media-hls` | HLS trailer resolver and caching proxy |
 | `crates/sunshine` | `irori-sunshine` | Sunshine/Apollo host detection, TOFU-pinned TLS client, cover formatting, and app sync planning (`#![forbid(unsafe_code)]`) |
-| `crates/web-downloads` | `irori-web-downloads` | Direct HTTP probing, torrent/magnet metadata parsing, and on-demand `aria2c` discovery and loopback WebSocket RPC (`#![forbid(unsafe_code)]`) |
+| `crates/web-downloads` | `irori-web-downloads` | HTTP probing, torrent/magnet parsing, on-demand `aria2c` over loopback RPC (`#![forbid(unsafe_code)]`) |
 | `crates/file-achievements` | `irori-file-achievements` | Steam API emulator achievement file discovery, parsing, and public schema merging (`#![forbid(unsafe_code)]`) |
 | `crates/sync` | `irori-sync` | Multi-device sync transports (folder, WebDAV, rclone) and generic LWW hybrid-clock register primitives (`#![forbid(unsafe_code)]`) |
-| `crates/troubleshoot` | `irori-troubleshoot` | Launch diagnostics, safe PE import reader, Wine/Proton log hints, and fix recommendations (`#![forbid(unsafe_code)]`) |
+| `crates/troubleshoot` | `irori-troubleshoot` | Launch diagnostics, PE import reader, Wine/Proton log hints, fix recommendations (`#![forbid(unsafe_code)]`) |
 | `crates/extras` | `irori-extras` | Shortcuts, PCGamingWiki/HLTB/ProtonDB/anticheat metadata, known fixes, SteamGridDB, IGDB, VNDB, LaunchBox, deals, Heroic/Lutris/Bottles/Faugus/Playnite import planners |
 | `crates/rtss` | `irori-rtss` | Windows external RTSS Performance HUD integration (shared memory OSD slot, external install/elevation detection, hardware telemetry, hotkeys) |
 | `crates/windows-sandbox` | `irori-windows-sandbox` | Windows restricted-account game sandbox (`irori-sandbox`, scoped DACLs, SID-scoped WFP firewall filters, Win32 Job Objects) |
@@ -66,7 +66,7 @@ Directory names and Cargo package names differ; always pass the package name to 
 | `crates/services` | `irori-services` | `Backend` facade: library, settings, download queue, launching, playtime, media and the `extensions` hooks |
 | `crates/services-backups` | `irori-services-backups` | Library backup, save backups and snapshots, prefix backup, Library Sync |
 | `crates/services-mods` | `irori-services-mods` | Per-game mods, mod store and Steam Workshop |
-| `crates/services-emulation` | `irori-services-emulation` | Per-game emulation cheats, 60 FPS/widescreen patches and HD texture packs (`EmulationServiceExt`) |
+| `crates/services-emulation` | `irori-services-emulation` | Emulation cheats, patches and HD texture packs (`EmulationServiceExt`) |
 | `crates/services-discover` | `irori-services-discover` | ITAD deals, Steam news and release feeds |
 | `crates/services-media-tuning` | `irori-services-media-tuning` | OptiScaler, ReShade, RenoDX, RTSS, Sunshine sync and replay capture |
 | `crates/ui-kit` | `irori-ui-kit` | Backend-free GPUI primitives (`gpui-kit` only, zero workspace dependencies): controls, focus zones, motion, style, surface, tooltips; re-exported by `irori-ui` |

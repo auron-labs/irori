@@ -13,8 +13,8 @@ use super::{
     CheatEntry, CheatListResult, GameCheatContext, PatchUpdateReport, RaCompatibility,
     atomic_write_bytes, atomic_write_text, classify_category, detect_serial, sha256_hex,
 };
-use crate::settings_files::{Roots, pcsx2_root};
 use crate::discovery::Installation;
+use crate::settings_files::{Roots, pcsx2_root};
 
 const PCSX2_PATCHES_ZIP_URL: &str =
     "https://github.com/PCSX2/pcsx2_patches/releases/latest/download/patches.zip";

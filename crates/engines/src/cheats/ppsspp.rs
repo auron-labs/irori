@@ -9,8 +9,8 @@ use super::{
     atomic_write_text, classify_category, detect_serial,
 };
 use crate::cheevos::set_ini;
-use crate::settings_files::{Roots, ppsspp_root};
 use crate::discovery::Installation;
+use crate::settings_files::{Roots, ppsspp_root};
 
 pub(crate) fn list(
     ctx: &GameCheatContext,

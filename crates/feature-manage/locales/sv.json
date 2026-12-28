@@ -1334,7 +1334,6 @@
   "manage.emulators.cores.dialog_title": "RetroArch-kärnor",
   "manage.emulators.cores.search": "Sök kärnor eller system",
   "manage.retro.connected": "Ansluten",
-  "manage.accounts.sync": "Synka",
   "manage.accounts.sync_all": "Synka alla butiker",
   "manage.accounts.synced_all": "Alla anslutna butiker synkade",
   "manage.accounts.connect": "Anslut",

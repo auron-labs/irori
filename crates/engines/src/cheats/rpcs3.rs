@@ -11,8 +11,8 @@ use super::{
     CheatEntry, CheatListResult, GameCheatContext, PatchUpdateReport, RaCompatibility,
     atomic_write_bytes, atomic_write_text, classify_category, detect_serial, sha256_hex,
 };
-use crate::settings_files::{Roots, rpcs3_root};
 use crate::discovery::Installation;
+use crate::settings_files::{Roots, rpcs3_root};
 
 const RPCS3_PATCH_API_URL: &str = "https://rpcs3.net/compatibility?patch&api=v1&v=1.2";
 

@@ -1334,7 +1334,6 @@
   "manage.emulators.cores.dialog_title": "RetroArch-cores",
   "manage.emulators.cores.search": "Zoek cores of systemen",
   "manage.retro.connected": "Verbonden",
-  "manage.accounts.sync": "Synchroniseren",
   "manage.accounts.sync_all": "Winkels synchroniseren",
   "manage.accounts.synced_all": "Alle gekoppelde winkels gesynchroniseerd",
   "manage.accounts.connect": "Koppelen",

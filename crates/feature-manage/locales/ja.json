@@ -1334,7 +1334,6 @@
   "manage.emulators.cores.dialog_title": "RetroArch コア",
   "manage.emulators.cores.search": "コアまたはシステムを検索",
   "manage.retro.connected": "接続済み",
-  "manage.accounts.sync": "同期",
   "manage.accounts.sync_all": "全ストアを同期",
   "manage.accounts.synced_all": "接続済みのすべてのストアを同期しました",
   "manage.accounts.connect": "接続",

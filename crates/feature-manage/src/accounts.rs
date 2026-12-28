@@ -48,9 +48,8 @@ pub use detail::aurelia_login::open_aurelia_login_dialog;
 pub(crate) use detail::hero::activity_layers;
 use importers::{ExternalLauncher, ImporterProbe};
 pub(crate) use model::{
-    AccountSection, SourceSelection, StoreCard, classify_card,
-    connect_steam_one_click, connected_summary_text, sort_connected_by_priority, store_cards,
-    store_icon,
+    AccountSection, SourceSelection, StoreCard, classify_card, connect_steam_one_click,
+    connected_summary_text, sort_connected_by_priority, store_cards, store_icon,
 };
 pub(crate) use preview::Session;
 pub(crate) use widgets::{SourceHeroSpec, render_source_hero, source_columns};

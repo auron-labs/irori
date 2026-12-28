@@ -1334,7 +1334,6 @@
   "manage.emulators.cores.dialog_title": "RetroArch 코어",
   "manage.emulators.cores.search": "코어 또는 시스템 검색",
   "manage.retro.connected": "연결됨",
-  "manage.accounts.sync": "동기화",
   "manage.accounts.sync_all": "모든 스토어 동기화",
   "manage.accounts.synced_all": "연결된 모든 스토어가 동기화됨",
   "manage.accounts.connect": "연결",

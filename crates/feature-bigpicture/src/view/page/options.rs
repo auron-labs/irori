@@ -469,9 +469,7 @@ impl BigPictureView {
         let b = irori_ui::backend(cx);
         let cheats = b.supports_emu_cheats(id);
         let textures = b.supports_emu_textures(id);
-        let roms = self
-            .find_game(id)
-            .is_some_and(|g| g.runner().plays_roms());
+        let roms = self.find_game(id).is_some_and(|g| g.runner().plays_roms());
         OptionsTab::shown(roms)
             .iter()
             .copied()

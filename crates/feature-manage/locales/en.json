@@ -1344,7 +1344,6 @@
   "manage.emulators.cores.dialog_title": "RetroArch cores",
   "manage.emulators.cores.search": "Search cores or systems",
   "manage.retro.connected": "Connected",
-  "manage.accounts.sync": "Sync",
   "manage.accounts.sync_all": "Sync all stores",
   "manage.accounts.synced_all": "All connected stores synced",
   "manage.accounts.connect": "Connect",

@@ -185,7 +185,6 @@ impl QuickAccessDrawer {
                     self.host
                         .run_action(BpHostAction::RefreshSystemHub, window, cx);
                 }
-                self.qa_scroll.scroll_to_item(0);
                 self.host.set_overlay(Some(Overlay::Menu { ix: 0 }), cx);
                 self.qa_scroll.scroll_to_item(0);
             }
@@ -197,7 +196,6 @@ impl QuickAccessDrawer {
                 } else {
                     (ix + 1).min(last)
                 };
-                self.qa_scroll.scroll_to_item(next);
                 self.host.set_overlay(Some(Overlay::Menu { ix: next }), cx);
                 if rows.get(next) != Some(&QuickRow::OpenPower) {
                     self.qa_scroll.scroll_to_item(next);

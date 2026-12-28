@@ -10,8 +10,8 @@ use super::{
     CheatCategory, CheatEntry, CheatListResult, GameCheatContext, RaCompatibility,
     atomic_write_text, classify_category, detect_serial,
 };
-use crate::settings_files::{Roots, duckstation_root};
 use crate::discovery::Installation;
+use crate::settings_files::{Roots, duckstation_root};
 
 pub(crate) fn list(
     ctx: &GameCheatContext,

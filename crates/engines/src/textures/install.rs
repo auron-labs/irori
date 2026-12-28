@@ -16,8 +16,8 @@ use super::{
     RemoteTexturePack, TextureInstallProgress, TextureStage, enable_emulator_ini, resolve_target,
 };
 use crate::cheats::atomic_write_text;
-use crate::settings_files::Roots;
 use crate::discovery::Installation;
+use crate::settings_files::Roots;
 
 /// Verify at least `2x` `required_bytes` are free on the target filesystem.
 pub fn ensure_disk_space(target_dir: &Path, required_bytes: u64) -> Result<()> {

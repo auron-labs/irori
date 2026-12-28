@@ -1334,7 +1334,6 @@
   "manage.emulators.cores.dialog_title": "RetroArch çekirdekleri",
   "manage.emulators.cores.search": "Çekirdek veya sistem ara",
   "manage.retro.connected": "Bağlandı",
-  "manage.accounts.sync": "Eşitle",
   "manage.accounts.sync_all": "Mağazaları eşitle",
   "manage.accounts.synced_all": "Bağlı tüm mağazalar eşitlendi",
   "manage.accounts.connect": "Bağla",
