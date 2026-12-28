@@ -114,7 +114,7 @@ impl Backend {
             return Vec::new();
         }
         self.spawn_blocking(move || {
-            let roots = irori_engines::cheevos::Roots::current();
+            let roots = irori_engines::settings_files::Roots::current();
             let mut updated = Vec::new();
             for res in irori_engines::dsu::configure_installed(&installs, port, &roots) {
                 match res {

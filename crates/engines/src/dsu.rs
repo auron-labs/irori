@@ -10,9 +10,10 @@ use anyhow::{Context as _, Result};
 use irori_core::controller_prefs::clamp_dsu_port;
 use irori_core::json_store;
 
-use crate::cheevos::{Roots, set_ini};
+use crate::cheevos::set_ini;
 use crate::discovery::{Installation, Origin};
 use crate::host::Os;
+use crate::settings_files::Roots;
 
 /// Loopback host advertised to emulators (never bound to a non-loopback address).
 pub const DSU_HOST: &str = "127.0.0.1";
@@ -303,6 +304,9 @@ mod tests {
             os: Os::Linux,
             home: tmp.join("home"),
             xdg_config: tmp.join("config"),
+            xdg_config_set: true,
+            roaming_app_data: tmp.join("roaming"),
+            local_app_data: tmp.join("local"),
             documents: tmp.join("docs"),
             retroarch_home: tmp.join("ra"),
             engine_homes: tmp.join("engine_homes"),
