@@ -3,7 +3,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, h_flex};
+use gpui_kit::component::{Icon, Sizable as _, h_flex};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Div, InteractiveElement as _, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement as _, Styled, WeakEntity, Window, div,

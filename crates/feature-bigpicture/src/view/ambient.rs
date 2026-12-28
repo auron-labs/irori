@@ -64,6 +64,7 @@ impl BigPictureView {
         }
         match self.tab {
             Tab::Library => true,
+            Tab::Systems => false,
             Tab::Home => matches!(
                 self.look.layout(),
                 HomeLayout::Shelves | HomeLayout::Wall | HomeLayout::Carousel
@@ -168,6 +169,7 @@ impl BigPictureView {
     fn uses_backdrop_preview_layout(&self) -> bool {
         match self.tab {
             Tab::Library => true,
+            Tab::Systems => false,
             Tab::Home => matches!(
                 self.look.layout(),
                 HomeLayout::Shelves | HomeLayout::Wall | HomeLayout::Carousel
