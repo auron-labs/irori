@@ -13,7 +13,7 @@ prost.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Only this crate reads XML (EA's installerdata.xml); the version is already in Cargo.lock.
-quick-xml = "0.42"
+quick-xml = "0.43"
 sha2.workspace = true
 
 [target.'cfg(windows)'.dependencies]

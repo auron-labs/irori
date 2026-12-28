@@ -15,7 +15,7 @@ irori-core.workspace = true
 irori-steam-api.workspace = true
 anyhow.workspace = true
 dirs.workspace = true
-quick-xml = "0.42"
+quick-xml = "0.43"
 serde_json.workspace = true
 toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
 tracing.workspace = true
