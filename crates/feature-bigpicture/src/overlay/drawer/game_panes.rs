@@ -36,8 +36,10 @@ impl OverlayDrawerView {
             DrawerItem::plain(DrawerRow::StopGame),
             DrawerItem::headed(SectionHeader::Navigation, DrawerRow::PromoteHome),
             DrawerItem::plain(DrawerRow::PromoteLibrary),
-            DrawerItem::plain(DrawerRow::PromoteMods),
         ]);
+        if !self.game_id.runner.plays_roms() {
+            items.push(DrawerItem::plain(DrawerRow::PromoteMods));
+        }
         items
     }
 
