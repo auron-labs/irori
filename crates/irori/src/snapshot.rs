@@ -52,6 +52,7 @@ use gpui_kit::{
     MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point, WindowBounds,
     WindowDecorations, WindowOptions, point, px, size,
 };
+use irori_core::big_picture_prefs::StartupIntroMode;
 use irori_core::settings::ThemePreference;
 use irori_core::{
     DynStore, ExtraInfo, GameId, GameInfo, InstallInfo, InstallInfoQuery, InstallPlatform,
@@ -614,11 +615,7 @@ fn init_app(backend: &Backend, cx: &mut gpui_kit::App) {
     irori_ui::i18n::register(strings::CATALOGS);
     irori_ui::hooks::install(stores::hooks(backend), cx);
     irori_ui::art_picker::install(irori_import_dialogs::open_art_picker_dialog, cx);
-    irori_bigpicture::init(cx);
-    irori_library::init(cx);
-    irori_manage::init(cx);
-    irori_settings::init(cx);
-    irori_game::init(cx);
+    crate::init_features(cx);
     irori_game::install_hooks(stores::game_hooks(), cx);
 }
 
@@ -661,8 +658,8 @@ fn snapshot() {
     if systems.is_some() {
         write_achievements();
     }
-    if open.is_some() {
-        // The first-run welcome would take the inputs.
+    if open.is_some() || systems.is_some() {
+        // The first-run welcome would cover the screen.
         let marker = Paths::get().state_dir().join("bigpicture-welcome-done");
         std::fs::create_dir_all(marker.parent().expect("state folder")).expect("state folder");
         std::fs::write(marker, "done\n").expect("welcome marker written");
@@ -721,6 +718,11 @@ fn snapshot() {
                 backend.settings.update_app(|app| {
                     app.ui.theme = preference;
                     app.ui_language = language.clone();
+                    // The startup splash would cover the screen and take the
+                    // first press.
+                    app.big_picture.startup_intro = StartupIntroMode::Off;
+                    // A still frame: panels would be caught mid-slide.
+                    app.ui.reduce_motion = true;
                 });
                 let wanted = (preference, language.clone());
                 let deadline = Instant::now() + Duration::from_secs(5);
