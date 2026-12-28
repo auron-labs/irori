@@ -666,8 +666,8 @@ fn emulated_launch_excludes_pc_presets(cx: &mut gpui_kit::TestAppContext) {
             f.set_sections(vec![crate::registry::FieldSection::Launch], cx)
         });
         let fields: Vec<_> = form.read(cx).visible_fields().map(|f| f.path).collect();
+        assert!(fields.contains(&"launcherArgs"));
         for hidden in [
-            "launcherArgs",
             "panel.launchPresets",
             "steamRuntime",
             "targetExe",

@@ -123,11 +123,11 @@ impl SettingsForm {
                     return false;
                 }
                 // The emulator's command comes from its own template, not
-                // from a game program, arguments or language, and it never
-                // checks ownership; "How it starts" shows a program's.
+                // from a game program or language, and it never checks
+                // ownership; "How it starts" shows a program's.
                 if matches!(
                     f.path,
-                    "targetExe" | "launcherArgs" | "language" | "offlineMode" | "panel.howItStarts"
+                    "targetExe" | "language" | "offlineMode" | "panel.howItStarts"
                 ) {
                     return false;
                 }

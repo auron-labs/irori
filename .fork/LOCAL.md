@@ -68,7 +68,7 @@ matching do not apply to them.
 A ROM game's settings leave out what an emulator never uses and open on the GPU
 section: no Wine & Proton or Tools sections, no Wine-only fields (DXVK FPS HUD,
 Wine Wayland, FSR, NVAPI, DLSS/FSR4/XeSS upgrades, verbose logs), and no
-program, arguments, language, offline mode or How it starts. Gamescope, GPU
+program, language, offline mode or How it starts. Launch arguments, Gamescope, GPU
 choice, wrappers, environment variables and before-launch scripts remain.
 Graphics mods (ReShade, RenoDX) are not offered.
 
