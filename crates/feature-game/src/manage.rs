@@ -685,6 +685,7 @@ mod tests {
             is_dlc: false,
             is_recomp: false,
             is_flatpak: true,
+            keeps_files: false,
             uses_wine: false,
             install_path: None,
             install_size: None,

@@ -43,7 +43,9 @@ impl SignIn {
             cache: paths.store_cache_dir(Runner::Romm),
         };
         let id = tokio::task::spawn_blocking(move || records::device_id(&layout)).await??;
-        let host = sysinfo::System::host_name().ok().filter(|h| !h.trim().is_empty());
+        let host = sysinfo::System::host_name()
+            .ok()
+            .filter(|h| !h.trim().is_empty());
         let info = DeviceInfo {
             client_device_identifier: id,
             name: host.map_or_else(|| "Irori".to_string(), |h| format!("Irori on {h}")),
