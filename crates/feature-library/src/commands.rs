@@ -46,6 +46,8 @@ pub enum GameCommand {
     /// Turn a ROM library entry into an added PC game, keeping what the
     /// user keeps about it.
     PlayAsPcGame,
+    /// Take a store game that is not installed off the library.
+    RemoveFromLibrary,
 }
 
 /// Facts about a game that decide which commands apply.
@@ -248,6 +250,7 @@ impl GameCommand {
                 "library.command.remove_app"
             }
             Uninstall => "library.command.uninstall",
+            RemoveFromLibrary => "library.command.remove_app",
             Locate => "library.command.locate_program",
             PlayAsPcGame => "library.command.play_as_pc_game",
         };
@@ -283,6 +286,7 @@ impl GameCommand {
             OpenFolder => IconName::FolderOpen,
             Verify => IconName::ShieldCheck,
             Uninstall => IconName::Trash,
+            RemoveFromLibrary => IconName::ListX,
             Locate => IconName::FolderSearch,
             PlayAsPcGame => IconName::Monitor,
         }

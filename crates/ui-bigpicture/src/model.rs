@@ -11,12 +11,11 @@ use gpui_kit::assets::IconName;
 use gpui_kit::{App, Hsla, SharedString};
 use irori_core::big_picture_prefs::NavSounds;
 use irori_core::{
-    BIG_PICTURE_SCALES, GameId, GameInfo, InstallInfo, InstallPlatform, InstallRequest, Runner,
-    StatusKind,
+    BIG_PICTURE_SCALES, GameInfo, InstallInfo, InstallPlatform, InstallRequest, Runner, StatusKind,
 };
 use irori_services::{
-    AchievementIndex, CategoryIndex, CategoryRef, LibrarySnapshot, PlayStatus, PowerAction,
-    PowerMode, PowerModes, UserData,
+    AchievementIndex, CategoryIndex, CategoryRef, LibrarySnapshot, PowerAction, PowerMode,
+    PowerModes, UserData,
 };
 use irori_ui::i18n::{t, t_args};
 

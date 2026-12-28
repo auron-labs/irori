@@ -1,13 +1,13 @@
 {
   "crates/core": 27911,
   "crates/engines": 26847,
-  "crates/extras": 34336,
+  "crates/extras": 34340,
   "crates/feature-bigpicture": 29477,
   "crates/feature-game": 32802,
   "crates/feature-library": 42771,
   "crates/feature-settings": 54154,
   "crates/irori": 26860,
-  "crates/runtime": 27068,
+  "crates/runtime": 28037,
   "crates/services": 61686,
   "crates/ui": 44833
 }

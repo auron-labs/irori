@@ -151,6 +151,7 @@ fn wine_request(prefix: PathBuf, offline: bool, log_file: PathBuf) -> LaunchRequ
         extra_args: Vec::new(),
         offline,
         skip_version_check: false,
+        state: None,
         log_file,
     }
 }
@@ -435,6 +436,7 @@ fn builds_windows_protocol_and_fallback_commands_deterministically() {
         extra_args: Vec::new(),
         offline: false,
         skip_version_check: false,
+        state: None,
         log_file: PathBuf::new(),
     };
     let uri = "uplay://launch/410?AUTH_PASSWORD=XCHG&AUTH_TYPE=exchangecode".to_string();

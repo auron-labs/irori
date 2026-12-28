@@ -70,13 +70,13 @@ pub use views::{
 };
 
 use types::{
-    ActivatablePanelFn, AddEmulatedGameFn, AddGameInPrefixFn, AppCallbackFn, ApplySteamLaunchFn, BeforeLaunchFn,
-    ButtonMapPanelFn, CacheableTabFn, ControllerTestPanelFn, DealsTabFn, EmulatedLibraryFn,
-    FrameGenPanelFn, FriendsDialogFn, GameFn, GamePanelFn, GameSettingsFn, GameViewFn, GamesFn,
-    HudPanelFn, ImportFn, LauncherKindAppFn, LutrisFn, ModStoreTabFn, OpenFn,
-    OpenLibraryWithStatusFn, OpenNexusWindowFn, OptiscalerPanelFn, PathFn, PrefixDetailViewFn, RenodxPanelFn,
-    ReplayPanelFn, ReshadePanelFn, ResolveLaunchErrorFn, RouteFn, RunnerAppFn, RunnerWindowFn,
-    ScummvmDialogFn, ScummvmToastFn, SectionViewFn, SignInFn, StaticStrAppFn,
+    ActivatablePanelFn, AddEmulatedGameFn, AddGameInPrefixFn, AppCallbackFn, ApplySteamLaunchFn,
+    BeforeLaunchFn, ButtonMapPanelFn, CacheableTabFn, ControllerTestPanelFn, DealsTabFn,
+    EmulatedLibraryFn, FrameGenPanelFn, FriendsDialogFn, GameFn, GamePanelFn, GameSettingsFn,
+    GameViewFn, GamesFn, HudPanelFn, ImportFn, LauncherKindAppFn, LutrisFn, ModStoreTabFn, OpenFn,
+    OpenLibraryWithStatusFn, OpenNexusWindowFn, OptiscalerPanelFn, PathFn, PrefixDetailViewFn,
+    RenodxPanelFn, ReplayPanelFn, ReshadePanelFn, ResolveLaunchErrorFn, RouteFn, RunnerAppFn,
+    RunnerWindowFn, ScummvmDialogFn, ScummvmToastFn, SectionViewFn, SignInFn, StaticStrAppFn,
     SteamCollectionsImportFn, SteamLaunchStateFn, StorePageFn, UnlocksFn, ViewFn, ViewTabFn,
     VkBasaltPanelFn,
 };

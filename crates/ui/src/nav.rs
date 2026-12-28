@@ -46,9 +46,11 @@ impl Route {
         match self {
             Route::Library | Route::Game(_) | Route::GameSettings(..) => "library",
             Route::Downloads => "downloads",
-            Route::Settings(_) | Route::WineManager | Route::WinePrefix(_) | Route::Emulators | Route::RomFolders => {
-                "settings"
-            }
+            Route::Settings(_)
+            | Route::WineManager
+            | Route::WinePrefix(_)
+            | Route::Emulators
+            | Route::RomFolders => "settings",
             Route::Stores | Route::StoreCards | Route::Deal(_) => "stores",
             Route::Stats | Route::YearInReview(_) => "stats",
             Route::BigPicture => "big-picture",

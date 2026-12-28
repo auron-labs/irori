@@ -202,6 +202,7 @@ impl LibraryView {
                 report(task, t_args("library.error.verify", &title_arg), window, cx);
             }
             GameCommand::Uninstall => cx.emit(LibraryEvent::RequestUninstall(id)),
+            GameCommand::RemoveFromLibrary => self.remove_single_game(&game, window, cx),
             GameCommand::Locate => cx.emit(LibraryEvent::RequestLocate(id)),
             GameCommand::PlayAsPcGame => {
                 irori_ui::import_dialogs::open_play_as_pc_game_dialog(&id, window, cx)

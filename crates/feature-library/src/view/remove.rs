@@ -57,11 +57,10 @@ impl RemovalPlan {
     }
 }
 
-}
-
 /// A store's game, not one added by hand, a ROM, or a Recomp port.
 fn is_store_game(game: &GameInfo) -> bool {
-    !matches!(game.runner_ref(), Runner::Sideload | Runner::Recomp) && !game.runner_ref().plays_roms()
+    !matches!(game.runner_ref(), Runner::Sideload | Runner::Recomp)
+        && !game.runner_ref().plays_roms()
 }
 
 /// Whether removing `game` from the library is Irori's to do: a store's
@@ -207,6 +206,16 @@ impl LibraryView {
             return;
         }
         self.confirm_remove(plan, window, cx);
+    }
+
+    pub(super) fn remove_single_game(
+        &mut self,
+        game: &Arc<GameInfo>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let plan = self.plan_for(std::slice::from_ref(game), cx);
+        self.run_plan_or_report(plan, false, window, cx);
     }
 
     /// Delete, the context menu and the palette: the picked games, or the

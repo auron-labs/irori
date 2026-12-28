@@ -1184,7 +1184,7 @@ impl Backend {
                     let runner = s.runner();
                     let result = s.refresh(full).await;
                     b.note_refresh(&s, &result);
-                    result.is_ok().then(|| s.runner())
+                    result.is_ok().then_some(runner)
                 }
             });
         let refreshed = futures::future::join_all(jobs).await;

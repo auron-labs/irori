@@ -136,8 +136,6 @@ impl AccountsView {
         let runner = card_data.runner.clone();
         let is_selected = self.selected == Some(SourceSelection::Store(runner.clone()));
         let is_connected = classify_card(card_data) == AccountSection::Connected;
-        let has_expired =
-            card_data.expired.is_some() || card_data.accounts.iter().any(|a| a.expired.is_some());
         let c = UiColors::of(cx);
 
         let dot = if model::needs_attention(card_data) {

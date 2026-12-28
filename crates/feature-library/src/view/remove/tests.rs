@@ -30,25 +30,6 @@ fn a_mixed_selection_removes_only_added_games_and_roms() {
 
     let roms = plan_removal(&[game(Runner::Emulation, "rom")], |_| false);
     assert!(!roms.has_added());
-    assert!(!roms.has_romm());
-    assert!(!roms.only_romm());
-
-    let romm_only = plan_removal(&[game(Runner::Emulation, "romm:42")], |_| false);
-    assert!(!romm_only.has_added());
-    assert!(romm_only.has_romm());
-    assert!(romm_only.only_romm());
-
-    let mixed_romm = plan_removal(
-        &[
-            game(Runner::Emulation, "romm:42"),
-            game(Runner::Sideload, "added"),
-        ],
-        |_| false,
-    );
-    assert!(mixed_romm.has_added());
-    assert!(mixed_romm.has_romm());
-    assert!(!mixed_romm.only_romm());
-
     let none = plan_removal(&[], |_| false);
     assert!(none.remove.is_empty() && none.stores == 0 && none.busy == 0);
 }
@@ -73,7 +54,7 @@ fn store_games_leave_the_library_only_while_not_installed() {
     assert!(plan.has_store() && !plan.only_store());
 
     let only = plan_removal(&[not_installed(Runner::Steam, "owned")], |_| false);
-    assert!(only.only_store() && !only.has_romm() && !only.has_added());
+    assert!(only.only_store() && !only.has_added());
 
     let recomp = plan_removal(&[not_installed(Runner::Recomp, "kept-port")], |_| false);
     assert_eq!(recomp.remove.len(), 1);

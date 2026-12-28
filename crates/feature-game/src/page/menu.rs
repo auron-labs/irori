@@ -459,12 +459,12 @@ fn append_open_and_edit_submenus(
 }
 
 fn append_danger_items(mut menu: PopupMenu, ctx: &MenuCtx) -> PopupMenu {
+    let mut has_danger = false;
     if let Some(item) = helpers::uninstall_danger_item(&ctx.id, &ctx.game, ctx.flags) {
         menu = menu.separator().item(item);
         has_danger = true;
     }
-    if helpers::offers_store_remove(&ctx.id, &ctx.game, ctx.flags.viewer)
-    {
+    if helpers::offers_store_remove(&ctx.id, &ctx.game, ctx.flags.viewer) {
         if !has_danger {
             menu = menu.separator();
         }
