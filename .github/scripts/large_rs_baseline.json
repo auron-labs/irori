@@ -12,7 +12,7 @@
   "crates/extras/src/news_feeds/reader.rs": 2078,
   "crates/extras/src/pc_check.rs": 831,
   "crates/extras/src/wiki/mod.rs": 1680,
-  "crates/feature-backups-ui/src/save_backups.rs": 1409,
+  "crates/feature-backups-ui/src/save_backups.rs": 1410,
   "crates/feature-bigpicture/src/view/mod.rs": 2108,
   "crates/feature-game/src/page/details.rs": 801,
   "crates/feature-game/src/page/mod.rs": 1154,

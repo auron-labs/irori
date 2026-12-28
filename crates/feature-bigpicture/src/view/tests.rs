@@ -1567,7 +1567,7 @@ fn the_quick_menu_follows_the_selection_and_leaves_the_wheel_alone(cx: &mut Test
         })
         .unwrap();
     };
-    let scroll = cx.read(|cx| view.read(cx).menu_scroll.clone());
+    let scroll = cx.read(|cx| view.read(cx).qa().read(cx).menu_scroll.clone());
     let visible = |ix: usize| {
         let row = scroll.bounds_for_item(ix).unwrap();
         let (list, y) = (scroll.bounds(), scroll.offset().y);

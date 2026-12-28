@@ -34,12 +34,15 @@ pub enum FriendsSourceKind {
     Xbox,
 }
 
+/// Callback opening the watched list on one watch key.
+pub type ShowWatchedFn = Rc<dyn Fn(String, &mut Window, &mut App)>;
+
 /// Opaque handle to an embedded Deals sub-tab inside `StoresView`.
 #[derive(Clone)]
 pub struct DealsTabHandle {
     pub view: AnyView,
     /// Opens the watched list on the game with this watch key.
-    pub show_watched: Rc<dyn Fn(String, &mut Window, &mut App)>,
+    pub show_watched: ShowWatchedFn,
     pub clear_image_cache: WindowCallback,
     pub render_hub_actions: RenderHubActionsFn,
 }

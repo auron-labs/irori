@@ -24,7 +24,7 @@ use gpui_kit::{
     Window, div, px, rems,
 };
 use irori_core::process::CancellationToken;
-use irori_core::{GameId, GameInfo, Runner, util};
+use irori_core::{GameId, GameInfo, util};
 use irori_services_backups::ludusavi::{
     Change, INSTALL_URL, Source, TitleMatch, is_install_cancelled,
 };
@@ -1296,6 +1296,7 @@ impl Render for RenameForm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use irori_core::Runner;
 
     #[test]
     fn dates_backups_in_local_time() {

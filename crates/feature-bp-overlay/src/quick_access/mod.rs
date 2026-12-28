@@ -29,7 +29,7 @@ pub struct QuickAccessDrawer {
     #[doc(hidden)]
     pub tab: QuickTab,
     pub(crate) host: BpHost,
-    pub(crate) menu_scroll: ScrollHandle,
+    pub menu_scroll: ScrollHandle,
 }
 
 impl QuickAccessDrawer {

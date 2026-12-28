@@ -70,12 +70,6 @@ pub fn install_emulation_store(
     irori_ui::store_ports::install_emulation_port(Some(store), cx);
 }
 
-pub(crate) fn emulation_store(
-    cx: &gpui_kit::App,
-) -> Option<std::sync::Arc<dyn irori_ui::store_ports::emulation::EmulationPort>> {
-    irori_ui::store_ports::emulation_port(cx)
-}
-
 /// Register this crate's translations (`manage.` keys).
 /// Idempotent; the views also call it on construction.
 pub fn init(_cx: &mut gpui_kit::App) {
