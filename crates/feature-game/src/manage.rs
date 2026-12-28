@@ -8,7 +8,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
@@ -667,48 +666,6 @@ pub fn open_uninstall_dialog(id: GameId, window: &mut Window, cx: &mut App) {
     } else {
         open_entity_modal(heading, 42.0, options, window, cx);
     }
-}
-
-/// Confirm removing this copy of a store game from the library. It goes on
-/// the removed list, from which Settings brings it back. The store account and
-/// the game's other copies are untouched.
-pub fn open_remove_from_library_dialog(id: GameId, window: &mut Window, cx: &mut App) {
-    let Some(game) = backend(cx).game(&id) else {
-        return;
-    };
-    let title = game.title.clone();
-    let store = backend(cx)
-        .stores_registry()
-        .descriptor(&id.runner)
-        .map(|d| d.display_name)
-        .unwrap_or_else(|| id.runner.store_name().to_string());
-    let spec = ConfirmModalSpec::new(
-        "remove-store-game",
-        IconName::ListX,
-        t_args("game.store_remove.title", &[("title", &title)]),
-        t_args("game.store_remove.description", &[("store", &store)]),
-        t("game.common.cancel"),
-        t("game.store_remove.confirm"),
-    )
-    .danger(true);
-    let failure = t_args("game.store_remove.failed", &[("title", &title)]);
-    open_confirm_modal(
-        spec,
-        Rc::new(move |window, cx| {
-            let (b, id) = (backend(cx), id.clone());
-            let removal = async move {
-                let report = b.remove_from_library(std::slice::from_ref(&id));
-                anyhow::ensure!(report.removed == 1, "{report:?}");
-                Ok(())
-            };
-            run_reporting(window, cx, failure.clone(), removal, |_, _, cx| {
-                navigate(Route::Library, cx)
-            })
-            .detach();
-        }),
-        window,
-        cx,
-    );
 }
 
 /// Pick a new parent folder and move the game's files there.

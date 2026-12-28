@@ -55,7 +55,7 @@ pub enum Runner {
 }
 
 impl Runner {
-    pub const ALL: [Runner; 14] = [
+    pub const ALL: [Runner; 15] = [
         Runner::Legendary,
         Runner::Gog,
         Runner::Nile,

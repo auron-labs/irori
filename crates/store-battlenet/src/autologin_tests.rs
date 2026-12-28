@@ -180,6 +180,7 @@ fn make_launch_request(
     launcher_args: &str,
 ) -> LaunchRequest {
     LaunchRequest {
+        state: None,
         settings: GameSettings {
             launcher_args: launcher_args.to_string(),
             ..Default::default()

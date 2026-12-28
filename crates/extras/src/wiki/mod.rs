@@ -409,8 +409,7 @@ pub async fn game_info(title: &str, ids: &StoreIds) -> Result<Arc<WikiInfo>> {
         return Ok(Arc::new(info));
     }
     let title = clean_title(title);
-    if ids.runner.plays_roms()
-        || (ids.runner == Runner::Sideload && known_steam_id(ids).is_none())
+    if ids.runner.plays_roms() || (ids.runner == Runner::Sideload && known_steam_id(ids).is_none())
     {
         let howlongtobeat = match ids.hltb_id.as_deref() {
             Some(HLTB_NONE) => None,

@@ -2129,9 +2129,21 @@ fn install_source_switches_only_the_current_install(cx: &mut TestAppContext) {
 
     let backend = Backend::start_for_tests(move |_, _| {
         vec![
-            Arc::new(FakeStore { game: a }) as DynStore,
-            Arc::new(FakeStore { game: b }) as DynStore,
-            Arc::new(FakeStore { game: steam }) as DynStore,
+            Arc::new(FakeStore {
+                game: a,
+                states: Vec::new(),
+                cloud_url: None,
+            }) as DynStore,
+            Arc::new(FakeStore {
+                game: b,
+                states: Vec::new(),
+                cloud_url: None,
+            }) as DynStore,
+            Arc::new(FakeStore {
+                game: steam,
+                states: Vec::new(),
+                cloud_url: None,
+            }) as DynStore,
         ]
     })
     .expect("backend");

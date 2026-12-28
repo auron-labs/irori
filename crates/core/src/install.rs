@@ -37,6 +37,9 @@ pub struct InstallInfo {
     pub is_native: bool,
     /// The install can be resumed (an earlier partial download exists).
     pub resumable: bool,
+    /// Destination the store prefers over the caller's usual default folder.
+    /// The install dialog preselects it, and the user can still pick another.
+    pub default_install_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

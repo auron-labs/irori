@@ -18,6 +18,7 @@ impl Store for MultiAccountInner {
         self.main.store.manages_installs()
     }
 
+    /// Find the accounts on disk and load each one.
     async fn init(&self) -> Result<()> {
         let _ops = self.ops.lock().await;
         let file = self.index_file();
@@ -37,11 +38,12 @@ impl Store for MultiAccountInner {
         self.remember_signed_in().await;
         let mut first_error = None;
         for (slot, result) in slots.iter().zip(results) {
-            let Err(e) = result else { continue };
-            if slot.id == MAIN_ACCOUNT {
-                first_error.get_or_insert(e);
-            } else {
-                tracing::error!("loading {} account {}: {e:#}", self.runner, slot.id);
+            if let Err(e) = result {
+                if slot.id == MAIN_ACCOUNT {
+                    first_error.get_or_insert(e);
+                } else {
+                    tracing::error!("loading {} account {}: {e:#}", self.runner, slot.id);
+                }
             }
         }
         first_error.map_or(Ok(()), Err)
@@ -59,9 +61,12 @@ impl Store for MultiAccountInner {
         self.account_login(None, input).await
     }
 
+    /// Log out of every account.
     async fn logout(&self) -> Result<()> {
-        for slot in self.slots().iter().filter(|s| s.store.user().is_some()) {
-            self.account_logout(&slot.id).await?;
+        for slot in self.slots().iter() {
+            if slot.store.user().is_some() {
+                self.account_logout(&slot.id).await?;
+            }
         }
         Ok(())
     }
@@ -116,11 +121,12 @@ impl Store for MultiAccountInner {
 
     fn account_login_flow(&self, slot: Option<&str>) -> LoginFlow {
         match slot {
-            Some(id) => self.slot(id).unwrap_or_else(|_| self.main.clone()),
-            None => self.new_account_slot(),
+            Some(id) => match self.slot(id) {
+                Ok(slot) => slot.store.login_flow(),
+                Err(_) => self.main.store.login_flow(),
+            },
+            None => self.new_account_slot().store.login_flow(),
         }
-        .store
-        .login_flow()
     }
 
     async fn account_login(&self, slot: Option<&str>, input: &str) -> Result<UserInfo> {
@@ -440,33 +446,36 @@ impl Store for MultiAccountInner {
         self.track(&slot, result)
     }
 
-    fn supports_executable_picker(&self) -> bool {
-        self.main.store.supports_executable_picker()
-    }
-    fn supports_cloud_saves(&self) -> bool {
-        self.main.store.supports_cloud_saves()
-    }
     async fn uninstall(&self, app_name: &str, args: RemoveArgs) -> Result<()> {
         self.store_for(app_name).uninstall(app_name, args).await
     }
+
     async fn import(&self, app_name: &str, path: &Path, platform: InstallPlatform) -> Result<()> {
         self.store_for(app_name)
             .import(app_name, path, platform)
             .await
     }
+
     async fn set_install_path(&self, app_name: &str, path: &Path) -> Result<()> {
         self.store_for(app_name)
             .set_install_path(app_name, path)
             .await
     }
+
     async fn forget_install(&self, app_name: &str) -> Result<()> {
         self.store_for(app_name).forget_install(app_name).await
     }
+
     async fn set_version_pinned(&self, app_name: &str, pinned: bool) -> Result<()> {
         self.store_for(app_name)
             .set_version_pinned(app_name, pinned)
             .await
     }
+
+    fn supports_executable_picker(&self) -> bool {
+        self.main.store.supports_executable_picker()
+    }
+
     async fn executable_candidates(
         &self,
         app_name: &str,
@@ -475,56 +484,25 @@ impl Store for MultiAccountInner {
             .executable_candidates(app_name)
             .await
     }
+
     async fn set_executable(&self, app_name: &str, executable: Option<String>) -> Result<()> {
         self.store_for(app_name)
             .set_executable(app_name, executable)
             .await
     }
+
     async fn is_available(&self, app_name: &str) -> bool {
         self.store_for(app_name).is_available(app_name).await
     }
+
+    fn supports_cloud_saves(&self) -> bool {
+        self.main.store.supports_cloud_saves()
+    }
+
     async fn default_save_path(&self, app_name: &str, prefix: Option<&Path>) -> Result<String> {
         self.store_for(app_name)
             .default_save_path(app_name, prefix)
             .await
-    }
-    async fn launch_options(&self, app_name: &str) -> Result<Vec<LaunchOption>> {
-        self.store_for(app_name).launch_options(app_name).await
-    }
-    async fn delegates_launch(
-        &self,
-        app_name: &str,
-        settings: &irori_core::GameSettings,
-        offline: bool,
-    ) -> bool {
-        self.store_for(app_name)
-            .delegates_launch(app_name, settings, offline)
-            .await
-    }
-    async fn can_delegate_launch(&self, app_name: &str) -> bool {
-        self.store_for(app_name).can_delegate_launch(app_name).await
-    }
-    async fn after_exit(&self, app_name: &str, played_secs: u64) -> Result<()> {
-        self.store_for(app_name)
-            .after_exit(app_name, played_secs)
-            .await
-    }
-    async fn achievements(&self, app_name: &str, language: &str) -> Result<Vec<Achievement>> {
-        self.store_for(app_name)
-            .achievements(app_name, language)
-            .await
-    }
-    async fn forget_achievements(&self, app_name: &str) {
-        self.store_for(app_name).forget_achievements(app_name).await
-    }
-    async fn achievement_signal(&self, app_name: &str) -> irori_core::AchievementSignal {
-        self.store_for(app_name).achievement_signal(app_name).await
-    }
-    async fn extras(&self, app_name: &str) -> Result<Vec<ExtraFile>> {
-        self.store_for(app_name).extras(app_name).await
-    }
-    async fn extra_url(&self, app_name: &str, file: &ExtraFile) -> Result<(String, String)> {
-        self.store_for(app_name).extra_url(app_name, file).await
     }
 
     async fn sync_saves(
@@ -542,6 +520,57 @@ impl Store for MultiAccountInner {
         self.track(&slot, result)
     }
 
+    async fn download_cloud_saves(
+        &self,
+        app_name: &str,
+        save_path: &str,
+        dest: &Path,
+        ctx: OpContext,
+    ) -> Result<Option<Vec<CloudSaveLocation>>> {
+        let slots = self.slots();
+        let slot = self.owner_for(&slots, app_name).unwrap_or(&slots[0]);
+        let result = slot
+            .store
+            .download_cloud_saves(app_name, save_path, dest, ctx)
+            .await;
+        self.track(slot, result)
+    }
+
+    async fn launch_options(
+        &self,
+        app_name: &str,
+        settings: &irori_core::GameSettings,
+    ) -> Result<Vec<LaunchOption>> {
+        self.store_for(app_name)
+            .launch_options(app_name, settings)
+            .await
+    }
+
+    async fn save_states(
+        &self,
+        app_name: &str,
+        settings: &irori_core::GameSettings,
+    ) -> Result<Vec<irori_core::SaveState>> {
+        self.store_for(app_name)
+            .save_states(app_name, settings)
+            .await
+    }
+
+    async fn delegates_launch(
+        &self,
+        app_name: &str,
+        settings: &irori_core::GameSettings,
+        offline: bool,
+    ) -> bool {
+        self.store_for(app_name)
+            .delegates_launch(app_name, settings, offline)
+            .await
+    }
+
+    async fn can_delegate_launch(&self, app_name: &str) -> bool {
+        self.store_for(app_name).can_delegate_launch(app_name).await
+    }
+
     async fn launch(
         &self,
         app_name: &str,
@@ -551,6 +580,24 @@ impl Store for MultiAccountInner {
         let slot = self.slot_for(app_name);
         let result = slot.store.launch(app_name, request, ctx).await;
         self.track(&slot, result)
+    }
+
+    async fn after_exit(&self, app_name: &str, played_secs: u64) -> Result<()> {
+        self.store_for(app_name)
+            .after_exit(app_name, played_secs)
+            .await
+    }
+
+    async fn set_play_status(&self, app_name: &str, status: Option<PlayStatus>) -> Result<()> {
+        self.store_for(app_name)
+            .set_play_status(app_name, status)
+            .await
+    }
+
+    async fn achievements(&self, app_name: &str, language: &str) -> Result<Vec<Achievement>> {
+        self.store_for(app_name)
+            .achievements(app_name, language)
+            .await
     }
 
     async fn achievement_summaries(
@@ -574,6 +621,43 @@ impl Store for MultiAccountInner {
             }
         }
         Ok(combined)
+    }
+
+    async fn forget_achievements(&self, app_name: &str) {
+        self.store_for(app_name).forget_achievements(app_name).await
+    }
+
+    async fn achievement_signal(&self, app_name: &str) -> irori_core::AchievementSignal {
+        self.store_for(app_name).achievement_signal(app_name).await
+    }
+
+    /// Every signed-in account's wishlist.
+    async fn wishlist(&self, known: &HashSet<String>) -> Result<(Vec<WishlistGame>, usize)> {
+        let slots = self.signed_in();
+        let results =
+            futures::future::join_all(slots.iter().map(|s| s.store.wishlist(known))).await;
+        let mut games = std::collections::BTreeMap::new();
+        let mut skipped = 0;
+        let mut first_error = None;
+        for (slot, result) in slots.iter().zip(results) {
+            match self.track(slot, result) {
+                Ok((found, left_out)) => {
+                    games.extend(found.into_iter().map(|g| (g.app_name.clone(), g)));
+                    skipped += left_out;
+                }
+                Err(e) => {
+                    first_error.get_or_insert(e);
+                }
+            }
+        }
+        match first_error {
+            Some(e) if games.is_empty() => Err(e),
+            Some(e) => {
+                tracing::warn!("wishlist of {}: {e:#}", self.runner);
+                Ok((games.into_values().collect(), skipped))
+            }
+            None => Ok((games.into_values().collect(), skipped)),
+        }
     }
 
     /// Each game's longest total across the accounts.
@@ -639,95 +723,12 @@ impl Store for MultiAccountInner {
             .filter_map(|s| s.store.remote_play_count(app_name))
             .max()
     }
-}
 
-macro_rules! fwd_sync {
-    ($(fn $name:ident(&self $(, $arg:ident : $ty:ty)*) -> $ret:ty;)*) => {
-        $(
-            fn $name(&self $(, $arg: $ty)*) -> $ret {
-                <MultiAccountInner as Store>::$name(&self.inner $(, $arg)*)
-            }
-        )*
-    };
-}
-
-macro_rules! fwd_async {
-    ($(fn $name:ident<$($lt:lifetime),*>(&'a self $(, $arg:ident : $ty:ty)*) -> $ret:ty;)*) => {
-        $(
-            fn $name<'a, $($lt,)* 't>(&'a self $(, $arg: $ty)*) -> BoxFut<'t, $ret>
-            where
-                'a: 't,
-                $($lt: 't,)*
-                Self: 't,
-            {
-                <MultiAccountInner as Store>::$name(&self.inner $(, $arg)*)
-            }
-        )*
-    };
-}
-
-/// Forward every [`Store`] method directly to the non-generic
-/// `MultiAccountInner` without `#[async_trait]`, avoiding per-store
-/// monomorphized async state machines.
-impl<S: Store> Store for MultiAccountStore<S> {
-    fwd_sync! {
-        fn runner(&self) -> Runner;
-        fn descriptor(&self) -> irori_core::StoreDescriptor;
-        fn manages_installs(&self) -> bool;
-        fn user(&self) -> Option<UserInfo>;
-        fn auto_login_authorized(&self) -> bool;
-        fn login_flow(&self) -> LoginFlow;
-        fn accounts(&self) -> Vec<StoreAccount>;
-        fn can_add_account(&self) -> bool;
-        fn account_login_flow(&self, slot: Option<&str>) -> LoginFlow;
-        fn game_account(&self, app_name: &str) -> Option<UserInfo>;
-        fn game_owners(&self) -> HashMap<String, Vec<String>>;
-        fn games(&self) -> Vec<Arc<GameInfo>>;
-        fn game(&self, app_name: &str) -> Option<Arc<GameInfo>>;
-        fn remote_cover_url(&self, app_name: &str) -> Option<String>;
-        fn supports_executable_picker(&self) -> bool;
-        fn supports_cloud_saves(&self) -> bool;
-        fn remote_play_count(&self, app_name: &str) -> Option<u32>;
+    async fn extras(&self, app_name: &str) -> Result<Vec<ExtraFile>> {
+        self.store_for(app_name).extras(app_name).await
     }
 
-    fwd_async! {
-        fn init<>(&'a self) -> Result<()>;
-        fn login<'b>(&'a self, input: &'b str) -> Result<UserInfo>;
-        fn logout<>(&'a self) -> Result<()>;
-        fn set_active<>(&'a self, active: bool) -> Result<()>;
-        fn account_login<'b, 'c>(&'a self, slot: Option<&'b str>, input: &'c str) -> Result<UserInfo>;
-        fn account_logout<'b>(&'a self, slot: &'b str) -> Result<()>;
-        fn refresh_account<'b>(&'a self, slot: &'b str, full: bool) -> Result<()>;
-        fn refresh<>(&'a self, full: bool) -> Result<()>;
-        fn rescan_local<>(&'a self) -> Result<bool>;
-        fn extra_info<'b>(&'a self, app_name: &'b str) -> Result<ExtraInfo>;
-        fn install_info<'b, 'c>(&'a self, app_name: &'b str, platform: InstallPlatform, query: &'c InstallInfoQuery) -> Result<InstallInfo>;
-        fn updatable_games<>(&'a self) -> Result<Vec<String>>;
-        fn install<'b, 'c>(&'a self, app_name: &'b str, request: &'c InstallRequest, ctx: OpContext) -> Result<Outcome>;
-        fn update<'b, 'c>(&'a self, app_name: &'b str, request: &'c UpdateRequest, ctx: OpContext) -> Result<Outcome>;
-        fn repair<'b>(&'a self, app_name: &'b str, ctx: OpContext) -> Result<Outcome>;
-        fn uninstall<'b>(&'a self, app_name: &'b str, args: RemoveArgs) -> Result<()>;
-        fn import<'b, 'c>(&'a self, app_name: &'b str, path: &'c Path, platform: InstallPlatform) -> Result<()>;
-        fn set_install_path<'b, 'c>(&'a self, app_name: &'b str, path: &'c Path) -> Result<()>;
-        fn forget_install<'b>(&'a self, app_name: &'b str) -> Result<()>;
-        fn set_version_pinned<'b>(&'a self, app_name: &'b str, pinned: bool) -> Result<()>;
-        fn executable_candidates<'b>(&'a self, app_name: &'b str) -> Result<Vec<irori_core::ExecutableCandidate>>;
-        fn set_executable<'b>(&'a self, app_name: &'b str, executable: Option<String>) -> Result<()>;
-        fn is_available<'b>(&'a self, app_name: &'b str) -> bool;
-        fn default_save_path<'b, 'c>(&'a self, app_name: &'b str, prefix: Option<&'c Path>) -> Result<String>;
-        fn sync_saves<'b, 'c>(&'a self, app_name: &'b str, direction: SyncDirection, save_path: &'c str, ctx: OpContext) -> Result<String>;
-        fn launch_options<'b>(&'a self, app_name: &'b str) -> Result<Vec<LaunchOption>>;
-        fn delegates_launch<'b, 'c>(&'a self, app_name: &'b str, settings: &'c irori_core::GameSettings, offline: bool) -> bool;
-        fn can_delegate_launch<'b>(&'a self, app_name: &'b str) -> bool;
-        fn launch<'b, 'c>(&'a self, app_name: &'b str, request: &'c LaunchRequest, ctx: OpContext) -> Result<LaunchPlan>;
-        fn after_exit<'b>(&'a self, app_name: &'b str, played_secs: u64) -> Result<()>;
-        fn achievements<'b, 'c>(&'a self, app_name: &'b str, language: &'c str) -> Result<Vec<Achievement>>;
-        fn achievement_summaries<'b>(&'a self, app_names: &'b [String]) -> Result<HashMap<String, irori_core::AchievementSummary>>;
-        fn forget_achievements<'b>(&'a self, app_name: &'b str) -> ();
-        fn achievement_signal<'b>(&'a self, app_name: &'b str) -> irori_core::AchievementSignal;
-        fn remote_playtime<>(&'a self) -> Result<HashMap<String, u64>>;
-        fn remote_last_played<>(&'a self) -> Result<HashMap<String, String>>;
-        fn extras<'b>(&'a self, app_name: &'b str) -> Result<Vec<ExtraFile>>;
-        fn extra_url<'b, 'c>(&'a self, app_name: &'b str, file: &'c ExtraFile) -> Result<(String, String)>;
+    async fn extra_url(&self, app_name: &str, file: &ExtraFile) -> Result<(String, String)> {
+        self.store_for(app_name).extra_url(app_name, file).await
     }
 }

@@ -44,6 +44,7 @@ impl<S: Store> Store for MultiAccountStore<S> {
         fn descriptor(&self) -> irori_core::StoreDescriptor;
         fn manages_installs(&self) -> bool;
         fn user(&self) -> Option<UserInfo>;
+        fn auto_login_authorized(&self) -> bool;
         fn login_flow(&self) -> LoginFlow;
         fn accounts(&self) -> Vec<StoreAccount>;
         fn can_add_account(&self) -> bool;
@@ -63,6 +64,7 @@ impl<S: Store> Store for MultiAccountStore<S> {
         fn init<>(&'a self) -> Result<()>;
         fn login<'b>(&'a self, input: &'b str) -> Result<UserInfo>;
         fn logout<>(&'a self) -> Result<()>;
+        fn set_active<>(&'a self, active: bool) -> Result<()>;
         fn account_login<'b, 'c>(&'a self, slot: Option<&'b str>, input: &'c str) -> Result<UserInfo>;
         fn account_logout<'b>(&'a self, slot: &'b str) -> Result<()>;
         fn refresh_account<'b>(&'a self, slot: &'b str, full: bool) -> Result<()>;

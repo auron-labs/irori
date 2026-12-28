@@ -711,6 +711,7 @@ mod tests {
             hud_backend: HudBackend::Unsupported,
         };
         let req = LaunchRequest {
+            state: None,
             settings: GameSettings {
                 wrapper_options: vec![
                     Wrapper {

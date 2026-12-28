@@ -286,7 +286,11 @@ impl Store for BattleNetStore {
         self.set_product_executable(app_name, executable).await
     }
 
-    async fn launch_options(&self, app_name: &str) -> Result<Vec<LaunchOption>> {
+    async fn launch_options(
+        &self,
+        app_name: &str,
+        _settings: &irori_core::GameSettings,
+    ) -> Result<Vec<LaunchOption>> {
         if !self.enabled() {
             return Ok(Vec::new());
         }

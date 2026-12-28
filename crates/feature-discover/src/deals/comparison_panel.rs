@@ -13,7 +13,7 @@ use gpui_kit::{
     IntoElement as _, ParentElement as _, SharedString, StatefulInteractiveElement as _,
     Styled as _, Window, div, rems,
 };
-use irori_extras::discounts::{self, CatalogProduct, DealsRegion, format_money};
+use irori_extras::discounts::{self, CatalogProduct, DealsRegion};
 use irori_ui::components::{
     CapsuleBtnVariant, ModalBodyFn, ModalFooterFn, ModalShellSpec, Pill, PillTone,
     close_modal_button, modal_footer, open_modal_shell, pill_div,
@@ -23,7 +23,7 @@ use irori_ui::style::{TEXT_CONTRAST, legible};
 use irori_ui::surface::{hover_wash, surface_inset};
 use irori_ui::theme::UiColors;
 
-use crate::common::{muted_xs, notify_info, row_between};
+use crate::common::{cap_btn, notify_info, row_between};
 
 use super::comparison_chart::render_price_history_chart;
 use super::sections::{cover_art_el, mono_xs, render_steam_review_badge};

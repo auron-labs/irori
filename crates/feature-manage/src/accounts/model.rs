@@ -11,6 +11,8 @@ use irori_ui::backend;
 use irori_ui::components::{CapsuleBtn, CapsuleBtnVariant};
 use irori_ui::i18n::{t, t_args};
 pub(crate) use irori_ui::manage_common::shorten_home_path;
+#[cfg(test)]
+pub(crate) use irori_ui::store_cards::store_enabled;
 pub(crate) use irori_ui::store_cards::{
     AccountSection, StoreCard, classify_card, needs_attention, set_store_enabled, store_cards,
     store_icon,

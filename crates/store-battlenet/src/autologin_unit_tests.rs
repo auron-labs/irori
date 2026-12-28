@@ -344,6 +344,7 @@ async fn wow_multi_license_launch_options_autologin_and_no_arg_leak() {
     fs::write(&helper, b"MZ-helper").expect("write helper");
 
     let make_req = |option: Option<LaunchOption>| LaunchRequest {
+        state: None,
         settings: GameSettings {
             launcher_args: "--windowed".into(),
             ..Default::default()
@@ -437,7 +438,7 @@ async fn wow_multi_license_launch_options_autologin_and_no_arg_leak() {
     let store0 = make_store(mock0.ws_url().to_owned(), new_settings(), Vec::new());
     assert!(
         store0
-            .launch_options("wow")
+            .launch_options("wow", &Default::default())
             .await
             .expect("opts 0")
             .is_empty()
@@ -472,7 +473,7 @@ async fn wow_multi_license_launch_options_autologin_and_no_arg_leak() {
     );
     assert!(
         store1
-            .launch_options("wow")
+            .launch_options("wow", &Default::default())
             .await
             .expect("opts 1")
             .is_empty()
@@ -516,7 +517,10 @@ async fn wow_multi_license_launch_options_autologin_and_no_arg_leak() {
             ),
         ],
     );
-    let options = store2.launch_options("wow").await.expect("opts 2");
+    let options = store2
+        .launch_options("wow", &Default::default())
+        .await
+        .expect("opts 2");
     assert_eq!(options.len(), 2);
     assert_eq!(
         options[0],

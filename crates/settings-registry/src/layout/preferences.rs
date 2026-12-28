@@ -23,7 +23,9 @@ pub fn area(f: &FieldSpec) -> &'static str {
         }
         "iroriUi.bigPictureScale" | "iroriUi.bigPictureFullscreen" => "settings.group.display",
         "panel.big-screen-navigation" => "settings.big_screen.navigation",
-        "panel.overlay" | "iroriOverlay.toggleTrigger" | "iroriScreenshotsPng" => "settings.big_screen.during",
+        "panel.overlay" | "iroriOverlay.toggleTrigger" | "iroriScreenshotsPng" => {
+            "settings.big_screen.during"
+        }
         "iroriUi.bigPictureHoldButton"
         | "panel.steam-guide-overlay"
         | "startInConsoleMode"

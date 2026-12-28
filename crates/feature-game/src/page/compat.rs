@@ -125,8 +125,7 @@ impl GamePage {
         self.compat_generation = self.compat_generation.wrapping_add(1);
         let generation = self.compat_generation;
         let linked = matches!(self.steam_link, irori_services::SteamLink::Chosen(_));
-        if game.runner().plays_roms()
-            || (game.runner() == irori_core::Runner::Sideload && !linked)
+        if game.runner().plays_roms() || (game.runner() == irori_core::Runner::Sideload && !linked)
         {
             self.compat = Load::Loading;
             let b = backend(cx);

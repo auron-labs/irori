@@ -907,6 +907,7 @@ async fn cross_platform_launch_plans_ricochet_block_and_delegated_fallback() {
     }
 
     let make_req = |wine: Option<WineLaunch>, extra: Vec<&str>| LaunchRequest {
+        state: None,
         settings: GameSettings {
             launcher_args: "--user-flag".into(),
             ..Default::default()

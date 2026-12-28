@@ -457,6 +457,7 @@ async fn adopts_existing_classic_dir_without_cd_key_and_launches_cross_platform(
     assert!(rec.adopted);
 
     let make_launch_req = |wine: Option<WineLaunch>| LaunchRequest {
+        state: None,
         settings: GameSettings::default(),
         environment: LaunchEnvironment {
             wine,
@@ -638,6 +639,7 @@ async fn classic_d2_registry_imports_once_and_skips_when_already_registered() {
             .expect("import d2");
 
         let req = LaunchRequest {
+            state: None,
             settings: GameSettings::default(),
             environment: LaunchEnvironment {
                 wine: Some(WineLaunch {

@@ -182,9 +182,9 @@ fn third_party_support() {
         third_party_managed_app: Some("Origin".into()),
         ..Default::default()
     };
-    assert!(is_unsupported_third_party(&g));
+    assert!(g.is_unsupported_third_party());
     g.is_ea_managed = true;
-    assert!(!is_unsupported_third_party(&g));
+    assert!(!g.is_unsupported_third_party());
 }
 
 #[test]

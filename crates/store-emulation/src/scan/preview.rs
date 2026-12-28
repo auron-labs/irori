@@ -81,7 +81,6 @@ pub(crate) fn preview_files_for_system(
             stem,
             root: path.parent().map(Path::to_path_buf).unwrap_or_default(),
             exo: None,
-            romm: None,
             scummvm: None,
         });
     }

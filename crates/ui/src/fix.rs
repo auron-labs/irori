@@ -284,7 +284,10 @@ fn settings_changes(action: &CardAction) -> Vec<(&'static str, Option<Value>)> {
             Fix::EnableDxvk => vec![("autoInstallDxvk", yes)],
             Fix::EnableVkd3d => vec![("autoInstallVkd3d", yes)],
             Fix::UseFsync => vec![("enableEsync", Some(false.into())), ("enableFsync", yes)],
-            Fix::UseSharpLook => vec![("iroriLook", Some(irori_engines::Look::Sharp.as_str().into()))],
+            Fix::UseSharpLook => vec![(
+                "iroriLook",
+                Some(irori_engines::Look::Sharp.as_str().into()),
+            )],
             _ => vec![],
         },
         _ => vec![],

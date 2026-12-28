@@ -56,7 +56,7 @@ pub enum InstallMode {
 
 /// A selectable destination chip (configured library folder or auto-detected drive).
 #[derive(Debug, Clone)]
-struct InstallTarget {
+pub(crate) struct InstallTarget {
     label: SharedString,
     base_path: String,
     free: Option<u64>,
@@ -75,6 +75,9 @@ pub struct InstallSheet {
     owners: Vec<(String, String)>,
     account: Option<String>,
     path: Entity<InputState>,
+    /// Path shown when the sheet opened, so a store's preferred folder does
+    /// not overwrite one the user already picked.
+    initial_path: String,
     /// Configured library folders plus extra mounted drives detected in background.
     install_targets: Vec<InstallTarget>,
     info: Load<InstallInfo>,
@@ -518,6 +521,7 @@ impl InstallSheet {
             owners,
             account,
             path,
+            initial_path,
             install_targets,
             info: Load::Loading,
             info_auth_required: false,
@@ -568,6 +572,56 @@ impl InstallSheet {
         this
     }
 
+    /// Preselect the store's preferred folder, adding it as a destination chip
+    /// when no chip names it yet.
+    fn apply_store_default_dir(
+        &mut self,
+        info: &InstallInfo,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_modify() {
+            return;
+        }
+        let Some(dir) = info.default_install_dir.as_ref() else {
+            return;
+        };
+        let dir = dir.display().to_string();
+        if !self
+            .install_targets
+            .iter()
+            .any(|t| irori_core::settings::same_folder(&t.base_path, &dir))
+        {
+            // Appended rather than inserted: the drive probe updates chips by index.
+            let ix = self.install_targets.len();
+            self.install_targets.push(InstallTarget {
+                label: irori_core::settings::folder_name(&dir).into(),
+                base_path: dir.clone(),
+                free: None,
+                is_default: false,
+            });
+            let probe_path = irori_core::paths::expand_home(dir.trim());
+            let task =
+                cx.background_spawn(async move { crate::sizes::free_space(&probe_path).ok() });
+            cx.spawn_in(window, async move |this, cx| {
+                let free = task.await;
+                if let Err(e) = this.update(cx, |this, cx| {
+                    if let (Some(free), Some(target)) = (free, this.install_targets.get_mut(ix)) {
+                        target.free = Some(free);
+                        cx.notify();
+                    }
+                }) {
+                    tracing::debug!("install sheet closed before the drive probe: {e:#}");
+                }
+            })
+            .detach();
+        }
+        if self.path.read(cx).value() == self.initial_path {
+            self.path.update(cx, |s, cx| s.set_value(dir, window, cx));
+            self.refresh_disk(window, cx);
+        }
+    }
+
     fn is_modify(&self) -> bool {
         self.mode == InstallMode::Modify
     }
@@ -578,12 +632,7 @@ impl InstallSheet {
 
     fn sync_auto_expand(&mut self) {
         let wines_empty = self.wines.ready().is_some_and(|w| w.is_empty());
-        if should_auto_expand_options(
-            self.mode,
-            self.uses_wine(),
-            wines_empty,
-            &self.proton,
-        ) {
+        if should_auto_expand_options(self.mode, self.uses_wine(), wines_empty, &self.proton) {
             self.options_expanded = true;
         }
     }

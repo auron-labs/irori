@@ -337,6 +337,7 @@ fn delegated_launch_uses_client_prefix_on_linux_and_wine_on_macos_windows_bottle
         game_prefix.to_string_lossy().into_owned(),
     );
     let req = LaunchRequest {
+        state: None,
         settings: GameSettings::default(),
         environment: env,
         option: None,
@@ -654,6 +655,7 @@ async fn sso_arguments_are_prepended_and_auth_cache_invalidation_works() {
     });
 
     let req = LaunchRequest {
+        state: None,
         settings: GameSettings::default(),
         environment: LaunchEnvironment::default(),
         option: None,

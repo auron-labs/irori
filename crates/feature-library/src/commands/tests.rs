@@ -295,32 +295,3 @@ fn a_store_game_offers_remove_from_library_only_while_not_installed() {
     };
     assert!(!flat(&added).contains(&RemoveFromLibrary));
 }
-
-#[test]
-fn a_store_game_offers_remove_from_library_only_while_not_installed() {
-    crate::i18n::register();
-    let owned = GameState {
-        installable: true,
-        ..Default::default()
-    };
-    assert!(flat(&owned).contains(&RemoveFromLibrary));
-
-    let installed = GameState {
-        installed: true,
-        ..owned.clone()
-    };
-    assert!(!flat(&installed).contains(&RemoveFromLibrary));
-
-    let viewer = GameState {
-        viewer_mode: true,
-        ..owned.clone()
-    };
-    assert!(!flat(&viewer).contains(&RemoveFromLibrary));
-
-    // Added games are removed from their own menu entry.
-    let added = GameState {
-        sideload: true,
-        ..owned
-    };
-    assert!(!flat(&added).contains(&RemoveFromLibrary));
-}

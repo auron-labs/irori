@@ -87,8 +87,9 @@ use types::{
     GameSettingsFn, GameViewFn, GamesFn, HudPanelFn, ImportFn, InstallForImport, LauncherKindAppFn,
     LutrisFn, ModStoreTabFn, OpenFn, OpenLibraryWithStatusFn, OpenNexusWindowFn, OptiscalerPanelFn,
     PathFn, PrefixDetailViewFn, RenodxPanelFn, ReplayPanelFn, ReshadePanelFn, ResolveLaunchErrorFn,
-    RunnerAppFn, RunnerWindowFn, ScummvmDialogFn, ScummvmToastFn, SectionViewFn, SignInFn,
-    StaticStrAppFn, SteamCollectionsImportFn, SteamLaunchStateFn, StorePageFn, UnlocksFn, ViewFn, ViewTabFn, VkBasaltPanelFn,
+    RouteFn, RunnerAppFn, RunnerWindowFn, ScummvmDialogFn, ScummvmToastFn, SectionViewFn, SignInFn,
+    StaticStrAppFn, SteamCollectionsImportFn, SteamLaunchStateFn, StorePageFn, UnlocksFn, ViewFn,
+    ViewTabFn, VkBasaltPanelFn,
 };
 
 #[derive(Clone, Default)]

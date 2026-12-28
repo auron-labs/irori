@@ -28,8 +28,8 @@ use irori_ui::theme::UiColors;
 use crate::common::{cap_btn, card, muted_xs, row_between, title_sm, wrapped_tooltip};
 
 use super::{
-    DealsSection, discount_percent, display_money, has_divergent_currency,
-    is_deal_owned, open_external_url, open_free_url, product_cover_url, store_short_label,
+    DealsSection, discount_percent, display_money, has_divergent_currency, is_deal_owned,
+    open_external_url, open_free_url, product_cover_url, store_short_label,
 };
 
 const PREVIEW_GAMES: usize = 4;
@@ -402,15 +402,20 @@ impl DealsSection {
         let footer = card_divider_footer(cx)
             .items_baseline()
             .child(
-                h_flex().min_w_0().gap_1().items_center().child(watch).child(
-                    div()
-                        .text_xs()
-                        .min_w_0()
-                        .truncate()
-                        .font_semibold()
-                        .text_color(if selected { c.warning } else { c.muted })
-                        .children(note),
-                ),
+                h_flex()
+                    .min_w_0()
+                    .gap_1()
+                    .items_center()
+                    .child(watch)
+                    .child(
+                        div()
+                            .text_xs()
+                            .min_w_0()
+                            .truncate()
+                            .font_semibold()
+                            .text_color(if selected { c.warning } else { c.muted })
+                            .children(note),
+                    ),
             )
             .when(!p.price.r#final.trim().is_empty(), |row| {
                 row.child(render_price_group(p, has_divergent_currency(p, region), cx))

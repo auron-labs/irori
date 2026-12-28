@@ -39,10 +39,8 @@ pub(super) fn copies_menu(
                 {
                     return;
                 }
-                window.push_notification(
-                    Notification::info(t_args(hint, &[("title", &title)])),
-                    cx,
-                );
+                window
+                    .push_notification(Notification::info(t_args(hint, &[("title", &title)])), cx);
             }),
     )
 }

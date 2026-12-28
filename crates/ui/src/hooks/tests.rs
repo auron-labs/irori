@@ -8,8 +8,8 @@ use irori_core::{GameId, Runner};
 
 use super::{
     AddonBpShelf, AddonBpShelfEntry, AddonsHooks, Hooks, PackApplyCallbacks, bp_extension_shelves,
-    game_card_badges, has_addons, install, pack_apply_callbacks, show_unlocks,
-    sidebar_pages, steam_launch_state, steam_library_hint_shown,
+    game_card_badges, has_addons, install, pack_apply_callbacks, show_unlocks, sidebar_pages,
+    steam_launch_state, steam_library_hint_shown,
 };
 
 #[gpui_kit::test]

@@ -307,7 +307,8 @@ impl SteamStore {
     /// the accounts'. Reports whether the library changed.
     pub(crate) async fn scan(&self) -> Result<bool> {
         if !self.scans_local() {
-            self.unread_libraries.store(0, std::sync::atomic::Ordering::Relaxed);
+            self.unread_libraries
+                .store(0, std::sync::atomic::Ordering::Relaxed);
             return Ok(self.publish(LocalScanResult::default()));
         }
         let (dir, installs) = (self.steam_dir(), self.steam_installs());
