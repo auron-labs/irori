@@ -103,7 +103,8 @@ pub struct CopySourceGame {
 
 /// Whether `game` runs through Wine/Proton on `host`.
 pub(crate) fn game_uses_wine(game: &GameInfo, host: HostPlatform) -> bool {
-    if (game.runner() == Runner::Steam || game.runner().plays_roms()) || game.browser_url.is_some() {
+    if (game.runner() == Runner::Steam || game.runner().plays_roms()) || game.browser_url.is_some()
+    {
         return false;
     }
     let platform = game.installed_platform().unwrap_or_else(|| {
