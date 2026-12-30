@@ -5634,7 +5634,7 @@ dependencies = [
  "irori-secrets",
  "once_cell",
  "parking_lot",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "serde",
  "serde_json",
  "sha1 0.10.7",
@@ -5838,7 +5838,7 @@ dependencies = [
  "once_cell",
  "parking_lot",
  "plist",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "regex",
  "reqwest",
  "rusqlite",
@@ -5887,7 +5887,7 @@ dependencies = [
  "dirs 6.0.0",
  "irori-core",
  "irori-steam-api",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "serde_json",
  "tempfile",
  "toml 1.2.0+spec-1.1.0",
@@ -6219,7 +6219,7 @@ version = "1.6.8"
 dependencies = [
  "anyhow",
  "prost",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -6394,7 +6394,7 @@ dependencies = [
  "num-integer",
  "num_enum",
  "p256 0.13.2",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "rand 0.10.5",
  "rand_core 0.6.4",
  "reqwest",
@@ -7377,7 +7377,7 @@ dependencies = [
  "irori-secrets",
  "nix 0.32.0",
  "parking_lot",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "reqwest",
  "serde",
  "serde_json",
@@ -10485,6 +10485,15 @@ name = "quick-xml"
 version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
 dependencies = [
  "memchr",
  "serde",
