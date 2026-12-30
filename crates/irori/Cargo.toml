@@ -189,7 +189,7 @@ irori-sign-in.workspace = true
 windows-registry = "0.6"
 # The tray menu's light or dark (uxtheme's ordinals, `menu_theme.rs`); already
 # in the lockfile.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_System_LibraryLoader",
 ] }

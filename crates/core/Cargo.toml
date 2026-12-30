@@ -39,7 +39,7 @@ nix.workspace = true
 # `DeviceIoControl(FSCTL_SET_SPARSE)` for multi-range download sparse files (`fs_part`),
 # Steam install-path discovery in the registry (`platform`), and
 # `QueryFullProcessImageNameW` for elevated process tracking (`process`).
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_System_IO",
     "Win32_System_Ioctl",
